@@ -30,6 +30,11 @@ truth; propose changes via PR, don't silently diverge.
 - **Prototype:** fully offline. Content as local JSON in `assets/content/`,
   behind a `ContentSource` interface (`LocalContentSource` now,
   `RemoteContentSource` later). In-game debug panel for tuning feel.
+- **Dev update pipeline:** CI signs release APKs with a permanent key (GitHub
+  Secrets `SIGNING_KEYSTORE_BASE64`, `SIGNING_PASSWORD`; alias `pixelrpg`) and
+  publishes each `main` build as release `build-N`. The app checks GitHub for a
+  newer `build-N` on resume and can install it. This is the only network call
+  in the prototype; remove or gate it before a Play release.
 - **Backend (later):** Cloudflare Workers + D1 + Pages (creator portal).
   Chosen because agents deploy autonomously and Cloudflare doesn't charge per
   deploy.
