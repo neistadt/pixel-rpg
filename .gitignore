@@ -11,3 +11,6 @@ captures/
 # Never commit signing keys
 *.jks
 *.keystore
+
+# libGDX natives copied at build time
+app/libs/

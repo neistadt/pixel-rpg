@@ -40,7 +40,7 @@ jobs:
       - name: Test and build release APK
         env:
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: ./gradlew testReleaseUnitTest assembleRelease --stacktrace
+        run: ./gradlew :core:test :app:testReleaseUnitTest :desktop:classes :app:assembleRelease --stacktrace
 
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk pixel-rpg-build-${{ github.run_number }}.apk
