@@ -1,16 +1,15 @@
-package com.neistadt.pixelrpg.assets
+package com.neistadt.pixelrpg.core.assets
 
-import android.content.res.AssetManager
-import org.json.JSONObject
+import com.badlogic.gdx.utils.JsonReader
 
-/** Fixed-size bitmap font. Each glyph is rows of '#' (on) and '.' (off). */
+/** Fixed-size bitmap font. Each glyph is rows of '#' (on) and '.' (off), top row first. */
 data class BitmapFont(
     val width: Int,
     val height: Int,
     val glyphs: Map<Char, List<String>>,
 )
 
-/** Indexed pixel sprite. '.' is transparent; other chars index the palette. */
+/** Indexed pixel sprite. '.' is transparent; other chars index the palette (ARGB ints). Top row first. */
 data class IndexedSprite(
     val width: Int,
     val height: Int,
@@ -18,23 +17,18 @@ data class IndexedSprite(
     val pixels: List<String>,
 )
 
+/** Parses the JSON art formats. Pure: no file access, so it runs in plain JVM tests and on Android. */
 object PixelAssets {
 
-    fun loadFont(assets: AssetManager, path: String): BitmapFont =
-        parseFont(assets.open(path).bufferedReader().use { it.readText() })
-
-    fun loadSprite(assets: AssetManager, path: String): IndexedSprite =
-        parseSprite(assets.open(path).bufferedReader().use { it.readText() })
-
     fun parseFont(json: String): BitmapFont {
-        val root = JSONObject(json)
+        val root = JsonReader().parse(json)
         val width = root.getInt("width")
         val height = root.getInt("height")
-        val glyphsJson = root.getJSONObject("glyphs")
         val glyphs = mutableMapOf<Char, List<String>>()
-        for (key in glyphsJson.keys()) {
+        for (glyph in root.get("glyphs")) {
+            val key = glyph.name
             require(key.length == 1) { "Glyph key must be one character: '$key'" }
-            val rows = glyphsJson.getJSONArray(key).let { arr -> List(arr.length()) { arr.getString(it) } }
+            val rows = glyph.asStringArray().toList()
             require(rows.size == height && rows.all { it.length == width }) {
                 "Glyph '$key' must be ${width}x$height"
             }
@@ -44,16 +38,11 @@ object PixelAssets {
     }
 
     fun parseSprite(json: String): IndexedSprite {
-        val root = JSONObject(json)
+        val root = JsonReader().parse(json)
         val width = root.getInt("width")
         val height = root.getInt("height")
-        val paletteJson = root.getJSONObject("palette")
-        val palette = mutableMapOf<Char, Int>()
-        for (key in paletteJson.keys()) {
-            require(key.length == 1 && key != ".") { "Invalid palette key: '$key'" }
-            palette[key[0]] = parseColor(paletteJson.getString(key))
-        }
-        val pixels = root.getJSONArray("pixels").let { arr -> List(arr.length()) { arr.getString(it) } }
+        val palette = parsePalette(root.get("palette"))
+        val pixels = root.get("pixels").asStringArray().toList()
         require(pixels.size == height && pixels.all { it.length == width }) {
             "Sprite pixels must be ${width}x$height"
         }
@@ -61,6 +50,17 @@ object PixelAssets {
             row.forEach { c -> require(c == '.' || c in palette) { "Pixel '$c' has no palette entry" } }
         }
         return IndexedSprite(width, height, palette, pixels)
+    }
+
+    fun parsePalette(value: com.badlogic.gdx.utils.JsonValue?): Map<Char, Int> {
+        val palette = mutableMapOf<Char, Int>()
+        if (value == null) return palette
+        for (entry in value) {
+            val key = entry.name
+            require(key.length == 1 && key != ".") { "Invalid palette key: '$key'" }
+            palette[key[0]] = parseColor(entry.asString())
+        }
+        return palette
     }
 
     /** "#RRGGBB" to an opaque ARGB int. */

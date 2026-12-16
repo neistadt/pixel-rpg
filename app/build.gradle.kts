@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val gdxVersion: String by project
+
 // CI sets these so every build gets a higher version code and a real timestamp.
 val buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 val buildTimeMillis = System.getenv("BUILD_TIME_MILLIS")?.toLong() ?: System.currentTimeMillis()
@@ -30,6 +32,15 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    sourceSets {
+        getByName("main") {
+            // Game assets are shared with the desktop build.
+            assets.srcDir("../assets")
+            // libGDX native libraries, copied by copyAndroidNatives below.
+            jniLibs.srcDir("libs")
+        }
     }
 
     signingConfigs {
@@ -68,8 +79,39 @@ kotlin {
     }
 }
 
+val natives: Configuration by configurations.creating
+
 dependencies {
+    implementation(project(":core"))
+    implementation("com.badlogicgames.gdx:gdx-backend-android:$gdxVersion")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-armeabi-v7a")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-arm64-v8a")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86")
+    natives("com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-x86_64")
+
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM unit tests (Android's copy is stubbed there).
     testImplementation("org.json:json:20240303")
+}
+
+// Unpack libGDX's .so files into libs/<abi>/ so they are packaged in the APK.
+val copyAndroidNatives by tasks.registering {
+    val nativeJars = natives
+    doFirst {
+        val abis = listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+        nativeJars.files.forEach { jar ->
+            val abi = abis.firstOrNull { jar.name.endsWith("natives-$it.jar") } ?: return@forEach
+            val outDir = file("libs/$abi")
+            outDir.mkdirs()
+            project.copy {
+                from(project.zipTree(jar))
+                into(outDir)
+                include("*.so")
+            }
+        }
+    }
+}
+
+tasks.matching { it.name.contains("merge") && it.name.contains("JniLibFolders") }.configureEach {
+    dependsOn(copyAndroidNatives)
 }

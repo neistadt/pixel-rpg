@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "moveSpeed": 90,
+  "acceleration": 900,
+  "deadZone": 6,
+  "fullSpeedDistance": 40,
+  "proportionalSpeed": true,
+  "attackCooldown": 0.35,
+  "attackRange": 22,
+  "attackArcDegrees": 120,
+  "autoAim": false,
+  "hitstop": 0.06,
+  "screenShake": 1.5,
+  "knockback": 160,
+  "enemyCount": 16,
+  "showDebugOverlay": true
+}

@@ -13,7 +13,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Toast
-import com.neistadt.pixelrpg.assets.PixelAssets
+import com.neistadt.pixelrpg.core.assets.PixelAssets
 import com.neistadt.pixelrpg.update.AvailableBuild
 import com.neistadt.pixelrpg.update.UpdateChecker
 import com.neistadt.pixelrpg.update.UpdateInstaller
@@ -40,11 +40,14 @@ class MainActivity : Activity() {
             .format(Date(BuildConfig.BUILD_TIME_MILLIS))
         titleView = TitleView(
             context = this,
-            font = PixelAssets.loadFont(assets, "ui/font5x7.json"),
-            sword = PixelAssets.loadSprite(assets, "ui/title_sword.json"),
+            font = PixelAssets.parseFont(readAsset("ui/font5x7.json")),
+            sword = PixelAssets.parseSprite(readAsset("ui/title_sword.json")),
             footerText = "BUILD ${BuildConfig.VERSION_CODE} - $builtAt",
         )
         titleView.onUpdateClick = ::onUpdateTapped
+        titleView.onStartClick = {
+            if (!updating) startActivity(Intent(this, GameActivity::class.java))
+        }
         setContentView(titleView)
     }
 
@@ -52,6 +55,8 @@ class MainActivity : Activity() {
         super.onResume()
         if (!updating) checkForUpdate()
     }
+
+    private fun readAsset(path: String) = assets.open(path).bufferedReader().use { it.readText() }
 
     override fun onDestroy() {
         worker.shutdownNow()

@@ -8,8 +8,8 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
-import com.neistadt.pixelrpg.assets.BitmapFont
-import com.neistadt.pixelrpg.assets.IndexedSprite
+import com.neistadt.pixelrpg.core.assets.BitmapFont
+import com.neistadt.pixelrpg.core.assets.IndexedSprite
 import kotlin.math.max
 import kotlin.math.min
 
@@ -26,6 +26,9 @@ class TitleView(
 ) : View(context) {
 
     var onUpdateClick: (() -> Unit)? = null
+
+    /** Tapping anywhere outside the update button starts the game. */
+    var onStartClick: (() -> Unit)? = null
 
     private var buttonLabel = "CHECKING..."
     private var buttonEnabled = false
@@ -105,14 +108,13 @@ class TitleView(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val inside = buttonRect.contains(event.x.toInt(), event.y.toInt())
-        return when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> buttonEnabled && inside
-            MotionEvent.ACTION_UP -> {
-                if (buttonEnabled && inside) onUpdateClick?.invoke()
-                true
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            when {
+                inside && buttonEnabled -> onUpdateClick?.invoke()
+                !inside -> onStartClick?.invoke()
             }
-            else -> true
         }
+        return true
     }
 
     private fun textUnits(text: String) = text.length * (font.width + 1) - 1

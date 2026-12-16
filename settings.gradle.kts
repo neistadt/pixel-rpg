@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "pixel-rpg"
-include(":app")
+include(":core", ":app", ":desktop")

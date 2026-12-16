@@ -1,0 +1,30 @@
+{
+  "formatVersion": 1,
+  "enemies": [
+    {
+      "id": "slime",
+      "name": "Slime",
+      "sprite": "sprites/slime.json",
+      "palette": {},
+      "hp": 3,
+      "speed": 28,
+      "behavior": "wander",
+      "weight": 2
+    },
+    {
+      "id": "red_slime",
+      "name": "Red Slime",
+      "sprite": "sprites/slime.json",
+      "palette": {
+        "2": "#B13E53",
+        "3": "#EF7D57",
+        "4": "#5D275D"
+      },
+      "hp": 4,
+      "speed": 20,
+      "behavior": "charge",
+      "chargeSpeed": 150,
+      "weight": 1
+    }
+  ]
+}
