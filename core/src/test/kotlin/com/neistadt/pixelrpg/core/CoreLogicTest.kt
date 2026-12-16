@@ -8,6 +8,8 @@ import com.neistadt.pixelrpg.core.game.ControlsLayout
 import com.neistadt.pixelrpg.core.game.DungeonGenerator
 import com.neistadt.pixelrpg.core.game.Movement
 import com.neistadt.pixelrpg.core.game.Physics
+import com.neistadt.pixelrpg.core.game.Steering
+import com.neistadt.pixelrpg.core.game.SteeringMode
 import com.neistadt.pixelrpg.core.game.TileMap
 import com.neistadt.pixelrpg.core.game.Tuning
 import com.neistadt.pixelrpg.core.game.Vec2
@@ -183,5 +185,32 @@ class ControlsLayoutTest {
         val right = ControlsLayout.compute(2400, 1080, ActionSide.RIGHT)
         assertEquals(2400, right.action.right)
         assertTrue(right.action.contains(right.buttonX.toFloat(), right.buttonY.toFloat()))
+    }
+}
+
+class SteeringTest {
+    @Test
+    fun padOffsetScalesRadiusToFullSpeedAndFlipsY() {
+        // Thumb a full radius right of and above center: full-speed distance right and up in the world.
+        val off = Steering.padOffset(300f, 100f, 200f, 200f, 100f, 40f)
+        assertEquals(40f, off.x, 0.001f)
+        assertEquals(40f, off.y, 0.001f)
+    }
+
+    @Test
+    fun unknownModeFallsBackToPoint() {
+        assertEquals(SteeringMode.TRACKPAD, SteeringMode.fromId("trackpad"))
+        assertEquals(SteeringMode.POINT, SteeringMode.fromId("nonsense"))
+    }
+
+    @Test
+    fun trackpadHomeIsInPlayAreaOppositeTheButton() {
+        for ((w, h) in listOf(2400 to 1080, 1080 to 2400)) {
+            for (side in ActionSide.entries) {
+                val l = ControlsLayout.compute(w, h, side)
+                assertTrue(l.play.contains(l.homeX.toFloat(), l.homeY.toFloat()))
+                assertTrue((l.homeX < w / 2) != (l.buttonX < w / 2))
+            }
+        }
     }
 }

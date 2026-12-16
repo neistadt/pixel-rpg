@@ -21,6 +21,8 @@ import com.neistadt.pixelrpg.core.game.Enemy
 import com.neistadt.pixelrpg.core.game.EnemyState
 import com.neistadt.pixelrpg.core.game.Physics
 import com.neistadt.pixelrpg.core.game.Slash
+import com.neistadt.pixelrpg.core.game.Steering
+import com.neistadt.pixelrpg.core.game.SteeringMode
 import com.neistadt.pixelrpg.core.game.TileMap
 import com.neistadt.pixelrpg.core.game.Tuning
 import com.neistadt.pixelrpg.core.game.World
@@ -131,11 +133,25 @@ class PixelGame : ApplicationAdapter() {
         renderUi()
     }
 
-    /** Camera position that puts the camera's follow point at the center of the play area. */
+    /**
+     * Camera position that puts the hero at the play area's center, shifted away from the
+     * movement thumb by the camera-offset tuning.
+     */
     private fun updateCameraBase() {
-        val playCenterYUp = screenH - layout.play.centerY
-        baseCamX = world.cameraX + (screenW / 2f - layout.play.centerX) / scale
-        baseCamY = world.cameraY + (screenH / 2f - playCenterYUp) / scale
+        val play = layout.play
+        val offset = tuning.cameraOffset
+        val heroX: Float
+        val heroY: Float
+        if (layout.portrait) {
+            heroX = play.centerX.toFloat()
+            heroY = play.centerY - offset * play.height
+        } else {
+            val shift = offset * play.width
+            heroX = play.centerX + if (settings.actionSide == ActionSide.LEFT) -shift else shift
+            heroY = play.centerY.toFloat()
+        }
+        baseCamX = world.cameraX + (screenW / 2f - heroX) / scale
+        baseCamY = world.cameraY + (screenH / 2f - (screenH - heroY)) / scale
     }
 
     private fun updateMoveTarget() {
@@ -144,8 +160,30 @@ class PixelGame : ApplicationAdapter() {
             world.moveTargetY = null
             return
         }
-        world.moveTargetX = baseCamX + (touch.moveX - screenW / 2f) / scale
-        world.moveTargetY = baseCamY + (screenH / 2f - touch.moveY) / scale
+        val p = world.player
+        val shortSide = min(screenW, screenH).toFloat()
+        when (SteeringMode.fromId(tuning.steeringMode)) {
+            SteeringMode.POINT -> {
+                world.moveTargetX = baseCamX + (touch.moveX - screenW / 2f) / scale
+                world.moveTargetY = baseCamY + (screenH / 2f - touch.moveY) / scale
+            }
+            SteeringMode.TRACKPAD -> {
+                val off = Steering.padOffset(
+                    touch.moveX, touch.moveY, layout.homeX.toFloat(), layout.homeY.toFloat(),
+                    tuning.trackpadSize * shortSide, tuning.fullSpeedDistance,
+                )
+                world.moveTargetX = p.x + off.x
+                world.moveTargetY = p.y + off.y
+            }
+            SteeringMode.DRAG -> {
+                val off = Steering.padOffset(
+                    touch.moveX, touch.moveY, touch.anchorX, touch.anchorY,
+                    tuning.dragSize * shortSide, tuning.fullSpeedDistance,
+                )
+                world.moveTargetX = p.x + off.x
+                world.moveTargetY = p.y + off.y
+            }
+        }
     }
 
     // ---------------------------------------------------------------- world
@@ -308,6 +346,7 @@ class PixelGame : ApplicationAdapter() {
         }
         shapes.circle(layout.buttonX.toFloat(), buttonY, r - u * 2f, 48)
         shapes.end()
+        if (tuning.showDebugOverlay) drawSteeringGuide()
 
         batch.projectionMatrix = uiCamera.combined
         batch.begin()
@@ -330,6 +369,26 @@ class PixelGame : ApplicationAdapter() {
         batch.end()
     }
 
+    /** Debug only: shows the trackpad or drag circle so you can learn where full speed is. */
+    private fun drawSteeringGuide() {
+        val mode = SteeringMode.fromId(tuning.steeringMode)
+        if (mode == SteeringMode.POINT) return
+        val shortSide = min(screenW, screenH).toFloat()
+        val (cx, cy, radius) = when (mode) {
+            SteeringMode.TRACKPAD -> Triple(layout.homeX.toFloat(), layout.homeY.toFloat(), tuning.trackpadSize * shortSide)
+            else -> {
+                if (touch.movePointer < 0) return
+                Triple(touch.anchorX, touch.anchorY, tuning.dragSize * shortSide)
+            }
+        }
+        shapes.begin(ShapeRenderer.ShapeType.Line)
+        shapes.color = DEBUG
+        shapes.circle(cx, screenH - cy, radius, 48)
+        shapes.circle(cx, screenH - cy, 4f, 12)
+        if (touch.movePointer >= 0) shapes.line(cx, screenH - cy, touch.moveX, screenH - touch.moveY)
+        shapes.end()
+    }
+
     override fun dispose() {
         batch.dispose()
         shapes.dispose()
@@ -347,6 +406,8 @@ class PixelGame : ApplicationAdapter() {
         var movePointer = -1
         var moveX = 0f
         var moveY = 0f
+        var anchorX = 0f
+        var anchorY = 0f
         var buttonPointer = -1
 
         override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
@@ -361,6 +422,8 @@ class PixelGame : ApplicationAdapter() {
                 movePointer = pointer
                 moveX = x
                 moveY = y
+                anchorX = x
+                anchorY = y
             }
             return true
         }
