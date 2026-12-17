@@ -81,6 +81,8 @@ func update(dt: float) -> void:
 		return
 	_update_player(dt)
 	_update_enemies(dt)
+	if _tuning.enemy_collisions:
+		_handle_enemy_contacts()
 	_handle_contacts()
 	_handle_spawns(dt)
 	var follow := minf(1.0, dt * 10.0)
@@ -292,12 +294,7 @@ func _handle_contacts() -> void:
 			e.y = re.y
 
 		if impulse > 0.0:
-			# Enemies keep the momentum they were given instead of steering it away.
-			if e.inv_mass > 0.0 and impulse * e.inv_mass > 15.0:
-				e.stun = maxf(e.stun, 0.2)
-				if e.state == Actors.Enemy.State.DASH:
-					e.state = Actors.Enemy.State.REST
-					e.timer = REST_TIME
+			_take_bump(e, impulse)
 			var kick := (Vector2(p.vx, p.vy) - p_v_before).length()
 			if kick > 40.0:
 				p.stagger = maxf(p.stagger, _tuning.stagger_time)
@@ -313,6 +310,50 @@ func _handle_contacts() -> void:
 				if p.hp <= 0:
 					_respawn_player()
 					return
+
+
+## Enemy vs enemy bumps: the same momentum trade as with the player, so a heavy charger
+## bowls light enemies aside and a knocked-back enemy can knock into others. No damage.
+func _handle_enemy_contacts() -> void:
+	var count := enemies.size()
+	for i: int in count:
+		var a := enemies[i]
+		for k: int in range(i + 1, count):
+			var b := enemies[k]
+			var delta := Vector2(a.x - b.x, a.y - b.y)
+			var min_dist := a.radius + b.radius
+			var d2 := delta.length_squared()
+			if d2 >= min_dist * min_dist:
+				continue
+			var d := sqrt(d2)
+			if d < 0.01:
+				delta = Vector2.RIGHT
+				d = 1.0
+			var n := delta / d
+			var impulse := Collisions.resolve(a, b, n, _tuning.bump_restitution)
+			var shares := Collisions.separation_shares(a, b)
+			var overlap := min_dist - d
+			if shares.x > 0.0:
+				var ra := GridPhysics.move(map, a.x, a.y, a.radius, a.radius, n.x * overlap * shares.x, n.y * overlap * shares.x)
+				a.x = ra.x
+				a.y = ra.y
+			if shares.y > 0.0:
+				var rb := GridPhysics.move(map, b.x, b.y, b.radius, b.radius, -n.x * overlap * shares.y, -n.y * overlap * shares.y)
+				b.x = rb.x
+				b.y = rb.y
+			if impulse > 0.0:
+				_take_bump(a, impulse)
+				_take_bump(b, impulse)
+
+
+## A hard enough bump stuns an enemy so it keeps the momentum it was given instead of
+## steering it away, and ends a charge.
+func _take_bump(e: Actors.Enemy, impulse: float) -> void:
+	if e.inv_mass > 0.0 and impulse * e.inv_mass > 15.0:
+		e.stun = maxf(e.stun, 0.2)
+		if e.state == Actors.Enemy.State.DASH:
+			e.state = Actors.Enemy.State.REST
+			e.timer = REST_TIME
 
 
 func _respawn_player() -> void:

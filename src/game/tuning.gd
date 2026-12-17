@@ -9,7 +9,7 @@ const FIELDS: Array[String] = [
 	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
 	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
 	"cameraOffset", "shieldEnabled", "shieldArcDegrees", "shieldBounce", "bumpRestitution",
-	"playerMass", "aggressionSpeed", "staggerTime",
+	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions",
 ]
 
 var move_speed: float = 0.0
@@ -46,6 +46,8 @@ var player_mass: float = 3.0
 var aggression_speed: float = 0.0
 ## Seconds of reduced control after being knocked back.
 var stagger_time: float = 0.0
+## Enemies bump into each other (momentum by mass), not just into the player.
+var enemy_collisions: bool = false
 
 
 static func property_name(key: String) -> String:
