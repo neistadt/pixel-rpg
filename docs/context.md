@@ -69,10 +69,15 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Every push to `main` publishes release `build-N` (N = 1000 + run number) with the APK.
 - On the phone: the title screen's update button finds the newer `build-N` and installs it
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
-- Claude's workspace cannot download or run Godot yet (network restricted), so CI is the
-  only place the engine runs. Possible later improvement: allow the download and add a
-  `scripts/setup_godot.sh` so changes can be checked locally before pushing. A GitHub Pages
-  web build for quick feel checks was also discussed but not built.
+- Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
+  releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
+  `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before
+  every push; CI runs the same script. PRs skip the slow APK export (~2.5 min of a ~3 min run)
+  unless `plugins/`, `addons/`, `export_presets.cfg`, `project.godot` or `.github/` changed;
+  `main` always builds and publishes it.
+- Previews: for artwork work, show David screenshots before any APK build. Web builds
+  (GitHub Pages) are on demand, or offered when they'd help validate a specific change.
+  Neither is built yet; build each the first time it's needed.
 
 ## Infrastructure and secrets
 

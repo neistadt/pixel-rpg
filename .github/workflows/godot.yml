@@ -19,11 +19,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          fetch-depth: 0
+
+      # PRs only build the APK when something that affects the Android build changed.
+      # Pushes to main always build it, since main publishes the release.
+      - name: Decide whether to build the APK
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "BUILD_APK=true" >> "$GITHUB_ENV"
+          elif git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+              | grep -qE '^(plugins/|addons/|export_presets\.cfg$|project\.godot$|\.github/)'; then
+            echo "BUILD_APK=true" >> "$GITHUB_ENV"
+          else
+            echo "BUILD_APK=false" >> "$GITHUB_ENV"
+            echo "::notice::No Android build changes in this PR; skipping APK export."
+          fi
 
       - name: Cache Godot and export templates
         id: godot-cache
@@ -36,18 +47,7 @@ jobs:
 
       - name: Install Godot ${{ env.GODOT_VERSION }}
         if: steps.godot-cache.outputs.cache-hit != 'true'
-        run: |
-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
-          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          cd ~/godot
-          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
-          rm "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
-          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
-          rm -rf templates "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+        run: scripts/setup_godot.sh --templates
 
       # Builds are numbered from 1000 so they sort after the old libGDX builds (build-1..9),
       # which lets the libGDX app's updater install the Godot version in place.
@@ -59,24 +59,23 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
           sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
 
-      - name: Import project (parses every script)
-        run: |
-          ~/godot/godot --headless --path . --import 2>&1 | tee import.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log
+      # Same script agents run locally before pushing: import, unit tests, smoke run.
+      - name: Import, unit tests, smoke run
+        run: CHECK_LOG_DIR=logs scripts/check.sh
 
-      - name: Unit tests
-        run: |
-          set -o pipefail
-          ~/godot/godot --headless --path . -s res://test/run_tests.gd 2>&1 | tee tests.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" tests.log
+      - name: Show check logs
+        if: failure()
+        run: tail -n 100 logs/*.log
 
-      - name: Smoke run (plays the game headless with scripted input)
-        run: |
-          ~/godot/godot --headless --path . --quit-after 900 -- --smoke 2>&1 | tee smoke.log
-          grep -q "SMOKE OK" smoke.log
-          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" smoke.log
+      - uses: actions/setup-java@v4
+        if: env.BUILD_APK == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
 
       - name: Decode signing key
+        if: env.BUILD_APK == 'true'
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
@@ -90,6 +89,7 @@ jobs:
           fi
 
       - name: Build native updater plugin (AAR)
+        if: env.BUILD_APK == 'true'
         run: |
           cd plugins/pixel_updater_android
           ./gradlew --no-daemon assembleRelease
