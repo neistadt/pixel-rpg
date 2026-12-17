@@ -1,16 +1,13 @@
-.gradle/
+# Godot
+.godot/
 build/
-local.properties
-.idea/
-*.iml
-captures/
-.cxx/
-.externalNativeBuild/
+*.apk
+*.aab
+export_credentials.cfg
+
 .DS_Store
 
 # Never commit signing keys
 *.jks
 *.keystore
-
-# libGDX natives copied at build time
-app/libs/
+*.p12

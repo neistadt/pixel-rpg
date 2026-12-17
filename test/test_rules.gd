@@ -1,0 +1,236 @@
+extends TestCase
+## Ported from the libGDX CoreLogicTest: tuning, movement, dungeon, physics, layout,
+## steering, collisions and the updater's release parsing.
+
+
+# ---------------------------------------------------------------- tuning
+
+func test_defaults_have_every_field() -> void:
+	var d := PixelAssets.parse_json(asset("tuning/defaults.json"))
+	eq(Tuning.missing_fields(d).size(), 0, "missing fields: %s" % str(Tuning.missing_fields(d)))
+	eq(Tuning.defaults_version(d), 2, "defaults version")
+
+
+func test_saved_overrides_keep_defaults_for_missing_fields() -> void:
+	var base := defaults()
+	var t := Tuning.from_dict({"moveSpeed": 123}, base)
+	near(t.move_speed, 123.0)
+	near(t.attack_range, base.attack_range)
+	eq(t.steering_mode, "drag", "steering default")
+	check(t.auto_aim, "auto-aim default on")
+
+
+func test_round_trips_through_json() -> void:
+	var t := defaults()
+	t.auto_aim = false
+	t.enemy_count = 3
+	var back := Tuning.from_dict(PixelAssets.parse_json(JSON.stringify(t.to_dict())))
+	check(t.equals(back), "round trip")
+	eq(typeof(back.enemy_count), TYPE_INT, "enemy count stays an int")
+
+
+# ---------------------------------------------------------------- movement
+
+func _move_tuning(proportional: bool) -> Tuning:
+	var t := defaults()
+	t.dead_zone = 6.0
+	t.full_speed_distance = 46.0
+	t.move_speed = 100.0
+	t.proportional_speed = proportional
+	return t
+
+
+func test_inside_dead_zone_stands_still() -> void:
+	eq(Movement.desired_velocity(Vector2(3, 4), _move_tuning(true)), Vector2.ZERO, "dead zone")
+
+
+func test_proportional_speed_ramps_with_distance() -> void:
+	near(Movement.desired_velocity(Vector2(26, 0), _move_tuning(true)).x, 50.0, 0.01, "half")
+	near(Movement.desired_velocity(Vector2(500, 0), _move_tuning(true)).length(), 100.0, 0.01, "full")
+
+
+func test_constant_speed_ignores_distance() -> void:
+	near(Movement.desired_velocity(Vector2(0, 10), _move_tuning(false)).y, 100.0, 0.01, "constant")
+
+
+func test_approach_is_limited_by_max_delta() -> void:
+	near(Movement.approach(Vector2.ZERO, Vector2(100, 0), 10.0).x, 10.0)
+
+
+func test_arc_check() -> void:
+	check(Movement.in_arc(Vector2(1, 0), Vector2(1, 0.5), 90.0), "inside")
+	check(not Movement.in_arc(Vector2(1, 0), Vector2(-1, 0), 120.0), "behind")
+	check(Movement.in_arc(Vector2(1, 0), Vector2(-1, 0), 360.0), "full circle")
+
+
+# ---------------------------------------------------------------- dungeon
+
+func test_same_seed_same_map() -> void:
+	var a := DungeonMap.generate(64, 64, 42)
+	var b := DungeonMap.generate(64, 64, 42)
+	check(a.floor_cells() == b.floor_cells(), "deterministic")
+
+
+func test_borders_are_solid_and_start_is_open() -> void:
+	var m := DungeonMap.generate(64, 64, 7)
+	for i: int in 64:
+		check(m.is_solid(i, 0) and m.is_solid(i, 63) and m.is_solid(0, i) and m.is_solid(63, i), "border %d" % i)
+	check(not m.is_solid(m.start_x, m.start_y), "start open")
+
+
+func test_all_floor_is_reachable_from_start() -> void:
+	var m := DungeonMap.generate(96, 96, 123)
+	var seen := PackedByteArray()
+	seen.resize(m.width * m.height)
+	var queue: Array[int] = [m.start_y * m.width + m.start_x]
+	seen[queue[0]] = 1
+	var reached := 1
+	while not queue.is_empty():
+		var c: int = queue.pop_back()
+		var x := c % m.width
+		var y := c / m.width
+		for step: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var nx := x + step.x
+			var ny := y + step.y
+			if not m.is_solid(nx, ny):
+				var n := ny * m.width + nx
+				if seen[n] == 0:
+					seen[n] = 1
+					reached += 1
+					queue.append(n)
+	eq(reached, m.floor_cells().size(), "all floor reachable")
+	check(m.floor_cells().size() > 96 * 96 / 4, "enough floor")
+
+
+# ---------------------------------------------------------------- physics
+
+func _room() -> DungeonMap:
+	# 3x3 grid, only the center cell (1,1) is open.
+	var solid := PackedByteArray([1, 1, 1, 1, 0, 1, 1, 1, 1])
+	return DungeonMap.new(3, 3, solid, 1, 1)
+
+
+func test_stops_at_wall() -> void:
+	var r := GridPhysics.move(_room(), 24.0, 24.0, 5.0, 5.0, 50.0, 0.0)
+	check(r.hit_x, "hit")
+	check(r.x + 5.0 <= 32.0 and r.x + 5.0 > 31.0, "stopped at the wall, x=%f" % r.x)
+
+
+func test_slides_along_wall() -> void:
+	var r := GridPhysics.move(_room(), 24.0, 24.0, 5.0, 5.0, 50.0, 2.0)
+	near(r.y, 26.0, 0.001, "slid")
+
+
+# ---------------------------------------------------------------- layout and steering
+
+func test_attack_button_sits_in_the_bottom_corner_of_the_chosen_side() -> void:
+	for dims: Vector2i in [Vector2i(2400, 1080), Vector2i(1080, 2400)]:
+		var right := ControlsLayout.compute(dims.x, dims.y, ControlsLayout.Side.RIGHT)
+		check(right.button_x > dims.x / 2 and right.button_y > dims.y / 2, "right corner %s" % str(dims))
+		check(right.contains(Vector2(right.button_x, right.button_y)), "on screen")
+		var left := ControlsLayout.compute(dims.x, dims.y, ControlsLayout.Side.LEFT)
+		check(left.button_x < dims.x / 2, "left corner %s" % str(dims))
+
+
+func test_button_hit_area_is_generous_but_local() -> void:
+	var l := ControlsLayout.compute(2400, 1080, ControlsLayout.Side.RIGHT)
+	check(l.hits_button(Vector2(l.button_x + l.button_radius * 1.2, l.button_y)), "near edge hits")
+	check(not l.hits_button(Vector2(1200, 540)), "center misses")
+
+
+func test_trackpad_home_is_on_screen_opposite_the_button() -> void:
+	for dims: Vector2i in [Vector2i(2400, 1080), Vector2i(1080, 2400)]:
+		for side: ControlsLayout.Side in [ControlsLayout.Side.LEFT, ControlsLayout.Side.RIGHT]:
+			var l := ControlsLayout.compute(dims.x, dims.y, side)
+			check(l.contains(Vector2(l.home_x, l.home_y)), "home on screen")
+			check((l.home_x < dims.x / 2) != (l.button_x < dims.x / 2), "opposite sides")
+
+
+func test_pad_offset_scales_radius_to_full_speed_and_flips_y() -> void:
+	var off := Steering.pad_offset(Vector2(300, 100), Vector2(200, 200), 100.0, 40.0)
+	near(off.x, 40.0)
+	near(off.y, 40.0)
+
+
+func test_unknown_mode_falls_back_to_point() -> void:
+	eq(Steering.mode_of("trackpad"), Steering.TRACKPAD, "trackpad")
+	eq(Steering.mode_of("nonsense"), Steering.POINT, "fallback")
+
+
+# ---------------------------------------------------------------- collisions
+# Normal points from b to a. a sits to the right of b, so n = (1, 0).
+
+func _ball(vx: float, inv_mass: float) -> Body:
+	var b := Body.new()
+	b.vx = vx
+	b.inv_mass = inv_mass
+	return b
+
+
+func test_equal_masses_trade_velocity_in_an_elastic_bump() -> void:
+	var a := _ball(-10.0, 1.0)
+	var b := _ball(0.0, 1.0)
+	Collisions.resolve(a, b, Vector2(1, 0), 1.0)
+	near(a.vx, 0.0)
+	near(b.vx, -10.0)
+
+
+func test_immovable_body_makes_the_mover_rebound() -> void:
+	var a := _ball(-10.0, 1.0 / 3.0)
+	var wall := _ball(0.0, 0.0)
+	Collisions.resolve(a, wall, Vector2(1, 0), 0.5)
+	near(a.vx, 5.0)
+	near(wall.vx, 0.0)
+
+
+func test_heavier_body_wins_the_shove() -> void:
+	var player := _ball(-90.0, 1.0 / 3.0)
+	var pip := _ball(0.0, 1.0)
+	Collisions.resolve(player, pip, Vector2(1, 0), 0.3)
+	check(-pip.vx > -player.vx, "pip flies faster than the player slows")
+	check(player.vx < 0.0, "player keeps moving")
+	near(3.0 * player.vx + pip.vx, 3.0 * -90.0, 0.01, "momentum conserved")
+
+
+func test_separating_bodies_are_left_alone() -> void:
+	var a := _ball(5.0, 1.0)
+	var b := _ball(0.0, 1.0)
+	near(Collisions.resolve(a, b, Vector2(1, 0), 0.5), 0.0)
+	near(a.vx, 5.0)
+
+
+# ---------------------------------------------------------------- world
+
+func test_world_runs_and_shield_blocks_from_the_front() -> void:
+	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
+	var t := defaults()
+	var world := GameWorld.new(DungeonMap.generate(64, 64, 5), t, defs, 5)
+	check(world.enemies.size() > 0, "enemies spawned")
+	world.player.aim = Vector2.RIGHT
+	check(world.shield_blocks(Vector2(1, 0.2)), "front blocked")
+	check(not world.shield_blocks(Vector2(-1, 0)), "behind not blocked")
+	world.has_move_target = true
+	world.move_target = Vector2(world.player.x + 100.0, world.player.y)
+	for _i: int in 120:
+		world.queue_attack()
+		world.update(1.0 / 60.0)
+	check(world.player.hp > 0, "still alive")
+
+
+# ---------------------------------------------------------------- updater
+
+func _release(tag: String, apk: String, draft: bool = false) -> Dictionary:
+	var assets: Array = [{"name": "notes.txt", "browser_download_url": "https://x/notes.txt"}]
+	if not apk.is_empty():
+		assets.append({"name": apk, "browser_download_url": "https://x/" + apk})
+	return {"tag_name": tag, "draft": draft, "assets": assets}
+
+
+func test_release_parser_picks_highest_godot_build() -> void:
+	var json := JSON.stringify([_release("godot-3", "a3.apk"), _release("godot-10", "a10.apk"),
+		_release("build-99", "libgdx.apk"), _release("godot-12", "draft.apk", true), _release("godot-11", "")])
+	var latest := ReleaseParser.latest_build(json)
+	check(latest != null, "found")
+	eq(latest.build_number, 10, "highest usable godot build")
+	eq(latest.apk_url, "https://x/a10.apk", "url")
+	check(ReleaseParser.latest_build("[]") == null, "none")

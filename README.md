@@ -1,13 +1,23 @@
 # pixel-rpg (working title)
 
-A procedural pixel-art action RPG for Android, built in native Kotlin, with
+A procedural pixel-art action RPG for Android, built with Godot 4 (GDScript), with
 community-created outfits, weapons, monsters and (eventually) stories.
 
-**Status:** pre-prototype. The first goal is an offline build that nails the
-feel of combat. No backend yet.
+**Status:** prototype. Two-thumb controls, shield and weight-based momentum combat in a
+procedural dungeon, with a live tuning panel.
 
 - Product direction and decisions: [`docs/vision.md`](docs/vision.md)
 - Instructions for AI coding agents: [`CLAUDE.md`](CLAUDE.md)
+- The previous libGDX (Kotlin) version is preserved on `main` / tag `libgdx-final`.
+
+## Build and test (no editor needed)
+
+```
+godot --headless --path . --import
+godot --headless --path . -s res://test/run_tests.gd
+godot --headless --path . --quit-after 900 -- --smoke
+godot --headless --path . --export-release "Android" build/pixel-rpg.apk
+```
 
 ## License
 

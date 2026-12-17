@@ -49,12 +49,17 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Engine and code layout
 
-- libGDX (Kotlin). `core/` holds all game code (pure logic in `core/game`, rendering
-  and input in `PixelGame`). `app/` is the Android launcher plus the title screen and
-  dev updater. `desktop/` runs the same game on a computer (`./gradlew :desktop:run`;
-  mouse = movement thumb, Space = attack). `assets/` is shared by all of them.
-- Chosen for GPU effects later: shaders, particles, and off-screen buffers so effects
-  like fire can use a finer pixel grid than characters.
+- Godot 4 (GDScript, statically typed), developed headlessly through CI. Chosen over
+  libGDX for the official iOS export, built-in 2D lighting/particles/shaders, a real UI
+  system and a built-in multiplayer API. The libGDX version is kept on tag `libgdx-final`.
+- `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
+  tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
+  tuning. `test/`: headless test runner and tests.
+- CI (`.github/workflows/godot.yml`): import, tests, a scripted smoke run of the game,
+  then a signed Android export published as a `godot-N` prerelease. Dev builds install as
+  "Pixel RPG (Godot)" (`com.neistadt.pixelrpg.godot`) alongside the libGDX app.
+- Dev updater: the title screen checks for a newer `godot-N` release and opens the APK
+  download; Android then offers to install it.
 
 ## Platform plan
 
