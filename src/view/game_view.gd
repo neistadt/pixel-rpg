@@ -12,7 +12,7 @@ const WALL := 2
 
 ## Plays itself with scripted input (CI smoke test).
 var smoke: bool = false
-## Hero id to use instead of the saved choice (dev screenshots).
+## "sex,race,seed" to use instead of the saved hero (dev screenshots).
 var hero_override: String = ""
 
 # Sweetie 16 palette.
@@ -71,7 +71,15 @@ func _ready() -> void:
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
-	_hero = HeroSprites.new(hero_override if hero_override != "" else _settings.hero)
+	var sex := _settings.sex
+	var race := _settings.race
+	var look_seed := _settings.look_seed
+	if hero_override != "":
+		var parts := hero_override.split(",")
+		sex = parts[0]
+		race = parts[1] if parts.size() > 1 else race
+		look_seed = int(parts[2]) if parts.size() > 2 else look_seed
+	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("shield", "res://assets/sprites/shield.json", {})

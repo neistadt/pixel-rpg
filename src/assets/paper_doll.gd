@@ -84,21 +84,93 @@ static func parse_ramps(text: String) -> Ramps:
 	return ramps
 
 
-## Hero id -> Look, from heroes.json.
-static func parse_looks(text: String) -> Dictionary:
+## Character creation (creation.json): pick a sex and a race, roll the rest.
+class Creation:
+	extends RefCounted
+	## Slot names, bottom to top.
+	var layers: Array[String] = []
+	## Sex id -> Choice.
+	var sexes: Dictionary = {}
+	## Race id -> Choice.
+	var races: Dictionary = {}
+	## Ramp group -> option ids rolled for every character (e.g. cloth).
+	var ramp_pools: Dictionary = {}
+
+
+class Choice:
+	extends RefCounted
+	var id: String = ""
+	var label: String = ""
+	## Slot -> PackedStringArray of part ids to roll from (one entry = fixed).
+	var pools: Dictionary = {}
+	## Ramp group -> PackedStringArray of option ids.
+	var ramps: Dictionary = {}
+
+
+static func parse_creation(text: String) -> Creation:
 	var d: Dictionary = PixelAssets.parse_json(text)
-	var heroes: Dictionary = d.get("heroes", {})
-	var looks: Dictionary = {}
-	for id: String in heroes.keys():
-		var h: Dictionary = heroes[id]
-		var look := Look.new()
-		look.id = id
-		look.label = str(h.get("label", id.to_upper()))
-		var parts_array: Array = h.get("parts", [])
-		look.parts = PackedStringArray(parts_array)
-		look.ramps = h.get("ramps", {})
-		looks[id] = look
-	return looks
+	var creation := Creation.new()
+	var layers: Array = d.get("layers", [])
+	creation.layers.assign(layers)
+	creation.sexes = _parse_choices(d.get("sexes", {}))
+	creation.races = _parse_choices(d.get("races", {}))
+	var pools: Dictionary = d.get("pools", {})
+	creation.ramp_pools = _string_lists(pools.get("ramps", {}))
+	if creation.layers.is_empty() or creation.sexes.is_empty() or creation.races.is_empty():
+		last_error = "Creation needs layers, sexes and races"
+		return null
+	return creation
+
+
+static func _parse_choices(value: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for id: String in value.keys():
+		var c: Dictionary = value[id]
+		var choice := Choice.new()
+		choice.id = id
+		choice.label = str(c.get("label", id.to_upper()))
+		choice.pools = _string_lists(c.get("parts", {}))
+		choice.pools.merge(_string_lists(c.get("pools", {})))
+		choice.ramps = _string_lists(c.get("ramps", {}))
+		out[id] = choice
+	return out
+
+
+static func _string_lists(value: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for key: String in value.keys():
+		var items: Array = value[key]
+		out[key] = PackedStringArray(items)
+	return out
+
+
+## Rolls a look for a sex and race. The same seed always gives the same look. Each layer
+## slot takes a part from the sex's pool, else the race's; ramps come from the race, then
+## the shared pools. Null if the sex or race is unknown.
+static func roll(creation: Creation, sex: String, race: String, seed_value: int) -> Look:
+	if not creation.sexes.has(sex) or not creation.races.has(race):
+		last_error = "Unknown sex '%s' or race '%s'" % [sex, race]
+		return null
+	var sex_choice: Choice = creation.sexes[sex]
+	var race_choice: Choice = creation.races[race]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var look := Look.new()
+	look.id = "%s_%s" % [sex, race]
+	look.label = "%s %s" % [race_choice.label, sex_choice.label]
+	for slot: String in creation.layers:
+		var pool: PackedStringArray = sex_choice.pools.get(slot, race_choice.pools.get(slot, PackedStringArray()))
+		if not pool.is_empty():
+			look.parts.append(pool[rng.randi_range(0, pool.size() - 1)])
+	var ramp_pools: Dictionary = creation.ramp_pools.duplicate()
+	ramp_pools.merge(race_choice.ramps, true)
+	var groups: Array = ramp_pools.keys()
+	groups.sort()
+	for group: String in groups:
+		var options: PackedStringArray = ramp_pools[group]
+		if not options.is_empty():
+			look.ramps[group] = options[rng.randi_range(0, options.size() - 1)]
+	return look
 
 
 ## Base colors plus the look's chosen ramps. Null if a ramp choice doesn't exist.

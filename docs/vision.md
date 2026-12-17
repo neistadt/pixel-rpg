@@ -30,7 +30,11 @@ truth; propose changes via PR, don't silently diverge.
   (down, up, side mirrored for left), idle + walk frames. A look stacks parts (body
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
-  The player picks male or female on the title screen.
+  Creation (`assets/characters/creation.json`): the player picks male or female and a race
+  (human, elf, orc); the rest is rolled from pools (hair style, brows, eyes, nose, mouth or
+  orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
+  magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the
+  roll's seed are saved. A full character editor can pick from the same pools later.
 - Later ideas, not built: zoom-ins for special moves/level-ups with high-res effects and
   optional edge smoothing; a slight whole-screen zoom for bosses.
 - Server renders PNG previews for moderation and thumbnails (later).

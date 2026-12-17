@@ -42,20 +42,25 @@ class Settings:
 	## Which side the attack button is on (ControlsLayout.Side).
 	var attack_side: int = ControlsLayout.Side.RIGHT
 	var haptics: bool = true
-	## Hero look id from assets/characters/heroes.json, picked on the title screen.
-	var hero: String = "male"
+	## The hero picked on the title screen: sex and race ids from
+	## assets/characters/creation.json, and the seed that rolled the rest of the look.
+	var sex: String = "male"
+	var race: String = "human"
+	var look_seed: int = 1
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
 			var d: Dictionary = PixelAssets.parse_json(FileAccess.get_file_as_string(PATH))
 			attack_side = ControlsLayout.Side.LEFT if str(d.get("attackSide", "RIGHT")) == "LEFT" else ControlsLayout.Side.RIGHT
 			haptics = bool(d.get("haptics", true))
-			hero = str(d.get("hero", "male"))
+			sex = str(d.get("sex", "male"))
+			race = str(d.get("race", "human"))
+			look_seed = int(d.get("lookSeed", 1))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "hero": hero}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed}))
 		f.close()

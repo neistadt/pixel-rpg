@@ -1,7 +1,8 @@
 class_name TitleView
 extends Node2D
-## Title screen drawn from pixel data: sword sprite, title, blinking prompt, a dev update
-## button and the build number/time. Tap a hero to pick it; tap anywhere else to start.
+## Title screen drawn from pixel data: the rolled hero, title, blinking prompt, a dev update
+## button and the build number/time. Pick MALE/FEMALE and a race, REROLL the rolled
+## features, and tap anywhere else to start.
 
 signal start_requested
 
@@ -16,8 +17,6 @@ var c_outline := Color.html("#1a1c2c")
 var c_muted := Color.html("#566c86")
 
 var _font: PixelAssets.PixelFont
-var _sword: ImageTexture
-var _sword_size: Vector2i = Vector2i(8, 16)
 var _build_number: int = 0
 var _footer: String = ""
 var _button_label: String = "CHECKING..."
@@ -28,10 +27,10 @@ var _http: HTTPRequest
 var _updater_connected: bool = false
 var _installing: bool = false
 var _settings: Stores.Settings
-## Hero id -> HeroSprites, in heroes.json order.
-var _heroes: Dictionary = {}
-## Hero id -> tap area.
-var _hero_rects: Dictionary = {}
+var _creation: PaperDoll.Creation
+var _hero: HeroSprites
+## "sex:<id>", "race:<id>" or "reroll" -> tap area.
+var _choice_rects: Dictionary = {}
 ## Hero frame size in art pixels (from assets/characters/parts.json).
 var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
@@ -39,17 +38,14 @@ var _hero_size: Vector2 = Vector2(24.0, 24.0)
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
-	var sword := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/ui/title_sword.json"))
-	if sword != null:
-		_sword = PixelAssets.make_texture(sword)
-		_sword_size = Vector2i(sword.width, sword.height)
 	_settings = Stores.Settings.new()
-	for id: String in HeroSprites.looks().keys():
-		var sprites := HeroSprites.new(id)
-		_heroes[id] = sprites
-		_hero_size = Vector2(sprites.width, sprites.height)
-	if not _heroes.has(_settings.hero) and not _heroes.is_empty():
-		_settings.hero = str(_heroes.keys()[0])
+	_creation = HeroSprites.creation()
+	if _creation != null:
+		if not _creation.sexes.has(_settings.sex):
+			_settings.sex = str(_creation.sexes.keys()[0])
+		if not _creation.races.has(_settings.race):
+			_settings.race = str(_creation.races.keys()[0])
+	_rebuild_hero()
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0))
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
@@ -131,11 +127,10 @@ func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch.pressed:
 		return
-	for id: String in _hero_rects.keys():
-		var rect: Rect2 = _hero_rects[id]
+	for key: String in _choice_rects.keys():
+		var rect: Rect2 = _choice_rects[key]
 		if rect.has_point(touch.position):
-			_settings.hero = id
-			_settings.save()
+			_choose(key)
 			return
 	if _button_rect.has_point(touch.position):
 		if not _button_enabled:
@@ -161,27 +156,33 @@ func _draw() -> void:
 
 	var title_units := float(PixelText.width(_font, title))
 	var by_width := floorf(size.x * 0.8 / title_units)
-	var by_height := floorf(footer_top * 0.9 / 70.0)
+	var by_height := floorf(footer_top * 0.92 / 76.0)
 	var big := maxf(1.0, minf(by_width, by_height))
 	var small := maxf(1.0, floorf(big / 2.0))
 	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
-	var stack := (_sword_size.y + 3.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + (glyph_h * small + 2.0 * pad_y) \
-		+ _hero_row_height(small) + 4.0 * big
+	var row_h := glyph_h * small + 2.0 * pad_y
+	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + 3.0 * (row_h + 2.0 * small)
 	var y := maxf(0.0, floorf((footer_top - stack) / 2.0))
 
-	if _sword != null:
-		var sw := _sword_size.x * big
-		draw_texture_rect(_sword, Rect2(floorf((size.x - sw) / 2.0), y, sw, _sword_size.y * big), false)
-	y += (_sword_size.y + 3.0) * big
+	_draw_hero_preview(y, big)
+	y += (_hero_size.y + 2.0) * big
 
 	var title_x := floorf((size.x - title_units * big) / 2.0)
 	PixelText.draw(self, _font, title, Vector2(title_x + big, y + big), big, c_shadow)
 	PixelText.draw(self, _font, title, Vector2(title_x, y), big, c_gold)
 	y += (glyph_h + 4.0) * big
 
-	_draw_heroes(y, small)
-	y += _hero_row_height(small) + 4.0 * big
+	_choice_rects.clear()
+	if _creation != null:
+		y = _draw_choice_row(y, small, "sex", _creation.sexes, _settings.sex)
+		y = _draw_choice_row(y, small, "race", _creation.races, _settings.race)
+		var reroll_w := (PixelText.width(_font, "REROLL") + 8.0) * small
+		var reroll := Rect2(floorf((size.x - reroll_w) / 2.0), y, reroll_w, row_h)
+		_draw_box(reroll, "REROLL", small, false)
+		_choice_rects["reroll"] = reroll
+		y += row_h + 2.0 * small
+	y += 2.0 * big
 
 	if int(Time.get_ticks_msec() / 600) % 2 == 0:
 		var sub_x := floorf((size.x - PixelText.width(_font, subtitle) * small) / 2.0)
@@ -201,36 +202,68 @@ func _draw() -> void:
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
 
 
-func _hero_row_height(unit: float) -> float:
-	return (_hero_size.y + 4.0 + float(_font.height)) * unit if not _heroes.is_empty() else 0.0
+func _rebuild_hero() -> void:
+	_hero = HeroSprites.new(HeroSprites.roll(_settings.sex, _settings.race, _settings.look_seed))
+	if _hero.width > 0:
+		_hero_size = Vector2(_hero.width, _hero.height)
 
 
-## The hero choice: each look standing on a tile, the picked one framed in gold and walking.
-func _draw_heroes(top: float, unit: float) -> void:
-	_hero_rects.clear()
-	var size := get_viewport_rect().size
-	var cell_w := (_hero_size.x + 20.0) * unit
-	var left := floorf((size.x - cell_w * _heroes.size()) / 2.0)
+func _choose(key: String) -> void:
+	if key == "reroll":
+		_settings.look_seed = randi()
+	elif key.begins_with("sex:"):
+		_settings.sex = key.trim_prefix("sex:")
+	elif key.begins_with("race:"):
+		_settings.race = key.trim_prefix("race:")
+	_settings.save()
+	_rebuild_hero()
+
+
+## The rolled hero walking in place, turning through its directions.
+func _draw_hero_preview(top: float, unit: float) -> void:
+	if _hero == null:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var turns: Array[String] = ["down", "side", "up", "side"]
+	var turn := int(t / 1.5) % turns.size()
+	var tex := _hero.texture(turns[turn], PaperDoll.walk_frame(true, t))
+	if tex == null:
+		return
+	var w := _hero_size.x * unit
+	var rect := Rect2(floorf((get_viewport_rect().size.x - w) / 2.0), top, w, _hero_size.y * unit)
+	if turn == 3:
+		rect = Rect2(rect.position.x + w, rect.position.y, -w, rect.size.y)
+	draw_texture_rect(tex, rect, false)
+
+
+## A centered row of toggle boxes; the picked one is gold. Returns the next row's top.
+func _draw_choice_row(top: float, unit: float, kind: String, choices: Dictionary, picked: String) -> float:
+	var gap := 4.0 * unit
+	var widths: Array[float] = []
+	var total := -gap
+	for id: String in choices.keys():
+		var choice: PaperDoll.Choice = choices[id]
+		var w := (PixelText.width(_font, choice.label) + 8.0) * unit
+		widths.append(w)
+		total += w + gap
+	var x := floorf((get_viewport_rect().size.x - total) / 2.0)
+	var h := (float(_font.height) + 6.0) * unit
 	var i := 0
-	for id: String in _heroes.keys():
-		var hero: HeroSprites = _heroes[id]
-		var picked := id == _settings.hero
-		var cell := Rect2(left + i * cell_w, top, cell_w, _hero_row_height(unit))
-		_hero_rects[id] = cell
-		var frame := PaperDoll.walk_frame(picked, Time.get_ticks_msec() / 1000.0)
-		var tex := hero.texture("down", frame)
-		var box := Rect2(cell.position.x + 8.0 * unit, top, _hero_size.x + 4.0, _hero_size.y + 2.0)
-		box = Rect2(box.position, box.size * unit)
-		if picked:
-			draw_rect(box, c_gold)
-			draw_rect(box.grow(-unit), c_outline)
-		if tex != null:
-			var tint := Color.WHITE if picked else Color(1, 1, 1, 0.45)
-			draw_texture_rect(tex, Rect2(box.position + Vector2(2.0, 1.0) * unit, Vector2(tex.get_width(), tex.get_height()) * unit), false, tint)
-		var label := hero.look.label
-		var label_x := floorf(cell.position.x + (cell_w - PixelText.width(_font, label) * unit) / 2.0)
-		PixelText.draw(self, _font, label, Vector2(label_x, top + (_hero_size.y + 4.0) * unit), unit, c_gold if picked else c_muted)
+	for id: String in choices.keys():
+		var choice: PaperDoll.Choice = choices[id]
+		var rect := Rect2(x, top, widths[i], h)
+		_draw_box(rect, choice.label, unit, id == picked)
+		_choice_rects["%s:%s" % [kind, id]] = rect
+		x += widths[i] + gap
 		i += 1
+	return top + h + 2.0 * unit
+
+
+func _draw_box(rect: Rect2, label: String, unit: float, picked: bool) -> void:
+	draw_rect(rect, c_gold if picked else c_muted)
+	draw_rect(rect.grow(-unit), c_gold if picked else c_background)
+	var tx := floorf(rect.position.x + (rect.size.x - PixelText.width(_font, label) * unit) / 2.0)
+	PixelText.draw(self, _font, label, Vector2(tx, rect.position.y + 3.0 * unit), unit, c_outline if picked else c_white)
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".

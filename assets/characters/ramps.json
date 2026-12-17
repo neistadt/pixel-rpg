@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "Color ramps for paper-doll slots. 'base' is always applied; each other group is a choice (e.g. skin: tan) that fills its letters.",
+  "notes": "Color ramps for paper-doll letters. 'base' always applies; each group option (skin: human_tan) fills its letters. Race palettes are prefixed by race.",
   "base": {
     "o": "#1A1C2C",
     "e": "#1A1C2C",
@@ -9,47 +9,171 @@
     "m": "#4E3020",
     "k": "#C8304A",
     "g": "#A8B4C4",
-    "f": "#E4ECF4"
+    "f": "#E4ECF4",
+    "z": "#4A1E28",
+    "c": "#F0E8C8",
+    "y": "#E8C04A"
   },
   "groups": {
     "skin": {
-      "fair": {
+      "human_porcelain": {
+        "a": "#F7D7C4",
+        "b": "#D9A88C"
+      },
+      "human_fair": {
         "a": "#F7C9A3",
         "b": "#D9946B"
       },
-      "tan": {
-        "a": "#D49A6A",
-        "b": "#A86B43"
+      "human_olive": {
+        "a": "#D9A97A",
+        "b": "#B07D52"
       },
-      "brown": {
+      "human_tan": {
+        "a": "#C08A5C",
+        "b": "#94643C"
+      },
+      "human_brown": {
         "a": "#9A6342",
         "b": "#6B3F27"
       },
-      "deep": {
+      "human_deep": {
         "a": "#6B4230",
         "b": "#45291D"
+      },
+      "elf_moon": {
+        "a": "#B8C8F0",
+        "b": "#8898D0"
+      },
+      "elf_lilac": {
+        "a": "#D8B8F0",
+        "b": "#A888D0"
+      },
+      "elf_mint": {
+        "a": "#B8F0D8",
+        "b": "#80C8A8"
+      },
+      "elf_gold": {
+        "a": "#F0D890",
+        "b": "#C8A860"
+      },
+      "elf_silver": {
+        "a": "#E0E4F0",
+        "b": "#B0B4C8"
+      },
+      "elf_rose": {
+        "a": "#F0B8D0",
+        "b": "#C888A8"
+      },
+      "orc_green": {
+        "a": "#7FA650",
+        "b": "#557A35"
+      },
+      "orc_olive": {
+        "a": "#8C9A55",
+        "b": "#64703A"
+      },
+      "orc_grey": {
+        "a": "#8A9488",
+        "b": "#646C62"
+      },
+      "orc_rust": {
+        "a": "#A0604A",
+        "b": "#734236"
+      },
+      "orc_ash": {
+        "a": "#6A8A8A",
+        "b": "#4A6464"
+      },
+      "orc_moss": {
+        "a": "#4E7A3E",
+        "b": "#355728"
       }
     },
     "hair": {
-      "brown": {
-        "h": "#7A4A2A",
-        "i": "#A86B3C",
-        "j": "#4E2C18"
-      },
-      "black": {
+      "human_black": {
         "h": "#33303F",
         "i": "#57536B",
         "j": "#1C1A26"
       },
-      "blond": {
+      "human_brown": {
+        "h": "#7A4A2A",
+        "i": "#A86B3C",
+        "j": "#4E2C18"
+      },
+      "human_blond": {
         "h": "#E0B44C",
         "i": "#F5DE84",
         "j": "#A97A2A"
       },
-      "red": {
+      "human_red": {
         "h": "#B44A2B",
         "i": "#E07848",
         "j": "#7A2A1A"
+      },
+      "human_grey": {
+        "h": "#8E8E96",
+        "i": "#C4C4CC",
+        "j": "#5E5E66"
+      },
+      "human_auburn": {
+        "h": "#5A3220",
+        "i": "#7E4A30",
+        "j": "#3A1E12"
+      },
+      "elf_white": {
+        "h": "#E8ECF4",
+        "i": "#FFFFFF",
+        "j": "#A8B0C8"
+      },
+      "elf_teal": {
+        "h": "#7FD8E8",
+        "i": "#C0F4FF",
+        "j": "#3E98B0"
+      },
+      "elf_pink": {
+        "h": "#E88CC8",
+        "i": "#FFC4E8",
+        "j": "#A84C88"
+      },
+      "elf_violet": {
+        "h": "#9C7CE8",
+        "i": "#D0BCFF",
+        "j": "#5C3CA8"
+      },
+      "elf_gold": {
+        "h": "#E8D070",
+        "i": "#FFF0A8",
+        "j": "#A89030"
+      },
+      "elf_green": {
+        "h": "#78D898",
+        "i": "#B8FFD0",
+        "j": "#389858"
+      },
+      "orc_black": {
+        "h": "#33303F",
+        "i": "#57536B",
+        "j": "#1C1A26"
+      },
+      "orc_brown": {
+        "h": "#4A3020",
+        "i": "#6A4A34",
+        "j": "#2A1A10"
+      },
+      "orc_grey": {
+        "h": "#8A8A80",
+        "i": "#B8B8AC",
+        "j": "#5A5A50"
+      },
+      "orc_red": {
+        "h": "#A83A2A",
+        "i": "#D8604A",
+        "j": "#6A1E14"
+      },
+      "orc_bone": {
+        "h": "#D8D0B8",
+        "i": "#F4F0E0",
+        "j": "#A49C84"
       }
     },
     "cloth": {

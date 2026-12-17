@@ -1,0 +1,209 @@
+{
+  "formatVersion": 1,
+  "notes": "Character creation: the player picks a sex and a race, and the rest is rolled from these pools. Parts stack in 'layers' order. A pool may list a part more than once to make it likelier.",
+  "layers": [
+    "body",
+    "boots",
+    "tunic",
+    "brows",
+    "eyes",
+    "nose",
+    "mouth",
+    "hair",
+    "ears"
+  ],
+  "sexes": {
+    "male": {
+      "label": "MALE",
+      "parts": {
+        "body": [
+          "body"
+        ],
+        "boots": [
+          "boots"
+        ],
+        "tunic": [
+          "tunic_male"
+        ]
+      },
+      "pools": {
+        "hair": [
+          "hair_wavy",
+          "hair_buzz",
+          "hair_mohawk",
+          "hair_long",
+          "hair_spiky"
+        ]
+      }
+    },
+    "female": {
+      "label": "FEMALE",
+      "parts": {
+        "body": [
+          "body"
+        ],
+        "boots": [
+          "boots"
+        ],
+        "tunic": [
+          "tunic_female"
+        ]
+      },
+      "pools": {
+        "hair": [
+          "hair_flared",
+          "hair_straight",
+          "hair_pixie",
+          "hair_braids",
+          "hair_pigtails"
+        ]
+      }
+    }
+  },
+  "races": {
+    "human": {
+      "label": "HUMAN",
+      "pools": {
+        "ears": [
+          "ears_human"
+        ],
+        "brows": [
+          "brows_thick",
+          "brows_thin",
+          "brows_angry"
+        ],
+        "eyes": [
+          "eyes_classic",
+          "eyes_narrow",
+          "eyes_round"
+        ],
+        "nose": [
+          "nose_small"
+        ],
+        "mouth": [
+          "mouth_neutral",
+          "mouth_neutral",
+          "mouth_smile",
+          "mouth_grin",
+          "mouth_frown",
+          "mouth_smirk"
+        ]
+      },
+      "ramps": {
+        "skin": [
+          "human_porcelain",
+          "human_fair",
+          "human_olive",
+          "human_tan",
+          "human_brown",
+          "human_deep"
+        ],
+        "hair": [
+          "human_black",
+          "human_brown",
+          "human_blond",
+          "human_red",
+          "human_grey",
+          "human_auburn"
+        ]
+      }
+    },
+    "elf": {
+      "label": "ELF",
+      "pools": {
+        "ears": [
+          "ears_elf"
+        ],
+        "brows": [
+          "brows_thin",
+          "brows_thin",
+          "brows_angry"
+        ],
+        "eyes": [
+          "eyes_classic",
+          "eyes_narrow",
+          "eyes_round"
+        ],
+        "nose": [
+          "nose_small"
+        ],
+        "mouth": [
+          "mouth_neutral",
+          "mouth_smile",
+          "mouth_smirk",
+          "mouth_frown"
+        ]
+      },
+      "ramps": {
+        "skin": [
+          "elf_moon",
+          "elf_lilac",
+          "elf_mint",
+          "elf_gold",
+          "elf_silver",
+          "elf_rose"
+        ],
+        "hair": [
+          "elf_white",
+          "elf_teal",
+          "elf_pink",
+          "elf_violet",
+          "elf_gold",
+          "elf_green"
+        ]
+      }
+    },
+    "orc": {
+      "label": "ORC",
+      "pools": {
+        "ears": [
+          "ears_orc"
+        ],
+        "brows": [
+          "brows_thick",
+          "brows_angry"
+        ],
+        "eyes": [
+          "eyes_classic",
+          "eyes_narrow"
+        ],
+        "nose": [
+          "nose_broad"
+        ],
+        "mouth": [
+          "tusks_small",
+          "tusks_big",
+          "tusks_broken",
+          "tusks_fangs"
+        ]
+      },
+      "ramps": {
+        "skin": [
+          "orc_green",
+          "orc_olive",
+          "orc_grey",
+          "orc_rust",
+          "orc_ash",
+          "orc_moss"
+        ],
+        "hair": [
+          "orc_black",
+          "orc_brown",
+          "orc_grey",
+          "orc_red",
+          "orc_bone"
+        ]
+      }
+    }
+  },
+  "pools": {
+    "ramps": {
+      "cloth": [
+        "green",
+        "blue",
+        "red",
+        "purple"
+      ]
+    }
+  }
+}

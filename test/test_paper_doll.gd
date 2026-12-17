@@ -56,15 +56,59 @@ func test_facing_from_aim() -> void:
 	eq(PaperDoll.walk_frame(false, 3.3), 0, "idle")
 
 
-func test_every_hero_composes_in_every_direction_and_frame() -> void:
+const CREATION := '{"layers":["body","hat"],' \
+	+ '"sexes":{"m":{"parts":{"body":["body"]}}},' \
+	+ '"races":{"r":{"pools":{"hat":["hat","hat2"]},"ramps":{"skin":["pale","dark"]}}},' \
+	+ '"pools":{"ramps":{"hair":["red"]}}}'
+
+
+func test_roll_is_repeatable_and_uses_the_pools() -> void:
+	var creation := PaperDoll.parse_creation(CREATION)
+	check(creation != null, "creation parses")
+	var a := PaperDoll.roll(creation, "m", "r", 42)
+	var b := PaperDoll.roll(creation, "m", "r", 42)
+	eq(a.parts, b.parts, "same seed, same parts")
+	eq(a.ramps, b.ramps, "same seed, same ramps")
+	eq(a.parts[0], "body", "fixed sex part first")
+	check(a.parts[1] == "hat" or a.parts[1] == "hat2", "hat from the race pool")
+	eq(a.ramps["hair"], "red", "shared ramp pool")
+	var seen: Dictionary = {}
+	for seed_value: int in 40:
+		var look := PaperDoll.roll(creation, "m", "r", seed_value)
+		seen[look.parts[1] + look.ramps["skin"]] = true
+	eq(seen.size(), 4, "every combination shows up")
+	check(PaperDoll.roll(creation, "m", "nope", 1) == null, "unknown race")
+
+
+func test_every_sex_and_race_rolls_and_composes() -> void:
 	var part_set := PaperDoll.parse_parts(asset("characters/parts.json"))
 	check(part_set != null, "parts parse (%s)" % PaperDoll.last_error)
 	var ramps := PaperDoll.parse_ramps(asset("characters/ramps.json"))
-	var looks := PaperDoll.parse_looks(asset("characters/heroes.json"))
-	check(looks.has("male") and looks.has("female"), "male and female heroes")
-	for id: String in looks.keys():
-		var look: PaperDoll.Look = looks[id]
-		for direction: String in PaperDoll.DIRECTIONS:
-			for frame: int in PaperDoll.FRAME_COUNT:
-				check(PaperDoll.compose(part_set, ramps, look, direction, frame) != null,
-					"%s %s %d (%s)" % [id, direction, frame, PaperDoll.last_error])
+	var creation := PaperDoll.parse_creation(asset("characters/creation.json"))
+	check(creation != null, "creation parses (%s)" % PaperDoll.last_error)
+	for race: String in ["human", "elf", "orc"]:
+		check(creation.races.has(race), "has race " + race)
+	check(creation.sexes.has("male") and creation.sexes.has("female"), "male and female")
+	for sex: String in creation.sexes.keys():
+		for race: String in creation.races.keys():
+			for seed_value: int in 12:
+				var look := PaperDoll.roll(creation, sex, race, seed_value)
+				for direction: String in PaperDoll.DIRECTIONS:
+					for frame: int in PaperDoll.FRAME_COUNT:
+						check(PaperDoll.compose(part_set, ramps, look, direction, frame) != null,
+							"%s %s %d %s %d (%s)" % [sex, race, seed_value, direction, frame, PaperDoll.last_error])
+
+
+func test_every_pool_entry_is_a_real_part_or_ramp() -> void:
+	var part_set := PaperDoll.parse_parts(asset("characters/parts.json"))
+	var ramps := PaperDoll.parse_ramps(asset("characters/ramps.json"))
+	var creation := PaperDoll.parse_creation(asset("characters/creation.json"))
+	var choices: Array = creation.sexes.values() + creation.races.values()
+	for choice: PaperDoll.Choice in choices:
+		for slot: String in choice.pools.keys():
+			for id: String in choice.pools[slot]:
+				check(part_set.parts.has(id), "%s %s: part %s" % [choice.id, slot, id])
+		for group: String in choice.ramps.keys():
+			var options: Dictionary = ramps.groups.get(group, {})
+			for id: String in choice.ramps[group]:
+				check(options.has(id), "%s: %s ramp %s" % [choice.id, group, id])

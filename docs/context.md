@@ -61,6 +61,7 @@ Keep it current when something important changes.
 - Hero art (Dec 17): layered paper-doll heroes, male or female picked on the title screen,
   bigger square 24x24 sprites with a wider view. `scripts/screenshot.sh` renders the game under
   Xvfb for art reviews before an APK.
+- Races (Dec 17): human, elf, orc with randomized features and REROLL on the title screen.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.
