@@ -7,8 +7,6 @@ signal start_requested
 
 const RELEASES_URL := "https://api.github.com/repos/neistadt/pixel-rpg/releases?per_page=20"
 const UPDATER := "PixelUpdater"
-## Hero frame size in art pixels (assets/characters/parts.json).
-const HERO_SIZE := Vector2(20.0, 28.0)
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -34,6 +32,8 @@ var _settings: Stores.Settings
 var _heroes: Dictionary = {}
 ## Hero id -> tap area.
 var _hero_rects: Dictionary = {}
+## Hero frame size in art pixels (from assets/characters/parts.json).
+var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
 
 func _ready() -> void:
@@ -45,7 +45,9 @@ func _ready() -> void:
 		_sword_size = Vector2i(sword.width, sword.height)
 	_settings = Stores.Settings.new()
 	for id: String in HeroSprites.looks().keys():
-		_heroes[id] = HeroSprites.new(id)
+		var sprites := HeroSprites.new(id)
+		_heroes[id] = sprites
+		_hero_size = Vector2(sprites.width, sprites.height)
 	if not _heroes.has(_settings.hero) and not _heroes.is_empty():
 		_settings.hero = str(_heroes.keys()[0])
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
@@ -200,14 +202,14 @@ func _draw() -> void:
 
 
 func _hero_row_height(unit: float) -> float:
-	return (HERO_SIZE.y + 4.0 + float(_font.height)) * unit if not _heroes.is_empty() else 0.0
+	return (_hero_size.y + 4.0 + float(_font.height)) * unit if not _heroes.is_empty() else 0.0
 
 
 ## The hero choice: each look standing on a tile, the picked one framed in gold and walking.
 func _draw_heroes(top: float, unit: float) -> void:
 	_hero_rects.clear()
 	var size := get_viewport_rect().size
-	var cell_w := (HERO_SIZE.x + 20.0) * unit
+	var cell_w := (_hero_size.x + 20.0) * unit
 	var left := floorf((size.x - cell_w * _heroes.size()) / 2.0)
 	var i := 0
 	for id: String in _heroes.keys():
@@ -217,7 +219,7 @@ func _draw_heroes(top: float, unit: float) -> void:
 		_hero_rects[id] = cell
 		var frame := PaperDoll.walk_frame(picked, Time.get_ticks_msec() / 1000.0)
 		var tex := hero.texture("down", frame)
-		var box := Rect2(cell.position.x + 8.0 * unit, top, HERO_SIZE.x + 4.0, HERO_SIZE.y + 2.0)
+		var box := Rect2(cell.position.x + 8.0 * unit, top, _hero_size.x + 4.0, _hero_size.y + 2.0)
 		box = Rect2(box.position, box.size * unit)
 		if picked:
 			draw_rect(box, c_gold)
@@ -227,7 +229,7 @@ func _draw_heroes(top: float, unit: float) -> void:
 			draw_texture_rect(tex, Rect2(box.position + Vector2(2.0, 1.0) * unit, Vector2(tex.get_width(), tex.get_height()) * unit), false, tint)
 		var label := hero.look.label
 		var label_x := floorf(cell.position.x + (cell_w - PixelText.width(_font, label) * unit) / 2.0)
-		PixelText.draw(self, _font, label, Vector2(label_x, top + (HERO_SIZE.y + 4.0) * unit), unit, c_gold if picked else c_muted)
+		PixelText.draw(self, _font, label, Vector2(label_x, top + (_hero_size.y + 4.0) * unit), unit, c_gold if picked else c_muted)
 		i += 1
 
 
