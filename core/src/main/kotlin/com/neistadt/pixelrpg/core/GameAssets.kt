@@ -18,6 +18,7 @@ class GameAssets : Disposable {
     val hero = texture(sprite("sprites/hero.json"))
     val floor = texture(sprite("sprites/floor.json"))
     val wall = texture(sprite("sprites/wall.json"))
+    val shield = texture(sprite("sprites/shield.json"))
     val white: Texture = solidWhite()
     val enemyDefs = EnemyDefs.parse(read("content/enemies.json"))
     val enemyTextures: Map<String, Texture> = enemyDefs.associate { def ->

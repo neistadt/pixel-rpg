@@ -9,7 +9,6 @@ import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
-import com.badlogic.gdx.graphics.glutils.HdpiUtils
 import com.badlogic.gdx.graphics.glutils.ShaderProgram
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer
 import com.badlogic.gdx.utils.ScreenUtils
@@ -37,9 +36,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * The game: a camera-following dungeon with two-thumb controls.
- * Movement thumb: touch anywhere in the play area and the hero runs toward it.
- * Action thumb: the attack button in the action zone, usable while moving.
+ * The game: a full-screen, camera-following dungeon with two-thumb controls.
+ * Movement thumb: touch anywhere (except the attack button) and steer.
+ * Attack thumb: the attack button floating in a bottom corner, usable while moving.
  */
 class PixelGame : ApplicationAdapter() {
 
@@ -62,7 +61,7 @@ class PixelGame : ApplicationAdapter() {
 
     private val worldCamera = OrthographicCamera()
     private val uiCamera = OrthographicCamera()
-    private var layout = ControlsLayout.compute(1, 1, ActionSide.LEFT)
+    private var layout = ControlsLayout.compute(1, 1, ActionSide.RIGHT)
     private var scale = 2
     private var screenW = 1
     private var screenH = 1
@@ -107,11 +106,11 @@ class PixelGame : ApplicationAdapter() {
         relayout()
     }
 
-    /** Recomputes the screen split. Call on the game thread (Gdx.app.postRunnable). */
+    /** Recomputes button placement and pixel scale. Call on the game thread (Gdx.app.postRunnable). */
     fun relayout() {
         layout = ControlsLayout.compute(screenW, screenH, settings.actionSide)
         // Whole-number pixel scale so every art pixel is the same size: about 9 tiles across the short side.
-        scale = max(2, min(layout.play.width, layout.play.height) / (Physics.TILE * 9))
+        scale = max(2, min(screenW, screenH) / (Physics.TILE * 9))
         worldCamera.setToOrtho(false, screenW / scale.toFloat(), screenH / scale.toFloat())
         uiCamera.setToOrtho(false, screenW.toFloat(), screenH.toFloat())
     }
@@ -133,25 +132,10 @@ class PixelGame : ApplicationAdapter() {
         renderUi()
     }
 
-    /**
-     * Camera position that puts the hero at the play area's center, shifted away from the
-     * movement thumb by the camera-offset tuning.
-     */
+    /** Camera position that puts the hero at the screen center, raised by the camera-offset tuning. */
     private fun updateCameraBase() {
-        val play = layout.play
-        val offset = tuning.cameraOffset
-        val heroX: Float
-        val heroY: Float
-        if (layout.portrait) {
-            heroX = play.centerX.toFloat()
-            heroY = play.centerY - offset * play.height
-        } else {
-            val shift = offset * play.width
-            heroX = play.centerX + if (settings.actionSide == ActionSide.LEFT) -shift else shift
-            heroY = play.centerY.toFloat()
-        }
-        baseCamX = world.cameraX + (screenW / 2f - heroX) / scale
-        baseCamY = world.cameraY + (screenH / 2f - (screenH - heroY)) / scale
+        baseCamX = world.cameraX
+        baseCamY = world.cameraY - tuning.cameraOffset * screenH / scale
     }
 
     private fun updateMoveTarget() {
@@ -199,10 +183,6 @@ class PixelGame : ApplicationAdapter() {
         worldCamera.position.set(camX, camY, 0f)
         worldCamera.update()
 
-        val play = layout.play
-        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
-        HdpiUtils.glScissor(play.left, screenH - play.bottom, play.width, play.height)
-
         batch.projectionMatrix = worldCamera.combined
         batch.begin()
         drawTiles(camX, camY)
@@ -211,7 +191,6 @@ class PixelGame : ApplicationAdapter() {
         batch.end()
 
         if (tuning.showDebugOverlay) drawDebugOverlay()
-        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
     }
 
     private fun drawTiles(camX: Float, camY: Float) {
@@ -266,21 +245,32 @@ class PixelGame : ApplicationAdapter() {
         val p = world.player
         if (p.invulnerable > 0f && (world.time * 12f).toInt() % 2 == 0) return
         val bob = if (p.moving && (world.time * 8f).toInt() % 2 == 0) 1f else 0f
+        // The shield sits on the steering side; it goes behind the hero when facing away (up).
+        val shieldBehind = p.aimY > 0.35f
+        if (tuning.shieldEnabled && shieldBehind) drawShield()
         drawSprite(assets.hero, p.x, p.y + bob, p.facingLeft, flash = false)
+        if (tuning.shieldEnabled && !shieldBehind) drawShield()
+    }
+
+    private fun drawShield() {
+        val p = world.player
+        drawSprite(assets.shield, p.x + p.aimX * 7f, p.y + p.aimY * 6f - 1f, flipX = false, flash = p.shieldFlash > 0f)
     }
 
     private fun drawEnemy(e: Enemy) {
         val tex = assets.enemyTextures[e.def.id] ?: return
         val windupBlink = e.state == EnemyState.WINDUP && (world.time * 16f).toInt() % 2 == 0
-        drawSprite(tex, e.x, e.y, e.facingLeft, flash = e.flash > 0f || windupBlink)
+        drawSprite(tex, e.x, e.y, e.facingLeft, flash = e.flash > 0f || windupBlink, scale = e.def.scale)
     }
 
-    private fun drawSprite(tex: Texture, x: Float, y: Float, flipX: Boolean, flash: Boolean) {
-        val left = floor(x - tex.width / 2f)
-        val bottom = floor(y - tex.height / 2f)
+    private fun drawSprite(tex: Texture, x: Float, y: Float, flipX: Boolean, flash: Boolean, scale: Int = 1) {
+        val w = tex.width * scale
+        val h = tex.height * scale
+        val left = floor(x - w / 2f)
+        val bottom = floor(y - h / 2f)
         val shader = flashShader
         if (flash && shader != null) batch.shader = shader
-        batch.draw(tex, left, bottom, tex.width.toFloat(), tex.height.toFloat(), 0, 0, tex.width, tex.height, flipX, false)
+        batch.draw(tex, left, bottom, w.toFloat(), h.toFloat(), 0, 0, tex.width, tex.height, flipX, false)
         if (flash && shader != null) batch.shader = null
     }
 
@@ -303,7 +293,7 @@ class PixelGame : ApplicationAdapter() {
         batch.color = Color.WHITE
     }
 
-    /** Shows the movement math: line to the finger, dead zone, full-speed ring, attack reach. */
+    /** Shows the math: steering line, dead zone, attack reach, shield arc, enemy sizes. */
     private fun drawDebugOverlay() {
         val p = world.player
         shapes.projectionMatrix = worldCamera.combined
@@ -313,37 +303,40 @@ class PixelGame : ApplicationAdapter() {
         val ty = world.moveTargetY
         if (tx != null && ty != null) shapes.line(p.x, p.y, tx, ty)
         shapes.circle(p.x, p.y, tuning.deadZone, 24)
-        shapes.color = MUTED
-        if (tuning.proportionalSpeed) shapes.circle(p.x, p.y, tuning.fullSpeedDistance, 32)
         shapes.color = SHADOW
         shapes.circle(p.x, p.y, tuning.attackRange, 24)
+        if (tuning.shieldEnabled) {
+            shapes.color = GOLD
+            val base = atan2(p.aimY, p.aimX)
+            val half = Math.toRadians(tuning.shieldArcDegrees / 2.0).toFloat()
+            for (edge in floatArrayOf(base - half, base + half)) {
+                shapes.line(p.x, p.y, p.x + cos(edge) * 14f, p.y + sin(edge) * 14f)
+            }
+        }
+        shapes.color = MUTED
+        for (e in world.enemies) shapes.circle(e.x, e.y, e.radius, 16)
         shapes.end()
     }
 
     // ---------------------------------------------------------------- UI
 
     private fun renderUi() {
-        val a = layout.action
         val u = max(2, min(screenW, screenH) / 180).toFloat()
         val buttonY = (screenH - layout.buttonY).toFloat()
         val r = layout.buttonRadius.toFloat()
 
+        Gdx.gl.glEnable(GL20.GL_BLEND)
+        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
         shapes.projectionMatrix = uiCamera.combined
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = PANEL
-        shapes.rect(a.left.toFloat(), (screenH - a.bottom).toFloat(), a.width.toFloat(), a.height.toFloat())
-        shapes.color = MUTED
-        when {
-            layout.portrait -> shapes.rect(a.left.toFloat(), (screenH - a.top).toFloat() - u, a.width.toFloat(), u)
-            a.left == 0 -> shapes.rect(a.right - u, 0f, u, screenH.toFloat())
-            else -> shapes.rect(a.left.toFloat(), 0f, u, screenH.toFloat())
-        }
+        shapes.setColor(OUTLINE.r, OUTLINE.g, OUTLINE.b, 0.55f)
         shapes.circle(layout.buttonX.toFloat(), buttonY, r, 48)
-        shapes.color = when {
+        val fill = when {
             touch.buttonPointer >= 0 -> GOLD
             world.player.cooldown > 0f -> SHADOW_DIM
             else -> SHADOW
         }
+        shapes.setColor(fill.r, fill.g, fill.b, 0.7f)
         shapes.circle(layout.buttonX.toFloat(), buttonY, r - u * 2f, 48)
         shapes.end()
         if (tuning.showDebugOverlay) drawSteeringGuide()
@@ -361,12 +354,10 @@ class PixelGame : ApplicationAdapter() {
         )
         val p = world.player
         batch.color = WHITE
-        PixelText.draw(
-            batch, assets.white, assets.font, "HP ${p.hp}/${p.maxHp}",
-            layout.play.left + u * 4f, (screenH - layout.play.top) - u * 4f, u * 2f,
-        )
+        PixelText.draw(batch, assets.white, assets.font, "HP ${p.hp}/${p.maxHp}", u * 4f, screenH - u * 4f, u * 2f)
         batch.color = Color.WHITE
         batch.end()
+        Gdx.gl.glDisable(GL20.GL_BLEND)
     }
 
     /** Debug only: shows the trackpad or drag circle so you can learn where full speed is. */
@@ -399,8 +390,8 @@ class PixelGame : ApplicationAdapter() {
     // ---------------------------------------------------------------- input
 
     /**
-     * Multi-touch: the first finger that lands in the play area steers; a finger on the
-     * attack button attacks. Both work at the same time. Desktop: mouse steers, Space attacks.
+     * Multi-touch: a finger on the attack button attacks; the first finger anywhere else
+     * steers. Both work at the same time. Desktop: mouse steers, Space attacks.
      */
     private inner class TouchInput : InputAdapter() {
         var movePointer = -1
@@ -413,11 +404,9 @@ class PixelGame : ApplicationAdapter() {
         override fun touchDown(screenX: Int, screenY: Int, pointer: Int, button: Int): Boolean {
             val x = screenX.toFloat()
             val y = screenY.toFloat()
-            if (layout.action.contains(x, y)) {
-                if (layout.hitsButton(x, y)) {
-                    buttonPointer = pointer
-                    attack()
-                }
+            if (layout.hitsButton(x, y)) {
+                buttonPointer = pointer
+                attack()
             } else if (movePointer < 0) {
                 movePointer = pointer
                 moveX = x
@@ -474,7 +463,6 @@ class PixelGame : ApplicationAdapter() {
 
         // Sweetie 16 palette.
         val OUTLINE: Color = Color.valueOf("1A1C2C")
-        val PANEL: Color = Color.valueOf("222436")
         val MUTED: Color = Color.valueOf("566C86")
         val GOLD: Color = Color.valueOf("FFCD75")
         val SHADOW: Color = Color.valueOf("B13E53")

@@ -4,6 +4,8 @@ import com.neistadt.pixelrpg.core.assets.PixelAssets
 import com.neistadt.pixelrpg.core.content.Behavior
 import com.neistadt.pixelrpg.core.content.EnemyDefs
 import com.neistadt.pixelrpg.core.game.ActionSide
+import com.neistadt.pixelrpg.core.game.Body
+import com.neistadt.pixelrpg.core.game.Collisions
 import com.neistadt.pixelrpg.core.game.ControlsLayout
 import com.neistadt.pixelrpg.core.game.DungeonGenerator
 import com.neistadt.pixelrpg.core.game.Movement
@@ -169,22 +171,23 @@ class PhysicsTest {
 
 class ControlsLayoutTest {
     @Test
-    fun portraitPutsActionsAlongTheBottom() {
-        val l = ControlsLayout.compute(1080, 2400, ActionSide.LEFT)
-        assertEquals(2400, l.action.bottom)
-        assertEquals(l.play.bottom, l.action.top)
-        assertTrue(l.buttonX < 540)
-        assertTrue(ControlsLayout.compute(1080, 2400, ActionSide.RIGHT).buttonX > 540)
+    fun attackButtonSitsInTheBottomCornerOfTheChosenSide() {
+        for ((w, h) in listOf(2400 to 1080, 1080 to 2400)) {
+            val right = ControlsLayout.compute(w, h, ActionSide.RIGHT)
+            assertTrue(right.buttonX > w / 2 && right.buttonY > h / 2)
+            assertTrue(right.play.contains(right.buttonX.toFloat(), right.buttonY.toFloat()))
+            val left = ControlsLayout.compute(w, h, ActionSide.LEFT)
+            assertTrue(left.buttonX < w / 2)
+            assertEquals(w, left.play.width)
+            assertEquals(h, left.play.height)
+        }
     }
 
     @Test
-    fun landscapePutsActionsOnTheChosenSide() {
-        val left = ControlsLayout.compute(2400, 1080, ActionSide.LEFT)
-        assertEquals(0, left.action.left)
-        assertEquals(left.action.right, left.play.left)
-        val right = ControlsLayout.compute(2400, 1080, ActionSide.RIGHT)
-        assertEquals(2400, right.action.right)
-        assertTrue(right.action.contains(right.buttonX.toFloat(), right.buttonY.toFloat()))
+    fun buttonHitAreaIsGenerousButLocal() {
+        val l = ControlsLayout.compute(2400, 1080, ActionSide.RIGHT)
+        assertTrue(l.hitsButton(l.buttonX + l.buttonRadius * 1.2f, l.buttonY.toFloat()))
+        assertFalse(l.hitsButton(1200f, 540f))
     }
 }
 
@@ -212,5 +215,61 @@ class SteeringTest {
                 assertTrue((l.homeX < w / 2) != (l.buttonX < w / 2))
             }
         }
+    }
+}
+
+private class Ball(override var x: Float, override var vx: Float, override val invMass: Float) : Body {
+    override var y = 0f
+    override var vy = 0f
+    override val radius = 5f
+}
+
+class CollisionsTest {
+    // Normal points from b to a. a sits to the right of b, so n = (1, 0).
+
+    @Test
+    fun equalMassesTradeVelocityInAnElasticBump() {
+        val a = Ball(10f, -10f, 1f) // moving left into b
+        val b = Ball(0f, 0f, 1f)
+        Collisions.resolve(a, b, 1f, 0f, restitution = 1f)
+        assertEquals(0f, a.vx, 0.001f)
+        assertEquals(-10f, b.vx, 0.001f)
+    }
+
+    @Test
+    fun immovableBodyMakesTheMoverRebound() {
+        val a = Ball(10f, -10f, 1f / 3f)
+        val wall = Ball(0f, 0f, 0f)
+        Collisions.resolve(a, wall, 1f, 0f, restitution = 0.5f)
+        assertEquals(5f, a.vx, 0.001f)
+        assertEquals(0f, wall.vx, 0.001f)
+    }
+
+    @Test
+    fun heavierBodyWinsTheShove() {
+        // Player (mass 3) walks into a pip (mass 1): the pip flies, the player barely slows.
+        val player = Ball(10f, -90f, 1f / 3f)
+        val pip = Ball(0f, 0f, 1f)
+        Collisions.resolve(player, pip, 1f, 0f, restitution = 0.3f)
+        assertTrue(-pip.vx > -player.vx)
+        assertTrue(player.vx < 0f)
+        // Momentum is conserved.
+        assertEquals(3f * -90f, 3f * player.vx + 1f * pip.vx, 0.01f)
+    }
+
+    @Test
+    fun separatingBodiesAreLeftAlone() {
+        val a = Ball(10f, 5f, 1f)
+        val b = Ball(0f, 0f, 1f)
+        assertEquals(0f, Collisions.resolve(a, b, 1f, 0f, 0.5f), 0f)
+        assertEquals(5f, a.vx, 0f)
+    }
+
+    @Test
+    fun testEnemiesCoverTheWeightRange() {
+        val defs = EnemyDefs.parse(File("../assets/content/enemies.json").readText())
+        assertTrue(defs.any { it.immovable })
+        assertTrue(defs.any { !it.immovable && it.mass < 3f })
+        assertTrue(defs.any { !it.immovable && it.mass > 3f && it.scale > 1 })
     }
 }
