@@ -13,5 +13,9 @@
   "screenShake": 1.5,
   "knockback": 160,
   "enemyCount": 16,
-  "showDebugOverlay": true
+  "showDebugOverlay": true,
+  "steeringMode": "trackpad",
+  "trackpadSize": 0.12,
+  "dragSize": 0.08,
+  "cameraOffset": 0.0
 }

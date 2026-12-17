@@ -21,6 +21,14 @@ data class Tuning(
     var knockback: Float,
     var enemyCount: Int,
     var showDebugOverlay: Boolean,
+    /** "point", "trackpad" or "drag". See [SteeringMode]. */
+    var steeringMode: String,
+    /** Trackpad radius as a fraction of the screen's short side. */
+    var trackpadSize: Float,
+    /** Drag distance for full speed, as a fraction of the screen's short side. */
+    var dragSize: Float,
+    /** Shifts the hero away from the movement thumb, as a fraction of the play area. */
+    var cameraOffset: Float,
 ) {
     fun copyFrom(o: Tuning) {
         moveSpeed = o.moveSpeed
@@ -37,6 +45,10 @@ data class Tuning(
         knockback = o.knockback
         enemyCount = o.enemyCount
         showDebugOverlay = o.showDebugOverlay
+        steeringMode = o.steeringMode
+        trackpadSize = o.trackpadSize
+        dragSize = o.dragSize
+        cameraOffset = o.cameraOffset
     }
 
     fun toJson(): String = """
@@ -44,7 +56,8 @@ data class Tuning(
         "fullSpeedDistance":$fullSpeedDistance,"proportionalSpeed":$proportionalSpeed,
         "attackCooldown":$attackCooldown,"attackRange":$attackRange,"attackArcDegrees":$attackArcDegrees,
         "autoAim":$autoAim,"hitstop":$hitstop,"screenShake":$screenShake,"knockback":$knockback,
-        "enemyCount":$enemyCount,"showDebugOverlay":$showDebugOverlay}
+        "enemyCount":$enemyCount,"showDebugOverlay":$showDebugOverlay,"steeringMode":"$steeringMode",
+        "trackpadSize":$trackpadSize,"dragSize":$dragSize,"cameraOffset":$cameraOffset}
     """.trimIndent()
 
     companion object {
@@ -54,6 +67,7 @@ data class Tuning(
             fun f(key: String, b: Float?) = if (b == null) r.getFloat(key) else r.getFloat(key, b)
             fun bool(key: String, b: Boolean?) = if (b == null) r.getBoolean(key) else r.getBoolean(key, b)
             fun i(key: String, b: Int?) = if (b == null) r.getInt(key) else r.getInt(key, b)
+            fun str(key: String, b: String?) = if (b == null) r.getString(key) else r.getString(key, b)
             return Tuning(
                 moveSpeed = f("moveSpeed", base?.moveSpeed),
                 acceleration = f("acceleration", base?.acceleration),
@@ -69,6 +83,10 @@ data class Tuning(
                 knockback = f("knockback", base?.knockback),
                 enemyCount = i("enemyCount", base?.enemyCount),
                 showDebugOverlay = bool("showDebugOverlay", base?.showDebugOverlay),
+                steeringMode = str("steeringMode", base?.steeringMode),
+                trackpadSize = f("trackpadSize", base?.trackpadSize),
+                dragSize = f("dragSize", base?.dragSize),
+                cameraOffset = f("cameraOffset", base?.cameraOffset),
             )
         }
     }

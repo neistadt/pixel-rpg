@@ -5,7 +5,10 @@ import android.content.Context
 import android.graphics.Color
 import android.util.TypedValue
 import android.widget.Button
+import android.view.View
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
@@ -13,6 +16,7 @@ import android.widget.TextView
 import com.badlogic.gdx.Gdx
 import com.neistadt.pixelrpg.core.PixelGame
 import com.neistadt.pixelrpg.core.game.ActionSide
+import com.neistadt.pixelrpg.core.game.SteeringMode
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -43,6 +47,12 @@ class DebugPanel(
         addView(col)
         val t = game.tuning
         val settings = game.settings
+
+        col.addView(header("Steering"))
+        modePicker(col, t.steeringMode) { t.steeringMode = it }
+        slider(col, "Trackpad size", 0.05f, 0.3f, 0.01f, { t.trackpadSize }) { t.trackpadSize = it }
+        slider(col, "Drag distance for full speed", 0.03f, 0.2f, 0.01f, { t.dragSize }) { t.dragSize = it }
+        slider(col, "Camera offset (hero away from thumb)", 0f, 0.35f, 0.01f, { t.cameraOffset }) { t.cameraOffset = it }
 
         col.addView(header("Movement"))
         slider(col, "Move speed", 30f, 200f, 5f, { t.moveSpeed }) { t.moveSpeed = it }
@@ -115,6 +125,32 @@ class DebugPanel(
         }
         parent.addView(label)
         parent.addView(bar)
+    }
+
+    private fun modePicker(parent: LinearLayout, current: String, set: (String) -> Unit) {
+        val group = RadioGroup(context).apply { orientation = RadioGroup.VERTICAL }
+        val modes = listOf(
+            SteeringMode.POINT to "Point: run toward your thumb",
+            SteeringMode.TRACKPAD to "Trackpad: thumb offset from its home spot",
+            SteeringMode.DRAG to "Drag: thumb offset from where it touched",
+        )
+        modes.forEach { (mode, label) ->
+            val rb = RadioButton(context).apply {
+                id = View.generateViewId()
+                text = label
+                tag = mode.id
+                setTextColor(Color.WHITE)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            }
+            group.addView(rb)
+            if (mode.id == SteeringMode.fromId(current).id) rb.isChecked = true
+        }
+        group.setOnCheckedChangeListener { g, checkedId ->
+            val id = g.findViewById<RadioButton>(checkedId)?.tag as? String ?: return@setOnCheckedChangeListener
+            set(id)
+            Gdx.app.postRunnable { game.tuningStore.save() }
+        }
+        parent.addView(group)
     }
 
     private fun toggle(parent: LinearLayout, name: String, initial: Boolean, set: (Boolean) -> Unit) {
