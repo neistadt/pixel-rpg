@@ -33,8 +33,8 @@ Keep it current when something important changes.
 2. **Pixel art as data:** sprites are palettes + indexed pixels in JSON, rendered by the
    client with nearest filtering and whole-number scaling. Palette swaps make variants.
 3. **License:** PolyForm Strict 1.0.0 (source-available; commercial rights reserved).
-   The repo is public so GitHub Actions minutes are free. `LICENSE.md` links to the terms;
-   the full official text still needs pasting in.
+   The repo is public so GitHub Actions minutes are free. `LICENSE.md` holds the
+   full official text.
 4. **First stack:** native Kotlin + libGDX. Built the two-thumb prototype, shield and
    momentum physics there. Preserved on git history before the Godot merge (commit
    `766b916`).
@@ -88,7 +88,6 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 
 - Issue #1: Play builds must not include the dev updater or the install permission. When
   moving to Play's internal testing track, Play's In-App Updates API can replace it.
-- Paste the full PolyForm Strict license text into `LICENSE.md`.
 - Play Console registration ($25) and internal testing track, when ready.
 - Enemy-vs-enemy collisions (only player-vs-enemy bumps exist).
 - Next design steps: decide steering and combat defaults from playtesting, then start on
