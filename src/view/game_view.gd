@@ -527,7 +527,7 @@ func _draw_charge_ring() -> void:
 
 func _draw_shield(origin: Vector2, s: float) -> void:
 	var p := _world.player
-	_draw_sprite("shield", p.x + p.aim.x * 7.0, p.y + p.aim.y * 6.0 + 4.0, false, p.shield_flash > 0.0, origin, s, 1)
+	_draw_sprite("shield", p.x + p.aim.x * 7.0, p.y + p.aim.y * 6.0 + 1.0, false, p.shield_flash > 0.0, origin, s, 1)
 
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
