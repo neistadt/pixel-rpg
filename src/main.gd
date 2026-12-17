@@ -1,7 +1,7 @@
 extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<id>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
 ## [--tune] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## saves the screen after a couple of seconds and quits.
 

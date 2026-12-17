@@ -5,7 +5,7 @@ extends RefCounted
 
 const PARTS_PATH := "res://assets/characters/parts.json"
 const RAMPS_PATH := "res://assets/characters/ramps.json"
-const HEROES_PATH := "res://assets/characters/heroes.json"
+const CREATION_PATH := "res://assets/characters/creation.json"
 
 var look: PaperDoll.Look
 var width: int = 0
@@ -15,22 +15,27 @@ var _textures: Dictionary = {}
 var _white: Dictionary = {}
 
 
-## Hero id -> Look, in file order.
-static func looks() -> Dictionary:
-	return PaperDoll.parse_looks(PixelAssets.read_text(HEROES_PATH))
+static func creation() -> PaperDoll.Creation:
+	return PaperDoll.parse_creation(PixelAssets.read_text(CREATION_PATH))
 
 
-## Falls back to the first hero if [param hero_id] is unknown.
-func _init(hero_id: String) -> void:
-	var all := looks()
-	if all.is_empty():
-		push_error("No heroes in " + HEROES_PATH)
-		return
-	look = all[hero_id] if all.has(hero_id) else all[all.keys()[0]]
+## The look a sex, race and seed roll to. Falls back to the first sex and race.
+static func roll(sex: String, race: String, seed_value: int) -> PaperDoll.Look:
+	var c := creation()
+	if c == null:
+		push_error("Bad creation data: " + PaperDoll.last_error)
+		return null
+	var s: String = sex if c.sexes.has(sex) else str(c.sexes.keys()[0])
+	var r: String = race if c.races.has(race) else str(c.races.keys()[0])
+	return PaperDoll.roll(c, s, r, seed_value)
+
+
+func _init(hero_look: PaperDoll.Look) -> void:
+	look = hero_look
 	var part_set := PaperDoll.parse_parts(PixelAssets.read_text(PARTS_PATH))
 	var ramps := PaperDoll.parse_ramps(PixelAssets.read_text(RAMPS_PATH))
-	if part_set == null:
-		push_error("Bad hero parts: " + PaperDoll.last_error)
+	if part_set == null or look == null:
+		push_error("Bad hero data: " + PaperDoll.last_error)
 		return
 	width = part_set.width
 	height = part_set.height
