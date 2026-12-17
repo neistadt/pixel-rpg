@@ -59,7 +59,7 @@ Keep it current when something important changes.
   `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
 
 - Hero art (Dec 17): layered paper-doll heroes, male or female picked on the title screen,
-  bigger 20x28 sprites with a wider view. `scripts/screenshot.sh` renders the game under
+  bigger square 24x24 sprites with a wider view. `scripts/screenshot.sh` renders the game under
   Xvfb for art reviews before an APK.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag

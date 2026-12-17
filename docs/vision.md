@@ -26,7 +26,7 @@ truth; propose changes via PR, don't silently diverge.
 - Look: 16-bit top-down action RPG (original art), slightly angular and stylized. Tiles are
   16 px; the camera shows about 13 tiles on the screen's short side by default (TUNE
   "View tiles", snapped to a whole-number scale).
-- Characters are paper dolls (`assets/characters/`): 20x28 frames in three directions
+- Characters are paper dolls (`assets/characters/`): 24x24 frames (square, boxy: block head on a box body, stubby legs) in three directions
   (down, up, side mirrored for left), idle + walk frames. A look stacks parts (body
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
