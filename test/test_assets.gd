@@ -10,7 +10,7 @@ func test_font_covers_everything_the_ui_draws() -> void:
 
 
 func test_all_sprites_parse() -> void:
-	for path: String in ["ui/title_sword.json", "sprites/hero.json", "sprites/slime.json", "sprites/slime_small.json",
+	for path: String in ["ui/title_sword.json", "sprites/slime.json", "sprites/slime_small.json",
 			"sprites/floor.json", "sprites/wall.json", "sprites/shield.json"]:
 		check(PixelAssets.parse_sprite(asset(path)) != null, "%s parses (%s)" % [path, PixelAssets.last_error])
 

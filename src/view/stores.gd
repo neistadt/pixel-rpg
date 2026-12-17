@@ -42,17 +42,20 @@ class Settings:
 	## Which side the attack button is on (ControlsLayout.Side).
 	var attack_side: int = ControlsLayout.Side.RIGHT
 	var haptics: bool = true
+	## Hero look id from assets/characters/heroes.json, picked on the title screen.
+	var hero: String = "male"
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
 			var d: Dictionary = PixelAssets.parse_json(FileAccess.get_file_as_string(PATH))
 			attack_side = ControlsLayout.Side.LEFT if str(d.get("attackSide", "RIGHT")) == "LEFT" else ControlsLayout.Side.RIGHT
 			haptics = bool(d.get("haptics", true))
+			hero = str(d.get("hero", "male"))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "hero": hero}))
 		f.close()

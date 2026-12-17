@@ -19,6 +19,7 @@
   "trackpadSize": 0.12,
   "dragSize": 0.08,
   "cameraOffset": 0.0,
+  "viewTiles": 13,
   "shieldEnabled": true,
   "shieldArcDegrees": 120,
   "shieldBounce": 0.9,

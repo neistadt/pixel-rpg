@@ -1,0 +1,179 @@
+class_name PaperDoll
+extends RefCounted
+## Layered characters ("paper dolls") from assets/characters/. A look stacks parts (body,
+## boots, clothes, hair...) drawn bottom to top, and fills their letters from color ramps
+## (skin, hair, cloth...), so recoloring is a ramp swap. Pure: no nodes, so tests call it.
+## Invalid data returns null and sets [member last_error].
+
+const DIRECTIONS: Array[String] = ["down", "up", "side"]
+## Frame 0 is idle; 1 and 2 are walk steps.
+const FRAME_COUNT := 3
+## Walk cycle, played while moving.
+const WALK_CYCLE: Array[int] = [1, 0, 2, 0]
+
+static var last_error: String = ""
+
+
+class PartSet:
+	extends RefCounted
+	var width: int = 0
+	var height: int = 0
+	## Part id -> direction -> Array of PackedStringArray frames (1 or FRAME_COUNT).
+	var parts: Dictionary = {}
+
+
+class Ramps:
+	extends RefCounted
+	## Letter -> Color, always applied.
+	var base: Dictionary = {}
+	## Group ("skin") -> option ("tan") -> (letter -> Color).
+	var groups: Dictionary = {}
+
+
+class Look:
+	extends RefCounted
+	var id: String = ""
+	var label: String = ""
+	var parts: PackedStringArray = PackedStringArray()
+	## Group -> chosen option.
+	var ramps: Dictionary = {}
+
+
+static func parse_parts(text: String) -> PartSet:
+	var d: Dictionary = PixelAssets.parse_json(text)
+	var part_set := PartSet.new()
+	part_set.width = int(d.get("width", 0))
+	part_set.height = int(d.get("height", 0))
+	var parts: Dictionary = d.get("parts", {})
+	if part_set.width <= 0 or part_set.height <= 0 or parts.is_empty():
+		last_error = "Parts need width, height and parts"
+		return null
+	for id: String in parts.keys():
+		var part: Dictionary = parts[id]
+		var directions: Dictionary = part.get("directions", {})
+		var by_direction: Dictionary = {}
+		for direction: String in DIRECTIONS:
+			var frames_data: Array = directions.get(direction, [])
+			if frames_data.size() != 1 and frames_data.size() != FRAME_COUNT:
+				last_error = "Part '%s' %s needs 1 or %d frames" % [id, direction, FRAME_COUNT]
+				return null
+			var frames: Array[PackedStringArray] = []
+			for frame_data: Variant in frames_data:
+				var rows_array: Array = frame_data
+				var rows := PackedStringArray(rows_array)
+				if not _fits(rows, part_set.width, part_set.height):
+					last_error = "Part '%s' %s frames must be %dx%d" % [id, direction, part_set.width, part_set.height]
+					return null
+				frames.append(rows)
+			by_direction[direction] = frames
+		part_set.parts[id] = by_direction
+	return part_set
+
+
+static func parse_ramps(text: String) -> Ramps:
+	var d: Dictionary = PixelAssets.parse_json(text)
+	var ramps := Ramps.new()
+	ramps.base = PixelAssets.parse_palette(d.get("base", {}))
+	var groups: Dictionary = d.get("groups", {})
+	for group: String in groups.keys():
+		var options: Dictionary = groups[group]
+		var parsed: Dictionary = {}
+		for option: String in options.keys():
+			parsed[option] = PixelAssets.parse_palette(options[option])
+		ramps.groups[group] = parsed
+	return ramps
+
+
+## Hero id -> Look, from heroes.json.
+static func parse_looks(text: String) -> Dictionary:
+	var d: Dictionary = PixelAssets.parse_json(text)
+	var heroes: Dictionary = d.get("heroes", {})
+	var looks: Dictionary = {}
+	for id: String in heroes.keys():
+		var h: Dictionary = heroes[id]
+		var look := Look.new()
+		look.id = id
+		look.label = str(h.get("label", id.to_upper()))
+		var parts_array: Array = h.get("parts", [])
+		look.parts = PackedStringArray(parts_array)
+		look.ramps = h.get("ramps", {})
+		looks[id] = look
+	return looks
+
+
+## Base colors plus the look's chosen ramps. Null if a ramp choice doesn't exist.
+static func palette_for(ramps: Ramps, look: Look) -> Variant:
+	var palette: Dictionary = ramps.base.duplicate()
+	for group: String in look.ramps.keys():
+		var option := str(look.ramps[group])
+		var options: Dictionary = ramps.groups.get(group, {})
+		if not options.has(option):
+			last_error = "No %s ramp '%s'" % [group, option]
+			return null
+		var colors: Dictionary = options[option]
+		palette.merge(colors, true)
+	return palette
+
+
+## Stacks the look's parts into one sprite for a direction and frame. Later parts cover
+## earlier ones. A part with a single frame uses it for every frame.
+static func compose(part_set: PartSet, ramps: Ramps, look: Look, direction: String, frame: int) -> PixelAssets.IndexedSprite:
+	var palette_value: Variant = palette_for(ramps, look)
+	if palette_value == null:
+		return null
+	var palette: Dictionary = palette_value
+	var rows: Array[String] = []
+	for y: int in part_set.height:
+		rows.append(".".repeat(part_set.width))
+	for id: String in look.parts:
+		if not part_set.parts.has(id):
+			last_error = "Unknown part '%s'" % id
+			return null
+		var by_direction: Dictionary = part_set.parts[id]
+		var frames: Array[PackedStringArray] = by_direction[direction]
+		var layer: PackedStringArray = frames[frame if frames.size() > frame else 0]
+		for y: int in part_set.height:
+			var src: String = layer[y]
+			var dst: String = rows[y]
+			for x: int in part_set.width:
+				var c: String = src[x]
+				if c == ".":
+					continue
+				if not palette.has(c):
+					last_error = "Part '%s' letter '%s' has no color" % [id, c]
+					return null
+				dst[x] = c
+			rows[y] = dst
+	var sprite := PixelAssets.IndexedSprite.new()
+	sprite.width = part_set.width
+	sprite.height = part_set.height
+	sprite.palette = palette
+	sprite.pixels = PackedStringArray(rows)
+	return sprite
+
+
+## Which way a character faces for a steering/aim vector (y up). Side art faces right;
+## the caller mirrors it when [method faces_left] is true.
+static func direction_for(aim: Vector2) -> String:
+	if absf(aim.x) >= absf(aim.y):
+		return "side"
+	return "up" if aim.y > 0.0 else "down"
+
+
+static func faces_left(aim: Vector2) -> bool:
+	return direction_for(aim) == "side" and aim.x < 0.0
+
+
+static func walk_frame(moving: bool, time: float) -> int:
+	if not moving:
+		return 0
+	return WALK_CYCLE[int(time * 8.0) % WALK_CYCLE.size()]
+
+
+static func _fits(rows: PackedStringArray, width: int, height: int) -> bool:
+	if rows.size() != height:
+		return false
+	for row: String in rows:
+		if row.length() != width:
+			return false
+	return true

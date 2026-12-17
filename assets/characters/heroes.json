@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "notes": "Starting looks for the hero choice on the title screen. parts: drawn bottom to top.",
+  "heroes": {
+    "male": {
+      "label": "MALE",
+      "parts": [
+        "body_male",
+        "boots",
+        "tunic_male",
+        "hair_spiky"
+      ],
+      "ramps": {
+        "skin": "fair",
+        "hair": "brown",
+        "cloth": "green"
+      }
+    },
+    "female": {
+      "label": "FEMALE",
+      "parts": [
+        "body_female",
+        "boots",
+        "tunic_female",
+        "hair_long"
+      ],
+      "ramps": {
+        "skin": "tan",
+        "hair": "red",
+        "cloth": "blue"
+      }
+    }
+  }
+}

@@ -12,6 +12,8 @@ const WALL := 2
 
 ## Plays itself with scripted input (CI smoke test).
 var smoke: bool = false
+## Hero id to use instead of the saved choice (dev screenshots).
+var hero_override: String = ""
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -32,6 +34,7 @@ var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
 var _textures: Dictionary = {}
+var _hero: HeroSprites
 var _white_textures: Dictionary = {}
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
@@ -68,7 +71,7 @@ func _ready() -> void:
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
-	_load_texture("hero", "res://assets/sprites/hero.json", {})
+	_hero = HeroSprites.new(hero_override if hero_override != "" else _settings.hero)
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("shield", "res://assets/sprites/shield.json", {})
@@ -120,9 +123,15 @@ func relayout() -> void:
 	var w := int(_size.x)
 	var h := int(_size.y)
 	_layout = ControlsLayout.compute(w, h, _settings.attack_side)
-	# Whole-number pixel scale so every art pixel is the same size: ~9 tiles across the short side.
-	_scale = maxi(2, mini(w, h) / (GridPhysics.TILE * 9))
+	_scale = _pixel_scale()
 	queue_redraw()
+
+
+## Whole-number pixel scale so every art pixel is the same size, closest to the tuned
+## number of tiles across the screen's short side.
+func _pixel_scale() -> int:
+	var short_side := minf(_size.x, _size.y)
+	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
 
 
 func new_map() -> void:
@@ -131,6 +140,7 @@ func new_map() -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	_scale = _pixel_scale()
 	if smoke:
 		_drive_smoke(dt)
 	_update_camera_base()
@@ -287,20 +297,38 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var p := _world.player
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
-	var bob := 1.0 if p.moving and int(_world.time * 8.0) % 2 == 0 else 0.0
 	var t := tuning()
 	# The shield sits on the steering side; it goes behind the hero when facing away (up).
 	var shield_behind := p.aim.y > 0.35
 	if t.shield_enabled and shield_behind:
 		_draw_shield(origin, s)
-	_draw_sprite("hero", p.x, p.y + bob, p.facing_left, false, origin, s, 1)
+	_draw_hero(p, origin, s)
 	if t.shield_enabled and not shield_behind:
 		_draw_shield(origin, s)
 
 
+## The paper-doll hero, facing where the player steers, feet at the body's bottom edge.
+func _draw_hero(p: Actors.Player, origin: Vector2, s: float) -> void:
+	var direction := PaperDoll.direction_for(p.aim)
+	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time))
+	if tex == null:
+		return
+	var w := float(tex.get_width())
+	var h := float(tex.get_height())
+	var left := floorf(p.x - w / 2.0)
+	var bottom := floorf(p.y - p.radius - 1.0)
+	var rect := Rect2(left, -(bottom + h), w, h)
+	if PaperDoll.faces_left(p.aim):
+		draw_set_transform(Vector2(origin.x + 2.0 * (left + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+		draw_texture_rect(tex, rect, false)
+		draw_set_transform(origin, 0.0, Vector2(s, s))
+	else:
+		draw_texture_rect(tex, rect, false)
+
+
 func _draw_shield(origin: Vector2, s: float) -> void:
 	var p := _world.player
-	_draw_sprite("shield", p.x + p.aim.x * 7.0, p.y + p.aim.y * 6.0 - 1.0, false, p.shield_flash > 0.0, origin, s, 1)
+	_draw_sprite("shield", p.x + p.aim.x * 7.0, p.y + p.aim.y * 6.0 + 4.0, false, p.shield_flash > 0.0, origin, s, 1)
 
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:

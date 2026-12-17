@@ -1,15 +1,49 @@
 extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<id>]`
+## saves the screen after a couple of seconds and quits.
 
 var _current: Node = null
 
 
+var _screenshot_path: String = ""
+var _screenshot_frames: int = 0
+
+
 func _ready() -> void:
-	if OS.get_cmdline_user_args().has("--smoke"):
+	var args := OS.get_cmdline_user_args()
+	for arg: String in args:
+		if arg.begins_with("--screenshot="):
+			_screenshot_path = arg.trim_prefix("--screenshot=")
+	if _screenshot_path != "":
+		_start_screenshot(args)
+	elif args.has("--smoke"):
 		_start_game(true)
 	else:
 		_show_title()
+
+
+func _start_screenshot(args: PackedStringArray) -> void:
+	if args.has("--title"):
+		_show_title()
+		return
+	var game := GameView.new()
+	game.smoke = true
+	for arg: String in args:
+		if arg.begins_with("--hero="):
+			game.hero_override = arg.trim_prefix("--hero=")
+	_swap(game)
+
+
+func _process(_delta: float) -> void:
+	if _screenshot_path == "":
+		return
+	_screenshot_frames += 1
+	if _screenshot_frames == 150:
+		get_viewport().get_texture().get_image().save_png(_screenshot_path)
+		print("SCREENSHOT " + _screenshot_path)
+		get_tree().quit()
 
 
 func _show_title() -> void:

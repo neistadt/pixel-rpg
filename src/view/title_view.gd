@@ -1,12 +1,14 @@
 class_name TitleView
 extends Node2D
 ## Title screen drawn from pixel data: sword sprite, title, blinking prompt, a dev update
-## button and the build number/time. Tap anywhere except the button to start.
+## button and the build number/time. Tap a hero to pick it; tap anywhere else to start.
 
 signal start_requested
 
 const RELEASES_URL := "https://api.github.com/repos/neistadt/pixel-rpg/releases?per_page=20"
 const UPDATER := "PixelUpdater"
+## Hero frame size in art pixels (assets/characters/parts.json).
+const HERO_SIZE := Vector2(20.0, 28.0)
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -27,6 +29,11 @@ var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
 var _updater_connected: bool = false
 var _installing: bool = false
+var _settings: Stores.Settings
+## Hero id -> HeroSprites, in heroes.json order.
+var _heroes: Dictionary = {}
+## Hero id -> tap area.
+var _hero_rects: Dictionary = {}
 
 
 func _ready() -> void:
@@ -36,6 +43,11 @@ func _ready() -> void:
 	if sword != null:
 		_sword = PixelAssets.make_texture(sword)
 		_sword_size = Vector2i(sword.width, sword.height)
+	_settings = Stores.Settings.new()
+	for id: String in HeroSprites.looks().keys():
+		_heroes[id] = HeroSprites.new(id)
+	if not _heroes.has(_settings.hero) and not _heroes.is_empty():
+		_settings.hero = str(_heroes.keys()[0])
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0))
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
@@ -117,6 +129,12 @@ func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch
 	if touch.pressed:
 		return
+	for id: String in _hero_rects.keys():
+		var rect: Rect2 = _hero_rects[id]
+		if rect.has_point(touch.position):
+			_settings.hero = id
+			_settings.save()
+			return
 	if _button_rect.has_point(touch.position):
 		if not _button_enabled:
 			return
@@ -141,12 +159,13 @@ func _draw() -> void:
 
 	var title_units := float(PixelText.width(_font, title))
 	var by_width := floorf(size.x * 0.8 / title_units)
-	var by_height := floorf(footer_top * 0.9 / 44.0)
+	var by_height := floorf(footer_top * 0.9 / 70.0)
 	var big := maxf(1.0, minf(by_width, by_height))
 	var small := maxf(1.0, floorf(big / 2.0))
 	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
-	var stack := (_sword_size.y + 3.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + (glyph_h * small + 2.0 * pad_y)
+	var stack := (_sword_size.y + 3.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + (glyph_h * small + 2.0 * pad_y) \
+		+ _hero_row_height(small) + 4.0 * big
 	var y := maxf(0.0, floorf((footer_top - stack) / 2.0))
 
 	if _sword != null:
@@ -158,6 +177,9 @@ func _draw() -> void:
 	PixelText.draw(self, _font, title, Vector2(title_x + big, y + big), big, c_shadow)
 	PixelText.draw(self, _font, title, Vector2(title_x, y), big, c_gold)
 	y += (glyph_h + 4.0) * big
+
+	_draw_heroes(y, small)
+	y += _hero_row_height(small) + 4.0 * big
 
 	if int(Time.get_ticks_msec() / 600) % 2 == 0:
 		var sub_x := floorf((size.x - PixelText.width(_font, subtitle) * small) / 2.0)
@@ -175,6 +197,38 @@ func _draw() -> void:
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
+
+
+func _hero_row_height(unit: float) -> float:
+	return (HERO_SIZE.y + 4.0 + float(_font.height)) * unit if not _heroes.is_empty() else 0.0
+
+
+## The hero choice: each look standing on a tile, the picked one framed in gold and walking.
+func _draw_heroes(top: float, unit: float) -> void:
+	_hero_rects.clear()
+	var size := get_viewport_rect().size
+	var cell_w := (HERO_SIZE.x + 20.0) * unit
+	var left := floorf((size.x - cell_w * _heroes.size()) / 2.0)
+	var i := 0
+	for id: String in _heroes.keys():
+		var hero: HeroSprites = _heroes[id]
+		var picked := id == _settings.hero
+		var cell := Rect2(left + i * cell_w, top, cell_w, _hero_row_height(unit))
+		_hero_rects[id] = cell
+		var frame := PaperDoll.walk_frame(picked, Time.get_ticks_msec() / 1000.0)
+		var tex := hero.texture("down", frame)
+		var box := Rect2(cell.position.x + 8.0 * unit, top, HERO_SIZE.x + 4.0, HERO_SIZE.y + 2.0)
+		box = Rect2(box.position, box.size * unit)
+		if picked:
+			draw_rect(box, c_gold)
+			draw_rect(box.grow(-unit), c_outline)
+		if tex != null:
+			var tint := Color.WHITE if picked else Color(1, 1, 1, 0.45)
+			draw_texture_rect(tex, Rect2(box.position + Vector2(2.0, 1.0) * unit, Vector2(tex.get_width(), tex.get_height()) * unit), false, tint)
+		var label := hero.look.label
+		var label_x := floorf(cell.position.x + (cell_w - PixelText.width(_font, label) * unit) / 2.0)
+		PixelText.draw(self, _font, label, Vector2(label_x, top + (HERO_SIZE.y + 4.0) * unit), unit, c_gold if picked else c_muted)
+		i += 1
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".

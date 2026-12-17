@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Renders the game under a virtual display and saves a PNG (for art reviews before an APK).
+# Usage: scripts/screenshot.sh out.png [WIDTHxHEIGHT] [extra args: --title, --hero=female]
+# The game part plays itself (smoke input) for ~2.5 s before the shot. Needs Xvfb.
+set -euo pipefail
+GODOT="${GODOT:-$HOME/godot/godot}"
+out="$(realpath -m "$1")"; shift
+res="${1:-2400x1080}"; [ $# -gt 0 ] && shift
+cd "$(dirname "$0")/.."
+xvfb-run -a -s "-screen 0 ${res}x24" "$GODOT" --path . --rendering-driver opengl3 \
+  --resolution "$res" --quit-after 600 -- --screenshot="$out" "$@" 2>&1 | grep -E "SCREENSHOT|ERROR" || true
+[ -f "$out" ] || { echo "No screenshot written" >&2; exit 1; }
