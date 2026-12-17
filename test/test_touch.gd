@@ -52,3 +52,26 @@ func test_attack_button_stays_inside_the_safe_area() -> void:
 	var plain := ControlsLayout.compute(2400, 1080, ControlsLayout.Side.RIGHT)
 	eq(l.button_x, plain.button_x - 120, "shifted by the notch")
 	check(l.button_x + l.button_radius < 2280, "clear of the notch")
+
+
+func test_edge_swipe_does_not_count_as_a_tap() -> void:
+	var taps := TouchControls.TapFilter.new(20.0)
+	var area := TouchControls.TapFilter.main_area(Vector2(1080, 2400), 100.0)
+	# Swipe up from the bottom edge (home / app switcher), lifted mid-screen.
+	taps.press(0, Vector2(540, 2390), area)
+	check(not taps.release(0, Vector2(540, 1200), false), "swipe up from the edge")
+	# Back gesture from the side edge, lifted almost where it started.
+	taps.press(0, Vector2(5, 1200), area)
+	check(not taps.release(0, Vector2(10, 1200), false), "edge tap")
+
+
+func test_tap_inside_counts_but_drags_and_cancels_do_not() -> void:
+	var taps := TouchControls.TapFilter.new(20.0)
+	var area := TouchControls.TapFilter.main_area(Vector2(1080, 2400), 100.0)
+	taps.press(0, Vector2(540, 1200), area)
+	check(taps.release(0, Vector2(550, 1205), false), "tap")
+	taps.press(0, Vector2(540, 1200), area)
+	check(not taps.release(0, Vector2(540, 900), false), "drag")
+	taps.press(1, Vector2(540, 1200), area)
+	check(not taps.release(1, Vector2(540, 1200), true), "canceled by the system")
+	check(not taps.release(2, Vector2(540, 1200), false), "release without a press")

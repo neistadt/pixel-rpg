@@ -209,3 +209,36 @@ static func circle_texture(diameter: int, color: Color) -> ImageTexture:
 			var a := clampf(r - dist, 0.0, 1.0)
 			img.set_pixel(x, y, Color(color, color.a * a))
 	return ImageTexture.create_from_image(img)
+
+
+## Screen taps that ignore system gestures. Android's swipe up (home, app switcher) and
+## side swipes (back) start at the screen edge and still deliver a touch to the app, so a
+## tap only counts when it starts inside the main area, away from the edges, and lifts
+## without travelling.
+class TapFilter:
+	extends RefCounted
+	## Pixels a finger may drift between press and release and still be a tap.
+	var slop: float
+	var _starts: Dictionary = {}
+
+	func _init(slop_px: float) -> void:
+		slop = slop_px
+
+	## Call on every press: remembers it only if it started inside area.
+	func press(index: int, pos: Vector2, area: Rect2) -> void:
+		if area.has_point(pos):
+			_starts[index] = pos
+		else:
+			_starts.erase(index)
+
+	## Call on every release; true when that finger made a tap that started in the area.
+	func release(index: int, pos: Vector2, canceled: bool) -> bool:
+		if not _starts.has(index):
+			return false
+		var start: Vector2 = _starts[index]
+		_starts.erase(index)
+		return not canceled and start.distance_to(pos) <= slop
+
+	## Where taps may start: the screen minus the system gesture strips along every edge.
+	static func main_area(screen: Vector2, edge: float) -> Rect2:
+		return Rect2(Vector2(edge, edge), screen - Vector2(edge, edge) * 2.0)
