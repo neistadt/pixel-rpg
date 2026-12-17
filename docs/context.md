@@ -1,0 +1,95 @@
+# Project context and history
+
+Handoff notes for anyone (human or AI) picking up this project. `docs/vision.md` holds the
+current decisions; this file explains how we got here, how work flows, and what's open.
+Keep it current when something important changes.
+
+## The owner and how he works
+
+- David builds this entirely through Claude, mostly from his Android phone. No desktop GUI,
+  no Godot editor: changes are verified by CI and tested on his phone.
+- He wants options he can feel, not guesses: when a design question is open, build it as a
+  toggle or slider in the in-game TUNE panel and let him compare.
+- Prefers simple, direct solutions sized to actual scale. Discuss outside advice (e.g. from
+  other AIs) before acting on it.
+- He plays every build. Game feel, taste and billing/security changes are his call.
+
+## Product goals (long term)
+
+- Procedural 2D pixel-art action RPG. Android first, iOS later.
+- Heavy community content: outfits, weapon drops, monsters, later stories. Content is data
+  (JSON schemas), validated with stat budgets, moderated.
+- Rich effects later (shaders, particles, lighting, mixed pixel densities).
+- Monetization: one-time "Creator Pass" style unlock via Play Billing, no pay-to-win.
+- Later: multiplayer, large persistent worlds, a custom backend for community features.
+- Betas as a platform: one codebase, experiences toggled by flags/content packs, promoted
+  based on player data and feedback.
+
+## Timeline of key decisions
+
+1. **Backend plan:** Cloudflare (Workers + D1 + Pages) over Netlify, because agents deploy
+   autonomously and Netlify charges credits per production deploy. Not built yet; the
+   prototype is offline.
+2. **Pixel art as data:** sprites are palettes + indexed pixels in JSON, rendered by the
+   client with nearest filtering and whole-number scaling. Palette swaps make variants.
+3. **License:** PolyForm Strict 1.0.0 (source-available; commercial rights reserved).
+   The repo is public so GitHub Actions minutes are free. `LICENSE.md` links to the terms;
+   the full official text still needs pasting in.
+4. **First stack:** native Kotlin + libGDX. Built the two-thumb prototype, shield and
+   momentum physics there. Preserved on git history before the Godot merge (commit
+   `766b916`).
+5. **Engine switch (Dec 17, 2026):** moved to Godot 4.8 (typed GDScript) for the official
+   iOS export, built-in 2D lighting/particles/shaders, a real UI system and multiplayer API.
+   Ported 1:1 with all tests; merged to `main` in PR #5.
+
+## Gameplay as built (see docs/vision.md for rules)
+
+- Full-screen procedural dungeon (random-walk caves + rooms), camera follows the hero.
+- Two thumbs: left thumb drags anywhere to steer (offset from where it touched); right thumb
+  presses the floating ATK button (mirrored in left-handed mode). Point and trackpad
+  steering remain as options. Auto-aim on by default.
+- Shield faces the steering direction and blocks hits from that arc with a bounce.
+- Momentum-conserving bumps by mass; immovable enemies make the player rebound. Contact
+  only hurts above an aggression speed.
+- Test enemies: pip (light), slime, red slime (charger), brute (heavy, 2x), stone slime
+  (immovable, 2x).
+- Juice: hitstop, screen shake, knockback, hit flash, attack haptics.
+- TUNE panel exposes every feel value; values persist on the device. Defaults live in
+  `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
+
+Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
+steering); auto-aim preferred; full-screen with the button overlaid preferred.
+
+## How work flows (the "software factory")
+
+- Agents work on a branch, open a PR, and CI must pass before merging to `main`.
+- CI (`.github/workflows/godot.yml`, Godot 4.8 on ubuntu-latest): import (fails on any
+  script error), unit tests (`test/run_tests.gd`), a scripted headless smoke run, build of
+  the native updater plugin (Kotlin AAR), then a signed Gradle-based Android export.
+- Every push to `main` publishes release `build-N` (N = 1000 + run number) with the APK.
+- On the phone: the title screen's update button finds the newer `build-N` and installs it
+  through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
+- Claude's workspace cannot download or run Godot yet (network restricted), so CI is the
+  only place the engine runs. Possible later improvement: allow the download and add a
+  `scripts/setup_godot.sh` so changes can be checked locally before pushing. A GitHub Pages
+  web build for quick feel checks was also discussed but not built.
+
+## Infrastructure and secrets
+
+- Repo: `neistadt/pixel-rpg` (public). Releases host the APKs.
+- Android package `com.neistadt.pixelrpg`, signed with a permanent dev key (alias
+  `pixelrpg`). GitHub Secrets: `SIGNING_KEYSTORE_BASE64`, `SIGNING_PASSWORD`. A backup of the
+  keystore and its password is in David's Google Drive folder "Pixel RPG". Never commit
+  keys. Make a fresh upload key on a real computer before the first Play release.
+- Old side-by-side test app "Pixel RPG (Godot)" (`com.neistadt.pixelrpg.godot`, releases
+  `godot-3`/`godot-4`) is obsolete and can be uninstalled.
+
+## Open items
+
+- Issue #1: Play builds must not include the dev updater or the install permission. When
+  moving to Play's internal testing track, Play's In-App Updates API can replace it.
+- Paste the full PolyForm Strict license text into `LICENSE.md`.
+- Play Console registration ($25) and internal testing track, when ready.
+- Enemy-vs-enemy collisions (only player-vs-enemy bumps exist).
+- Next design steps: decide steering and combat defaults from playtesting, then start on
+  content (weapons from parts with stat budgets, outfits on body templates).

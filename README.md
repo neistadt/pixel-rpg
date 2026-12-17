@@ -7,6 +7,7 @@ community-created outfits, weapons, monsters and (eventually) stories.
 procedural dungeon, with a live tuning panel.
 
 - Product direction and decisions: [`docs/vision.md`](docs/vision.md)
+- History, workflow and open items: [`docs/context.md`](docs/context.md)
 - Instructions for AI coding agents: [`CLAUDE.md`](CLAUDE.md)
 - The previous libGDX (Kotlin) version is preserved on `main` branch.
 
