@@ -1,0 +1,230 @@
+extends TestCase
+## Sword moves (tap, charge levels, spin, shockwave), dashes and the touch gestures for them.
+
+const DT := 1.0 / 60.0
+
+
+func _sword() -> WeaponDef:
+	return WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "sword")
+
+
+## An open 24x24 room, the player at (40, 40), no enemies unless a test adds them.
+func _arena(t: Tuning = null) -> GameWorld:
+	var tuning := t if t != null else defaults()
+	var w := 24
+	var solid := PackedByteArray()
+	solid.resize(w * w)
+	for ty: int in w:
+		for tx: int in w:
+			solid[ty * w + tx] = 1 if tx == 0 or ty == 0 or tx == w - 1 or ty == w - 1 else 0
+	tuning.enemy_count = 0
+	tuning.auto_aim = false
+	var no_defs: Array[EnemyDef] = []
+	var world := GameWorld.new(DungeonMap.new(w, w, solid, 2, 2), tuning, no_defs, 1)
+	world.weapon = _sword()
+	# Room to work in, away from the walls.
+	world.player.x = 190.0
+	world.player.y = 190.0
+	world.player.aim = Vector2.RIGHT
+	return world
+
+
+## A slime that holds still (stunned), so only hits move it.
+func _slime(world: GameWorld, dx: float, dy: float) -> Actors.Enemy:
+	for d: EnemyDef in EnemyDef.parse_all(asset("content/enemies.json")):
+		if d.id == "slime":
+			var e := Actors.Enemy.new(d, world.player.x + dx, world.player.y + dy)
+			e.stun = 10.0
+			world.enemies.append(e)
+			return e
+	check(false, "no slime def")
+	return null
+
+
+func _run(world: GameWorld, seconds: float) -> void:
+	for _i: int in roundi(seconds / DT):
+		world.update(DT)
+
+
+# ---------------------------------------------------------------- data
+
+func test_sword_data_has_three_charge_levels() -> void:
+	var sword := _sword()
+	eq(sword.id, "sword", "found")
+	eq(sword.charged.size(), 3, "levels")
+	eq(sword.charged[1].kind, WeaponDef.Kind.SPIN, "level 2 spins")
+	eq(sword.charged[2].kind, WeaponDef.Kind.SHOCKWAVE, "level 3 shockwave")
+	eq(sword.grip, Vector2i(2, 10), "grip")
+
+
+func test_bad_weapon_data_is_rejected() -> void:
+	var bad := '{"weapons": [{"id": "x", "charged": [{"kind": "laser"}]}]}'
+	eq(WeaponDef.parse_all(bad).size(), 0, "unknown move kind")
+	eq(WeaponDef.find([], "sword").id, "basic", "fallback")
+
+
+# ---------------------------------------------------------------- charging
+
+func test_holding_climbs_charge_levels_and_caps() -> void:
+	var world := _arena()
+	var t := world.player
+	world.press_attack()
+	eq(world.charge_level(), 0, "starts at 0")
+	_run(world, 0.6)
+	eq(world.charge_level(), 1, "level 1 after one step")
+	_run(world, 0.4)
+	eq(world.charge_level(), 2, "level 2")
+	_run(world, 2.0)
+	eq(world.charge_level(), 3, "capped at the sword's 3 levels")
+	near(world.charge_progress(), 1.0, 0.001, "full")
+	world.release_attack()
+	check(not t.holding, "released")
+	eq(world.charge_level(), 0, "reset")
+
+
+func test_a_quick_tap_only_swings() -> void:
+	var world := _arena()
+	world.press_attack()
+	_run(world, 0.1)
+	world.release_attack()
+	eq(world.slashes.size(), 1, "one swing")
+	eq(world.waves.size(), 0, "no shockwave")
+
+
+func test_spin_hits_behind_the_hero() -> void:
+	var world := _arena()
+	var behind := _slime(world, -14.0, 0.0)
+	world.press_attack()
+	_run(world, 0.2)
+	eq(behind.hp, 3, "the opening swing goes forward only")
+	_run(world, 0.7)
+	eq(world.charge_level(), 2, "charged to spin")
+	world.release_attack()
+	eq(behind.hp, 1, "spin does 2 damage all around")
+	near(world.slashes[world.slashes.size() - 1].arc_degrees, 360.0, 0.01, "full circle")
+
+
+func test_shockwave_throws_enemies_outward() -> void:
+	var world := _arena()
+	var left := _slime(world, -40.0, 0.0)
+	var right := _slime(world, 40.0, 0.0)
+	world.press_attack()
+	_run(world, 1.5)
+	world.release_attack()
+	eq(world.waves.size(), 1, "wave released")
+	_run(world, 0.5)
+	eq(left.hp, 0, "left hit for 3")
+	eq(right.hp, 0, "right hit for 3")
+	eq(world.waves.size(), 0, "wave finished")
+
+
+func test_shockwave_pushes_survivors_away() -> void:
+	var world := _arena()
+	var brute: Actors.Enemy = null
+	for d: EnemyDef in EnemyDef.parse_all(asset("content/enemies.json")):
+		if d.id == "brute":
+			brute = Actors.Enemy.new(d, world.player.x + 45.0, world.player.y)
+			brute.stun = 10.0
+			world.enemies.append(brute)
+	world.press_attack()
+	_run(world, 1.5)
+	world.release_attack()
+	_run(world, 0.1)
+	check(brute.hp > 0, "brute survives")
+	check(brute.vx > 0.0, "pushed away from the hero (vx %.1f)" % brute.vx)
+
+
+func test_charging_slows_the_hero() -> void:
+	var world := _arena()
+	world.has_move_target = true
+	world.move_target = Vector2(world.player.x + 200.0, world.player.y)
+	_run(world, 0.3)
+	var full := world.player.vx
+	world.press_attack()
+	_run(world, 0.5)
+	near(world.player.vx, full * 0.5, 2.0, "half speed while charging")
+
+
+# ---------------------------------------------------------------- dashes
+
+func test_dash_is_fast_and_has_a_cooldown() -> void:
+	var world := _arena()
+	var x0 := world.player.x
+	check(world.dash(Vector2.RIGHT, false), "dashes")
+	check(not world.dash(Vector2.RIGHT, false), "not again right away")
+	check(world.is_dashing(), "dashing")
+	_run(world, 0.2)
+	check(not world.is_dashing(), "done")
+	check(world.player.x - x0 > 35.0, "covers ground (%.1f)" % (world.player.x - x0))
+	_run(world, 0.5)
+	check(world.dash(Vector2.LEFT, false), "ready again")
+
+
+func test_dash_cancels_a_charge() -> void:
+	var world := _arena()
+	world.press_attack()
+	_run(world, 0.5)
+	world.dash(Vector2.UP, false)
+	check(not world.player.holding, "charge dropped")
+
+
+func test_dash_attack_hits_what_it_passes_once() -> void:
+	var world := _arena()
+	var e := _slime(world, 25.0, 0.0)
+	world.dash(Vector2.RIGHT, true)
+	_run(world, 0.3)
+	eq(e.hp, 1, "hit once for 2")
+
+
+func test_plain_dash_does_not_hit() -> void:
+	var world := _arena()
+	var e := _slime(world, 25.0, 0.0)
+	world.dash(Vector2.RIGHT, false)
+	_run(world, 0.3)
+	eq(e.hp, 3, "no damage")
+
+
+func test_dash_attack_bends_toward_a_nearby_enemy_with_auto_aim() -> void:
+	var t := defaults()
+	var world := _arena(t)
+	t.auto_aim = true
+	var e := _slime(world, 30.0, 15.0)
+	var dir := world.dash_aim(Vector2.RIGHT)
+	near(dir.angle(), Vector2(30.0, 15.0).angle(), 0.01, "toward the enemy")
+	near(world.dash_aim(Vector2.LEFT).x, -1.0, 0.001, "nothing that way: straight")
+	check(e != null, "enemy")
+
+
+func test_dashing_through_an_attack_does_not_hurt() -> void:
+	var world := _arena()
+	world.player.aim = Vector2.LEFT
+	var e := _slime(world, 8.0, 0.0)
+	e.vx = -200.0
+	world.dash(Vector2.UP, false)
+	world.update(DT)
+	eq(world.player.hp, Actors.Player.MAX_HP, "untouched while dashing")
+
+
+# ---------------------------------------------------------------- gestures
+
+func test_swipe_fires_once_past_the_threshold() -> void:
+	var s := Gestures.AttackSwipe.new(Vector2(100, 100), 40.0)
+	eq(s.move(Vector2(120, 100)), Vector2.ZERO, "too short")
+	eq(s.move(Vector2(100, 50)), Vector2(0, -1), "up the screen")
+	eq(s.move(Vector2(100, 0)), Vector2.ZERO, "only once")
+
+
+func test_double_tap_detection() -> void:
+	var d := Gestures.DoubleTap.new()
+	check(not d.down(1.0), "first touch")
+	d.up(1.1)
+	check(d.down(1.3), "second quick tap dashes")
+	d.up(1.35)
+	check(not d.down(1.5), "a third tap doesn't dash again")
+	d.up(1.55)
+	# Steering (a long touch) then a quick touch is not a double tap.
+	check(not d.down(3.0), "steer")
+	d.up(4.0)
+	check(not d.down(4.1), "after a long touch")
+	d.up(4.15)
+	check(not d.down(5.0), "too slow")

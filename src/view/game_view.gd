@@ -1,8 +1,9 @@
 class_name GameView
 extends Node2D
 ## The game screen: a full-screen, camera-following dungeon with two-thumb controls.
-## Movement thumb: touch anywhere (except the attack button) and steer.
+## Movement thumb: touch anywhere (except the attack button) and steer; double-tap to dash.
 ## Attack thumb: the attack button floating in a bottom corner, usable while moving.
+## Tap to swing, hold to charge (release for the charged move), swipe off it to dash-attack.
 ## Everything is drawn in _draw() from the world state, at a whole-number pixel scale.
 
 const MAP_SIZE := 96
@@ -18,6 +19,10 @@ var hero_override: String = ""
 var safe_override: Rect2i = Rect2i()
 var ui_scale_override: float = 0.0
 var open_tune: bool = false
+## Dev screenshots: "swing", "charge", "spin", "wave" or "dash" stages that moment, then sets
+## [member shot_ready] so the screenshot catches it.
+var pose: String = ""
+var shot_ready: bool = false
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -27,6 +32,9 @@ var c_shadow := Color.html("#b13e53")
 var c_shadow_dim := Color.html("#5d275d")
 var c_white := Color.html("#f4f4f4")
 var c_debug := Color.html("#73eff7")
+var c_orange := Color.html("#ef7d57")
+## Charge ring color per level being charged toward.
+var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Color.html("#73eff7")]
 
 var _store: Stores.TuningStore
 var _settings: Stores.Settings
@@ -41,6 +49,10 @@ var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
 var _textures: Dictionary = {}
 var _hero: HeroSprites
+var _weapon: WeaponDef = WeaponDef.basic()
+## Recent dash positions (x, y, age) for afterimages.
+var _trail: Array[Vector3] = []
+var _last_level: int = 0
 var _white_textures: Dictionary = {}
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
@@ -50,6 +62,8 @@ var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
 var _anchor: Vector2 = Vector2.ZERO
 var _button_index: int = -1
+var _swipe: Gestures.AttackSwipe = null
+var _double_tap := Gestures.DoubleTap.new()
 
 var _ui_layer: CanvasLayer
 var _tune_button: Button
@@ -57,7 +71,7 @@ var _panel: TuningPanel
 
 var _smoke_time: float = 0.0
 var _smoke_frames: int = 0
-var _smoke_next_attack: float = 0.0
+var _smoke_pose_at: float = -1.0
 
 
 func tuning() -> Tuning:
@@ -89,11 +103,20 @@ func _ready() -> void:
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("shield", "res://assets/sprites/shield.json", {})
+	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
+	if weapons.is_empty():
+		push_error("Bad weapons: " + PixelAssets.last_error)
+	_weapon = WeaponDef.find(weapons, "sword")
+	if _weapon.sprite_path != "":
+		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, {})
+	if _weapon.diagonal_sprite_path != "":
+		_load_texture("weapon_diag", "res://assets/" + _weapon.diagonal_sprite_path, {})
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
 	var seed_value := Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value), tuning(), _defs, seed_value)
+	_world.weapon = _weapon
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
 	relayout()
@@ -129,6 +152,7 @@ func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	_move_index = -1
 	_button_index = -1
+	_world.cancel_charge()
 
 
 ## Recomputes button placement and pixel scale (rotation, handedness changes).
@@ -185,7 +209,23 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	_world.update(dt)
 	_update_camera_base()
+	_update_trail(dt)
+	# A buzz at each charge level, so you can feel it without looking.
+	var level := _world.charge_level()
+	if level > _last_level and _settings.haptics:
+		Input.vibrate_handheld(20 + 10 * level)
+	_last_level = level
 	queue_redraw()
+
+
+func _update_trail(dt: float) -> void:
+	var kept: Array[Vector3] = []
+	for t: Vector3 in _trail:
+		if t.z + dt < 0.15:
+			kept.append(Vector3(t.x, t.y, t.z + dt))
+	_trail = kept
+	if _world.is_dashing():
+		_trail.append(Vector3(_world.player.x, _world.player.y, 0.0))
 
 
 ## Camera position that puts the hero at the screen center, raised by the camera-offset tuning.
@@ -218,7 +258,8 @@ func _update_move_target() -> void:
 # ------------------------------------------------------------------ input
 
 ## Multi-touch: a finger on the attack button attacks; the first finger anywhere else steers.
-## Both work at the same time. Desktop: mouse steers (emulated touch), Space attacks.
+## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
+## to charge), K dash-attacks and L dashes where you steer.
 func _input(event: InputEvent) -> void:
 	if _panel.visible:
 		return
@@ -227,32 +268,63 @@ func _input(event: InputEvent) -> void:
 		if touch.pressed:
 			if _tune_button.get_global_rect().has_point(touch.position):
 				return
-			if _layout.hits_button(touch.position):
+			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
-				_attack()
+				_swipe = Gestures.AttackSwipe.new(touch.position, _layout.button_radius * 0.9)
+				_press_attack()
 			elif _move_index < 0:
-				_move_index = touch.index
-				_move_pos = touch.position
-				_anchor = touch.position
+				_steer_down(touch.index, touch.position)
 		else:
 			if touch.index == _move_index:
 				_move_index = -1
+				_double_tap.up(_now())
 			if touch.index == _button_index:
 				_button_index = -1
+				_world.release_attack()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_index:
 			_move_pos = drag.position
+		elif drag.index == _button_index and _swipe != null and tuning().swipe_dash_attack:
+			var dir := _swipe.move(drag.position)
+			if dir != Vector2.ZERO:
+				_dash(Vector2(dir.x, -dir.y), true)
 	elif event is InputEventKey:
 		var key := event as InputEventKey
-		if key.pressed and not key.echo and (key.keycode == KEY_SPACE or key.keycode == KEY_J):
-			_attack()
+		if key.echo:
+			return
+		if key.keycode == KEY_SPACE or key.keycode == KEY_J:
+			if key.pressed:
+				_press_attack()
+			else:
+				_world.release_attack()
+		elif key.pressed and key.keycode == KEY_K:
+			_dash(_world.player.aim, true)
+		elif key.pressed and key.keycode == KEY_L:
+			_dash(_world.player.aim, false)
 
 
-func _attack() -> void:
-	_world.queue_attack()
+func _steer_down(index: int, at: Vector2) -> void:
+	_move_index = index
+	_move_pos = at
+	_anchor = at
+	if _double_tap.down(_now()) and tuning().steer_double_tap_dash:
+		_dash(_world.player.aim, false)
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _press_attack() -> void:
+	_world.press_attack()
 	if _settings.haptics:
 		Input.vibrate_handheld(12)
+
+
+func _dash(dir: Vector2, strike: bool) -> void:
+	if _world.dash(dir, strike) and _settings.haptics:
+		Input.vibrate_handheld(25)
 
 
 # ------------------------------------------------------------------ drawing
@@ -277,6 +349,7 @@ func _draw_world() -> void:
 	var origin := Vector2(roundf(center.x - cam.x * s), roundf(center.y + cam.y * s))
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
+	_draw_waves()
 	_draw_entities(origin, s)
 	_draw_slashes()
 	if tuning().show_debug_overlay:
@@ -335,35 +408,121 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 
 func _draw_player(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	for t: Vector3 in _trail:
+		_draw_hero(p, Vector2(t.x, t.y), origin, s, true, Color(1, 1, 1, 0.5 * (1.0 - t.z / 0.15)))
+	if _world.charge_level() > 0 or (p.holding and p.charge_time > GameWorld.CHARGE_SLOW_DELAY):
+		_draw_charge_ring()
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
 	var t := tuning()
-	# The shield sits on the steering side; it goes behind the hero when facing away (up).
+	var sword := _sword_pose()
+	var sword_dir := Vector2(sword.z, sword.w)
+	# Things pointing away (up the screen) go behind the hero.
+	var sword_behind := sword_dir.y > 0.7
 	var shield_behind := p.aim.y > 0.35
+	if sword_behind:
+		_draw_sword(sword, origin, s)
 	if t.shield_enabled and shield_behind:
 		_draw_shield(origin, s)
-	_draw_hero(p, origin, s)
+	_draw_hero(p, Vector2(p.x, p.y), origin, s, false, Color.WHITE)
 	if t.shield_enabled and not shield_behind:
 		_draw_shield(origin, s)
+	if not sword_behind:
+		_draw_sword(sword, origin, s)
 
 
 ## The paper-doll hero, facing where the player steers, feet at the body's bottom edge.
-func _draw_hero(p: Actors.Player, origin: Vector2, s: float) -> void:
+func _draw_hero(p: Actors.Player, at: Vector2, origin: Vector2, s: float, white: bool, tint: Color) -> void:
 	var direction := PaperDoll.direction_for(p.aim)
-	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time))
+	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time), white)
 	if tex == null:
 		return
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
-	var left := floorf(p.x - w / 2.0)
-	var bottom := floorf(p.y - p.radius - 1.0)
+	var left := floorf(at.x - w / 2.0)
+	var bottom := floorf(at.y - p.radius - 1.0)
 	var rect := Rect2(left, -(bottom + h), w, h)
 	if PaperDoll.faces_left(p.aim):
 		draw_set_transform(Vector2(origin.x + 2.0 * (left + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
-		draw_texture_rect(tex, rect, false)
+		draw_texture_rect(tex, rect, false, tint)
 		draw_set_transform(origin, 0.0, Vector2(s, s))
 	else:
-		draw_texture_rect(tex, rect, false)
+		draw_texture_rect(tex, rect, false, tint)
+
+
+## Where the sword is (grip x, y) and where it points (z, w), world space: sweeping through
+## a swing or spin, thrust forward in a dash attack, raised while charging, else lowered at
+## the hero's side.
+func _sword_pose() -> Vector4:
+	var p := _world.player
+	var hand := Vector2(p.x, p.y + 4.0)
+	var dir := Vector2(0.0, -1.0)
+	if _world.is_dashing() and p.dash_strike:
+		dir = p.dash_dir
+	elif not _world.slashes.is_empty():
+		var sl: Actors.Slash = _world.slashes[_world.slashes.size() - 1]
+		var sweep := minf(1.0, sl.age / (sl.duration * 0.7))
+		var half := deg_to_rad(sl.arc_degrees / 2.0)
+		# Swings run clockwise on screen, as a right hand would.
+		var a := sl.dir.angle() + half - 2.0 * half * sweep
+		dir = Vector2(cos(a), sin(a))
+	elif p.holding and p.charge_time > GameWorld.CHARGE_SLOW_DELAY:
+		dir = Vector2(p.aim.x * 0.5, 1.0).normalized()
+	else:
+		var side := -1.0 if PaperDoll.faces_left(p.aim) else 1.0
+		if PaperDoll.direction_for(p.aim) == "down":
+			side = -1.0
+		return Vector4(p.x + side * 7.0, p.y + 2.0, 0.0, -1.0)
+	return Vector4(hand.x + dir.x * 6.0, hand.y + dir.y * 5.0, dir.x, dir.y)
+
+
+## Draws the weapon from its upright or diagonal sprite, turned in steps of 90 degrees so
+## every art pixel stays on the pixel grid, with the grip at the pose's position.
+func _draw_sword(pose_value: Vector4, origin: Vector2, s: float) -> void:
+	var dir := Vector2(pose_value.z, pose_value.w)
+	var k := posmod(roundi(dir.angle() / (PI / 4.0)), 8)
+	var diagonal := k % 2 == 1
+	var key := "weapon_diag" if diagonal else "weapon"
+	var p := _world.player
+	# Glints white as each charge level is reached, and blinks when fully charged.
+	var glint := p.holding and (fmod(p.charge_time, tuning().charge_level_time) < 0.08 and _world.charge_level() > 0 \
+		or _world.charge_level() >= _weapon.charged.size() and int(_world.time * 10.0) % 2 == 0)
+	var source: Dictionary = _white_textures if glint else _textures
+	if not source.has(key):
+		return
+	var tex: Texture2D = source[key]
+	var grip := _weapon.diagonal_grip if diagonal else _weapon.grip
+	var rot := float((1 if diagonal else 2) - k) * PI / 4.0
+	var pivot := origin + Vector2(roundf(pose_value.x), -roundf(pose_value.y)) * s
+	draw_set_transform(pivot, rot, Vector2(s, s))
+	draw_texture_rect(tex, Rect2(-grip.x, -grip.y, tex.get_width(), tex.get_height()), false)
+	draw_set_transform(origin, 0.0, Vector2(s, s))
+
+
+## Dots around the hero's feet filling up toward the next level, one pip per level reached.
+func _draw_charge_ring() -> void:
+	var p := _world.player
+	var level := _world.charge_level()
+	var top := _weapon.charged.size()
+	var color := c_levels[mini(level, c_levels.size() - 1)]
+	var full := level >= top
+	if full and int(_world.time * 10.0) % 2 == 0:
+		color = c_white
+	var progress := _world.charge_progress()
+	var cx := p.x
+	var cy := p.y + 2.0
+	var radius := 12.0
+	var steps := 28
+	for i: int in steps:
+		var lit := full or float(i) / steps < progress
+		if not lit and i % 2 == 1:
+			continue
+		var a := PI / 2.0 - TAU * i / steps
+		var c := color if lit else Color(c_outline, 0.5)
+		draw_rect(Rect2(floorf(cx + cos(a) * radius), -(floorf(cy + sin(a) * radius) + 1.0), 1.0, 1.0), c)
+	for i: int in level:
+		var px := floorf(p.x - (level * 3 - 1) / 2.0 + i * 3)
+		draw_rect(Rect2(px, -(p.y + 24.0), 2.0, 2.0), c_levels[mini(i, c_levels.size() - 1)])
 
 
 func _draw_shield(origin: Vector2, s: float) -> void:
@@ -395,21 +554,43 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 		draw_texture_rect(tex, rect, false)
 
 
-## The swing: chunky pixels along an arc, fading out.
+## The swing: chunky pixels along the arc the sword has swept so far, fading out.
 func _draw_slashes() -> void:
 	for sl: Actors.Slash in _world.slashes:
-		var alpha := 1.0 - sl.age / Actors.Slash.DURATION
+		var t := sl.age / sl.duration
+		var alpha := 1.0 - maxf(0.0, (t - 0.5) / 0.5)
 		var color := Color(1, 1, 1, alpha)
+		var sweep := minf(1.0, sl.age / (sl.duration * 0.7))
 		var base := sl.dir.angle()
 		var half := deg_to_rad(sl.arc_degrees / 2.0)
 		var steps := maxi(3, int(sl.arc_degrees / 8.0))
 		for i: int in steps + 1:
-			var a := base - half + 2.0 * half * i / steps
+			var f := float(i) / steps
+			if f > sweep:
+				break
+			var a := base + half - 2.0 * half * f
 			for rr: float in RADII:
 				var r := sl.attack_range * rr
 				var px := floorf(sl.x + cos(a) * r)
 				var py := floorf(sl.y + sin(a) * r)
 				draw_rect(Rect2(px, -(py + 1.0), 1.0, 1.0), color)
+
+
+## Shockwaves: a bright ring and a fainter one behind it, fading as they reach full size.
+func _draw_waves() -> void:
+	for w: Actors.Wave in _world.waves:
+		var t := w.age / Actors.Wave.DURATION
+		var r := w.radius()
+		var steps := maxi(16, int(r * 0.8))
+		for ring: int in 2:
+			var rr := r - ring * 3.0
+			if rr <= 1.0:
+				continue
+			var color := Color(c_debug if ring == 0 else c_white, (1.0 - t) * (1.0 if ring == 0 else 0.5))
+			for i: int in steps:
+				var a := TAU * i / steps
+				var size := 2.0 if ring == 0 else 1.0
+				draw_rect(Rect2(floorf(w.x + cos(a) * rr), -(floorf(w.y + sin(a) * rr) + size), size, size), color)
 
 
 ## Shows the math: steering line, dead zone, attack reach, shield arc, enemy sizes.
@@ -441,6 +622,15 @@ func _draw_ui() -> void:
 	elif _world.player.cooldown > 0.0:
 		fill = c_shadow_dim
 	draw_circle(bpos, r - u * 2.0, Color(fill, 0.7))
+	var p_hold := _world.player
+	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
+		var level := _world.charge_level()
+		var total := float(maxi(1, _weapon.charged.size()))
+		var frac := minf(1.0, (level + _world.charge_progress()) / total)
+		if level >= _weapon.charged.size():
+			frac = 1.0
+		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
+		draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
 	var label_scale := maxf(2.0, floorf(r / 10.0))
 	var label := "ATK"
 	var label_color := c_outline if _button_index >= 0 else c_white
@@ -478,17 +668,31 @@ func _draw_steering_guide() -> void:
 
 # ------------------------------------------------------------------ CI smoke test
 
-## Steers in circles, attacks regularly, opens the tuning panel and regenerates the map,
-## so every code path runs in CI. Prints SMOKE OK when done.
+## Steers in circles and cycles through every attack (tap, charge to each level, dash
+## attack, dash), opens the tuning panel and regenerates the map, so every code path runs in
+## CI. Prints SMOKE OK when done.
 func _drive_smoke(dt: float) -> void:
 	_smoke_time += dt
 	_smoke_frames += 1
+	if pose != "":
+		_drive_pose()
+		return
 	_move_index = 0
 	_anchor = Vector2(_size.x * 0.3, _size.y * 0.7)
 	_move_pos = _anchor + Vector2(cos(_smoke_time), sin(_smoke_time)) * 80.0
-	if _smoke_time >= _smoke_next_attack:
-		_smoke_next_attack = _smoke_time + 0.4
-		_attack()
+	match _smoke_frames % 120:
+		0:
+			_press_attack()
+		10:
+			_world.release_attack()
+		20:
+			_press_attack()
+		90:
+			_world.release_attack()
+		100:
+			_dash(_world.player.aim, true)
+		115:
+			_dash(_world.player.aim, false)
 	if _smoke_frames == 200:
 		_toggle_panel()
 	if _smoke_frames == 210:
@@ -498,3 +702,54 @@ func _drive_smoke(dt: float) -> void:
 		new_map()
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
+
+
+## Screenshots: gathers a few enemies around the hero, then stages the pose.
+func _drive_pose() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		var spots: Array[Vector2] = [Vector2(22, 6), Vector2(-20, 12), Vector2(8, -22), Vector2(-26, -14), Vector2(40, -8)]
+		var n := 0
+		for e: Actors.Enemy in _world.enemies:
+			if n >= spots.size():
+				break
+			if e.def.scale > 1:
+				continue
+			e.x = p.x + spots[n].x
+			e.y = p.y + spots[n].y
+			e.vx = 0.0
+			e.vy = 0.0
+			# Held still so nobody bumps the hero mid-pose.
+			e.stun = 3.0
+			n += 1
+	if _smoke_frames < 70:
+		return
+	if _smoke_frames == 70:
+		_smoke_pose_at = -1.0
+		if pose == "dash":
+			_dash(Vector2(1, 0.3), true)
+		else:
+			_press_attack()
+		if pose == "swing":
+			_world.release_attack()
+		return
+	var level := _world.charge_level()
+	# Waits in game time, since a virtual display can run at any frame rate.
+	if _smoke_pose_at < 0.0:
+		match pose:
+			"charge":
+				if level >= 2 and _world.charge_progress() > 0.5:
+					_smoke_pose_at = _smoke_time
+			"spin":
+				if level >= 2:
+					_world.release_attack()
+					_smoke_pose_at = _smoke_time + 0.1
+			"wave":
+				if level >= 3:
+					_world.release_attack()
+					_smoke_pose_at = _smoke_time + 0.22
+			_:
+				_smoke_pose_at = _smoke_time + 0.06
+	elif _smoke_time >= _smoke_pose_at:
+		shot_ready = true

@@ -27,5 +27,12 @@
   "playerMass": 3,
   "aggressionSpeed": 35,
   "staggerTime": 0.2,
-  "enemyCollisions": true
+  "enemyCollisions": true,
+  "chargeLevelTime": 0.4,
+  "chargeMoveFactor": 0.5,
+  "swipeDashAttack": true,
+  "steerDoubleTapDash": true,
+  "dashSpeed": 300,
+  "dashTime": 0.15,
+  "dashCooldown": 0.4
 }

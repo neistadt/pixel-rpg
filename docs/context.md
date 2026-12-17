@@ -62,6 +62,10 @@ Keep it current when something important changes.
   plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
   `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
 
+- Sword prototype (Dec 17): tap/hold/release charge levels (swing, spin, shockwave), swipe-off-ATK
+  dash attack and a double-tap steering dash, each with TUNE controls, to test attack variety
+  before locking down classes and skill trees. `scripts/screenshot.sh ... --pose=swing|charge|spin|wave|dash`
+  stages a move for art reviews. Gesture brainstorm mock-ups live in the project files.
 - Hero art (Dec 17): layered paper-doll heroes, male or female picked on the title screen,
   bigger square 24x24 sprites with a wider view. `scripts/screenshot.sh` renders the game under
   Xvfb for art reviews before an APK.

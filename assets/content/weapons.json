@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "notes": "sprite points up; diagonalSprite points up-right; grip is the pixel the hand holds. Moves: reach and knockback multiply the TUNE attack range and knockback. The basic swing uses the TUNE attack arc. charged lists what a held ATK releases at each charge level: kind swing (arcDegrees), spin (all around) or shockwave (an expanding ring). dashStrike hits what the hero dashes through.",
+  "weapons": [
+    {
+      "id": "sword",
+      "name": "Sword",
+      "sprite": "sprites/sword.json",
+      "grip": [2, 10],
+      "diagonalSprite": "sprites/sword_diag.json",
+      "diagonalGrip": [2, 8],
+      "swing": { "damage": 1, "knockback": 1.0 },
+      "charged": [
+        { "kind": "swing", "arcDegrees": 180, "reach": 1.3, "damage": 2, "knockback": 1.4 },
+        { "kind": "spin", "reach": 1.5, "damage": 2, "knockback": 1.7 },
+        { "kind": "shockwave", "reach": 3.5, "damage": 3, "knockback": 2.5 }
+      ],
+      "dashStrike": { "damage": 2, "knockback": 1.2 }
+    }
+  ]
+}

@@ -48,6 +48,15 @@ truth; propose changes via PR, don't silently diverge.
 - Attack thumb (right by default): an attack button floating in the bottom corner.
   Pressing never interrupts movement. Left-handed mode mirrors it.
 - Auto-aim is on by default: attacks swing at the nearest enemy in reach.
+- Attack variety (prototype, every gesture has a TUNE toggle or slider): tap ATK swings;
+  holding it charges through the weapon's levels (sword: wide swing, spin, shockwave) and
+  releasing fires that move; swiping off ATK dash-attacks that way (auto-aim bends it toward
+  a nearby enemy); two quick taps with the steering thumb dash where you steer. Dashes
+  can't be hurt mid-dash and share a cooldown.
+- Skills (later) are tied to the hero's class and run on cooldowns that progression shortens.
+  Auto-aim stays the default so the controls never feel like a barrier.
+- Weapon moves are data (`assets/content/weapons.json`): sprites, grip, the basic swing,
+  the charged move per level and the dash strike, scaled from the TUNE attack values.
 
 ## Shield and weight
 
