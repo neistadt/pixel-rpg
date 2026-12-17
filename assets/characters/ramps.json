@@ -1,0 +1,82 @@
+{
+  "formatVersion": 1,
+  "notes": "Color ramps for paper-doll slots. 'base' is always applied; each other group is a choice (e.g. skin: tan) that fills its letters.",
+  "base": {
+    "o": "#1A1C2C",
+    "e": "#1A1C2C",
+    "w": "#F4F4F4",
+    "l": "#7A4E30",
+    "m": "#4E3020",
+    "k": "#C8304A",
+    "g": "#A8B4C4",
+    "f": "#E4ECF4"
+  },
+  "groups": {
+    "skin": {
+      "fair": {
+        "a": "#F7C9A3",
+        "b": "#D9946B"
+      },
+      "tan": {
+        "a": "#D49A6A",
+        "b": "#A86B43"
+      },
+      "brown": {
+        "a": "#9A6342",
+        "b": "#6B3F27"
+      },
+      "deep": {
+        "a": "#6B4230",
+        "b": "#45291D"
+      }
+    },
+    "hair": {
+      "brown": {
+        "h": "#7A4A2A",
+        "i": "#A86B3C",
+        "j": "#4E2C18"
+      },
+      "black": {
+        "h": "#33303F",
+        "i": "#57536B",
+        "j": "#1C1A26"
+      },
+      "blond": {
+        "h": "#E0B44C",
+        "i": "#F5DE84",
+        "j": "#A97A2A"
+      },
+      "red": {
+        "h": "#B44A2B",
+        "i": "#E07848",
+        "j": "#7A2A1A"
+      }
+    },
+    "cloth": {
+      "green": {
+        "p": "#5FBF5A",
+        "q": "#3A8C3F",
+        "t": "#6B4A2E",
+        "u": "#E8C04A"
+      },
+      "blue": {
+        "p": "#5A8FE0",
+        "q": "#3B5DC9",
+        "t": "#5A3A28",
+        "u": "#D8D8E0"
+      },
+      "red": {
+        "p": "#E0605A",
+        "q": "#A83A3A",
+        "t": "#3A2A20",
+        "u": "#E8C04A"
+      },
+      "purple": {
+        "p": "#A070D0",
+        "q": "#6A4AA0",
+        "t": "#3A2A20",
+        "u": "#E8C04A"
+      }
+    }
+  }
+}

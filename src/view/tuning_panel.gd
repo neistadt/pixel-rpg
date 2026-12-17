@@ -41,6 +41,7 @@ func _build() -> void:
 	_slider("Trackpad size", 0.05, 0.3, 0.01, "trackpad_size")
 	_slider("Drag distance for full speed", 0.03, 0.2, 0.01, "drag_size")
 	_slider("Camera offset (hero away from thumbs)", 0.0, 0.35, 0.01, "camera_offset")
+	_slider("View tiles (zoom; snaps to whole pixels)", 7.0, 20.0, 1.0, "view_tiles")
 
 	_header("Movement")
 	_slider("Move speed", 30.0, 200.0, 5.0, "move_speed")

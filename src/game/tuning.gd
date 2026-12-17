@@ -9,7 +9,7 @@ const FIELDS: Array[String] = [
 	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
 	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
 	"cameraOffset", "shieldEnabled", "shieldArcDegrees", "shieldBounce", "bumpRestitution",
-	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions",
+	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 ]
 
 var move_speed: float = 0.0
@@ -34,6 +34,8 @@ var trackpad_size: float = 0.0
 var drag_size: float = 0.0
 ## Shifts the hero up the screen, away from the thumbs, as a fraction of screen height.
 var camera_offset: float = 0.0
+## Roughly how many tiles fit the screen's short side. Snaps to a whole-number pixel scale.
+var view_tiles: float = 13.0
 var shield_enabled: bool = false
 ## How wide the shield covers, centered on the steering direction.
 var shield_arc_degrees: float = 0.0

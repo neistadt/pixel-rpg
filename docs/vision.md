@@ -23,6 +23,16 @@ truth; propose changes via PR, don't silently diverge.
 - Sprites are stored as data, not images: palette (≤16 colors) + 4-bit indexed
   pixels + frames + anchors. The client decodes to a texture atlas.
 - Nearest-neighbor filtering and integer scaling only.
+- Look: 16-bit top-down action RPG (original art), slightly angular and stylized. Tiles are
+  16 px; the camera shows about 13 tiles on the screen's short side by default (TUNE
+  "View tiles", snapped to a whole-number scale).
+- Characters are paper dolls (`assets/characters/`): 20x28 frames in three directions
+  (down, up, side mirrored for left), idle + walk frames. A look stacks parts (body
+  template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
+  fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
+  The player picks male or female on the title screen.
+- Later ideas, not built: zoom-ins for special moves/level-ups with high-res effects and
+  optional edge smoothing; a slight whole-screen zoom for bosses.
 - Server renders PNG previews for moderation and thumbnails (later).
 
 ## Controls (experimental, being tuned)
