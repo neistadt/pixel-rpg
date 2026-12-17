@@ -140,7 +140,7 @@ func test_button_hit_area_is_generous_but_local() -> void:
 
 func test_trackpad_home_is_on_screen_opposite_the_button() -> void:
 	for dims: Vector2i in [Vector2i(2400, 1080), Vector2i(1080, 2400)]:
-		for side: ControlsLayout.Side in [ControlsLayout.Side.LEFT, ControlsLayout.Side.RIGHT]:
+		for side: int in [ControlsLayout.Side.LEFT, ControlsLayout.Side.RIGHT]:
 			var l := ControlsLayout.compute(dims.x, dims.y, side)
 			check(l.contains(Vector2(l.home_x, l.home_y)), "home on screen")
 			check((l.home_x < dims.x / 2) != (l.button_x < dims.x / 2), "opposite sides")

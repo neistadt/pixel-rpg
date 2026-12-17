@@ -30,7 +30,7 @@ func contains(p: Vector2) -> bool:
 	return p.x >= 0.0 and p.y >= 0.0 and p.x < width and p.y < height
 
 
-static func compute(w: int, h: int, side: Side) -> ControlsLayout:
+static func compute(w: int, h: int, side: int) -> ControlsLayout:
 	var l := ControlsLayout.new()
 	l.width = w
 	l.height = h

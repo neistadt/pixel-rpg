@@ -40,7 +40,7 @@ class Settings:
 	extends RefCounted
 	const PATH := "user://settings.json"
 	## Which side the attack button is on (ControlsLayout.Side).
-	var attack_side: ControlsLayout.Side = ControlsLayout.Side.RIGHT
+	var attack_side: int = ControlsLayout.Side.RIGHT
 	var haptics: bool = true
 
 	func _init() -> void:

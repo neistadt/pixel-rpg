@@ -54,7 +54,9 @@ jobs:
           sed -i "s/^version\/name=.*/version\/name=\"0.1.${{ github.run_number }}\"/" export_presets.cfg
 
       - name: Import project (parses every script)
-        run: ~/godot/godot --headless --path . --import 2>&1 | tee import.log
+        run: |
+          ~/godot/godot --headless --path . --import 2>&1 | tee import.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log
 
       - name: Unit tests
         run: |
