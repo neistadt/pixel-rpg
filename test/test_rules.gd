@@ -286,3 +286,24 @@ func test_release_parser_picks_highest_build() -> void:
 	eq(latest.build_number, 1010, "highest usable build")
 	eq(latest.apk_url, "https://x/a1010.apk", "url")
 	check(ReleaseParser.latest_build("[]") == null, "none")
+
+
+func test_update_status_shows_download_percent() -> void:
+	var s := UpdateStatus.parse("progress:2621440:10485760")
+	eq(s.kind, "downloading", "kind")
+	near(s.fraction, 0.25)
+	eq(s.label, "DOWNLOADING 25%", "label")
+	eq(UpdateStatus.parse("progress:10485760:10485760").label, "DOWNLOADING 100%", "done")
+
+
+func test_update_status_without_size_shows_megabytes() -> void:
+	var s := UpdateStatus.parse("progress:3145728:-1")
+	near(s.fraction, -1.0)
+	eq(s.label, "DOWNLOADING 3.0 MB", "label")
+
+
+func test_update_status_other_states() -> void:
+	eq(UpdateStatus.parse("downloading").label, "DOWNLOADING...", "start")
+	near(UpdateStatus.parse("installing").fraction, 1.0)
+	eq(UpdateStatus.parse("needs_permission").kind, "needs_permission", "permission")
+	eq(UpdateStatus.parse("error:timeout").label, "UPDATE FAILED - RETRY", "error")
