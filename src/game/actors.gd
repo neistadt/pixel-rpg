@@ -48,6 +48,9 @@ class Enemy:
 	var state: State = State.IDLE
 	var dir: Vector2 = Vector2.ZERO
 	var facing_left: bool = false
+	## The last element that hit it (see [WeaponDef]) and how long its look lasts.
+	var element: String = "none"
+	var element_timer: float = 0.0
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def
@@ -89,15 +92,17 @@ class Wave:
 	var max_radius: float
 	var damage: int
 	var knockback: float
+	var element: String
 	var age: float = 0.0
 	var hits: Array[Actors.Enemy] = []
 
-	func _init(px: float, py: float, reach: float, hit_damage: int, push: float) -> void:
+	func _init(px: float, py: float, reach: float, hit_damage: int, push: float, kind: String = "none") -> void:
 		x = px
 		y = py
 		max_radius = reach
 		damage = hit_damage
 		knockback = push
+		element = kind
 
 	## Fast at first, slowing as it reaches full size.
 	func radius() -> float:

@@ -3,7 +3,7 @@ extends Node
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
 ## [--tune] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
-## [--pose=swing|charge|spin|wave|dash (stage an attack)] saves the screen after a couple of
+## [--pose=swing|charge|full|spin|wave|dash (stage an attack)] [--weapon=<id from weapons.json>] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -38,6 +38,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		elif arg.begins_with("--safe="):
 			var n := arg.trim_prefix("--safe=").split_floats(",")
 			game.safe_override = Rect2i(int(n[0]), int(n[1]), int(n[2]), int(n[3]))
+		elif arg.begins_with("--weapon="):
+			game.weapon_override = arg.trim_prefix("--weapon=")
 		elif arg.begins_with("--pose="):
 			game.pose = arg.trim_prefix("--pose=")
 		elif arg.begins_with("--ui-scale="):

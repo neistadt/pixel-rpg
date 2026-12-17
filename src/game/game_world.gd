@@ -19,6 +19,14 @@ const CHARGE_SLOW_DELAY := 0.15
 const DASH_ASSIST_DEGREES := 70.0
 ## Extra reach of a dash attack beyond touching.
 const DASH_HIT_PAD := 4.0
+## An elemental weapon's area attack when its top move isn't already a shockwave.
+const ELEMENT_WAVE_DAMAGE := 1
+const ELEMENT_WAVE_KNOCKBACK := 1.5
+## Seconds an element's hit holds an enemy: electric stuns, ice freezes; fire burns for
+## extra damage instead.
+const ELECTRIC_STUN := 0.7
+const ICE_FREEZE := 1.6
+const FIRE_DAMAGE := 1
 
 var map: DungeonMap
 var player: Actors.Player
@@ -62,7 +70,7 @@ func queue_attack() -> void:
 ## The attack button went down: swing now, and charge while it stays down.
 func press_attack() -> void:
 	queue_attack()
-	player.holding = weapon.charged.size() > 0
+	player.holding = weapon.levels() > 0
 	player.charge_time = 0.0
 
 
@@ -71,7 +79,7 @@ func release_attack() -> void:
 	var level := charge_level()
 	cancel_charge()
 	if level > 0:
-		_charged_attack(weapon.charged[level - 1])
+		_charged_attack(weapon.charged[level - 1], level == weapon.levels())
 
 
 func cancel_charge() -> void:
@@ -81,17 +89,17 @@ func cancel_charge() -> void:
 
 ## 0 until the first level is reached, then 1, 2, ... up to the weapon's charged moves.
 func charge_level() -> int:
-	if not player.holding or _tuning.charge_level_time <= 0.0:
+	if not player.holding or weapon.charge_time <= 0.0:
 		return 0
-	return mini(weapon.charged.size(), int(player.charge_time / _tuning.charge_level_time))
+	return mini(weapon.levels(), int(player.charge_time / weapon.charge_time))
 
 
 ## How far the charge is toward the next level (1 at the top level).
 func charge_progress() -> float:
 	var level := charge_level()
-	if not player.holding or level >= weapon.charged.size() or _tuning.charge_level_time <= 0.0:
+	if not player.holding or level >= weapon.levels() or weapon.charge_time <= 0.0:
 		return 1.0 if player.holding else 0.0
-	return player.charge_time / _tuning.charge_level_time - level
+	return player.charge_time / weapon.charge_time - level
 
 
 func is_dashing() -> bool:
@@ -243,15 +251,20 @@ func _attack() -> void:
 		_impact(1.0)
 
 
-func _charged_attack(move: WeaponDef.Move) -> void:
+## [param top]: released at the weapon's highest level, so an elemental weapon also sends
+## out its area attack.
+func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var p := player
 	p.cooldown = _tuning.attack_cooldown
 	var dir := _attack_dir()
 	var reach := _tuning.attack_range * move.reach
-	if move.kind == WeaponDef.Kind.SHOCKWAVE:
-		waves.append(Actors.Wave.new(p.x, p.y, reach, move.damage, move.knockback))
+	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
+		var damage := move.damage if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_DAMAGE
+		var push := move.knockback if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_KNOCKBACK
+		waves.append(Actors.Wave.new(p.x, p.y, weapon.aoe_radius, damage, push, weapon.element))
 		shake = maxf(shake, _tuning.screen_shake * 2.0)
-		return
+		if move.kind == WeaponDef.Kind.SHOCKWAVE:
+			return
 	var spin := move.kind == WeaponDef.Kind.SPIN
 	var arc := 360.0 if spin else move.arc_degrees
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, arc, reach, Actors.Slash.SPIN_DURATION if spin else Actors.Slash.DURATION))
@@ -292,17 +305,36 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float) 
 
 ## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
 ## enemies fly less far, immovable ones not at all.
-func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float) -> void:
+func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none") -> void:
 	e.hp -= damage
 	e.flash = 0.12
-	if e.def.immovable:
-		return
-	var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
-	e.vx = away.x * push
-	e.vy = away.y * push
-	e.stun = 0.25
-	e.state = Actors.Enemy.State.REST
-	e.timer = 0.5
+	if not e.def.immovable:
+		var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
+		# Frozen enemies barely slide.
+		if element == "ice":
+			push *= 0.4
+		e.vx = away.x * push
+		e.vy = away.y * push
+		e.stun = 0.25
+		e.state = Actors.Enemy.State.REST
+		e.timer = 0.5
+	_apply_element(e, element)
+
+
+func _apply_element(e: Actors.Enemy, element: String) -> void:
+	match element:
+		"electric":
+			e.stun = maxf(e.stun, ELECTRIC_STUN)
+			e.element_timer = ELECTRIC_STUN
+		"ice":
+			e.stun = maxf(e.stun, ICE_FREEZE)
+			e.element_timer = ICE_FREEZE
+		"fire":
+			e.hp -= FIRE_DAMAGE
+			e.element_timer = 0.6
+		_:
+			return
+	e.element = element
 
 
 func _impact(strength: float) -> void:
@@ -344,7 +376,7 @@ func _update_waves(dt: float) -> void:
 			if d - e.radius > r:
 				continue
 			w.hits.append(e)
-			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback)
+			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element)
 			landed = true
 		if w.age < Actors.Wave.DURATION:
 			live.append(w)
@@ -367,6 +399,7 @@ func _nearest_enemy(max_dist: float) -> Actors.Enemy:
 func _update_enemies(dt: float) -> void:
 	for e: Actors.Enemy in enemies:
 		e.flash -= dt
+		e.element_timer -= dt
 		if e.stun > 0.0:
 			e.stun -= dt
 			var friction := maxf(0.0, 1.0 - dt * 8.0)

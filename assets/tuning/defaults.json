@@ -28,7 +28,6 @@
   "aggressionSpeed": 35,
   "staggerTime": 0.2,
   "enemyCollisions": true,
-  "chargeLevelTime": 0.4,
   "chargeMoveFactor": 0.5,
   "swipeDashAttack": true,
   "steerDoubleTapDash": true,
