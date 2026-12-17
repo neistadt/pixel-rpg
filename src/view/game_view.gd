@@ -14,6 +14,10 @@ const WALL := 2
 var smoke: bool = false
 ## Hero id to use instead of the saved choice (dev screenshots).
 var hero_override: String = ""
+## Dev screenshots: a pretend notch-safe area, a phone-like UI scale and an open TUNE panel.
+var safe_override: Rect2i = Rect2i()
+var ui_scale_override: float = 0.0
+var open_tune: bool = false
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -29,6 +33,8 @@ var _settings: Stores.Settings
 var _world: GameWorld
 var _layout: ControlsLayout = ControlsLayout.compute(1, 1, ControlsLayout.Side.RIGHT)
 var _scale: int = 2
+## Screen area clear of the notch, system bars and curved corners (see ControlsLayout).
+var _safe: Rect2i = Rect2i(0, 0, 1, 1)
 var _size: Vector2 = Vector2.ONE
 var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
@@ -95,7 +101,7 @@ func _load_texture(key: String, path: String, palette_override: Dictionary) -> v
 
 
 func _build_ui() -> void:
-	var ui_scale := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	var ui_scale := ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
 	_panel = TuningPanel.new(self, ui_scale)
@@ -107,8 +113,8 @@ func _build_ui() -> void:
 	_tune_button.add_theme_font_size_override("font_size", int(16 * ui_scale))
 	_tune_button.custom_minimum_size = Vector2(90, 40) * ui_scale
 	_ui_layer.add_child(_tune_button)
-	_tune_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_tune_button.pressed.connect(_toggle_panel)
+	_panel.visible = open_tune
 
 
 func _toggle_panel() -> void:
@@ -122,9 +128,33 @@ func relayout() -> void:
 	_size = get_viewport_rect().size
 	var w := int(_size.x)
 	var h := int(_size.y)
-	_layout = ControlsLayout.compute(w, h, _settings.attack_side)
+	var system_safe := _system_safe_area()
+	# The attack button already sits well inside the corners, so it only avoids the notch.
+	_layout = ControlsLayout.compute(w, h, _settings.attack_side, system_safe)
+	_safe = ControlsLayout.safe_rect(w, h, system_safe, _settings.edge_margin)
+	if _tune_button != null:
+		_tune_button.reset_size()
+		# Top right of the safe area, clear of the HP readout on narrow portrait screens.
+		_tune_button.position = Vector2(_safe.end.x - _tune_button.size.x, _safe.position.y)
+		_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 	_scale = _pixel_scale()
 	queue_redraw()
+
+
+## The notch-free part of the screen in viewport pixels; empty when the platform has none.
+func _system_safe_area() -> Rect2i:
+	if safe_override.has_area():
+		return safe_override
+	if not OS.has_feature("mobile"):
+		return Rect2i()
+	var area := DisplayServer.get_display_safe_area()
+	area.position -= DisplayServer.window_get_position()
+	return area
+
+
+## Where the hero is drawn: the middle of the safe area, so the notch never hides it.
+func _view_center() -> Vector2:
+	return Vector2(_safe.get_center())
 
 
 ## Whole-number pixel scale so every art pixel is the same size, closest to the tuned
@@ -166,8 +196,8 @@ func _update_move_target() -> void:
 	match Steering.mode_of(t.steering_mode):
 		Steering.POINT:
 			_world.move_target = Vector2(
-				_cam_base.x + (_move_pos.x - _size.x / 2.0) / _scale,
-				_cam_base.y + (_size.y / 2.0 - _move_pos.y) / _scale)
+				_cam_base.x + (_move_pos.x - _view_center().x) / _scale,
+				_cam_base.y + (_view_center().y - _move_pos.y) / _scale)
 		Steering.TRACKPAD:
 			var home := Vector2(_layout.home_x, _layout.home_y)
 			var off := Steering.pad_offset(_move_pos, home, t.trackpad_size * short_side, t.full_speed_distance)
@@ -235,7 +265,8 @@ func _draw_world() -> void:
 		shake_offset = Vector2(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0)) * _world.shake
 	# Snap to whole screen pixels so art pixels never land between screen pixels.
 	var cam := ((_cam_base + shake_offset) * s).round() / s
-	var origin := Vector2(roundf(_size.x / 2.0 - cam.x * s), roundf(_size.y / 2.0 + cam.y * s))
+	var center := _view_center()
+	var origin := Vector2(roundf(center.x - cam.x * s), roundf(center.y + cam.y * s))
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
 	_draw_entities(origin, s)
@@ -261,7 +292,8 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 				_tile_kinds[i] = 0
 		_tile_kinds_for = map
 	var t := float(GridPhysics.TILE)
-	var half := _size / (2.0 * s)
+	# Covers the screen even when the view center sits off the screen's middle.
+	var half := (_size / 2.0 + (_view_center() - _size / 2.0).abs()) / s
 	var x0 := maxi(0, floori((cam.x - half.x) / t) - 1)
 	var x1 := mini(map.width - 1, ceili((cam.x + half.x) / t) + 1)
 	var y0 := maxi(0, floori((cam.y - half.y) / t) - 1)
@@ -408,7 +440,7 @@ func _draw_ui() -> void:
 		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
 		label_scale, label_color)
 	var p := _world.player
-	PixelText.draw(self, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(u * 4.0, u * 4.0), u * 2.0, c_white)
+	PixelText.draw(self, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(_safe.position) + Vector2(u * 2.0, u * 2.0), u * 2.0, c_white)
 	if tuning().show_debug_overlay:
 		_draw_steering_guide()
 
