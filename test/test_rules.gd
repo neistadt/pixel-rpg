@@ -217,6 +217,57 @@ func test_world_runs_and_shield_blocks_from_the_front() -> void:
 	check(world.player.hp > 0, "still alive")
 
 
+## An open 24x24 room with the player in a corner, far from where the tests put enemies.
+func _arena(t: Tuning) -> GameWorld:
+	var w := 24
+	var solid := PackedByteArray()
+	solid.resize(w * w)
+	for ty: int in w:
+		for tx: int in w:
+			solid[ty * w + tx] = 1 if tx == 0 or ty == 0 or tx == w - 1 or ty == w - 1 else 0
+	t.enemy_count = 0
+	var no_defs: Array[EnemyDef] = []
+	return GameWorld.new(DungeonMap.new(w, w, solid, 2, 2), t, no_defs, 1)
+
+
+## A stunned enemy, so its AI doesn't steer and only the bumps move it.
+func _sliding_enemy(id: String, px: float, vx: float) -> Actors.Enemy:
+	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
+	for d: EnemyDef in defs:
+		if d.id == id:
+			var e := Actors.Enemy.new(d, px, 200.0)
+			e.vx = vx
+			e.stun = 5.0
+			return e
+	check(false, "no enemy def " + id)
+	return null
+
+
+func test_heavy_enemy_bowls_a_light_one_aside() -> void:
+	var world := _arena(defaults())
+	var brute := _sliding_enemy("brute", 200.0, 80.0)
+	var pip := _sliding_enemy("pip", 200.0 + brute.radius + 2.0, 0.0)
+	world.enemies.append(brute)
+	world.enemies.append(pip)
+	for _i: int in 10:
+		world.update(1.0 / 60.0)
+	check(pip.vx > brute.vx, "pip thrown ahead of the brute (pip %.1f, brute %.1f)" % [pip.vx, brute.vx])
+	check(brute.vx > 0.0, "brute keeps going")
+	check(pip.x - brute.x >= pip.radius + brute.radius - 0.5, "pushed apart")
+
+
+func test_enemies_pass_through_each_other_when_toggled_off() -> void:
+	var t := defaults()
+	t.enemy_collisions = false
+	var world := _arena(t)
+	var a := _sliding_enemy("slime", 200.0, 0.0)
+	var b := _sliding_enemy("slime", 202.0, 0.0)
+	world.enemies.append(a)
+	world.enemies.append(b)
+	world.update(1.0 / 60.0)
+	check(b.x - a.x < a.radius + b.radius, "still overlapping")
+
+
 # ---------------------------------------------------------------- updater
 
 func _release(tag: String, apk: String, draft: bool = false) -> Dictionary:

@@ -63,6 +63,7 @@ func _build() -> void:
 	_slider("Player mass", 0.5, 12.0, 0.5, "player_mass")
 	_slider("Aggression speed (contact hurts above)", 0.0, 120.0, 5.0, "aggression_speed")
 	_slider("Stagger after knockback (s)", 0.0, 0.6, 0.05, "stagger_time")
+	_toggle("Enemies bump into each other", "enemy_collisions")
 
 	_header("Juice")
 	_slider("Hitstop (s)", 0.0, 0.2, 0.01, "hitstop")

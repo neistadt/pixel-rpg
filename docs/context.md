@@ -49,7 +49,8 @@ Keep it current when something important changes.
   presses the floating ATK button (mirrored in left-handed mode). Point and trackpad
   steering remain as options. Auto-aim on by default.
 - Shield faces the steering direction and blocks hits from that arc with a bounce.
-- Momentum-conserving bumps by mass; immovable enemies make the player rebound. Contact
+- Momentum-conserving bumps by mass, player-vs-enemy and enemy-vs-enemy (TUNE toggle);
+  immovable enemies make the player rebound. Contact
   only hurts above an aggression speed.
 - Test enemies: pip (light), slime, red slime (charger), brute (heavy, 2x), stone slime
   (immovable, 2x).
@@ -89,6 +90,5 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Issue #1: Play builds must not include the dev updater or the install permission. When
   moving to Play's internal testing track, Play's In-App Updates API can replace it.
 - Play Console registration ($25) and internal testing track, when ready.
-- Enemy-vs-enemy collisions (only player-vs-enemy bumps exist).
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).

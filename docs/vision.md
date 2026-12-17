@@ -39,7 +39,8 @@ truth; propose changes via PR, don't silently diverge.
 
 - The shield always faces where the player is steering and blocks hits from that arc.
 - Bodies trade momentum when they bump (impulse along the contact normal, split by
-  inverse mass). Heavier things win: the player shoves light enemies aside, heavy
+  inverse mass), player-vs-enemy and enemy-vs-enemy. Heavier things win: the player
+  shoves light enemies aside, heavy
   chargers knock the player back, immovable enemies make the player rebound.
 - Touching only hurts when an enemy is moving into the player faster than the
   aggression speed; a shield block turns that into a bouncy, harmless collision.
