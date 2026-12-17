@@ -1,16 +1,19 @@
-.gradle/
+# Godot
+.godot/
 build/
-local.properties
-.idea/
-*.iml
-captures/
-.cxx/
-.externalNativeBuild/
+*.apk
+*.aab
+export_credentials.cfg
+
 .DS_Store
 
 # Never commit signing keys
 *.jks
 *.keystore
+*.p12
 
-# libGDX natives copied at build time
-app/libs/
+# Godot Android build template (installed by CI) and the built updater plugin
+android/
+addons/pixel_updater/bin/
+plugins/**/build/
+plugins/**/.gradle/

@@ -1,0 +1,123 @@
+name: Godot build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd ~/godot
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" godot
+          rm "Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          wget -q "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates "Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+
+      # Builds are numbered from 1000 so they sort after the old libGDX builds (build-1..9),
+      # which lets the libGDX app's updater install the Godot version in place.
+      - name: Stamp build number and time
+        run: |
+          BUILD=$((1000 + ${{ github.run_number }}))
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "{\"build\": $BUILD, \"time\": $(date +%s)}" > build_info.json
+          sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
+          sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
+
+      - name: Import project (parses every script)
+        run: |
+          ~/godot/godot --headless --path . --import 2>&1 | tee import.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" import.log
+
+      - name: Unit tests
+        run: |
+          set -o pipefail
+          ~/godot/godot --headless --path . -s res://test/run_tests.gd 2>&1 | tee tests.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" tests.log
+
+      - name: Smoke run (plays the game headless with scripted input)
+        run: |
+          ~/godot/godot --headless --path . --quit-after 900 -- --smoke 2>&1 | tee smoke.log
+          grep -q "SMOKE OK" smoke.log
+          ! grep -E "SCRIPT ERROR|Parse Error|Failed to load script" smoke.log
+
+      - name: Decode signing key
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=pixelrpg" >> "$GITHUB_ENV"
+            echo "HAS_SIGNING_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key secret; skipping APK export."
+          fi
+
+      - name: Build native updater plugin (AAR)
+        run: |
+          cd plugins/pixel_updater_android
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../../addons/pixel_updater/bin
+          cp build/outputs/aar/pixel_updater-release.aar ../../addons/pixel_updater/bin/
+
+      - name: Export signed APK (Gradle build, includes the plugin)
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          mkdir -p build
+          out="build/pixel-rpg-build-$BUILD.apk"
+          ~/godot/godot --headless --path . --install-android-build-template --export-release "Android" "$out" 2>&1 | tee export.log
+          test -s "$out"
+          unzip -l "$out" | grep -q "classes" 
+
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_SIGNING_KEY == 'true'
+        with:
+          name: pixel-rpg-build-${{ env.BUILD }}
+          path: build/*.apk
+
+      - name: Publish release for phone install
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_SIGNING_KEY == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ env.BUILD }}
+          name: Build ${{ env.BUILD }}
+          prerelease: true
+          target_commitish: ${{ github.sha }}
+          body: Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
+          files: build/pixel-rpg-build-${{ env.BUILD }}.apk

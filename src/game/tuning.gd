@@ -1,0 +1,116 @@
+class_name Tuning
+extends RefCounted
+## Feel-tuning values. Defaults live in assets/tuning/defaults.json (camelCase keys);
+## changes made in the tuning panel are saved on the device. Distances are world px.
+
+## JSON keys, in order. Each maps to the snake_case property of the same name.
+const FIELDS: Array[String] = [
+	"moveSpeed", "acceleration", "deadZone", "fullSpeedDistance", "proportionalSpeed",
+	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
+	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
+	"cameraOffset", "shieldEnabled", "shieldArcDegrees", "shieldBounce", "bumpRestitution",
+	"playerMass", "aggressionSpeed", "staggerTime",
+]
+
+var move_speed: float = 0.0
+var acceleration: float = 0.0
+var dead_zone: float = 0.0
+var full_speed_distance: float = 0.0
+var proportional_speed: bool = false
+var attack_cooldown: float = 0.0
+var attack_range: float = 0.0
+var attack_arc_degrees: float = 0.0
+var auto_aim: bool = false
+var hitstop: float = 0.0
+var screen_shake: float = 0.0
+var knockback: float = 0.0
+var enemy_count: int = 0
+var show_debug_overlay: bool = false
+## "point", "trackpad" or "drag". See [Steering].
+var steering_mode: String = "drag"
+## Trackpad radius as a fraction of the screen's short side.
+var trackpad_size: float = 0.0
+## Drag distance for full speed, as a fraction of the screen's short side.
+var drag_size: float = 0.0
+## Shifts the hero up the screen, away from the thumbs, as a fraction of screen height.
+var camera_offset: float = 0.0
+var shield_enabled: bool = false
+## How wide the shield covers, centered on the steering direction.
+var shield_arc_degrees: float = 0.0
+## Bounciness of a shield block (0 = dead stop, 1 = perfectly elastic).
+var shield_bounce: float = 0.0
+## Bounciness of an ordinary body-to-body bump.
+var bump_restitution: float = 0.0
+var player_mass: float = 3.0
+## Contact only hurts if the enemy is moving into you faster than this (world px/s).
+var aggression_speed: float = 0.0
+## Seconds of reduced control after being knocked back.
+var stagger_time: float = 0.0
+
+
+static func property_name(key: String) -> String:
+	return key.to_snake_case()
+
+
+## Keys from [constant FIELDS] that [param d] does not have.
+static func missing_fields(d: Dictionary) -> Array[String]:
+	var missing: Array[String] = []
+	for key: String in FIELDS:
+		if not d.has(key):
+			missing.append(key)
+	return missing
+
+
+## Builds tuning from JSON-style data. Missing keys keep [param base]'s values (or the
+## property defaults when there is no base).
+static func from_dict(d: Dictionary, base: Tuning = null) -> Tuning:
+	var t := Tuning.new()
+	if base != null:
+		t.copy_from(base)
+	for key: String in FIELDS:
+		if not d.has(key):
+			continue
+		var prop := property_name(key)
+		var value: Variant = d[key]
+		match typeof(t.get(prop)):
+			TYPE_FLOAT:
+				t.set(prop, float(value))
+			TYPE_INT:
+				t.set(prop, int(value))
+			TYPE_BOOL:
+				t.set(prop, bool(value))
+			_:
+				t.set(prop, str(value))
+	return t
+
+
+func to_dict() -> Dictionary:
+	var d: Dictionary = {}
+	for key: String in FIELDS:
+		d[key] = get(property_name(key))
+	return d
+
+
+func copy_from(other: Tuning) -> void:
+	for key: String in FIELDS:
+		var prop := property_name(key)
+		set(prop, other.get(prop))
+
+
+func duplicate_tuning() -> Tuning:
+	var t := Tuning.new()
+	t.copy_from(self)
+	return t
+
+
+func equals(other: Tuning) -> bool:
+	for key: String in FIELDS:
+		var prop := property_name(key)
+		if get(prop) != other.get(prop):
+			return false
+	return true
+
+
+## Bumped in defaults.json when new defaults should replace values saved on devices.
+static func defaults_version(d: Dictionary) -> int:
+	return int(d.get("defaultsVersion", 1))
