@@ -21,4 +21,4 @@
   `plugins/pixel_updater_android`).
 - Content and sprites are data (JSON in `assets/`). Don't hardcode content in GDScript.
 - Never commit secrets, keystores or API keys.
-- Don't change `LICENSE.md`.
+- Change `LICENSE.md` only when David asks for it.
