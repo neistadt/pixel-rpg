@@ -1,21 +1,203 @@
 {
-  "formatVersion": 1,
-  "notes": "sprite points up; diagonalSprite points up-right; grip is the pixel the hand holds. Moves: reach and knockback multiply the TUNE attack range and knockback. The basic swing uses the TUNE attack arc. charged lists what a held ATK releases at each charge level: kind swing (arcDegrees), spin (all around) or shockwave (an expanding ring). dashStrike hits what the hero dashes through.",
+  "formatVersion": 2,
+  "notes": "sprite points up; diagonalSprite points up-right; grip is the pixel the hand holds; palette recolors the sprites. element: none, electric, fire or ice (electric stuns, fire burns for extra damage, ice freezes longer). aoeRadius: how far the area attack reaches (world px, 16 per tile). chargeTime: seconds per charge level. chargeLevels: how many of the charged moves this weapon reaches. charged: kind swing (arcDegrees, reach), spin (reach) or shockwave (uses aoeRadius). Releasing at the top level of an elemental weapon also sends out its element's area attack. Reach and knockback multiply the TUNE attack range and knockback; the basic swing uses the TUNE attack arc.",
   "weapons": [
     {
-      "id": "sword",
-      "name": "Sword",
+      "id": "storm_sword",
+      "name": "Storm Sword",
       "sprite": "sprites/sword.json",
-      "grip": [2, 10],
-      "diagonalSprite": "sprites/sword_diag.json",
-      "diagonalGrip": [2, 8],
-      "swing": { "damage": 1, "knockback": 1.0 },
-      "charged": [
-        { "kind": "swing", "arcDegrees": 180, "reach": 1.3, "damage": 2, "knockback": 1.4 },
-        { "kind": "spin", "reach": 1.5, "damage": 2, "knockback": 1.7 },
-        { "kind": "shockwave", "reach": 3.5, "damage": 3, "knockback": 2.5 }
+      "grip": [
+        2,
+        10
       ],
-      "dashStrike": { "damage": 2, "knockback": 1.2 }
+      "diagonalSprite": "sprites/sword_diag.json",
+      "diagonalGrip": [
+        2,
+        8
+      ],
+      "palette": {
+        "3": "#41A6F6",
+        "5": "#73EFF7"
+      },
+      "element": "electric",
+      "aoeRadius": 72,
+      "chargeTime": 0.7,
+      "chargeLevels": 3,
+      "swing": {
+        "damage": 1,
+        "knockback": 1.0
+      },
+      "charged": [
+        {
+          "kind": "swing",
+          "arcDegrees": 180,
+          "reach": 1.3,
+          "damage": 2,
+          "knockback": 1.4
+        },
+        {
+          "kind": "spin",
+          "reach": 1.5,
+          "damage": 2,
+          "knockback": 1.7
+        },
+        {
+          "kind": "shockwave",
+          "damage": 3,
+          "knockback": 2.5
+        }
+      ],
+      "dashStrike": {
+        "damage": 2,
+        "knockback": 1.2
+      }
+    },
+    {
+      "id": "flame_sword",
+      "name": "Flame Sword",
+      "sprite": "sprites/sword.json",
+      "grip": [
+        2,
+        10
+      ],
+      "diagonalSprite": "sprites/sword_diag.json",
+      "diagonalGrip": [
+        2,
+        8
+      ],
+      "palette": {
+        "3": "#EF7D57",
+        "5": "#FFCD75"
+      },
+      "element": "fire",
+      "aoeRadius": 56,
+      "chargeTime": 0.7,
+      "chargeLevels": 3,
+      "swing": {
+        "damage": 1,
+        "knockback": 1.0
+      },
+      "charged": [
+        {
+          "kind": "swing",
+          "arcDegrees": 180,
+          "reach": 1.3,
+          "damage": 2,
+          "knockback": 1.4
+        },
+        {
+          "kind": "spin",
+          "reach": 1.5,
+          "damage": 2,
+          "knockback": 1.7
+        },
+        {
+          "kind": "shockwave",
+          "damage": 3,
+          "knockback": 2.5
+        }
+      ],
+      "dashStrike": {
+        "damage": 2,
+        "knockback": 1.2
+      }
+    },
+    {
+      "id": "frost_sword",
+      "name": "Frost Sword",
+      "sprite": "sprites/sword.json",
+      "grip": [
+        2,
+        10
+      ],
+      "diagonalSprite": "sprites/sword_diag.json",
+      "diagonalGrip": [
+        2,
+        8
+      ],
+      "palette": {
+        "3": "#94B0C2",
+        "5": "#F4F4F4"
+      },
+      "element": "ice",
+      "aoeRadius": 64,
+      "chargeTime": 0.8,
+      "chargeLevels": 3,
+      "swing": {
+        "damage": 1,
+        "knockback": 1.0
+      },
+      "charged": [
+        {
+          "kind": "swing",
+          "arcDegrees": 180,
+          "reach": 1.3,
+          "damage": 2,
+          "knockback": 1.4
+        },
+        {
+          "kind": "spin",
+          "reach": 1.5,
+          "damage": 2,
+          "knockback": 1.7
+        },
+        {
+          "kind": "shockwave",
+          "damage": 3,
+          "knockback": 2.5
+        }
+      ],
+      "dashStrike": {
+        "damage": 2,
+        "knockback": 1.2
+      }
+    },
+    {
+      "id": "short_sword",
+      "name": "Short Sword",
+      "sprite": "sprites/sword.json",
+      "grip": [
+        2,
+        10
+      ],
+      "diagonalSprite": "sprites/sword_diag.json",
+      "diagonalGrip": [
+        2,
+        8
+      ],
+      "palette": {},
+      "element": "none",
+      "aoeRadius": 40,
+      "chargeTime": 0.55,
+      "chargeLevels": 2,
+      "swing": {
+        "damage": 1,
+        "knockback": 1.0
+      },
+      "charged": [
+        {
+          "kind": "swing",
+          "arcDegrees": 180,
+          "reach": 1.3,
+          "damage": 2,
+          "knockback": 1.4
+        },
+        {
+          "kind": "spin",
+          "reach": 1.5,
+          "damage": 2,
+          "knockback": 1.7
+        },
+        {
+          "kind": "shockwave",
+          "damage": 3,
+          "knockback": 2.5
+        }
+      ],
+      "dashStrike": {
+        "damage": 2,
+        "knockback": 1.2
+      }
     }
   ]
 }

@@ -4,8 +4,28 @@ extends TestCase
 const DT := 1.0 / 60.0
 
 
-func _sword() -> WeaponDef:
-	return WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "sword")
+## A weapon from the data, with a fixed charge time so the timings below hold.
+func _sword(weapon_id: String = "storm_sword") -> WeaponDef:
+	var w := WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), weapon_id).duplicate_def()
+	w.charge_time = 0.4
+	return w
+
+
+func _brute(world: GameWorld, dx: float) -> Actors.Enemy:
+	for d: EnemyDef in EnemyDef.parse_all(asset("content/enemies.json")):
+		if d.id == "brute":
+			var e := Actors.Enemy.new(d, world.player.x + dx, world.player.y)
+			e.stun = 0.1
+			world.enemies.append(e)
+			return e
+	return null
+
+
+## Holds the attack long enough for every level, then lets go.
+func _full_charge(world: GameWorld) -> void:
+	world.press_attack()
+	_run(world, 1.5)
+	world.release_attack()
 
 
 ## An open 24x24 room, the player at (40, 40), no enemies unless a test adds them.
@@ -50,7 +70,9 @@ func _run(world: GameWorld, seconds: float) -> void:
 
 func test_sword_data_has_three_charge_levels() -> void:
 	var sword := _sword()
-	eq(sword.id, "sword", "found")
+	eq(sword.id, "storm_sword", "found")
+	eq(sword.element, "electric", "element")
+	eq(sword.levels(), 3, "reaches 3")
 	eq(sword.charged.size(), 3, "levels")
 	eq(sword.charged[1].kind, WeaponDef.Kind.SPIN, "level 2 spins")
 	eq(sword.charged[2].kind, WeaponDef.Kind.SHOCKWAVE, "level 3 shockwave")
@@ -61,6 +83,25 @@ func test_bad_weapon_data_is_rejected() -> void:
 	var bad := '{"weapons": [{"id": "x", "charged": [{"kind": "laser"}]}]}'
 	eq(WeaponDef.parse_all(bad).size(), 0, "unknown move kind")
 	eq(WeaponDef.find([], "sword").id, "basic", "fallback")
+	var bad_element := '{"weapons": [{"id": "x", "element": "poison"}]}'
+	eq(WeaponDef.parse_all(bad_element).size(), 0, "unknown element")
+
+
+func test_every_weapon_variant_parses() -> void:
+	var weapons := WeaponDef.parse_all(asset("content/weapons.json"))
+	eq(weapons.size(), 4, "variants")
+	for w: WeaponDef in weapons:
+		check(w.levels() >= 1, "%s charges" % w.id)
+		check(w.aoe_radius > 0.0, "%s aoe" % w.id)
+	eq(WeaponDef.find(weapons, "short_sword").levels(), 2, "short sword stops at 2")
+
+
+func test_duplicate_is_independent() -> void:
+	var a := _sword()
+	var b := a.duplicate_def()
+	b.aoe_radius = 5.0
+	b.element = "ice"
+	check(a.aoe_radius != 5.0 and a.element == "electric", "original untouched")
 
 
 # ---------------------------------------------------------------- charging
@@ -228,3 +269,57 @@ func test_double_tap_detection() -> void:
 	check(not d.down(4.1), "after a long touch")
 	d.up(4.15)
 	check(not d.down(5.0), "too slow")
+
+
+# ---------------------------------------------------------------- elements
+
+func test_plain_two_level_sword_spins_without_a_wave() -> void:
+	var world := _arena()
+	world.weapon = _sword("short_sword")
+	_full_charge(world)
+	near(world.slashes[world.slashes.size() - 1].arc_degrees, 360.0, 0.01, "spin at its top level")
+	eq(world.waves.size(), 0, "no element, no wave")
+
+
+func test_elemental_top_level_also_sends_out_its_area_attack() -> void:
+	var world := _arena()
+	var w := _sword("short_sword")
+	w.element = "fire"
+	world.weapon = w
+	_full_charge(world)
+	eq(world.waves.size(), 1, "fire wave")
+	eq(world.waves[0].element, "fire", "its element")
+	near(world.waves[0].max_radius, w.aoe_radius, 0.01, "weapon's aoe radius")
+
+
+func test_lower_levels_send_no_wave() -> void:
+	var world := _arena()
+	world.press_attack()
+	_run(world, 0.5)
+	world.release_attack()
+	eq(world.waves.size(), 0, "level 1 of 3")
+
+
+func test_fire_burns_for_extra_damage() -> void:
+	var world := _arena()
+	world.weapon = _sword("flame_sword")
+	var brute := _brute(world, 40.0)
+	_full_charge(world)
+	_run(world, 0.5)
+	eq(brute.hp, 8 - 3 - GameWorld.FIRE_DAMAGE, "shockwave plus burn")
+	eq(brute.element, "fire", "burning")
+
+
+func test_ice_freezes_longer_than_electric_stuns() -> void:
+	var world := _arena()
+	world.weapon = _sword("frost_sword")
+	var frozen := _brute(world, 40.0)
+	_full_charge(world)
+	_run(world, 0.3)
+	check(frozen.stun > 1.0, "frozen (%.2f)" % frozen.stun)
+	var world2 := _arena()
+	var shocked := _brute(world2, 40.0)
+	_full_charge(world2)
+	_run(world2, 0.3)
+	eq(shocked.element, "electric", "shocked")
+	check(shocked.stun > 0.2 and shocked.stun < frozen.stun, "shorter stun (%.2f)" % shocked.stun)

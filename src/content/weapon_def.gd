@@ -6,6 +6,9 @@ extends RefCounted
 enum Kind { SWING, SPIN, SHOCKWAVE }
 
 const KINDS: Dictionary = {"swing": Kind.SWING, "spin": Kind.SPIN, "shockwave": Kind.SHOCKWAVE}
+## What a weapon's area attack is made of. "none" is a plain shockwave.
+const ELEMENTS: Array[String] = ["none", "electric", "fire", "ice"]
+const MAX_LEVELS := 3
 
 
 class Move:
@@ -30,6 +33,33 @@ var swing: Move = Move.new()
 ## What a held attack releases at charge level 1, 2, 3...
 var charged: Array[Move] = []
 var dash_strike: Move = Move.new()
+## Recolors the sprites (palette letter -> color), so variants share art.
+var palette_override: Dictionary = {}
+## One of [constant ELEMENTS]. An element's area attack hits with extra effects, and a
+## fully charged elemental weapon releases one even if its top move isn't a shockwave.
+var element: String = "none"
+## How far the area attack (shockwave) reaches, world px.
+var aoe_radius: float = 64.0
+## Seconds of holding per charge level.
+var charge_time: float = 0.7
+## How many of [member charged] this weapon can reach (some stop at 2).
+var charge_levels: int = MAX_LEVELS
+
+
+## Charge levels this weapon can actually reach.
+func levels() -> int:
+	return clampi(charge_levels, 0, charged.size())
+
+
+## A full copy, so a variant can be tweaked (gear screen) without touching the original.
+func duplicate_def() -> WeaponDef:
+	var w := WeaponDef.new()
+	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "diagonal_grip",
+			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels"]:
+		w.set(prop, get(prop))
+	w.charged = charged.duplicate()
+	w.palette_override = palette_override.duplicate()
+	return w
 
 
 ## A plain weapon with only the basic swing, for when no weapon data is loaded.
@@ -52,7 +82,12 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.grip = _vec(item.get("grip", []))
 		w.diagonal_sprite_path = str(item.get("diagonalSprite", ""))
 		w.diagonal_grip = _vec(item.get("diagonalGrip", []))
-		var valid := w.id != ""
+		w.palette_override = PixelAssets.parse_palette(item.get("palette", {}))
+		w.element = str(item.get("element", "none"))
+		w.aoe_radius = float(item.get("aoeRadius", 64.0))
+		w.charge_time = float(item.get("chargeTime", 0.7))
+		w.charge_levels = int(item.get("chargeLevels", MAX_LEVELS))
+		var valid := w.id != "" and ELEMENTS.has(w.element) and w.aoe_radius > 0.0 and w.charge_time > 0.0
 		var swing_data: Dictionary = item.get("swing", {})
 		w.swing = _move(swing_data, "swing")
 		var dash_data: Dictionary = item.get("dashStrike", {})

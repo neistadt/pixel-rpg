@@ -251,7 +251,12 @@ func _draw_hero_preview(top: float, unit: float) -> void:
 	var w := _hero_size.x * unit
 	var rect := Rect2(floorf((get_viewport_rect().size.x - w) / 2.0), top, w, _hero_size.y * unit)
 	if turn == 3:
-		rect = Rect2(rect.position.x + w, rect.position.y, -w, rect.size.y)
+		# Mirror around the hero's own center line, so facing left stays centered.
+		var mid := rect.position.x + w / 2.0
+		draw_set_transform(Vector2(2.0 * mid, 0.0), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect(tex, rect, false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
 	draw_texture_rect(tex, rect, false)
 
 

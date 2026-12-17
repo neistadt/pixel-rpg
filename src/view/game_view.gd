@@ -23,6 +23,8 @@ var open_tune: bool = false
 ## [member shot_ready] so the screenshot catches it.
 var pose: String = ""
 var shot_ready: bool = false
+## Dev screenshots: the weapon id to equip instead of the default.
+var weapon_override: String = ""
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -33,6 +35,7 @@ var c_shadow_dim := Color.html("#5d275d")
 var c_white := Color.html("#f4f4f4")
 var c_debug := Color.html("#73eff7")
 var c_orange := Color.html("#ef7d57")
+var c_ice := Color.html("#94d4f6")
 ## Charge ring color per level being charged toward.
 var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Color.html("#73eff7")]
 
@@ -50,6 +53,9 @@ var _defs: Array[EnemyDef] = []
 var _textures: Dictionary = {}
 var _hero: HeroSprites
 var _weapon: WeaponDef = WeaponDef.basic()
+var _weapons: Array[WeaponDef] = []
+## Randomness for flickering effects (sparks, flames); reseeded so they jitter per frame.
+var _fx_rng := RandomNumberGenerator.new()
 ## Recent dash positions (x, y, age) for afterimages.
 var _trail: Array[Vector3] = []
 var _last_level: int = 0
@@ -106,20 +112,27 @@ func _ready() -> void:
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
 		push_error("Bad weapons: " + PixelAssets.last_error)
-	_weapon = WeaponDef.find(weapons, "sword")
-	if _weapon.sprite_path != "":
-		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, {})
-	if _weapon.diagonal_sprite_path != "":
-		_load_texture("weapon_diag", "res://assets/" + _weapon.diagonal_sprite_path, {})
+	_weapons = weapons
+	_weapon = WeaponDef.find(weapons, weapon_override if weapon_override != "" else "storm_sword")
+	_load_weapon_textures()
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
 	var seed_value := Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value), tuning(), _defs, seed_value)
 	_world.weapon = _weapon
+	_fx_rng.seed = seed_value
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
 	relayout()
+
+
+## The equipped weapon's sprites, recolored by its palette.
+func _load_weapon_textures() -> void:
+	if _weapon.sprite_path != "":
+		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, _weapon.palette_override)
+	if _weapon.diagonal_sprite_path != "":
+		_load_texture("weapon_diag", "res://assets/" + _weapon.diagonal_sprite_path, _weapon.palette_override)
 
 
 func _load_texture(key: String, path: String, palette_override: Dictionary) -> void:
@@ -467,12 +480,15 @@ func _sword_pose() -> Vector4:
 		var a := sl.dir.angle() + half - 2.0 * half * sweep
 		dir = Vector2(cos(a), sin(a))
 	elif p.holding and p.charge_time > GameWorld.CHARGE_SLOW_DELAY:
-		dir = Vector2(p.aim.x * 0.5, 1.0).normalized()
+		# Held out in front, pointing where you steer, so the charge is easy to see.
+		dir = p.aim
+		return Vector4(hand.x + dir.x * 9.0, hand.y + dir.y * 7.0, dir.x, dir.y)
 	else:
+		# At rest the sword hand holds it out to the side, point away from the body.
 		var side := -1.0 if PaperDoll.faces_left(p.aim) else 1.0
 		if PaperDoll.direction_for(p.aim) == "down":
 			side = -1.0
-		return Vector4(p.x + side * 7.0, p.y + 2.0, 0.0, -1.0)
+		return Vector4(p.x + side * 6.0, p.y + 2.0, side, 0.0)
 	return Vector4(hand.x + dir.x * 6.0, hand.y + dir.y * 5.0, dir.x, dir.y)
 
 
@@ -484,9 +500,13 @@ func _draw_sword(pose_value: Vector4, origin: Vector2, s: float) -> void:
 	var diagonal := k % 2 == 1
 	var key := "weapon_diag" if diagonal else "weapon"
 	var p := _world.player
-	# Glints white as each charge level is reached, and blinks when fully charged.
-	var glint := p.holding and (fmod(p.charge_time, tuning().charge_level_time) < 0.08 and _world.charge_level() > 0 \
-		or _world.charge_level() >= _weapon.charged.size() and int(_world.time * 10.0) % 2 == 0)
+	# Flashes white as each charge level is reached. A plain weapon blinks when fully charged;
+	# an elemental one crackles instead (see _draw_blade_fx).
+	var level := _world.charge_level()
+	var full := p.holding and level >= _weapon.levels() and level > 0
+	var glint := p.holding and level > 0 and fmod(p.charge_time, _weapon.charge_time) < 0.12
+	if full and _weapon.element == "none":
+		glint = int(_world.time * 10.0) % 2 == 0
 	var source: Dictionary = _white_textures if glint else _textures
 	if not source.has(key):
 		return
@@ -497,13 +517,62 @@ func _draw_sword(pose_value: Vector4, origin: Vector2, s: float) -> void:
 	draw_set_transform(pivot, rot, Vector2(s, s))
 	draw_texture_rect(tex, Rect2(-grip.x, -grip.y, tex.get_width(), tex.get_height()), false)
 	draw_set_transform(origin, 0.0, Vector2(s, s))
+	if full and _weapon.element != "none":
+		_draw_blade_fx(Vector2(roundf(pose_value.x), roundf(pose_value.y)), dir.normalized())
+
+
+## Fully charged elemental blade: lightning crawling along it, flames licking up it, or
+## frost sparkling on it. Redrawn at random every frame so it flickers.
+func _draw_blade_fx(grip: Vector2, dir: Vector2) -> void:
+	_fx_rng.seed = int(_world.time * 30.0)
+	var perp := Vector2(-dir.y, dir.x)
+	match _weapon.element:
+		"electric":
+			var prev := grip + dir * 2.0
+			for t: int in range(4, 15, 2):
+				var next := grip + dir * float(t) + perp * _fx_rng.randf_range(-2.5, 2.5)
+				_pixel_line(prev, next, c_white if t % 4 == 0 else c_debug)
+				prev = next
+			for _i: int in 3:
+				var spark := grip + dir * _fx_rng.randf_range(12.0, 16.0) + perp * _fx_rng.randf_range(-4.0, 4.0)
+				_pixel(spark, c_white)
+		"fire":
+			var flame: Array[Color] = [c_gold, c_orange, c_shadow]
+			for t: int in range(2, 14):
+				var at := grip + dir * float(t) + perp * _fx_rng.randf_range(-1.5, 1.5)
+				var height := _fx_rng.randi_range(1, 5)
+				for k: int in height:
+					_pixel(at + Vector2(0.0, k + 1), flame[mini(k * 3 / height, 2)])
+		"ice":
+			for _i: int in 4:
+				var at := grip + dir * _fx_rng.randf_range(3.0, 12.0) + perp * _fx_rng.randf_range(-2.5, 2.5)
+				_sparkle(at, c_white if _fx_rng.randf() < 0.5 else c_ice)
+
+
+## One art pixel at a world position (y up).
+func _pixel(at: Vector2, color: Color) -> void:
+	draw_rect(Rect2(floorf(at.x), -(floorf(at.y) + 1.0), 1.0, 1.0), color)
+
+
+## A plus-shaped glint.
+func _sparkle(at: Vector2, color: Color) -> void:
+	_pixel(at, color)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		_pixel(at + d, Color(color, 0.6))
+
+
+## A line of whole art pixels between two world positions.
+func _pixel_line(a: Vector2, b: Vector2, color: Color) -> void:
+	var steps := maxi(1, int(maxf(absf(b.x - a.x), absf(b.y - a.y))))
+	for i: int in steps + 1:
+		_pixel(a.lerp(b, float(i) / steps), color)
 
 
 ## Dots around the hero's feet filling up toward the next level, one pip per level reached.
 func _draw_charge_ring() -> void:
 	var p := _world.player
 	var level := _world.charge_level()
-	var top := _weapon.charged.size()
+	var top := _weapon.levels()
 	var color := c_levels[mini(level, c_levels.size() - 1)]
 	var full := level >= top
 	if full and int(_world.time * 10.0) % 2 == 0:
@@ -532,10 +601,22 @@ func _draw_shield(origin: Vector2, s: float) -> void:
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var windup_blink := e.state == Actors.Enemy.State.WINDUP and int(_world.time * 16.0) % 2 == 0
-	_draw_sprite("enemy:" + e.def.id, e.x, e.y, e.facing_left, e.flash > 0.0 or windup_blink, origin, s, e.def.scale)
+	var flash := e.flash > 0.0 or windup_blink
+	var tint := Color.WHITE
+	if e.element_timer > 0.0:
+		match e.element:
+			"electric":
+				# Twitching: alternates a white flash and a yellow glow.
+				flash = flash or int(_world.time * 20.0) % 3 == 0
+				tint = Color(1.5, 1.5, 0.6)
+			"fire":
+				tint = Color(1.7, 0.75, 0.45)
+			"ice":
+				tint = Color(0.6, 0.9, 1.7)
+	_draw_sprite("enemy:" + e.def.id, e.x, e.y, e.facing_left, flash, origin, s, e.def.scale, tint)
 
 
-func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, origin: Vector2, s: float, sprite_scale: int) -> void:
+func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, origin: Vector2, s: float, sprite_scale: int, tint: Color = Color.WHITE) -> void:
 	var source: Dictionary = _white_textures if flash else _textures
 	if not source.has(key):
 		return
@@ -548,10 +629,10 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 	if flip_x:
 		# Mirror around the sprite's center line.
 		draw_set_transform(Vector2(origin.x + 2.0 * (left + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
-		draw_texture_rect(tex, rect, false)
+		draw_texture_rect(tex, rect, false, tint)
 		draw_set_transform(origin, 0.0, Vector2(s, s))
 	else:
-		draw_texture_rect(tex, rect, false)
+		draw_texture_rect(tex, rect, false, tint)
 
 
 ## The swing: chunky pixels along the arc the sword has swept so far, fading out.
@@ -581,16 +662,81 @@ func _draw_waves() -> void:
 	for w: Actors.Wave in _world.waves:
 		var t := w.age / Actors.Wave.DURATION
 		var r := w.radius()
-		var steps := maxi(16, int(r * 0.8))
-		for ring: int in 2:
-			var rr := r - ring * 3.0
-			if rr <= 1.0:
-				continue
-			var color := Color(c_debug if ring == 0 else c_white, (1.0 - t) * (1.0 if ring == 0 else 0.5))
-			for i: int in steps:
-				var a := TAU * i / steps
-				var size := 2.0 if ring == 0 else 1.0
-				draw_rect(Rect2(floorf(w.x + cos(a) * rr), -(floorf(w.y + sin(a) * rr) + size), size, size), color)
+		var fade := 1.0 - t
+		_fx_rng.seed = int(_world.time * 30.0) + int(w.x)
+		match w.element:
+			"electric":
+				_draw_electric_wave(w.x, w.y, r, fade)
+			"fire":
+				_draw_fire_wave(w.x, w.y, r, fade)
+			"ice":
+				_draw_ice_wave(w.x, w.y, r, fade)
+			_:
+				_draw_plain_wave(w.x, w.y, r, fade)
+
+
+func _draw_plain_wave(x: float, y: float, r: float, fade: float) -> void:
+	var steps := maxi(16, int(r * 0.8))
+	for ring: int in 2:
+		var rr := r - ring * 3.0
+		if rr <= 1.0:
+			continue
+		var color := Color(c_debug if ring == 0 else c_white, fade * (1.0 if ring == 0 else 0.5))
+		var size := 2.0 if ring == 0 else 1.0
+		for i: int in steps:
+			var a := TAU * i / steps
+			draw_rect(Rect2(floorf(x + cos(a) * rr), -(floorf(y + sin(a) * rr) + size), size, size), color)
+
+
+## A jagged ring of lightning with bolts forking out from the hero.
+func _draw_electric_wave(x: float, y: float, r: float, fade: float) -> void:
+	var center := Vector2(x, y)
+	var steps := maxi(12, int(r * 0.5))
+	var prev := center + Vector2(r, 0.0)
+	for i: int in range(1, steps + 1):
+		var a := TAU * i / steps
+		var next := center + Vector2(cos(a), sin(a)) * (r + _fx_rng.randf_range(-3.0, 3.0))
+		_pixel_line(prev, next, Color(c_debug if i % 3 != 0 else c_white, fade))
+		prev = next
+	for b: int in 5:
+		var a := _fx_rng.randf() * TAU
+		var out := Vector2(cos(a), sin(a))
+		var p := center + out * r * 0.3
+		for _k: int in 4:
+			var q := p + out * r * 0.17 + Vector2(-out.y, out.x) * _fx_rng.randf_range(-4.0, 4.0)
+			_pixel_line(p, q, Color(c_white, fade * 0.8))
+			p = q
+
+
+## A ring of flickering flames, licking upward.
+func _draw_fire_wave(x: float, y: float, r: float, fade: float) -> void:
+	var steps := maxi(20, int(r * 0.9))
+	var colors: Array[Color] = [c_gold, c_gold, c_orange, c_orange, c_shadow, c_shadow]
+	for i: int in steps:
+		var a := TAU * i / steps
+		var base := Vector2(floorf(x + cos(a) * r), floorf(y + sin(a) * r))
+		var height := _fx_rng.randi_range(2, 6)
+		for k: int in height:
+			# Two pixels wide, hottest at the bottom.
+			var c := Color(colors[mini(k, colors.size() - 1)], fade)
+			_pixel(base + Vector2(0.0, k), c)
+			if k < height - 1:
+				_pixel(base + Vector2(1.0, k), c)
+	for i: int in steps / 2:
+		var a := TAU * i / (steps / 2)
+		_pixel(Vector2(x + cos(a) * (r - 4.0), y + sin(a) * (r - 4.0)), Color(c_shadow_dim, fade * 0.7))
+
+
+## A ring of frost crystals with a pale trail behind it.
+func _draw_ice_wave(x: float, y: float, r: float, fade: float) -> void:
+	var steps := maxi(10, int(r * 0.35))
+	for i: int in steps:
+		var a := TAU * i / steps
+		_sparkle(Vector2(x + cos(a) * r, y + sin(a) * r), Color(c_white if i % 2 == 0 else c_ice, fade))
+	var trail := maxi(16, int(r * 0.7))
+	for i: int in trail:
+		var a := TAU * i / trail + 0.1
+		_pixel(Vector2(x + cos(a) * (r - 3.0), y + sin(a) * (r - 3.0)), Color(c_ice, fade * 0.5))
 
 
 ## Shows the math: steering line, dead zone, attack reach, shield arc, enemy sizes.
@@ -625,9 +771,9 @@ func _draw_ui() -> void:
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
-		var total := float(maxi(1, _weapon.charged.size()))
+		var total := float(maxi(1, _weapon.levels()))
 		var frac := minf(1.0, (level + _world.charge_progress()) / total)
-		if level >= _weapon.charged.size():
+		if level >= _weapon.levels():
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
@@ -729,6 +875,8 @@ func _drive_pose() -> void:
 		_smoke_pose_at = -1.0
 		if pose == "dash":
 			_dash(Vector2(1, 0.3), true)
+		elif pose == "idle":
+			_smoke_pose_at = _smoke_time + 0.3
 		else:
 			_press_attack()
 		if pose == "swing":
@@ -736,7 +884,7 @@ func _drive_pose() -> void:
 		return
 	var level := _world.charge_level()
 	# Waits in game time, since a virtual display can run at any frame rate.
-	if _smoke_pose_at < 0.0:
+	if _smoke_pose_at < 0.0 and pose != "idle":
 		match pose:
 			"charge":
 				if level >= 2 and _world.charge_progress() > 0.5:
@@ -745,8 +893,11 @@ func _drive_pose() -> void:
 				if level >= 2:
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.1
+			"full":
+				if level >= _weapon.levels():
+					_smoke_pose_at = _smoke_time + 0.3
 			"wave":
-				if level >= 3:
+				if level >= _weapon.levels():
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.22
 			_:

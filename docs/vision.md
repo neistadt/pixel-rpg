@@ -55,8 +55,12 @@ truth; propose changes via PR, don't silently diverge.
   can't be hurt mid-dash and share a cooldown.
 - Skills (later) are tied to the hero's class and run on cooldowns that progression shortens.
   Auto-aim stays the default so the controls never feel like a barrier.
-- Weapon moves are data (`assets/content/weapons.json`): sprites, grip, the basic swing,
-  the charged move per level and the dash strike, scaled from the TUNE attack values.
+- Weapon moves are data (`assets/content/weapons.json`): sprites and palette, grip, the basic
+  swing, the charged move per level and the dash strike, scaled from the TUNE attack values.
+  Each weapon sets its element (none, electric, fire, ice), AoE radius, charge time per level
+  and how many levels it reaches (some stop at 2). The sword flashes at each level; at full
+  charge an elemental blade crackles, burns or frosts, and releasing it sends out that
+  element's area attack (electric stuns, fire burns for extra damage, ice freezes).
 
 ## Shield and weight
 
