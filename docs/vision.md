@@ -27,16 +27,25 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Controls (experimental, being tuned)
 
-- Two thumbs, no virtual joystick. Movement thumb: touch anywhere in the play area
-  and the hero runs toward the finger; drag to steer, lift to stop. A dead zone
-  around the hero lets you stand still.
-- Action thumb: buttons in an action zone (one attack button for now). Pressing
-  never interrupts movement.
-- Portrait: action zone is a strip along the bottom. Landscape: a column on the
-  left (or right in left-handed mode). Handedness is a player setting.
-- Camera follows the hero; the dungeon extends in every direction.
-- Open questions are toggles in the dev tuning panel: speed curve, auto-aim,
-  attack arc, hitstop, shake, knockback.
+- The dungeon fills the screen; the camera follows the hero in every direction.
+- Movement thumb (left by default): touch anywhere and drag; the offset from where the
+  thumb landed sets direction and speed ("drag" steering). "Point" and "trackpad"
+  steering remain as alternatives in the tuning panel.
+- Attack thumb (right by default): an attack button floating in the bottom corner.
+  Pressing never interrupts movement. Left-handed mode mirrors it.
+- Auto-aim is on by default: attacks swing at the nearest enemy in reach.
+
+## Shield and weight
+
+- The shield always faces where the player is steering and blocks hits from that arc.
+- Bodies trade momentum when they bump (impulse along the contact normal, split by
+  inverse mass). Heavier things win: the player shoves light enemies aside, heavy
+  chargers knock the player back, immovable enemies make the player rebound.
+- Touching only hurts when an enemy is moving into the player faster than the
+  aggression speed; a shield block turns that into a bouncy, harmless collision.
+- Enemy mass, size (radius and sprite scale) and immovability are content data in
+  `assets/content/enemies.json`.
+- Tuning defaults carry a `defaultsVersion`; bumping it replaces values saved on devices.
 
 ## Engine and code layout
 

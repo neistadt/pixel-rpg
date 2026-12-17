@@ -11,24 +11,23 @@ data class IntRect(val left: Int, val top: Int, val right: Int, val bottom: Int)
     fun contains(x: Float, y: Float) = x >= left && x < right && y >= top && y < bottom
 }
 
-/** Which side the action thumb uses. LEFT = actions under the left thumb, move with the right. */
+/** Which side the attack button is on. RIGHT (default) = right thumb attacks, left thumb moves. */
 enum class ActionSide { LEFT, RIGHT }
 
 /**
- * Splits the screen into the play area (movement thumb) and the action zone (buttons).
- * Portrait: action strip along the bottom. Landscape: action column on the chosen side.
+ * The dungeon fills the whole screen. The attack button floats over it in a bottom corner on
+ * the attack side; a touch anywhere else is the movement thumb. [homeX],[homeY] is the
+ * mirrored corner, used as the trackpad center in trackpad steering.
  */
 data class ControlsLayout(
     val play: IntRect,
-    val action: IntRect,
     val buttonX: Int,
     val buttonY: Int,
     val buttonRadius: Int,
-    /** Resting spot for the movement thumb: the trackpad center. */
     val homeX: Int,
     val homeY: Int,
 ) {
-    val portrait get() = action.top > 0
+    val portrait get() = play.height >= play.width
 
     /** Generous hit area: thumbs are imprecise and can't see the button under them. */
     fun hitsButton(x: Float, y: Float): Boolean {
@@ -39,32 +38,16 @@ data class ControlsLayout(
     }
 
     companion object {
-        fun compute(width: Int, height: Int, side: ActionSide): ControlsLayout =
-            if (height >= width) {
-                val zoneTop = (height * 0.75f).toInt()
-                val action = IntRect(0, zoneTop, width, height)
-                val play = IntRect(0, 0, width, zoneTop)
-                val bx = if (side == ActionSide.LEFT) width / 4 else width * 3 / 4
-                val r = min(action.height * 0.38f, width * 0.2f).toInt()
-                val hx = if (side == ActionSide.LEFT) width * 3 / 4 else width / 4
-                val hy = play.bottom - (play.height * 0.2f).toInt()
-                ControlsLayout(play, action, bx, action.centerY, r, hx, hy)
-            } else {
-                val zoneW = (width * 0.24f).toInt()
-                val action: IntRect
-                val play: IntRect
-                if (side == ActionSide.LEFT) {
-                    action = IntRect(0, 0, zoneW, height)
-                    play = IntRect(zoneW, 0, width, height)
-                } else {
-                    action = IntRect(width - zoneW, 0, width, height)
-                    play = IntRect(0, 0, width - zoneW, height)
-                }
-                val r = min(zoneW * 0.38f, height * 0.2f).toInt()
-                val inset = (min(play.width, play.height) * 0.3f).toInt()
-                val hx = if (side == ActionSide.LEFT) play.right - inset else play.left + inset
-                val by = (height * 0.68f).toInt()
-                ControlsLayout(play, action, action.centerX, by, r, hx, by)
-            }
+        fun compute(width: Int, height: Int, side: ActionSide): ControlsLayout {
+            val play = IntRect(0, 0, width, height)
+            val shortSide = min(width, height)
+            val r = (shortSide * 0.11f).toInt()
+            val inset = (r * 1.9f).toInt()
+            // Portrait thumbs rest a bit higher up the screen than landscape thumbs.
+            val y = if (height >= width) height - (r * 2.6f).toInt() else height - inset
+            val bx = if (side == ActionSide.RIGHT) width - inset else inset
+            val hx = if (side == ActionSide.RIGHT) (shortSide * 0.3f).toInt() else width - (shortSide * 0.3f).toInt()
+            return ControlsLayout(play, bx, y, r, hx, y)
+        }
     }
 }

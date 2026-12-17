@@ -1,6 +1,20 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
+  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed.",
   "enemies": [
+    {
+      "id": "pip",
+      "name": "Pip",
+      "sprite": "sprites/slime_small.json",
+      "palette": {},
+      "hp": 1,
+      "speed": 42,
+      "behavior": "wander",
+      "mass": 1,
+      "radius": 4,
+      "scale": 1,
+      "weight": 2
+    },
     {
       "id": "slime",
       "name": "Slime",
@@ -9,7 +23,10 @@
       "hp": 3,
       "speed": 28,
       "behavior": "wander",
-      "weight": 2
+      "mass": 2,
+      "radius": 6,
+      "scale": 1,
+      "weight": 3
     },
     {
       "id": "red_slime",
@@ -24,6 +41,44 @@
       "speed": 20,
       "behavior": "charge",
       "chargeSpeed": 150,
+      "mass": 4,
+      "radius": 6,
+      "scale": 1,
+      "weight": 2
+    },
+    {
+      "id": "brute",
+      "name": "Brute Slime",
+      "sprite": "sprites/slime.json",
+      "palette": {
+        "2": "#3B5DC9",
+        "3": "#41A6F6",
+        "4": "#29366F"
+      },
+      "hp": 8,
+      "speed": 14,
+      "behavior": "charge",
+      "chargeSpeed": 90,
+      "mass": 12,
+      "radius": 12,
+      "scale": 2,
+      "weight": 1
+    },
+    {
+      "id": "stone_slime",
+      "name": "Stone Slime",
+      "sprite": "sprites/slime.json",
+      "palette": {
+        "2": "#566C86",
+        "3": "#94B0C2",
+        "4": "#333C57"
+      },
+      "hp": 12,
+      "speed": 10,
+      "behavior": "wander",
+      "immovable": true,
+      "radius": 13,
+      "scale": 2,
       "weight": 1
     }
   ]

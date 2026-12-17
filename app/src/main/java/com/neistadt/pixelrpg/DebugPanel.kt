@@ -67,6 +67,15 @@ class DebugPanel(
         slider(col, "Attack arc (degrees)", 30f, 360f, 10f, { t.attackArcDegrees }) { t.attackArcDegrees = it }
         toggle(col, "Auto-aim at nearest enemy", t.autoAim) { t.autoAim = it }
 
+        col.addView(header("Shield and weight"))
+        toggle(col, "Shield (faces where you steer)", t.shieldEnabled) { t.shieldEnabled = it }
+        slider(col, "Shield arc (degrees)", 30f, 240f, 10f, { t.shieldArcDegrees }) { t.shieldArcDegrees = it }
+        slider(col, "Shield bounce", 0f, 1.5f, 0.05f, { t.shieldBounce }) { t.shieldBounce = it }
+        slider(col, "Bump bounce", 0f, 1f, 0.05f, { t.bumpRestitution }) { t.bumpRestitution = it }
+        slider(col, "Player mass", 0.5f, 12f, 0.5f, { t.playerMass }) { t.playerMass = it }
+        slider(col, "Aggression speed (contact hurts above)", 0f, 120f, 5f, { t.aggressionSpeed }) { t.aggressionSpeed = it }
+        slider(col, "Stagger after knockback (s)", 0f, 0.6f, 0.05f, { t.staggerTime }) { t.staggerTime = it }
+
         col.addView(header("Juice"))
         slider(col, "Hitstop (s)", 0f, 0.2f, 0.01f, { t.hitstop }) { t.hitstop = it }
         slider(col, "Screen shake", 0f, 6f, 0.5f, { t.screenShake }) { t.screenShake = it }
@@ -77,8 +86,8 @@ class DebugPanel(
         toggle(col, "Show debug overlay", t.showDebugOverlay) { t.showDebugOverlay = it }
 
         col.addView(header("Settings"))
-        toggle(col, "Action buttons on the right (left-handed)", settings.actionSide == ActionSide.RIGHT) {
-            settings.actionSide = if (it) ActionSide.RIGHT else ActionSide.LEFT
+        toggle(col, "Attack button on the left (left-handed)", settings.actionSide == ActionSide.LEFT) {
+            settings.actionSide = if (it) ActionSide.LEFT else ActionSide.RIGHT
             Gdx.app.postRunnable { game.relayout() }
         }
         toggle(col, "Vibrate on attack", settings.haptics) { settings.haptics = it }

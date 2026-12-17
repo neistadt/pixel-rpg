@@ -1,5 +1,6 @@
 {
   "formatVersion": 1,
+  "defaultsVersion": 2,
   "moveSpeed": 90,
   "acceleration": 900,
   "deadZone": 6,
@@ -8,14 +9,21 @@
   "attackCooldown": 0.35,
   "attackRange": 22,
   "attackArcDegrees": 120,
-  "autoAim": false,
+  "autoAim": true,
   "hitstop": 0.06,
   "screenShake": 1.5,
   "knockback": 160,
   "enemyCount": 16,
   "showDebugOverlay": true,
-  "steeringMode": "trackpad",
+  "steeringMode": "drag",
   "trackpadSize": 0.12,
   "dragSize": 0.08,
-  "cameraOffset": 0.0
+  "cameraOffset": 0.0,
+  "shieldEnabled": true,
+  "shieldArcDegrees": 120,
+  "shieldBounce": 0.9,
+  "bumpRestitution": 0.3,
+  "playerMass": 3,
+  "aggressionSpeed": 35,
+  "staggerTime": 0.2
 }
