@@ -8,7 +8,7 @@ procedural dungeon, with a live tuning panel.
 
 - Product direction and decisions: [`docs/vision.md`](docs/vision.md)
 - Instructions for AI coding agents: [`CLAUDE.md`](CLAUDE.md)
-- The previous libGDX (Kotlin) version is preserved on `main` / tag `libgdx-final`.
+- The previous libGDX (Kotlin) version is preserved on `main` branch.
 
 ## Build and test (no editor needed)
 

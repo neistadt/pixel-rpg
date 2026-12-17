@@ -51,7 +51,7 @@ truth; propose changes via PR, don't silently diverge.
 
 - Godot 4 (GDScript, statically typed), developed headlessly through CI. Chosen over
   libGDX for the official iOS export, built-in 2D lighting/particles/shaders, a real UI
-  system and a built-in multiplayer API. The libGDX version is kept on tag `libgdx-final`.
+  system and a built-in multiplayer API. The libGDX version stays on the `main` branch.
 - `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
