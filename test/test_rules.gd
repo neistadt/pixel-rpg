@@ -226,11 +226,12 @@ func _release(tag: String, apk: String, draft: bool = false) -> Dictionary:
 	return {"tag_name": tag, "draft": draft, "assets": assets}
 
 
-func test_release_parser_picks_highest_godot_build() -> void:
-	var json := JSON.stringify([_release("godot-3", "a3.apk"), _release("godot-10", "a10.apk"),
-		_release("build-99", "libgdx.apk"), _release("godot-12", "draft.apk", true), _release("godot-11", "")])
+func test_release_parser_picks_highest_build() -> void:
+	var json := JSON.stringify([_release("build-9", "libgdx.apk"), _release("build-1003", "a1003.apk"),
+		_release("godot-2000", "side.apk"), _release("build-1012", "draft.apk", true), _release("build-1011", ""),
+		_release("build-1010", "a1010.apk")])
 	var latest := ReleaseParser.latest_build(json)
 	check(latest != null, "found")
-	eq(latest.build_number, 10, "highest usable godot build")
-	eq(latest.apk_url, "https://x/a10.apk", "url")
+	eq(latest.build_number, 1010, "highest usable build")
+	eq(latest.apk_url, "https://x/a1010.apk", "url")
 	check(ReleaseParser.latest_build("[]") == null, "none")

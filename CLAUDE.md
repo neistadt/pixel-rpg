@@ -11,10 +11,13 @@
   - Godot class names you can't use for our classes: TileMap, World, Physics... check before naming.
 - Validate like CI does (`.github/workflows/godot.yml`): import, `test/run_tests.gd`, the smoke run
   (`--quit-after 900 -- --smoke`), then the Android export.
+- Native Android code lives in Godot Android plugins under `plugins/` (Kotlin, built by CI
+  into `addons/<name>/bin/`). Keep it minimal; prefer GDScript.
 - Prefer simple, direct solutions over clever ones. Don't add plugins or dependencies the
   current phase doesn't need.
 - The prototype is offline: no network calls from the game, except the dev-only update
-  check against this repo's GitHub releases (`src/update/`, title screen).
+  check against this repo's GitHub releases (`src/update/`, title screen,
+  `plugins/pixel_updater_android`).
 - Content and sprites are data (JSON in `assets/`). Don't hardcode content in GDScript.
 - Never commit secrets, keystores or API keys.
 - Don't change `LICENSE.md`.

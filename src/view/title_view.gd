@@ -6,6 +6,7 @@ extends Node2D
 signal start_requested
 
 const RELEASES_URL := "https://api.github.com/repos/neistadt/pixel-rpg/releases?per_page=20"
+const UPDATER := "PixelUpdater"
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -24,6 +25,8 @@ var _button_enabled: bool = false
 var _button_rect: Rect2 = Rect2()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
+var _updater_connected: bool = false
+var _installing: bool = false
 
 
 func _ready() -> void:
@@ -68,6 +71,41 @@ func _on_releases(result: int, code: int, _headers: PackedStringArray, body: Pac
 		_set_button("UP TO DATE", false)
 
 
+## Uses the native PixelUpdater plugin (Android) to download and install in place.
+## Without it (desktop, older builds) the APK opens in the browser instead.
+func _start_update(url: String) -> void:
+	if not Engine.has_singleton(UPDATER):
+		OS.shell_open(url)
+		_set_button("OPENING DOWNLOAD...", false)
+		return
+	var updater: Object = Engine.get_singleton(UPDATER)
+	if not _updater_connected:
+		updater.connect("update_status", _on_update_status)
+		_updater_connected = true
+	_installing = true
+	updater.call("downloadAndInstall", url)
+
+
+func _on_update_status(status: String) -> void:
+	if status == "downloading":
+		_set_button("DOWNLOADING...", false)
+	elif status == "installing":
+		_set_button("INSTALLING...", false)
+	elif status == "needs_permission":
+		_installing = false
+		_set_button("ALLOW INSTALLS THEN TAP", true)
+	else:
+		_installing = false
+		push_warning("Update failed: " + status)
+		_set_button("UPDATE FAILED - RETRY", true)
+
+
+func _notification(what: int) -> void:
+	# Re-check when coming back to the app (for example after allowing installs).
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready() and not _installing:
+		_check_for_update()
+
+
 func _set_button(label: String, enabled: bool) -> void:
 	_button_label = label
 	_button_enabled = enabled
@@ -83,9 +121,7 @@ func _input(event: InputEvent) -> void:
 		if not _button_enabled:
 			return
 		if _available != null:
-			# Opens the APK in the browser; Android then offers to install it.
-			OS.shell_open(_available.apk_url)
-			_set_button("OPENING DOWNLOAD...", false)
+			_start_update(_available.apk_url)
 		else:
 			_check_for_update()
 	else:

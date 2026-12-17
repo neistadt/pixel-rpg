@@ -56,10 +56,13 @@ truth; propose changes via PR, don't silently diverge.
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
 - CI (`.github/workflows/godot.yml`): import, tests, a scripted smoke run of the game,
-  then a signed Android export published as a `godot-N` prerelease. Dev builds install as
-  "Pixel RPG (Godot)" (`com.neistadt.pixelrpg.godot`) alongside the libGDX app.
-- Dev updater: the title screen checks for a newer `godot-N` release and opens the APK
-  download; Android then offers to install it.
+  builds the updater plugin, then a signed Gradle-based Android export. Pushes to `main`
+  publish release `build-N` with N = 1000 + run number (above the old libGDX builds 1-9,
+  same package `com.neistadt.pixelrpg` and key, so old installs update in place).
+- Dev updater: the title screen checks for a newer `build-N` release. The native Android
+  plugin `PixelUpdater` (`plugins/pixel_updater_android`, Kotlin, added to exports by
+  `addons/pixel_updater`) downloads and installs it; without the plugin it opens the APK
+  in the browser. Android exports therefore use Gradle builds.
 
 ## Platform plan
 

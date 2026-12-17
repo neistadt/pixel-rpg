@@ -11,3 +11,9 @@ export_credentials.cfg
 *.jks
 *.keystore
 *.p12
+
+# Godot Android build template (installed by CI) and the built updater plugin
+android/
+addons/pixel_updater/bin/
+plugins/**/build/
+plugins/**/.gradle/

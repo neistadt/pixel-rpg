@@ -1,6 +1,6 @@
 class_name ReleaseParser
 extends RefCounted
-## Finds the newest "godot-N" GitHub release with an APK attached (dev builds only).
+## Finds the newest "build-N" GitHub release with an APK attached (dev builds only).
 
 
 class AvailableBuild:
@@ -10,7 +10,7 @@ class AvailableBuild:
 
 
 ## Returns null when no usable release exists.
-static func latest_build(releases_json: String, tag_prefix: String = "godot-") -> AvailableBuild:
+static func latest_build(releases_json: String, tag_prefix: String = "build-") -> AvailableBuild:
 	var data: Variant = JSON.parse_string(releases_json)
 	if typeof(data) != TYPE_ARRAY:
 		return null
