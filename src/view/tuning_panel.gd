@@ -6,22 +6,35 @@ extends PanelContainer
 var _game: GameView
 var _ui_scale: float
 var _col: VBoxContainer
+var _style: StyleBoxFlat
 
 
 func _init(game: GameView, ui_scale: float) -> void:
 	_game = game
 	_ui_scale = ui_scale
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.1, 0.11, 0.17, 0.93)
-	add_theme_stylebox_override("panel", style)
+	_style = StyleBoxFlat.new()
+	_style.bg_color = Color(0.1, 0.11, 0.17, 0.93)
+	add_theme_stylebox_override("panel", _style)
 	theme = Theme.new()
 	theme.default_font_size = int(16 * ui_scale)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Matches TouchControls' tap threshold: a touch scrolls only once it's clearly a drag.
+	scroll.scroll_deadzone = int(14 * ui_scale)
 	add_child(scroll)
 	_col = VBoxContainer.new()
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_col.add_theme_constant_override("separation", int(6 * ui_scale))
 	scroll.add_child(_col)
+
+
+## Keeps the controls clear of the notch and curved corners (screen pixels per side).
+func set_insets(left: int, top: int, right: int, bottom: int) -> void:
+	var pad := 8 * _ui_scale
+	_style.content_margin_left = left + pad
+	_style.content_margin_top = top
+	_style.content_margin_right = right + pad
+	_style.content_margin_bottom = bottom
 
 
 func _ready() -> void:
@@ -77,25 +90,28 @@ func _build() -> void:
 
 	_header("Settings")
 	var settings := _game.settings()
-	var lefty := CheckButton.new()
-	lefty.text = "Attack button on the left (left-handed)"
-	lefty.button_pressed = settings.attack_side == ControlsLayout.Side.LEFT
-	lefty.toggled.connect(func(on: bool) -> void:
-		settings.attack_side = ControlsLayout.Side.LEFT if on else ControlsLayout.Side.RIGHT
-		settings.save()
-		_game.relayout()
-	)
-	_col.add_child(lefty)
-	var haptics := CheckButton.new()
-	haptics.text = "Vibrate on attack"
-	haptics.button_pressed = settings.haptics
-	haptics.toggled.connect(func(on: bool) -> void:
-		settings.haptics = on
-		settings.save()
-	)
-	_col.add_child(haptics)
+	_col.add_child(TouchControls.TuneToggle.new("Attack button on the left (left-handed)",
+		settings.attack_side == ControlsLayout.Side.LEFT, _ui_scale, func(on: bool) -> void:
+			settings.attack_side = ControlsLayout.Side.LEFT if on else ControlsLayout.Side.RIGHT
+			settings.save()
+			_game.relayout()
+	))
+	_col.add_child(TouchControls.TuneToggle.new("Vibrate on attack", settings.haptics, _ui_scale,
+		func(on: bool) -> void:
+			settings.haptics = on
+			settings.save()
+	))
+	var margin_title := "Screen edge margin (curved corners)"
+	_col.add_child(TouchControls.TuneSlider.new(0.0, 0.1, 0.01, settings.edge_margin, _ui_scale,
+		func(v: float) -> String:
+			settings.edge_margin = v
+			settings.save()
+			_game.relayout()
+			return "%s: %s" % [margin_title, _format(v, 0.01)],
+		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
 
 	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", int(8 * _ui_scale))
 	buttons.add_child(_button("New map", func() -> void: _game.new_map()))
 	buttons.add_child(_button("Reset tuning", func() -> void:
 		_game.tuning_store().reset()
@@ -119,56 +135,44 @@ func _mode_picker() -> void:
 	picker.add_item("Trackpad: thumb offset from its home spot", 1)
 	picker.add_item("Drag: thumb offset from where it touched", 2)
 	picker.select(Steering.MODES.find(Steering.mode_of(t.steering_mode)))
-	picker.custom_minimum_size = Vector2(0, 44 * _ui_scale)
+	picker.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.item_selected.connect(func(index: int) -> void:
 		t.steering_mode = Steering.MODES[index]
 		_game.tuning_store().save()
 	)
-	_col.add_child(picker)
+	# Opens on a tap only, so scrolling past it doesn't pop up the list.
+	_col.add_child(TouchControls.TapArea.new(picker, _ui_scale, func() -> void: picker.show_popup()))
 
 
 func _slider(title: String, lo: float, hi: float, step: float, prop: String) -> void:
 	var t := _game.tuning()
-	var label := Label.new()
 	var start := float(t.get(prop))
-	label.text = "%s: %s" % [title, _format(start, step)]
-	var slider := HSlider.new()
-	slider.min_value = lo
-	slider.max_value = hi
-	slider.step = step
-	slider.value = start
-	slider.custom_minimum_size = Vector2(0, 44 * _ui_scale)
 	var is_int := typeof(t.get(prop)) == TYPE_INT
-	slider.value_changed.connect(func(v: float) -> void:
-		if is_int:
-			t.set(prop, roundi(v))
-		else:
-			t.set(prop, v)
-		label.text = "%s: %s" % [title, _format(v, step)]
-		_game.tuning_store().save()
-	)
-	_col.add_child(label)
-	_col.add_child(slider)
+	_col.add_child(TouchControls.TuneSlider.new(lo, hi, step, start, _ui_scale,
+		func(v: float) -> String:
+			if is_int:
+				t.set(prop, roundi(v))
+			else:
+				t.set(prop, v)
+			_game.tuning_store().save()
+			return "%s: %s" % [title, _format(v, step)],
+		"%s: %s" % [title, _format(start, step)]))
 
 
 func _toggle(title: String, prop: String) -> void:
 	var t := _game.tuning()
-	var check := CheckButton.new()
-	check.text = title
-	check.button_pressed = bool(t.get(prop))
-	check.toggled.connect(func(on: bool) -> void:
+	_col.add_child(TouchControls.TuneToggle.new(title, bool(t.get(prop)), _ui_scale, func(on: bool) -> void:
 		t.set(prop, on)
 		_game.tuning_store().save()
-	)
-	_col.add_child(check)
+	))
 
 
-func _button(title: String, action: Callable) -> Button:
+func _button(title: String, action: Callable) -> Control:
 	var b := Button.new()
 	b.text = title
-	b.custom_minimum_size = Vector2(0, 44 * _ui_scale)
-	b.pressed.connect(action)
-	return b
+	b.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	return TouchControls.TapArea.new(b, _ui_scale, action)
 
 
 func _format(value: float, step: float) -> String:
