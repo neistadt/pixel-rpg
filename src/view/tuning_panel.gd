@@ -79,8 +79,6 @@ func _build() -> void:
 
 	_header("Shield and weight")
 	_toggle("Shield (faces where you steer)", "shield_enabled")
-	_slider("Shield arc (degrees)", 30.0, 240.0, 10.0, "shield_arc_degrees")
-	_slider("Shield bounce", 0.0, 1.5, 0.05, "shield_bounce")
 	_slider("Bump bounce", 0.0, 1.0, 0.05, "bump_restitution")
 	_slider("Player mass", 0.5, 12.0, 0.5, "player_mass")
 	_slider("Aggression speed (contact hurts above)", 0.0, 120.0, 5.0, "aggression_speed")

@@ -36,6 +36,23 @@ class TuningStore:
 		save()
 
 
+## The gear screen's picks and tweaks (see [Equipment]).
+class EquipmentStore:
+	extends RefCounted
+	const PATH := "user://equipment.json"
+
+	static func load_into(equipment: Equipment) -> void:
+		if FileAccess.file_exists(PATH):
+			equipment.apply_dict(PixelAssets.parse_json(FileAccess.get_file_as_string(PATH)))
+
+	static func save(equipment: Equipment) -> void:
+		var f := FileAccess.open(PATH, FileAccess.WRITE)
+		if f == null:
+			return
+		f.store_string(JSON.stringify(equipment.to_dict()))
+		f.close()
+
+
 class Settings:
 	extends RefCounted
 	const PATH := "user://settings.json"

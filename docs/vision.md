@@ -55,6 +55,11 @@ truth; propose changes via PR, don't silently diverge.
   can't be hurt mid-dash and share a cooldown.
 - Skills (later) are tied to the hero's class and run on cooldowns that progression shortens.
   Auto-aim stays the default so the controls never feel like a barrier.
+- Gear screen (GEAR button, dev-only): lists each slot (head, body, hands, feet: empty for now;
+  right hand sword, left hand shield), switches between the data's sword and shield variants,
+  and has up/down arrows for their properties (element, AoE radius, charge levels, charge time;
+  block arc, block bounce). Picks and tweaks are saved on the device; Reset gear restores data.
+- Shields are data too (`assets/content/shields.json`): sprite, block arc and bounce.
 - Weapon moves are data (`assets/content/weapons.json`): sprites and palette, grip, the basic
   swing, the charged move per level and the dash strike, scaled from the TUNE attack values.
   Each weapon sets its element (none, electric, fire, ice), AoE radius, charge time per level

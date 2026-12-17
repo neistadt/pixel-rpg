@@ -8,7 +8,7 @@ const FIELDS: Array[String] = [
 	"moveSpeed", "acceleration", "deadZone", "fullSpeedDistance", "proportionalSpeed",
 	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
 	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
-	"cameraOffset", "shieldEnabled", "shieldArcDegrees", "shieldBounce", "bumpRestitution",
+	"cameraOffset", "shieldEnabled", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown",
@@ -38,11 +38,8 @@ var drag_size: float = 0.0
 var camera_offset: float = 0.0
 ## Roughly how many tiles fit the screen's short side. Snaps to a whole-number pixel scale.
 var view_tiles: float = 13.0
+## Shield width and bounce belong to the equipped shield (assets/content/shields.json).
 var shield_enabled: bool = false
-## How wide the shield covers, centered on the steering direction.
-var shield_arc_degrees: float = 0.0
-## Bounciness of a shield block (0 = dead stop, 1 = perfectly elastic).
-var shield_bounce: float = 0.0
 ## Bounciness of an ordinary body-to-body bump.
 var bump_restitution: float = 0.0
 var player_mass: float = 3.0

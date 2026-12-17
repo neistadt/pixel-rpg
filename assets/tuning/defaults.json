@@ -21,8 +21,6 @@
   "cameraOffset": 0.0,
   "viewTiles": 13,
   "shieldEnabled": true,
-  "shieldArcDegrees": 120,
-  "shieldBounce": 0.9,
   "bumpRestitution": 0.3,
   "playerMass": 3,
   "aggressionSpeed": 35,
