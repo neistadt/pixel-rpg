@@ -5,7 +5,7 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Game
 
-- 2D, top-down, pixel-art action RPG for Android, native Kotlin.
+- 2D, top-down, pixel-art action RPG, Android first (iOS later), built in Godot 4.
 - Procedural runs (dungeon rooms, loot rolls, palette-swapped monster variants).
 - Community content: outfits first, then weapons, monsters, and later stories.
 
@@ -51,7 +51,8 @@ truth; propose changes via PR, don't silently diverge.
 
 - Godot 4 (GDScript, statically typed), developed headlessly through CI. Chosen over
   libGDX for the official iOS export, built-in 2D lighting/particles/shaders, a real UI
-  system and a built-in multiplayer API. The libGDX version stays on the `main` branch.
+  system and a built-in multiplayer API. The Godot version is `main`; the
+  libGDX version is preserved in git history (commit `766b916`).
 - `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
