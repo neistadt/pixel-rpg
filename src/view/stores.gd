@@ -44,6 +44,9 @@ class Settings:
 	var haptics: bool = true
 	## Hero look id from assets/characters/heroes.json, picked on the title screen.
 	var hero: String = "male"
+	## Extra margin (fraction of the short side) that keeps text and buttons off curved
+	## screen corners, on top of the system's notch-safe area.
+	var edge_margin: float = 0.03
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
@@ -51,11 +54,12 @@ class Settings:
 			attack_side = ControlsLayout.Side.LEFT if str(d.get("attackSide", "RIGHT")) == "LEFT" else ControlsLayout.Side.RIGHT
 			haptics = bool(d.get("haptics", true))
 			hero = str(d.get("hero", "male"))
+			edge_margin = float(d.get("edgeMargin", 0.03))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "hero": hero}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "hero": hero, "edgeMargin": edge_margin}))
 		f.close()

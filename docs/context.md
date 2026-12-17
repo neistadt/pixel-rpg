@@ -55,7 +55,11 @@ Keep it current when something important changes.
 - Test enemies: pip (light), slime, red slime (charger), brute (heavy, 2x), stone slime
   (immovable, 2x).
 - Juice: hitstop, screen shake, knockback, hit flash, attack haptics.
-- TUNE panel exposes every feel value; values persist on the device. Defaults live in
+- TUNE panel exposes every feel value; values persist on the device. Its rows are built for
+  thumbs (`src/view/touch_controls.gd`): a tap flips a big switch, only a sideways drag moves
+  a slider, and up/down drags just scroll.
+- HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
+  plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
   `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
 
 - Hero art (Dec 17): layered paper-doll heroes, male or female picked on the title screen,
