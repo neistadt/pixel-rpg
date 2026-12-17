@@ -47,6 +47,9 @@ class Settings:
 	var sex: String = "male"
 	var race: String = "human"
 	var look_seed: int = 1
+	## Extra margin (fraction of the short side) that keeps text and buttons off curved
+	## screen corners, on top of the system's notch-safe area.
+	var edge_margin: float = 0.03
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
@@ -56,11 +59,12 @@ class Settings:
 			sex = str(d.get("sex", "male"))
 			race = str(d.get("race", "human"))
 			look_seed = int(d.get("lookSeed", 1))
+			edge_margin = float(d.get("edgeMargin", 0.03))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin}))
 		f.close()

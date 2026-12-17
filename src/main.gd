@@ -2,6 +2,7 @@ extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
+## [--tune] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## saves the screen after a couple of seconds and quits.
 
 var _current: Node = null
@@ -33,6 +34,12 @@ func _start_screenshot(args: PackedStringArray) -> void:
 	for arg: String in args:
 		if arg.begins_with("--hero="):
 			game.hero_override = arg.trim_prefix("--hero=")
+		elif arg.begins_with("--safe="):
+			var n := arg.trim_prefix("--safe=").split_floats(",")
+			game.safe_override = Rect2i(int(n[0]), int(n[1]), int(n[2]), int(n[3]))
+		elif arg.begins_with("--ui-scale="):
+			game.ui_scale_override = arg.trim_prefix("--ui-scale=").to_float()
+	game.open_tune = args.has("--tune")
 	_swap(game)
 
 
