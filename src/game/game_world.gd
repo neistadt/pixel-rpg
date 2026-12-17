@@ -35,6 +35,8 @@ var slashes: Array[Actors.Slash] = []
 var waves: Array[Actors.Wave] = []
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
 var weapon: WeaponDef = WeaponDef.basic()
+## The shield in the hero's other hand: how wide it blocks and how bouncy a block is.
+var shield: ShieldDef = ShieldDef.basic()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -160,7 +162,7 @@ func regenerate(dungeon: DungeonMap) -> void:
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
 func shield_blocks(from: Vector2) -> bool:
-	return _tuning.shield_enabled and Movement.in_arc(player.aim, from, _tuning.shield_arc_degrees)
+	return _tuning.shield_enabled and Movement.in_arc(player.aim, from, shield.arc_degrees)
 
 
 func update(dt: float) -> void:
@@ -493,7 +495,7 @@ func _handle_contacts() -> void:
 		var enemy_approach := e.vx * n.x + e.vy * n.y
 		var attacking := enemy_approach > _tuning.aggression_speed
 		var blocked := shield_blocks(-n)
-		var restitution := _tuning.shield_bounce if blocked else _tuning.bump_restitution
+		var restitution := shield.bounce if blocked else _tuning.bump_restitution
 
 		var p_v_before := Vector2(p.vx, p.vy)
 		var impulse := Collisions.resolve(p, e, n, restitution)

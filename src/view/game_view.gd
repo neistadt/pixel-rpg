@@ -19,12 +19,14 @@ var hero_override: String = ""
 var safe_override: Rect2i = Rect2i()
 var ui_scale_override: float = 0.0
 var open_tune: bool = false
+var open_gear: bool = false
 ## Dev screenshots: "swing", "charge", "spin", "wave" or "dash" stages that moment, then sets
 ## [member shot_ready] so the screenshot catches it.
 var pose: String = ""
 var shot_ready: bool = false
 ## Dev screenshots: the weapon id to equip instead of the default.
 var weapon_override: String = ""
+var shield_override: String = ""
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -53,7 +55,7 @@ var _defs: Array[EnemyDef] = []
 var _textures: Dictionary = {}
 var _hero: HeroSprites
 var _weapon: WeaponDef = WeaponDef.basic()
-var _weapons: Array[WeaponDef] = []
+var _equipment: Equipment
 ## Randomness for flickering effects (sparks, flames); reseeded so they jitter per frame.
 var _fx_rng := RandomNumberGenerator.new()
 ## Recent dash positions (x, y, age) for afterimages.
@@ -74,6 +76,8 @@ var _double_tap := Gestures.DoubleTap.new()
 var _ui_layer: CanvasLayer
 var _tune_button: Button
 var _panel: TuningPanel
+var _gear: GearPanel
+var _gear_button: Button
 
 var _smoke_time: float = 0.0
 var _smoke_frames: int = 0
@@ -108,31 +112,55 @@ func _ready() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
-	_load_texture("shield", "res://assets/sprites/shield.json", {})
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
 		push_error("Bad weapons: " + PixelAssets.last_error)
-	_weapons = weapons
-	_weapon = WeaponDef.find(weapons, weapon_override if weapon_override != "" else "storm_sword")
-	_load_weapon_textures()
+	var shields := ShieldDef.parse_all(PixelAssets.read_text("res://assets/content/shields.json"))
+	if shields.is_empty():
+		push_error("Bad shields: " + PixelAssets.last_error)
+	_equipment = Equipment.new(weapons, shields)
+	Stores.EquipmentStore.load_into(_equipment)
+	for i: int in _equipment.weapons.size():
+		if _equipment.weapons[i].id == weapon_override:
+			_equipment.weapon_index = i
+	for i: int in _equipment.shields.size():
+		if _equipment.shields[i].id == shield_override:
+			_equipment.shield_index = i
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
 	var seed_value := Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value), tuning(), _defs, seed_value)
-	_world.weapon = _weapon
+	apply_equipment(true)
 	_fx_rng.seed = seed_value
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
 	relayout()
 
 
-## The equipped weapon's sprites, recolored by its palette.
-func _load_weapon_textures() -> void:
+func equipment() -> Equipment:
+	return _equipment
+
+
+## Hands the equipped sword and shield to the game. Tweaks show up at once, since the world
+## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
+func apply_equipment(reload_art: bool) -> void:
+	_weapon = _equipment.weapon()
+	_world.weapon = _weapon
+	_world.shield = _equipment.shield()
+	_world.cancel_charge()
+	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
+	if not smoke:
+		Stores.EquipmentStore.save(_equipment)
+	if not reload_art:
+		return
 	if _weapon.sprite_path != "":
 		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, _weapon.palette_override)
 	if _weapon.diagonal_sprite_path != "":
 		_load_texture("weapon_diag", "res://assets/" + _weapon.diagonal_sprite_path, _weapon.palette_override)
+	var shield := _world.shield
+	if shield.sprite_path != "":
+		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
 
 
 func _load_texture(key: String, path: String, palette_override: Dictionary) -> void:
@@ -159,10 +187,34 @@ func _build_ui() -> void:
 	_ui_layer.add_child(_tune_button)
 	_tune_button.pressed.connect(_toggle_panel)
 	_panel.visible = open_tune
+	_gear = GearPanel.new(self, ui_scale)
+	_gear.visible = open_gear
+	_ui_layer.add_child(_gear)
+	_gear_button = Button.new()
+	_gear_button.text = "GEAR"
+	_gear_button.modulate = Color(1, 1, 1, 0.6)
+	_gear_button.add_theme_font_size_override("font_size", int(16 * ui_scale))
+	_gear_button.custom_minimum_size = Vector2(90, 40) * ui_scale
+	_ui_layer.add_child(_gear_button)
+	_gear_button.pressed.connect(_toggle_gear)
+	# The buttons stay above both panels, so either can be closed with its own button.
+	_ui_layer.move_child(_tune_button, -1)
+	_ui_layer.move_child(_gear_button, -1)
+
+
+func _toggle_gear() -> void:
+	_gear.visible = not _gear.visible
+	_panel.visible = false
+	if _gear.visible:
+		_gear.rebuild()
+	_move_index = -1
+	_button_index = -1
+	_world.cancel_charge()
 
 
 func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
+	_gear.visible = false
 	_move_index = -1
 	_button_index = -1
 	_world.cancel_charge()
@@ -182,6 +234,9 @@ func relayout() -> void:
 		# Top right of the safe area, clear of the HP readout on narrow portrait screens.
 		_tune_button.position = Vector2(_safe.end.x - _tune_button.size.x, _safe.position.y)
 		_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
+		_gear.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
+		_gear_button.reset_size()
+		_gear_button.position = _tune_button.position - Vector2(_gear_button.size.x + 8.0, 0.0)
 	_scale = _pixel_scale()
 	queue_redraw()
 
@@ -274,12 +329,12 @@ func _update_move_target() -> void:
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
 ## to charge), K dash-attacks and L dashes where you steer.
 func _input(event: InputEvent) -> void:
-	if _panel.visible:
+	if _panel.visible or _gear.visible:
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
-			if _tune_button.get_global_rect().has_point(touch.position):
+			if _tune_button.get_global_rect().has_point(touch.position) or _gear_button.get_global_rect().has_point(touch.position):
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
@@ -750,7 +805,7 @@ func _draw_debug_overlay() -> void:
 	draw_arc(pos, t.attack_range, 0.0, TAU, 24, c_shadow, -1.0)
 	if t.shield_enabled:
 		var base := p.aim.angle()
-		var half := deg_to_rad(t.shield_arc_degrees / 2.0)
+		var half := deg_to_rad(_world.shield.arc_degrees / 2.0)
 		for edge: float in [base - half, base + half]:
 			draw_line(pos, Vector2(p.x + cos(edge) * 14.0, -(p.y + sin(edge) * 14.0)), c_gold, -1.0)
 	for e: Actors.Enemy in _world.enemies:
@@ -843,6 +898,17 @@ func _drive_smoke(dt: float) -> void:
 		_toggle_panel()
 	if _smoke_frames == 210:
 		_toggle_panel()
+		_move_index = 0
+	if _smoke_frames == 250:
+		_toggle_gear()
+		_equipment.cycle_weapon(1)
+		_equipment.adjust_weapon("element", 1)
+		_equipment.cycle_shield(1)
+		_equipment.adjust_shield("arc_degrees", 1)
+		apply_equipment(true)
+		_gear.rebuild()
+	if _smoke_frames == 260:
+		_toggle_gear()
 		_move_index = 0
 	if _smoke_frames == 300:
 		new_map()
