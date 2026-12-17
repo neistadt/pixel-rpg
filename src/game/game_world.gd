@@ -13,11 +13,20 @@ const DASH_TIME := 0.45
 const REST_TIME := 0.8
 const RESPAWN_DELAY := 3.0
 const MIN_SPAWN_DIST := 120.0
+## Holding the attack button this long before slowing down, so quick taps don't stutter.
+const CHARGE_SLOW_DELAY := 0.15
+## A dash attack bends toward an enemy within this cone around the swipe (with auto-aim).
+const DASH_ASSIST_DEGREES := 70.0
+## Extra reach of a dash attack beyond touching.
+const DASH_HIT_PAD := 4.0
 
 var map: DungeonMap
 var player: Actors.Player
 var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
+var waves: Array[Actors.Wave] = []
+## The hero's weapon: its moves come from data (assets/content/weapons.json).
+var weapon: WeaponDef = WeaponDef.basic()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -50,11 +59,92 @@ func queue_attack() -> void:
 	_attack_buffer = ATTACK_BUFFER
 
 
+## The attack button went down: swing now, and charge while it stays down.
+func press_attack() -> void:
+	queue_attack()
+	player.holding = weapon.charged.size() > 0
+	player.charge_time = 0.0
+
+
+## The attack button came up: release the charged move for the level reached, if any.
+func release_attack() -> void:
+	var level := charge_level()
+	cancel_charge()
+	if level > 0:
+		_charged_attack(weapon.charged[level - 1])
+
+
+func cancel_charge() -> void:
+	player.holding = false
+	player.charge_time = 0.0
+
+
+## 0 until the first level is reached, then 1, 2, ... up to the weapon's charged moves.
+func charge_level() -> int:
+	if not player.holding or _tuning.charge_level_time <= 0.0:
+		return 0
+	return mini(weapon.charged.size(), int(player.charge_time / _tuning.charge_level_time))
+
+
+## How far the charge is toward the next level (1 at the top level).
+func charge_progress() -> float:
+	var level := charge_level()
+	if not player.holding or level >= weapon.charged.size() or _tuning.charge_level_time <= 0.0:
+		return 1.0 if player.holding else 0.0
+	return player.charge_time / _tuning.charge_level_time - level
+
+
+func is_dashing() -> bool:
+	return player.dash_timer > 0.0
+
+
+## Dashes along [param dir] (world, y up). A [param strike] hits what it passes through
+## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
+func dash(dir: Vector2, strike: bool) -> bool:
+	var p := player
+	if p.dash_cooldown > 0.0 or dir.length() < 0.01:
+		return false
+	var d := dir.normalized()
+	if strike and _tuning.auto_aim:
+		d = dash_aim(d)
+	cancel_charge()
+	p.dash_dir = d
+	p.dash_timer = _tuning.dash_time
+	p.dash_cooldown = _tuning.dash_time + _tuning.dash_cooldown
+	p.dash_strike = strike
+	p.dash_hits.clear()
+	p.stagger = 0.0
+	if absf(d.x) > 0.1:
+		p.facing_left = d.x < 0.0
+	return true
+
+
+## The swipe direction, or the direction to the nearest enemy within a dash's reach and
+## near the swipe.
+func dash_aim(dir: Vector2) -> Vector2:
+	var reach := _tuning.dash_speed * _tuning.dash_time + _tuning.attack_range
+	var best := dir
+	var best_d := INF
+	for e: Actors.Enemy in enemies:
+		var to := Vector2(e.x - player.x, e.y - player.y)
+		var d := to.length() - e.radius
+		if d > reach or d >= best_d or to.length() < 0.01:
+			continue
+		if not Movement.in_arc(dir, to, DASH_ASSIST_DEGREES):
+			continue
+		best_d = d
+		best = to.normalized()
+	return best
+
+
 func regenerate(dungeon: DungeonMap) -> void:
 	map = dungeon
 	enemies.clear()
 	_pending_spawns.clear()
 	slashes.clear()
+	waves.clear()
+	cancel_charge()
+	player.dash_timer = 0.0
 	_respawn_player()
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
@@ -71,7 +161,7 @@ func update(dt: float) -> void:
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
 		s.age += dt
-		if s.age < Actors.Slash.DURATION:
+		if s.age < s.duration:
 			live_slashes.append(s)
 	slashes = live_slashes
 	shake = maxf(0.0, shake - dt * 25.0)
@@ -80,6 +170,7 @@ func update(dt: float) -> void:
 		hitstop -= dt
 		return
 	_update_player(dt)
+	_update_waves(dt)
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
 		_handle_enemy_contacts()
@@ -95,16 +186,27 @@ func _update_player(dt: float) -> void:
 	var desired := Vector2.ZERO
 	if has_move_target:
 		desired = Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning)
+	if p.holding:
+		p.charge_time += dt
+	# Charging slows you down; the shield still follows your steering.
+	var speed_factor := _tuning.charge_move_factor if p.holding and p.charge_time > CHARGE_SLOW_DELAY else 1.0
 	var current := Vector2(p.vx, p.vy)
 	var accel := _tuning.acceleration
 	var v: Vector2
+	p.dash_cooldown -= dt
+	if p.dash_timer > 0.0:
+		p.dash_timer -= dt
+		v = p.dash_dir * _tuning.dash_speed
+		if p.dash_timer <= 0.0:
+			# Come out of the dash at running speed instead of stopping dead.
+			v = p.dash_dir * minf(_tuning.dash_speed, _tuning.move_speed)
 	# Knockback momentum carries the player for a moment before control comes back.
-	if p.stagger > 0.0:
+	elif p.stagger > 0.0:
 		v = Movement.approach(current, desired, (2000.0 if accel <= 0.0 else accel) * 0.25 * dt)
 	elif accel <= 0.0:
-		v = desired
+		v = desired * speed_factor
 	else:
-		v = Movement.approach(current, desired, accel * dt)
+		v = Movement.approach(current, desired * speed_factor, accel * dt)
 	p.stagger -= dt
 	p.vx = v.x
 	p.vy = v.y
@@ -116,6 +218,8 @@ func _update_player(dt: float) -> void:
 	if r.hit_y:
 		p.vy = 0.0
 	p.moving = Vector2(p.vx, p.vy).length() > 5.0
+	if p.dash_timer > 0.0 and p.dash_strike:
+		_dash_hits()
 	# Shield and aim follow where you are steering, not where momentum is carrying you.
 	var want := desired.length()
 	if want > 1.0:
@@ -132,6 +236,32 @@ func _attack() -> void:
 	var p := player
 	_attack_buffer = 0.0
 	p.cooldown = _tuning.attack_cooldown
+	var dir := _attack_dir()
+	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, _tuning.attack_range))
+	var move := weapon.swing
+	if _strike(dir, _tuning.attack_arc_degrees, _tuning.attack_range * move.reach, move.damage, move.knockback):
+		_impact(1.0)
+
+
+func _charged_attack(move: WeaponDef.Move) -> void:
+	var p := player
+	p.cooldown = _tuning.attack_cooldown
+	var dir := _attack_dir()
+	var reach := _tuning.attack_range * move.reach
+	if move.kind == WeaponDef.Kind.SHOCKWAVE:
+		waves.append(Actors.Wave.new(p.x, p.y, reach, move.damage, move.knockback))
+		shake = maxf(shake, _tuning.screen_shake * 2.0)
+		return
+	var spin := move.kind == WeaponDef.Kind.SPIN
+	var arc := 360.0 if spin else move.arc_degrees
+	slashes.append(Actors.Slash.new(p.x, p.y, dir, arc, reach, Actors.Slash.SPIN_DURATION if spin else Actors.Slash.DURATION))
+	if _strike(dir, arc, reach, move.damage, move.knockback):
+		_impact(1.5)
+
+
+## Where an attack goes: at the nearest enemy in reach with auto-aim, else where you steer.
+func _attack_dir() -> Vector2:
+	var p := player
 	var dir := p.aim
 	if _tuning.auto_aim:
 		var target := _nearest_enemy(_tuning.attack_range * 2.5)
@@ -141,32 +271,86 @@ func _attack() -> void:
 				dir = to.normalized()
 	if absf(dir.x) > 0.1:
 		p.facing_left = dir.x < 0.0
-	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, _tuning.attack_range))
+	return dir
 
+
+## Hits every enemy within [param reach] and the arc around [param dir]. True if any was hit.
+func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float) -> bool:
+	var p := player
 	var landed := false
 	for e: Actors.Enemy in enemies:
 		var to := Vector2(e.x - p.x, e.y - p.y)
 		var d := to.length()
-		if d > _tuning.attack_range + e.radius:
+		if d > reach + e.radius:
 			continue
-		if d > 4.0 and not Movement.in_arc(dir, to, _tuning.attack_arc_degrees):
+		if arc < 360.0 and d > 4.0 and not Movement.in_arc(dir, to, arc):
 			continue
-		e.hp -= 1
-		e.flash = 0.12
+		_hit(e, to / d if d > 0.01 else dir, damage, knock)
 		landed = true
-		if e.def.immovable:
+	return landed
+
+
+## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
+## enemies fly less far, immovable ones not at all.
+func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float) -> void:
+	e.hp -= damage
+	e.flash = 0.12
+	if e.def.immovable:
+		return
+	var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
+	e.vx = away.x * push
+	e.vy = away.y * push
+	e.stun = 0.25
+	e.state = Actors.Enemy.State.REST
+	e.timer = 0.5
+
+
+func _impact(strength: float) -> void:
+	hitstop = maxf(hitstop, _tuning.hitstop * strength)
+	shake = maxf(shake, _tuning.screen_shake * strength)
+
+
+## A dash attack hits each enemy it touches once, knocking it forward and aside.
+func _dash_hits() -> void:
+	var p := player
+	var landed := false
+	var move := weapon.dash_strike
+	for e: Actors.Enemy in enemies:
+		if p.dash_hits.has(e):
 			continue
-		# Knockback is set for a mass of 3; heavier enemies fly less far.
-		var k := to / d if d > 0.01 else dir
-		var push := _tuning.knockback * (REFERENCE_MASS / e.def.mass)
-		e.vx = k.x * push
-		e.vy = k.y * push
-		e.stun = 0.25
-		e.state = Actors.Enemy.State.REST
-		e.timer = 0.5
+		var to := Vector2(e.x - p.x, e.y - p.y)
+		var d := to.length()
+		if d > p.radius + e.radius + DASH_HIT_PAD:
+			continue
+		p.dash_hits.append(e)
+		var away := (to / d if d > 0.01 else p.dash_dir) + p.dash_dir
+		_hit(e, away.normalized() if away.length() > 0.01 else p.dash_dir, move.damage, move.knockback)
+		landed = true
 	if landed:
-		hitstop = _tuning.hitstop
-		shake = maxf(shake, _tuning.screen_shake)
+		_impact(1.0)
+
+
+func _update_waves(dt: float) -> void:
+	var live: Array[Actors.Wave] = []
+	var landed := false
+	for w: Actors.Wave in waves:
+		w.age += dt
+		var r := w.radius()
+		for e: Actors.Enemy in enemies:
+			if w.hits.has(e):
+				continue
+			var to := Vector2(e.x - w.x, e.y - w.y)
+			var d := to.length()
+			if d - e.radius > r:
+				continue
+			w.hits.append(e)
+			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback)
+			landed = true
+		if w.age < Actors.Wave.DURATION:
+			live.append(w)
+	waves = live
+	if landed:
+		_impact(1.5)
 
 
 func _nearest_enemy(max_dist: float) -> Actors.Enemy:
@@ -303,7 +487,7 @@ func _handle_contacts() -> void:
 			if blocked:
 				p.shield_flash = 0.15
 				shake = maxf(shake, 1.0)
-			elif p.invulnerable <= 0.0:
+			elif p.invulnerable <= 0.0 and p.dash_timer <= 0.0:
 				p.hp -= 1
 				p.invulnerable = INVULN_TIME
 				shake = maxf(shake, 3.0)

@@ -10,6 +10,8 @@ const FIELDS: Array[String] = [
 	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
 	"cameraOffset", "shieldEnabled", "shieldArcDegrees", "shieldBounce", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
+	"chargeLevelTime", "chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
+	"dashTime", "dashCooldown",
 ]
 
 var move_speed: float = 0.0
@@ -50,6 +52,18 @@ var aggression_speed: float = 0.0
 var stagger_time: float = 0.0
 ## Enemies bump into each other (momentum by mass), not just into the player.
 var enemy_collisions: bool = false
+## Seconds of holding the attack button per charge level.
+var charge_level_time: float = 0.4
+## Move speed multiplier while charging.
+var charge_move_factor: float = 0.5
+## Swiping off the attack button dashes that way, hitting what you pass through.
+var swipe_dash_attack: bool = true
+## Two quick taps with the steering thumb dash where you are steering.
+var steer_double_tap_dash: bool = true
+var dash_speed: float = 300.0
+var dash_time: float = 0.15
+## Seconds after a dash before the next one.
+var dash_cooldown: float = 0.4
 
 
 static func property_name(key: String) -> String:

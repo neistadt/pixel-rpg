@@ -68,6 +68,15 @@ func _build() -> void:
 	_slider("Attack range", 10.0, 48.0, 1.0, "attack_range")
 	_slider("Attack arc (degrees)", 30.0, 360.0, 10.0, "attack_arc_degrees")
 	_toggle("Auto-aim at nearest enemy", "auto_aim")
+	_slider("Charge time per level (s)", 0.15, 1.0, 0.05, "charge_level_time")
+	_slider("Move speed while charging", 0.0, 1.0, 0.05, "charge_move_factor")
+
+	_header("Dash")
+	_toggle("Swipe off ATK: dash attack", "swipe_dash_attack")
+	_toggle("Double-tap steering: dash", "steer_double_tap_dash")
+	_slider("Dash speed", 100.0, 600.0, 10.0, "dash_speed")
+	_slider("Dash time (s)", 0.05, 0.4, 0.01, "dash_time")
+	_slider("Dash cooldown (s)", 0.0, 2.0, 0.05, "dash_cooldown")
 
 	_header("Shield and weight")
 	_toggle("Shield (faces where you steer)", "shield_enabled")
