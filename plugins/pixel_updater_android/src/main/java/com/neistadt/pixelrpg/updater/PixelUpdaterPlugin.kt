@@ -16,6 +16,8 @@ import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -23,7 +25,8 @@ import java.util.concurrent.Executors
 /**
  * Godot singleton "PixelUpdater": downloads a newer APK and hands it to Android's installer.
  * Reports progress with the update_status signal:
- * "downloading", "installing", "needs_permission" or "error:<message>".
+ * "downloading", "progress:<bytes>:<total bytes, or -1 if unknown>", "installing",
+ * "needs_permission" or "error:<message>".
  */
 class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
 
@@ -69,11 +72,32 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
         conn.readTimeout = 60_000
         try {
             if (conn.responseCode != HttpURLConnection.HTTP_OK) throw IOException("download returned ${conn.responseCode}")
-            conn.inputStream.use { input -> apk.outputStream().use { input.copyTo(it) } }
+            val total = conn.contentLengthLong
+            conn.inputStream.use { input -> apk.outputStream().use { output -> copyWithProgress(input, output, total) } }
         } finally {
             conn.disconnect()
         }
         return apk
+    }
+
+    /** Copies the download, reporting progress about every 1% (or 256 KB when the size is unknown). */
+    private fun copyWithProgress(input: InputStream, output: OutputStream, total: Long) {
+        val step = if (total > 0) maxOf(total / 100, 16_384L) else 262_144L
+        val buffer = ByteArray(65_536)
+        var done = 0L
+        var reported = 0L
+        status("progress:0:$total")
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            output.write(buffer, 0, read)
+            done += read
+            if (done - reported >= step) {
+                reported = done
+                status("progress:$done:$total")
+            }
+        }
+        status("progress:$done:$total")
     }
 
     /** Android shows its own confirm screen (see [InstallResultReceiver]). */

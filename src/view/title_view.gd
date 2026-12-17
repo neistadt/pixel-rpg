@@ -21,6 +21,8 @@ var _build_number: int = 0
 var _footer: String = ""
 var _button_label: String = "CHECKING..."
 var _button_enabled: bool = false
+## Download progress 0..1 drawn as a fill inside the button; -1 hides it.
+var _button_progress: float = -1.0
 var _button_rect: Rect2 = Rect2()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
@@ -97,17 +99,15 @@ func _start_update(url: String) -> void:
 
 
 func _on_update_status(status: String) -> void:
-	if status == "downloading":
-		_set_button("DOWNLOADING...", false)
-	elif status == "installing":
-		_set_button("INSTALLING...", false)
-	elif status == "needs_permission":
-		_installing = false
-		_set_button("ALLOW INSTALLS THEN TAP", true)
-	else:
-		_installing = false
+	var parsed := UpdateStatus.parse(status)
+	if parsed.kind == "downloading" or parsed.kind == "installing":
+		_set_button(parsed.label, false)
+		_button_progress = parsed.fraction
+		return
+	_installing = false
+	if parsed.kind == "error":
 		push_warning("Update failed: " + status)
-		_set_button("UPDATE FAILED - RETRY", true)
+	_set_button(parsed.label, parsed.kind == "needs_permission" or parsed.kind == "error")
 
 
 func _notification(what: int) -> void:
@@ -119,6 +119,7 @@ func _notification(what: int) -> void:
 func _set_button(label: String, enabled: bool) -> void:
 	_button_label = label
 	_button_enabled = enabled
+	_button_progress = -1.0
 
 
 func _input(event: InputEvent) -> void:
@@ -189,14 +190,22 @@ func _draw() -> void:
 		PixelText.draw(self, _font, subtitle, Vector2(sub_x, y), small, c_white)
 	y += glyph_h * small + 4.0 * big
 
-	var label_w := PixelText.width(_font, _button_label) * small
+	# While a download shows a bar, size the button for the widest label so it doesn't jitter.
+	var sizing_label := "DOWNLOADING 100%" if _button_progress >= 0.0 and _button_label.length() < 16 else _button_label
+	var label_w := PixelText.width(_font, sizing_label) * small
 	var w := label_w + 2.0 * pad_x
 	var h := glyph_h * small + 2.0 * pad_y
 	var left := floorf((size.x - w) / 2.0)
 	_button_rect = Rect2(left, y, w, h)
 	draw_rect(_button_rect, c_outline if _button_enabled else c_muted)
-	draw_rect(Rect2(left + small, y + small, w - 2.0 * small, h - 2.0 * small), c_gold if _button_enabled else c_background)
-	PixelText.draw(self, _font, _button_label, Vector2(left + pad_x, y + pad_y), small, c_outline if _button_enabled else c_muted)
+	var inner := Rect2(left + small, y + small, w - 2.0 * small, h - 2.0 * small)
+	draw_rect(inner, c_gold if _button_enabled else c_background)
+	var label_color := c_outline if _button_enabled else c_muted
+	if _button_progress >= 0.0:
+		draw_rect(Rect2(inner.position, Vector2(floorf(inner.size.x * _button_progress), inner.size.y)), c_shadow)
+		label_color = c_white
+	var label_x := floorf(left + (w - PixelText.width(_font, _button_label) * small) / 2.0)
+	PixelText.draw(self, _font, _button_label, Vector2(label_x, y + pad_y), small, label_color)
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
