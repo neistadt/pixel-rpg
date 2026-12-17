@@ -31,6 +31,9 @@ var _creation: PaperDoll.Creation
 var _hero: HeroSprites
 ## "sex:<id>", "race:<id>" or "reroll" -> tap area.
 var _choice_rects: Dictionary = {}
+## Only real taps count, so the system's edge swipes (home, app switcher, back) don't start
+## the game or press buttons when they lift.
+var _taps := TouchControls.TapFilter.new(16.0)
 ## Hero frame size in art pixels (from assets/characters/parts.json).
 var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
@@ -125,7 +128,14 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch):
 		return
 	var touch := event as InputEventScreenTouch
+	# Android gesture strips are about 24-32 dp; 36 dp keeps swipes from the edge out.
+	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	if touch.pressed:
+		var area := TouchControls.TapFilter.main_area(get_viewport_rect().size, 36.0 * dp)
+		_taps.press(touch.index, touch.position, area)
+		return
+	_taps.slop = 16.0 * dp
+	if not _taps.release(touch.index, touch.position, touch.canceled):
 		return
 	for key: String in _choice_rects.keys():
 		var rect: Rect2 = _choice_rects[key]
