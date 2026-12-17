@@ -17,3 +17,6 @@ android/
 addons/pixel_updater/bin/
 plugins/**/build/
 plugins/**/.gradle/
+
+# Godot 4.4+ uid sidecars (scenes reference scripts by path)
+*.uid

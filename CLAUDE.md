@@ -10,8 +10,12 @@
   - Game rules live in `src/game` as pure RefCounted classes (no nodes), unit tested in `test/`.
     Rendering and input live in `src/view`.
   - Godot class names you can't use for our classes: TileMap, World, Physics... check before naming.
-- Validate like CI does (`.github/workflows/godot.yml`): import, `test/run_tests.gd`, the smoke run
-  (`--quit-after 900 -- --smoke`), then the Android export.
+- Validate locally before every push: `scripts/setup_godot.sh` once per session, then
+  `scripts/check.sh` (import, `test/run_tests.gd`, smoke run; ~15 s, same script CI runs).
+  CI adds the Android export (on PRs only when plugins, addons, export or project settings change).
+- Artwork changes: show David screenshots before any APK build (render the game under Xvfb;
+  build that capability the first time it's needed). Offer a web build only when it would
+  help validate a specific change, or when he asks.
 - Native Android code lives in Godot Android plugins under `plugins/` (Kotlin, built by CI
   into `addons/<name>/bin/`). Keep it minimal; prefer GDScript.
 - Prefer simple, direct solutions over clever ones. Don't add plugins or dependencies the
