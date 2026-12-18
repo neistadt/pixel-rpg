@@ -316,6 +316,8 @@ class Shot:
 	var size: float
 	var done: bool = false
 	var age: float = 0.0
+	## Who shot it, for the event log.
+	var source: String = ""
 
 	func _init(px: float, py: float, direction: Vector2, fly_speed: float, fly_range: float) -> void:
 		x = px

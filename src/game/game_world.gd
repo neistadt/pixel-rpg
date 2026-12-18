@@ -238,7 +238,7 @@ func _update_arrows(dt: float) -> void:
 				if a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
 					continue
 				a.hits.append(e)
-				_hit(e, a.dir, a.damage, a.knockback, a.element)
+				_hit(e, a.dir, a.damage, a.knockback, a.element, "arrow")
 				if a.bleeds:
 					apply_bleed(e)
 				landed = true
@@ -526,7 +526,7 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 			continue
 		if arc < 360.0 and d > 4.0 and not Movement.in_arc(dir, to, arc):
 			continue
-		_hit(e, to / d if d > 0.01 else dir, damage, knock)
+		_hit(e, to / d if d > 0.01 else dir, damage, knock, "none", "swing")
 		landed = true
 	if _hit_clingers(damage, every_clinger):
 		landed = true
@@ -535,14 +535,18 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 
 ## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
 ## enemies fly less far, immovable ones not at all.
-func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none") -> void:
+## [param source] names the attack in the event log.
+func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit") -> void:
 	if not _hittable(e):
 		return
 	if _armor_blocks(e, away):
 		_guard(e, away, knock)
+		log_event("%s %s blocked by armor" % [source, e.tag()])
 		return
 	if e.shelled():
+		var shell_before := e.shell_hp
 		_hit_shell(e, damage)
+		log_event("%s %s shell -%d, %d->%d" % [source, e.tag(), damage, shell_before, maxi(e.shell_hp, 0)])
 		return
 	# A clinger on the hero: its grip takes the hit first (an area attack).
 	if e.attached():
@@ -554,8 +558,10 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 	if e.leap_state != Actors.Enemy.LeapState.READY:
 		e.leap_state = Actors.Enemy.LeapState.READY
 		e.leap_cooldown = e.def.leap.cooldown if e.def.leap != null else 0.0
+	var hp_before := e.hp
 	e.hp -= damage
 	e.flash = 0.12
+	log_event("%s %s -%d, hp %d->%d" % [source, e.tag(), damage, hp_before, maxi(e.hp, 0)])
 	if not e.def.immovable:
 		var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
 		# Frozen enemies barely slide.
@@ -582,7 +588,7 @@ func apply_element(e: Actors.Enemy, element: String) -> void:
 			e.stun = maxf(e.stun, _tuning.freeze_time)
 			e.element_timer = _tuning.freeze_time
 		"fire":
-			e.hp -= FIRE_DAMAGE
+			_tick_damage(e, FIRE_DAMAGE, "fire")
 			if e.burn <= 0.0:
 				e.burn_tick = BURN_TICK
 			e.burn = _tuning.burn_time
@@ -607,10 +613,17 @@ func _update_bleed(e: Actors.Enemy, dt: float) -> void:
 	e.bleed_tick -= dt
 	if e.bleed_tick <= 0.001:
 		e.bleed_tick += BLEED_TICK
-		e.hp -= BLEED_DAMAGE
+		_tick_damage(e, BLEED_DAMAGE, "bleed")
 		e.flash = 0.08
 	if e.bleed <= 0.001:
 		e.bleed = 0.0
+
+
+## Damage from a status (fire, burn, bleed), logged.
+func _tick_damage(e: Actors.Enemy, damage: int, why: String) -> void:
+	var hp_before := e.hp
+	e.hp -= damage
+	log_event("%s %s -%d, hp %d->%d" % [why, e.tag(), damage, hp_before, maxi(e.hp, 0)])
 
 
 ## A burning enemy takes [constant FIRE_DAMAGE] every [constant BURN_TICK] seconds.
@@ -622,7 +635,7 @@ func _update_burn(e: Actors.Enemy, dt: float) -> void:
 	# A small margin so a 3 s burn reliably ticks at 1, 2 and 3 s.
 	if e.burn_tick <= 0.001:
 		e.burn_tick += BURN_TICK
-		e.hp -= FIRE_DAMAGE
+		_tick_damage(e, FIRE_DAMAGE, "burn")
 		e.flash = 0.08
 	if e.burn <= 0.001:
 		e.burn = 0.0
@@ -648,7 +661,7 @@ func _dash_hits() -> void:
 			continue
 		p.dash_hits.append(e)
 		var away := (to / d if d > 0.01 else p.dash_dir) + p.dash_dir
-		_hit(e, away.normalized() if away.length() > 0.01 else p.dash_dir, move.damage, move.knockback)
+		_hit(e, away.normalized() if away.length() > 0.01 else p.dash_dir, move.damage, move.knockback, "none", "dash")
 		landed = true
 	if landed:
 		_impact(1.0)
@@ -670,7 +683,7 @@ func _update_waves(dt: float) -> void:
 			if d - e.radius > r:
 				continue
 			w.hits.append(e)
-			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element)
+			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave")
 			if not w.impacted:
 				w.impacted = true
 				landed = true
@@ -771,6 +784,7 @@ func _update_enemies(dt: float) -> void:
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
 			shake = maxf(shake, _tuning.screen_shake * 4.0)
+			log_event("%s dies" % e.tag())
 		elif e.def.explode != null:
 			# Dying lights the fuse; it bursts once the fuse runs out.
 			if not e.fusing():
@@ -888,10 +902,11 @@ func _handle_contacts() -> void:
 			if blocked:
 				p.shield_flash = 0.15
 				shake = maxf(shake, 1.0)
+				log_event("shield blocks %s bump" % e.tag())
 				_shove_off_shield(e, -n)
 				_knock_player(n, _tuning.touch_knockback * SHIELD_BLOCK_PUSH)
 			else:
-				if _hurt_player(1):
+				if _hurt_player(1, e.tag() + " bump"):
 					return
 				_knock_player(n, _tuning.touch_knockback)
 
@@ -1056,14 +1071,18 @@ func clear_enemies() -> void:
 
 ## Hurts the player unless they are dashing or still invulnerable. True if that killed them
 ## (they respawn at the start).
-func _hurt_player(damage: int) -> bool:
+## [param source] names the attacker in the event log.
+func _hurt_player(damage: int, source: String = "hit") -> bool:
 	var p := player
 	if p.invulnerable > 0.0 or p.dash_timer > 0.0:
 		return false
+	var hp_before := p.hp
 	p.hp -= damage
+	log_event("%s hero -%d, hp %d->%d" % [source, damage, hp_before, maxi(p.hp, 0)])
 	p.invulnerable = INVULN_TIME
 	shake = maxf(shake, 3.0)
 	if p.hp <= 0:
+		log_event("hero dies, respawns")
 		_respawn_player()
 		return true
 	return false
@@ -1193,7 +1212,7 @@ func _land(e: Actors.Enemy) -> void:
 	var spot := Vector2(e.x, e.y)
 	if (Vector2(player.x, player.y) - spot).length() > e.radius + player.radius + lp.land_radius:
 		return
-	if player.invulnerable <= 0.0 and player.dash_timer <= 0.0 and not _hurt_player(lp.damage):
+	if player.invulnerable <= 0.0 and player.dash_timer <= 0.0 and not _hurt_player(lp.damage, e.tag() + " landing"):
 		_throw_player(spot, LANDING_PUSH)
 
 
@@ -1203,6 +1222,7 @@ func _burst(e: Actors.Enemy) -> void:
 	var ex := e.def.explode
 	var at := Vector2(e.x, e.y)
 	blasts.append(Actors.Blast.new(at.x, at.y, ex.blast_radius))
+	log_event("%s bursts" % e.tag())
 	shake = maxf(shake, _tuning.screen_shake * 2.5)
 	hitstop = maxf(hitstop, _tuning.hitstop)
 	var to_player := Vector2(player.x, player.y) - at
@@ -1210,16 +1230,17 @@ func _burst(e: Actors.Enemy) -> void:
 		var blocked := _tuning.shield_blocks_explosions and shield_blocks(-to_player)
 		if blocked:
 			player.shield_flash = 0.15
+			log_event("shield blocks %s blast" % e.tag())
 			_throw_player(at, BLAST_PUSH * 0.5)
 		elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
-			if not _hurt_player(ex.damage):
+			if not _hurt_player(ex.damage, e.tag() + " blast"):
 				_throw_player(at, BLAST_PUSH)
 	for other: Actors.Enemy in enemies:
 		var to := Vector2(other.x, other.y) - at
 		var d := to.length()
 		if other == e or d > ex.blast_radius + other.radius:
 			continue
-		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0)
+		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0, "none", e.tag() + " blast")
 
 
 
@@ -1393,11 +1414,12 @@ func _fist_hits_player(e: Actors.Enemy) -> void:
 	shake = maxf(shake, _tuning.screen_shake * 1.5)
 	if _tuning.shield_blocks_fist and shield_blocks(from):
 		player.shield_flash = 0.15
+		log_event("shield blocks %s fist" % e.tag())
 		_throw_player(Vector2(e.x, e.y), f.knockback * 0.6)
 		return
 	if player.invulnerable > 0.0 or player.dash_timer > 0.0:
 		return
-	if not _hurt_player(f.damage):
+	if not _hurt_player(f.damage, e.tag() + " fist"):
 		_throw_player(Vector2(e.x, e.y), f.knockback)
 
 
@@ -1413,6 +1435,7 @@ func _update_shooter(e: Actors.Enemy, dt: float) -> void:
 	var dir := to / d
 	var shot := Actors.Shot.new(e.x + dir.x * e.radius, e.y + dir.y * e.radius, dir, sh.speed, sh.shot_range * 1.3)
 	shot.damage = sh.damage
+	shot.source = e.tag() + " ball"
 	shot.size = sh.size
 	shots.append(shot)
 	e.shot_cooldown = sh.cooldown
@@ -1437,8 +1460,9 @@ func _update_shots(dt: float) -> void:
 				b.done = true
 				if shield_blocks(-b.dir):
 					player.shield_flash = 0.15
+					log_event("shield blocks %s" % b.source)
 				elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
-					_hurt_player(b.damage)
+					_hurt_player(b.damage, b.source)
 			if b.range_left <= 0.0:
 				b.done = true
 		if not b.done:

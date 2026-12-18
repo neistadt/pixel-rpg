@@ -48,6 +48,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.weapon_override = arg.trim_prefix("--weapon=")
 		elif arg.begins_with("--arrows="):
 			game.arrow_override = arg.trim_prefix("--arrows=")
+		elif arg.begins_with("--log="):
+			game.open_log = arg.trim_prefix("--log=")
 		elif arg.begins_with("--pose="):
 			game.pose = arg.trim_prefix("--pose=")
 		elif arg.begins_with("--ui-scale="):
