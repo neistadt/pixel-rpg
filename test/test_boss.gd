@@ -117,6 +117,21 @@ func test_door_locks_once_inside_and_opens_when_the_boss_falls() -> void:
 	check(not world.map.door_locked, "opens once the boss is beaten")
 
 
+func test_door_opens_when_you_respawn_after_dying_inside() -> void:
+	var world := GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true), defaults(), _defs(), 7)
+	var room := world.map.boss_room
+	world.player.x = (room.position.x + 3) * GridPhysics.TILE
+	world.player.y = (room.position.y + 3) * GridPhysics.TILE
+	world.update(DT)
+	check(world.map.door_locked, "locked while you fight")
+	world.player.invulnerable = 0.0
+	world.player.dash_timer = 0.0
+	check(world._hurt_player(Actors.Player.MAX_HP), "the hit kills you")
+	world.update(DT)
+	check(not world.map.door_locked, "opens once you respawn outside")
+	check(world.boss_alive(), "the boss is still there")
+
+
 func test_shell_takes_the_damage_and_cracks_until_it_breaks() -> void:
 	var world := _arena()
 	var b := _boss(world, 30.0, 0.0)
