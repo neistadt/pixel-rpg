@@ -40,6 +40,7 @@ class Enemy:
 	enum State { IDLE, WINDUP, DASH, REST }
 	enum LeapState { READY, CROUCH, AIR }
 	enum FistState { READY, WINDUP, SWING }
+	enum ClingState { READY, AIM, FLY, ATTACHED }
 	var def: EnemyDef
 	var hp: int = 1
 	var flash: float = 0.0
@@ -65,6 +66,18 @@ class Enemy:
 	var leap_to: Vector2 = Vector2.ZERO
 	## Explode trait: seconds left before it bursts; below 0 while it is still alive.
 	var fuse: float = -1.0
+	## Cling trait: tensing, flying along [member cling_dir], or stuck on the player at
+	## [member cling_offset] from their center.
+	var cling_state: ClingState = ClingState.READY
+	var cling_time: float = 0.0
+	var cling_cooldown: float = 0.0
+	var cling_dir: Vector2 = Vector2.RIGHT
+	var cling_offset: Vector2 = Vector2.ZERO
+	## Where it is around the hero (radians; 0 = right, PI/2 = behind), how fast and which way
+	## it crawls, and how high up the hero's body it hangs.
+	var cling_angle: float = 0.0
+	var cling_spin: float = 1.0
+	var cling_height: float = 0.0
 	## Shell trait: hp left in the shell (0 once it has broken off).
 	var shell_hp: int = 0
 	## Fist trait: pulling back, then punching out along [member fist_dir].
@@ -100,6 +113,14 @@ class Enemy:
 	## In the air: nothing touches it and (unless tuned otherwise) nothing hits it.
 	func airborne() -> bool:
 		return leap_state == LeapState.AIR
+
+	## Clinging on the far side of the hero, so drawn behind them.
+	func behind_player() -> bool:
+		return attached() and sin(cling_angle) > 0.0
+
+	## Stuck on the player (cling trait).
+	func attached() -> bool:
+		return cling_state == ClingState.ATTACHED
 
 	## Still inside its shell (shell trait).
 	func shelled() -> bool:

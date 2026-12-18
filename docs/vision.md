@@ -132,6 +132,12 @@ truth; propose changes via PR, don't silently diverge.
     blocks it: TUNE toggle).
   - **Shoot** (`shoot`): balls fired at the player; the shield stops them.
   - **Burst** (`burst`): shakes, then bursts out 4 to 6 minions picked from a list.
+  - **Cling** (`cling`): when you come close it tenses (blinking), shoots at you and sticks on.
+    Clingers don't hurt; each slows you (TUNE scales it, capped by "Max slow"). A swing's damage
+    points each hit one clinger by 1, weakest first, so you chip them off. TUNE toggles: dash
+    shakes them off (on), area attacks hit every clinger (on), shield bats them away (off).
+  - **Swarm** (`swarm`): a random spawn of this type brings a clustered group at its chance
+    (TUNE scales it). Pips are a clinging swarm.
   - Fist, shoot and burst can be limited to a phase: `shelled` or `bare`.
 - Boss: the Stone Slime (`boss: true`, weight 0) waits in each dungeon's boss room, a walled
   20x16-tile arena at the top of the map reached through one door. The door locks behind you

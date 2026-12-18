@@ -13,7 +13,8 @@ const FIELDS: Array[String] = [
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
-	"bossDoorLocks", "shieldBlocksFist",
+	"bossDoorLocks", "shieldBlocksFist", "clingSlowFactor", "clingMaxSlow", "dashShakesClingers",
+	"aoeHitsClingers", "shieldBlocksClingers", "swarmChanceFactor",
 	"lighting", "darkness", "wallTorches", "torchSpacing", "torchRadius", "heroLight",
 	"heroLightRadius", "elementLights", "lightBands", "lightGlow", "dropShadows", "wallShade",
 ]
@@ -104,6 +105,18 @@ var light_glow: bool = true
 var drop_shadows: bool = true
 ## Floor next to the bottom of a wall is shaded, as if the wall casts a short shadow.
 var wall_shade: bool = true
+## Scales how much each clinger slows the hero (1 = their data value).
+var cling_slow_factor: float = 1.0
+## Clingers can never slow the hero by more than this fraction.
+var cling_max_slow: float = 0.6
+## Open question: does a dash fling clingers off?
+var dash_shakes_clingers: bool = true
+## Open question: do area attacks (shockwave, element bursts) hit every clinger?
+var aoe_hits_clingers: bool = true
+## Open question: does the raised shield bat away clingers flying at it?
+var shield_blocks_clingers: bool = false
+## Scales every swarm type's chance to spawn as a group.
+var swarm_chance_factor: float = 1.0
 
 
 static func property_name(key: String) -> String:

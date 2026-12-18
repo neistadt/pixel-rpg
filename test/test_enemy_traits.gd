@@ -196,3 +196,112 @@ func test_spawner_limits_random_spawns_and_drops_enemies_in_front() -> void:
 		check(Vector2(e.x - world.player.x, e.y - world.player.y).length() < 90.0, "near the hero")
 	world.clear_enemies()
 	eq(world.enemies.size(), 0, "cleared")
+
+
+## A pip stuck on the hero, as if it had flown in.
+func _clinger(world: GameWorld, hp: int, angle: float) -> Actors.Enemy:
+	var e := _add(world, "pip", 0.0, 0.0)
+	e.hp = hp
+	e.cling_state = Actors.Enemy.ClingState.ATTACHED
+	e.cling_angle = angle
+	return e
+
+
+func test_pip_shoots_at_the_player_and_clings_without_hurting() -> void:
+	var world := _arena()
+	world.player.aim = Vector2.LEFT
+	var e := _add(world, "pip", 50.0, 0.0)
+	var hp := world.player.hp
+	var saw_aim := false
+	for _i: int in 90:
+		world.update(DT)
+		saw_aim = saw_aim or e.cling_state == Actors.Enemy.ClingState.AIM
+	check(saw_aim, "tenses first")
+	check(e.attached(), "stuck on")
+	eq(world.player.hp, hp, "clinging doesn't hurt")
+	check(world.cling_slow_factor() < 1.0, "slows the hero")
+	world.player.x += 30.0
+	world.update(DT)
+	check(absf(e.x - world.player.x) < 10.0, "rides along")
+
+
+func test_clinger_slow_is_capped() -> void:
+	var world := _arena()
+	for i: int in 12:
+		_clinger(world, 1, i * 0.5)
+	near(world.cling_slow_factor(), 1.0 - world._tuning.cling_max_slow, 0.001, "capped")
+
+
+func test_swing_damage_points_each_hit_one_clinger_weakest_first() -> void:
+	var world := _arena()
+	var strong := _clinger(world, 3, 0.0)
+	var weak := _clinger(world, 1, 2.0)
+	var mid := _clinger(world, 2, 4.0)
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
+	eq(weak.hp, 0, "weakest takes a point")
+	eq(mid.hp, 1, "next weakest takes the second point")
+	eq(strong.hp, 3, "no third point")
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 1, 1.0)
+	world.update(DT)
+	eq(world.clinger_count(), 2, "chipped off one at a time")
+
+
+func test_dash_shakes_clingers_off_when_tuned() -> void:
+	for shakes: bool in [true, false]:
+		var t := defaults()
+		t.dash_shakes_clingers = shakes
+		var world := _arena(t)
+		_clinger(world, 1, 0.0)
+		_clinger(world, 1, 3.0)
+		world.dash(Vector2.UP, false)
+		eq(world.clinger_count(), 0 if shakes else 2, "dash (tuned %s)" % shakes)
+
+
+func test_area_attacks_hit_every_clinger_when_tuned() -> void:
+	for aoe: bool in [true, false]:
+		var t := defaults()
+		t.aoe_hits_clingers = aoe
+		var world := _arena(t)
+		for i: int in 4:
+			_clinger(world, 1, i * 1.5)
+		world.waves.append(Actors.Wave.new(world.player.x, world.player.y, 40.0, 1, 1.0))
+		_run(world, 0.4)
+		eq(world.clinger_count(), 0 if aoe else 4, "wave (tuned %s)" % aoe)
+		if aoe:
+			eq(world.enemies.size(), 0, "all four took the hit")
+
+
+func test_swarm_types_spawn_in_clusters() -> void:
+	var t := defaults()
+	t.spawn_only = "pip"
+	t.swarm_chance_factor = 10.0
+	var world := _arena(t)
+	t.enemy_count = 2
+	world._spawn_enemy()
+	var pip := _def("pip")
+	check(world.enemies.size() >= pip.swarm.min_count, "a group, got %d" % world.enemies.size())
+	var first := world.enemies[0]
+	for e: Actors.Enemy in world.enemies:
+		check(Vector2(e.x - first.x, e.y - first.y).length() <= 40.0, "clustered")
+	var t2 := defaults()
+	t2.spawn_only = "pip"
+	t2.swarm_chance_factor = 0.0
+	var world2 := _arena(t2)
+	world2._spawn_enemy()
+	eq(world2.enemies.size(), 1, "no swarm at chance 0")
+
+
+func test_clingers_crawl_around_the_hero() -> void:
+	var world := _arena()
+	var e := _clinger(world, 1, 0.0)
+	world.update(DT)
+	var start := Vector2(e.x - world.player.x, e.y - world.player.y)
+	_run(world, 1.0)
+	var later := Vector2(e.x - world.player.x, e.y - world.player.y)
+	check(start.distance_to(later) > 2.0, "it moves around")
+	check(later.length() < 16.0, "but stays on the hero")
+	# Crawling the ring takes it behind the hero (far side) and back in front.
+	e.cling_angle = PI / 2.0
+	check(e.behind_player(), "far side is behind")
+	e.cling_angle = -PI / 2.0
+	check(not e.behind_player(), "near side is in front")

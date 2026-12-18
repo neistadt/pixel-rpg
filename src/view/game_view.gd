@@ -562,12 +562,30 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	sorted.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.y > b.y)
 	var player_drawn := false
 	for e: Actors.Enemy in sorted:
+		# Clingers go just behind or in front of the hero, by which side they're crawling on.
+		if e.attached():
+			continue
 		if not player_drawn and e.y < p.y:
+			_draw_clingers(true, origin, s)
 			_draw_player(origin, s)
+			_draw_clingers(false, origin, s)
 			player_drawn = true
 		_draw_enemy(e, origin, s)
 	if not player_drawn:
+		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
+		_draw_clingers(false, origin, s)
+
+
+func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
+	var stuck: Array[Actors.Enemy] = []
+	for e: Actors.Enemy in _world.enemies:
+		if e.attached() and e.behind_player() == behind:
+			stuck.append(e)
+	# Farther ones first.
+	stuck.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return sin(a.cling_angle) > sin(b.cling_angle))
+	for e: Actors.Enemy in stuck:
+		_draw_enemy(e, origin, s)
 
 
 func _draw_player(origin: Vector2, s: float) -> void:
@@ -910,7 +928,8 @@ func _hand(right: bool) -> Vector3:
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var crouching := e.leap_state == Actors.Enemy.LeapState.CROUCH
-	var windup_blink := (e.state == Actors.Enemy.State.WINDUP or crouching) and int(_world.time * 16.0) % 2 == 0
+	var aiming := e.cling_state == Actors.Enemy.ClingState.AIM
+	var windup_blink := (e.state == Actors.Enemy.State.WINDUP or crouching or aiming) and int(_world.time * 16.0) % 2 == 0
 	var flash := e.flash > 0.0 or windup_blink
 	var tint := Color.WHITE
 	var key := "enemy:" + e.def.id
@@ -1375,6 +1394,9 @@ func _drive_status_pose() -> void:
 func _drive_pose() -> void:
 	if pose == "enemies":
 		_stage_enemies()
+		return
+	if pose == "swarm":
+		_stage_swarm()
 		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
@@ -1894,3 +1916,40 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		var amount := float(level) / maxf(1.0, _weapon.levels())
 		var color := Color(0.6, 0.55, 0.35) if element == "none" else _element_light(element)
 		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
+
+
+## Screenshots of a pip swarm: five stuck on the hero, one flying in, one tensing, and a
+## cluster on its way.
+func _stage_swarm() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2.RIGHT
+		# The open boss arena makes a clear backdrop.
+		var room := _world.map.boss_room
+		p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+		p.y = (room.position.y + room.size.y / 2) * GridPhysics.TILE
+		_world.camera = Vector2(p.x, p.y)
+		var pip := _world.def_by_id("pip")
+		for i: int in 5:
+			var e := Actors.Enemy.new(pip, p.x, p.y)
+			e.cling_state = Actors.Enemy.ClingState.ATTACHED
+			e.cling_angle = 0.4 + i * 1.25
+			e.cling_height = [-2.0, 5.0, 1.0, 6.0, -1.0][i]
+			_world.enemies.append(e)
+		var flyer := Actors.Enemy.new(pip, p.x - 22, p.y + 12)
+		flyer.cling_state = Actors.Enemy.ClingState.FLY
+		_world.enemies.append(flyer)
+		var aimer := Actors.Enemy.new(pip, p.x + 30, p.y - 26)
+		aimer.cling_state = Actors.Enemy.ClingState.AIM
+		_world.enemies.append(aimer)
+		for i: int in 7:
+			var a := i * 0.9
+			_world.enemies.append(Actors.Enemy.new(pip, p.x + 52 + cos(a) * (6 + i * 2), p.y + 30 + sin(a) * (6 + i * 2)))
+		_world.update(0.0)
+		_frozen = true
+		_smoke_pose_at = _smoke_time + 0.25
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
