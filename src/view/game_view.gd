@@ -79,6 +79,8 @@ var _last_level: int = 0
 var _white_textures: Dictionary = {}
 ## Sprite key -> PixelAssets.Outline, so status effects fit each enemy's shape.
 var _outlines: Dictionary = {}
+## Sprite key -> its most common bright color, for the droplets of a death pop.
+var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
@@ -532,6 +534,7 @@ func _draw_world() -> void:
 	_draw_waves()
 	_draw_blasts()
 	_draw_drop_shadows()
+	_draw_deaths(origin, s)
 	_draw_entities(origin, s)
 	_draw_shots()
 	_draw_chunks()
@@ -995,6 +998,10 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_draw_landing_marker(e)
 		lift = roundf(sin(PI * e.air_progress()) * LEAP_HEIGHT * e.def.scale)
 		_draw_ground_shadow(e, 1.0 - 0.5 * sin(PI * e.air_progress()))
+	elif e.hopping():
+		# Jumping off the hero: up in a little arc over its shadow.
+		lift = roundf(e.hop_height)
+		_draw_ground_shadow(e, 1.0 - 0.04 * e.hop_height)
 	elif crouching:
 		lift = -1.0
 	# Exploders: once dead they blink faster and faster, with the blast's reach marked.
@@ -1085,6 +1092,68 @@ func _draw_blast_reach(x: float, y: float, r: float, heat: float) -> void:
 			continue
 		var a := TAU * i / steps
 		_pixel(Vector2(x + cos(a) * r, y + sin(a) * r), Color(c_orange, 0.5 + 0.5 * heat))
+
+
+## Dying enemies: a white flash that stretches up, then squashes flat and fades while
+## droplets of its body color pop out and fall.
+func _draw_deaths(origin: Vector2, s: float) -> void:
+	for d: Actors.Death in _world.deaths:
+		var key := "enemy:" + d.def.id
+		if not _textures.has(key):
+			continue
+		var t := d.age / Actors.Death.DURATION
+		var tex: Texture2D = _white_textures[key] if t < 0.3 else _textures[key]
+		var w := float(tex.get_width() * d.def.scale)
+		var h := float(tex.get_height() * d.def.scale)
+		var foot := floorf(d.y - h / 2.0)
+		# Stretch up first, then flatten into a puddle.
+		var sy := lerpf(1.25, 0.25, clampf((t - 0.1) / 0.5, 0.0, 1.0)) if t > 0.1 else lerpf(1.0, 1.25, t / 0.1)
+		var sx := 1.0 + maxf(0.0, 0.6 * (t - 0.1))
+		var dw := roundf(w * sx)
+		var dh := maxf(1.0, roundf(h * sy))
+		var rect := Rect2(floorf(d.x - dw / 2.0), -(foot + dh), dw, dh)
+		var fade := 1.0 - clampf((t - 0.5) / 0.5, 0.0, 1.0)
+		var tint := Color(1, 1, 1, fade)
+		if d.facing_left:
+			draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + dw / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+			draw_texture_rect(tex, rect, false, tint)
+			draw_set_transform(origin, 0.0, Vector2(s, s))
+		else:
+			draw_texture_rect(tex, rect, false, tint)
+		var color := _body_color(key)
+		_fx_rng.seed = d.get_instance_id()
+		var drops := 6 + 2 * d.def.scale
+		for i: int in drops:
+			var a := TAU * (i + _fx_rng.randf_range(-0.3, 0.3)) / drops
+			var speed := _fx_rng.randf_range(14.0, 26.0) * d.def.scale
+			var up := _fx_rng.randf_range(10.0, 22.0)
+			var sec := d.age
+			var at := Vector2(d.x + cos(a) * speed * sec, foot + sin(a) * speed * sec * 0.5 + maxf(0.0, up * sec - 60.0 * sec * sec))
+			_pixel(at + Vector2(0, 1), Color(c_outline, fade))
+			_pixel(at, Color(color, fade))
+
+
+## The most common bright color of a sprite (its body), cached per key.
+func _body_color(key: String) -> Color:
+	if _body_colors.has(key):
+		return _body_colors[key]
+	var tex: Texture2D = _textures[key]
+	var img := tex.get_image()
+	var counts: Dictionary = {}
+	var best := c_white
+	var best_n := 0
+	for y: int in img.get_height():
+		for x: int in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5 or c.get_luminance() < 0.2:
+				continue
+			var n: int = int(counts.get(c, 0)) + 1
+			counts[c] = n
+			if n > best_n:
+				best_n = n
+				best = c
+	_body_colors[key] = best
+	return best
 
 
 ## Bursting enemies: a hot flash that shrinks inside a ring of flames.
@@ -1434,6 +1503,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "fight":
 		_stage_fight()
+		return
+	if pose == "unstick":
+		_stage_unstick()
 		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
@@ -1869,7 +1941,7 @@ func _draw_drop_shadows() -> void:
 	var p := _world.player
 	_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
-		if e.airborne():
+		if e.airborne() or e.hopping():
 			continue
 		var key := "enemy:" + e.def.id
 		if e.shelled():
@@ -2010,6 +2082,44 @@ func _stage_swarm() -> void:
 			var a := i * 0.9
 			_world.enemies.append(Actors.Enemy.new(pip, p.x + 52 + cos(a) * (6 + i * 2), p.y + 30 + sin(a) * (6 + i * 2)))
 		_world.update(0.0)
+		_frozen = true
+		_smoke_pose_at = _smoke_time + 0.25
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## Screenshots: clingers jumping off the hero (grip gone) and enemies popping as they die.
+func _stage_unstick() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2.RIGHT
+		var room := _world.map.boss_room
+		p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+		p.y = (room.position.y + room.size.y / 2) * GridPhysics.TILE
+		_world.camera = Vector2(p.x, p.y)
+		var pip := _world.def_by_id("pip")
+		for i: int in 3:
+			var e := Actors.Enemy.new(pip, p.x, p.y)
+			e.cling_state = Actors.Enemy.ClingState.ATTACHED
+			e.cling_angle = 0.4 + i * 2.1
+			e.cling_height = [-2.0, 5.0, 1.0][i]
+			_world.enemies.append(e)
+		var hops: Array[Vector3] = [Vector3(16, 6, 0.5), Vector3(-18, -4, 0.3), Vector3(6, -16, 0.75)]
+		for h: Vector3 in hops:
+			var e := Actors.Enemy.new(pip, p.x + h.x, p.y + h.y)
+			e.cling_state = Actors.Enemy.ClingState.HOP
+			e.hop_height = sin(PI * h.z) * GameWorld.HOP_HEIGHT
+			e.facing_left = h.x < 0.0
+			_world.enemies.append(e)
+		var pops: Array[Vector3] = [Vector3(34, 14, 0.06), Vector3(-34, 10, 0.16), Vector3(28, -24, 0.26), Vector3(-30, -22, 0.36)]
+		var ids: Array[String] = ["pip", "slime", "pip", "red_slime"]
+		for i: int in pops.size():
+			var d := Actors.Death.new(p.x + pops[i].x, p.y + pops[i].y, _world.def_by_id(ids[i]), i % 2 == 0)
+			d.age = pops[i].z
+			_world.deaths.append(d)
 		_frozen = true
 		_smoke_pose_at = _smoke_time + 0.25
 	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
