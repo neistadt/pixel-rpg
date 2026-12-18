@@ -194,6 +194,33 @@ func test_shockwave_pushes_survivors_away() -> void:
 	check(brute.vx > 0.0, "pushed away from the hero (vx %.1f)" % brute.vx)
 
 
+## Enemies at different distances meet the growing wave on different frames. Each used to
+## restart the hitstop, so a wave through a few grunts froze the game again and again.
+func test_wave_freezes_the_game_once() -> void:
+	var world := _arena()
+	var grunt_def: EnemyDef = null
+	for d: EnemyDef in EnemyDef.parse_all(asset("content/enemies.json")):
+		if d.id == "shield_grunt":
+			grunt_def = d
+	for i: int in 4:
+		var a := TAU * i / 4.0
+		var e := Actors.Enemy.new(grunt_def, world.player.x + cos(a) * (14.0 + 7.0 * i), world.player.y + sin(a) * (14.0 + 7.0 * i))
+		e.stun = 10.0
+		world.enemies.append(e)
+	world.press_attack()
+	_run(world, 1.5)
+	world.hitstop = 0.0
+	world.release_attack()
+	var freezes := 0
+	var frozen := false
+	for _i: int in roundi(1.0 / DT):
+		world.update(DT)
+		if world.hitstop > 0.0 and not frozen:
+			freezes += 1
+		frozen = world.hitstop > 0.0
+	eq(freezes, 1, "one hitstop for the whole wave")
+
+
 func test_charging_slows_the_hero() -> void:
 	var world := _arena()
 	world.has_move_target = true

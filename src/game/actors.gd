@@ -231,6 +231,8 @@ class Wave:
 	var element: String
 	var age: float = 0.0
 	var hits: Array[Actors.Enemy] = []
+	## Set once the wave has frozen the game for its first hit; later hits don't freeze it again.
+	var impacted: bool = false
 
 	func _init(px: float, py: float, reach: float, hit_damage: int, push: float, kind: String = "none") -> void:
 		x = px
