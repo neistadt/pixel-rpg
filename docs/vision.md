@@ -97,6 +97,28 @@ truth; propose changes via PR, don't silently diverge.
   aggression speed; a shield block turns that into a bouncy, harmless collision.
 - Enemy mass, size (radius and sprite scale) and immovability are content data in
   `assets/content/enemies.json`.
+
+## Enemy traits
+
+- Enemies are built from small traits that mix freely on any enemy (data in
+  `assets/content/enemies.json`), so random enemies can later combine them. Each trait pushes
+  the player toward a different tool. Built so far:
+  - **Armor** (`armor`): hits from its front arc only shove it (steel plate, sparks); it turns
+    toward the player at a set speed, so dash or step around it.
+  - **Leap** (`leap`): crouches (blinking), jumps to where the player stood at takeoff (shadow
+    and a red landing ring), and hurts whoever is under it. The shield can't stop it; moving or
+    dashing away does. It can't be hit mid-air (TUNE toggle).
+  - **Explode on death** (`onDeath.explode`): the body blinks faster with its blast reach
+    marked, can still be knocked away, then bursts, hurting the player (the shield doesn't stop
+    it; TUNE toggle) and other enemies, which can chain.
+  - Movement behaviors: wander, charge, chase.
+- Test enemies: Shield Grunt (armor, chase), Hopper (leap), Boomling (explode, chase), Pop
+  Hopper (leap + explode, to show traits mixing).
+- Planned traits from David's list: shooters, burrowers (pop up under you, unblockable), split
+  into minis on death, passive until hit then enraged, summoners, elemental auras (melee or
+  bumping burns/freezes/shocks you, pushing ranged and AoE).
+- TUNE "Enemy test": buttons drop one of each type in front of the hero, a picker limits random
+  spawns to one type, and toggles hold the open questions.
 - Tuning defaults carry a `defaultsVersion`; bumping it replaces values saved on devices.
 
 ## Engine and code layout

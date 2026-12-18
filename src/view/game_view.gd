@@ -7,6 +7,8 @@ extends Node2D
 ## Everything is drawn in _draw() from the world state, at a whole-number pixel scale.
 
 const MAP_SIZE := 96
+## How high a jumping enemy flies at the top of its leap (world px, times its scale).
+const LEAP_HEIGHT := 18.0
 const RADII: Array[float] = [0.55, 0.8, 1.0]
 const FLOOR := 1
 const WALL := 2
@@ -89,6 +91,8 @@ var _gear_button: Button
 var _smoke_time: float = 0.0
 var _smoke_frames: int = 0
 var _smoke_pose_at: float = -1.0
+## Dev screenshots: holds the staged scene still.
+var _frozen: bool = false
 
 
 func tuning() -> Tuning:
@@ -282,6 +286,21 @@ func _pixel_scale() -> int:
 	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
 
 
+func enemy_defs() -> Array[EnemyDef]:
+	return _defs
+
+
+## TUNE enemy test: drops one enemy of that type in front of the hero.
+func spawn_enemy(id: String) -> void:
+	var def := _world.def_by_id(id)
+	if def != null:
+		_world.spawn_near_player(def)
+
+
+func clear_enemies() -> void:
+	_world.clear_enemies()
+
+
 func new_map() -> void:
 	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec()))
 
@@ -294,7 +313,7 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen is open.
-	_world.paused = _panel.visible or _gear.visible
+	_world.paused = _panel.visible or _gear.visible or _frozen
 	_world.update(dt)
 	_update_camera_base()
 	if not _world.paused:
@@ -445,6 +464,7 @@ func _draw_world() -> void:
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
 	_draw_waves()
+	_draw_blasts()
 	_draw_entities(origin, s)
 	_draw_arrows()
 	_draw_aim()
@@ -842,7 +862,8 @@ func _hand(right: bool) -> Vector3:
 
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
-	var windup_blink := e.state == Actors.Enemy.State.WINDUP and int(_world.time * 16.0) % 2 == 0
+	var crouching := e.leap_state == Actors.Enemy.LeapState.CROUCH
+	var windup_blink := (e.state == Actors.Enemy.State.WINDUP or crouching) and int(_world.time * 16.0) % 2 == 0
 	var flash := e.flash > 0.0 or windup_blink
 	var tint := Color.WHITE
 	var key := "enemy:" + e.def.id
@@ -865,14 +886,33 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		status = "fire"
 		remaining = e.burn
 		tint = Color(1.5, 0.85, 0.6)
-	var shape := _enemy_shape(e, key)
+	# Jumpers: a shadow on the ground and a marker where they'll land; crouching sits lower.
+	var lift := 0.0
+	if e.airborne():
+		_draw_landing_marker(e)
+		lift = roundf(sin(PI * e.air_progress()) * LEAP_HEIGHT * e.def.scale)
+		_draw_ground_shadow(e, 1.0 - 0.5 * sin(PI * e.air_progress()))
+	elif crouching:
+		lift = -1.0
+	# Exploders: once dead they blink faster and faster, with the blast's reach marked.
+	if e.fusing():
+		var left := e.fuse / maxf(0.01, e.def.explode.fuse)
+		flash = int(_world.time * lerpf(6.0, 26.0, 1.0 - left)) % 2 == 0
+		tint = Color(1.8, 0.7, 0.5)
+		_draw_blast_reach(e.x, e.y, e.def.explode.blast_radius, 1.0 - left)
+	var shape := _enemy_shape(e, key, lift)
 	# Each enemy flickers on its own beat.
 	var seed_value := e.get_instance_id() % 10007
 	if shape != null and e.bleed > 0.0:
 		_status_fx.draw_bleed_behind(shape, e.bleed, seed_value)
 	if shape != null and status != "":
 		_status_fx.draw_behind(status, shape, _world.time, remaining, seed_value)
-	_draw_sprite(key, e.x, e.y, e.facing_left, flash, origin, s, e.def.scale, tint)
+	var plate_behind := e.face.y > 0.3
+	if e.def.armor != null and not e.fusing() and plate_behind:
+		_draw_armor_plate(e)
+	_draw_sprite(key, e.x, e.y + lift, e.facing_left, flash, origin, s, e.def.scale, tint)
+	if e.def.armor != null and not e.fusing() and not plate_behind:
+		_draw_armor_plate(e)
 	if shape != null and status != "":
 		_status_fx.draw_front(status, shape, _world.time, remaining, seed_value)
 	if shape != null and e.bleed > 0.0:
@@ -880,13 +920,77 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
-func _enemy_shape(e: Actors.Enemy, key: String) -> StatusFx.Shape:
+func _enemy_shape(e: Actors.Enemy, key: String, lift: float = 0.0) -> StatusFx.Shape:
 	if not _outlines.has(key):
 		return null
 	var o: PixelAssets.Outline = _outlines[key]
 	var w := float(o.width * e.def.scale)
 	var h := float(o.height * e.def.scale)
-	return StatusFx.Shape.new(o, floorf(e.x - w / 2.0), floorf(e.y - h / 2.0), e.def.scale, e.facing_left)
+	return StatusFx.Shape.new(o, floorf(e.x - w / 2.0), floorf(e.y + lift - h / 2.0), e.def.scale, e.facing_left)
+
+
+## The armored front: a steel plate on the side the enemy faces, sparking after a block.
+func _draw_armor_plate(e: Actors.Enemy) -> void:
+	var base := e.face.angle()
+	var half := deg_to_rad(minf(e.def.armor.arc_degrees, 120.0) / 2.0)
+	var r := e.radius + 2.0
+	var steps := maxi(6, int(r * half * 2.0))
+	var guard := e.guard_flash > 0.0
+	for i: int in steps:
+		var a := base - half + 2.0 * half * i / (steps - 1)
+		var dir := Vector2(cos(a), sin(a))
+		_pixel(Vector2(e.x, e.y) + dir * (r + 1.0), c_white if guard else c_outline)
+		_pixel(Vector2(e.x, e.y) + dir * r, c_white if guard else (c_ice if i % 3 == 0 else c_muted))
+	if guard:
+		_fx_rng.seed = int(_world.time * 40.0) + int(e.x)
+		for _k: int in 4:
+			var a := base + _fx_rng.randf_range(-half, half)
+			_sparkle(Vector2(e.x, e.y) + Vector2(cos(a), sin(a)) * (r + _fx_rng.randf_range(2.0, 5.0)), c_gold)
+
+
+func _draw_ground_shadow(e: Actors.Enemy, size: float) -> void:
+	var w := roundf(e.radius * 2.0 * size)
+	var foot := e.y - e.radius
+	draw_rect(Rect2(floorf(e.x - w / 2.0), -(floorf(foot) + 1.0), w, 2.0), Color(c_outline, 0.55))
+	draw_rect(Rect2(floorf(e.x - w / 2.0) + 1.0, -(floorf(foot) + 2.0), maxf(1.0, w - 2.0), 1.0), Color(c_outline, 0.4))
+
+
+## Where a jumper will come down: a red ring that tightens as it falls.
+func _draw_landing_marker(e: Actors.Enemy) -> void:
+	var t := e.air_progress()
+	var r := (e.radius + e.def.leap.land_radius) * (1.6 - 0.6 * t)
+	var steps := maxi(12, int(r * 2.0))
+	for i: int in steps:
+		var a := TAU * i / steps
+		var at := e.leap_to + Vector2(cos(a), sin(a)) * r
+		_pixel(at, Color(c_shadow, 0.6 + 0.4 * t))
+		if i % 4 == 0:
+			_pixel(at + Vector2(cos(a), sin(a)), Color(c_orange, 0.4 + 0.6 * t))
+
+
+## A dotted ring showing how far a blast will reach, getting brighter as the fuse burns.
+func _draw_blast_reach(x: float, y: float, r: float, heat: float) -> void:
+	var steps := maxi(16, int(r * 4.0))
+	for i: int in steps:
+		# Dashes that crawl around the ring.
+		if (i + int(_world.time * 20.0)) % 6 >= 3:
+			continue
+		var a := TAU * i / steps
+		_pixel(Vector2(x + cos(a) * r, y + sin(a) * r), Color(c_orange, 0.5 + 0.5 * heat))
+
+
+## Bursting enemies: a hot flash that shrinks inside a ring of flames.
+func _draw_blasts() -> void:
+	for b: Actors.Blast in _world.blasts:
+		var t := b.age / Actors.Blast.DURATION
+		var fade := 1.0 - t
+		var r := b.radius * (0.6 + 0.4 * t)
+		draw_circle(Vector2(b.x, -b.y), r * (1.0 - t) * 0.9, Color(c_orange, fade))
+		draw_circle(Vector2(b.x, -b.y), r * (1.0 - t) * 0.6, Color(c_gold, fade))
+		draw_circle(Vector2(b.x, -b.y), r * (1.0 - t) * 0.3, Color(c_white, fade))
+		_fx_rng.seed = int(_world.time * 30.0) + int(b.x)
+		_draw_fire_wave(b.x, b.y, r, fade)
+
 
 
 func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, origin: Vector2, s: float, sprite_scale: int, tint: Color = Color.WHITE) -> void:
@@ -1137,6 +1241,14 @@ func _drive_smoke(dt: float) -> void:
 		_move_index = 0
 	if _smoke_frames == 300:
 		new_map()
+	# Every enemy type from the TUNE spawner, with one exploder set off.
+	if _smoke_frames == 320:
+		for def: EnemyDef in _defs:
+			spawn_enemy(def.id)
+		for e: Actors.Enemy in _world.enemies:
+			if e.def.explode != null:
+				e.hp = 0
+				break
 	# Bow with each kind of arrow, swipe-aimed, then the longsword.
 	if _smoke_frames == 360:
 		_select_weapon("bow")
@@ -1201,6 +1313,9 @@ func _drive_status_pose() -> void:
 
 ## Screenshots: gathers a few enemies around the hero, then stages the pose.
 func _drive_pose() -> void:
+	if pose == "enemies":
+		_stage_enemies()
+		return
 	var p := _world.player
 	tuning().show_debug_overlay = false
 	# World y points up, so facing down the screen is (0, -1).
@@ -1268,3 +1383,47 @@ func _drive_pose() -> void:
 				_smoke_pose_at = _smoke_time + 0.06
 	elif _smoke_time >= _smoke_pose_at:
 		shot_ready = true
+
+
+## Screenshots of the enemy traits: an armored grunt sparking off a hit, a hopper mid-jump
+## over its landing ring, another crouching, a boomling about to burst and a blast.
+func _stage_enemies() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2.RIGHT
+		var grunt := _world.spawn_near_player(_world.def_by_id("shield_grunt"))
+		var hopper := _world.spawn_near_player(_world.def_by_id("hopper"))
+		var crouch := _world.spawn_near_player(_world.def_by_id("pop_hopper"))
+		var bomb := _world.spawn_near_player(_world.def_by_id("boomling"))
+		if grunt == null or hopper == null or crouch == null or bomb == null:
+			return
+		_place(grunt, p, Vector2(22, 4))
+		grunt.face = Vector2.LEFT
+		grunt.facing_left = true
+		grunt.guard_flash = 10.0
+		_place(hopper, p, Vector2(-22, 10))
+		hopper.leap_state = Actors.Enemy.LeapState.AIR
+		hopper.leap_from = Vector2(p.x - 46, p.y + 22)
+		hopper.leap_to = Vector2(p.x - 4, p.y + 2)
+		hopper.leap_time = hopper.def.leap.air_time * 0.5
+		_place(crouch, p, Vector2(-40, -26))
+		crouch.leap_state = Actors.Enemy.LeapState.CROUCH
+		_place(bomb, p, Vector2(14, -30))
+		bomb.hp = 0
+		bomb.fuse = 0.25
+		_world.blasts.append(Actors.Blast.new(p.x + 56, p.y - 30, 26.0))
+		_world.blasts[0].age = 0.08
+		_frozen = true
+		_smoke_pose_at = _smoke_time + 0.2
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+func _place(e: Actors.Enemy, p: Actors.Player, offset: Vector2) -> void:
+	e.x = p.x + offset.x
+	e.y = p.y + offset.y
+	e.vx = 0.0
+	e.vy = 0.0

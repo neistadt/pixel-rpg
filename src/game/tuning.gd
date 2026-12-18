@@ -12,6 +12,7 @@ const FIELDS: Array[String] = [
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
+	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair",
 ]
 
 var move_speed: float = 0.0
@@ -66,6 +67,12 @@ var freeze_time: float = 2.5
 var shock_time: float = 1.0
 ## Seconds a piercing arrow's wound bleeds (1 damage per second).
 var bleed_time: float = 3.0
+## Enemy id that random spawns are limited to, for testing one type ("" = every type).
+var spawn_only: String = ""
+## Open question: does a raised shield stop an exploding enemy's blast?
+var shield_blocks_explosions: bool = false
+## Open question: can attacks hit a jumping enemy in the air (knocking it down)?
+var hit_jumpers_midair: bool = false
 
 
 static func property_name(key: String) -> String:
