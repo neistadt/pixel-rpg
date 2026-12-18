@@ -78,3 +78,14 @@ func test_hero_damage_names_the_attacker() -> void:
 	var hp := world.player.hp
 	world._hurt_player(1, "slime#4 bump")
 	check(_has(world, "slime#4 bump hero -1, hp %d->%d" % [hp, hp - 1]), "logged: %s" % str(world.events))
+
+
+func test_strip_shows_newest_lines_oldest_first() -> void:
+	var events: Array[String] = []
+	for i: int in 8:
+		events.append("line %d" % i)
+	var lines := EventLogView.strip_lines(events)
+	check(lines.size() == EventLogView.STRIP_LINES, "%d lines" % lines.size())
+	check(lines[0] == "line 3" and lines[-1] == "line 7", "newest at the bottom: %s" % str(lines))
+	var none: Array[String] = []
+	check(EventLogView.strip_lines(none).is_empty(), "empty log")

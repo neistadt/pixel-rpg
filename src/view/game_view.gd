@@ -22,6 +22,9 @@ var safe_override: Rect2i = Rect2i()
 var ui_scale_override: float = 0.0
 var open_tune: bool = false
 var open_gear: bool = false
+## Screenshots: "strip" shows the event log lines (even with a pose), "full" opens the
+## whole log, once the smoke run has played for a moment.
+var open_log: String = ""
 ## Dev screenshots: "swing", "charge", "spin", "wave" or "dash" stages that moment, then sets
 ## [member shot_ready] so the screenshot catches it.
 var pose: String = ""
@@ -101,6 +104,7 @@ var _double_tap := Gestures.DoubleTap.new()
 
 var _ui_layer: CanvasLayer
 var _tune_button: Button
+var _log: EventLogView
 var _panel: TuningPanel
 var _gear: GearPanel
 var _gear_button: Button
@@ -248,14 +252,29 @@ func _build_ui() -> void:
 	_gear_button.custom_minimum_size = Vector2(90, 40) * ui_scale
 	_ui_layer.add_child(_gear_button)
 	_gear_button.pressed.connect(_toggle_gear)
+	_log = EventLogView.new(ui_scale)
+	_ui_layer.add_child(_log)
+	_ui_layer.add_child(_log.button)
+	_log.button.pressed.connect(_on_log_toggled)
 	# The buttons stay above both panels, so either can be closed with its own button.
 	_ui_layer.move_child(_tune_button, -1)
 	_ui_layer.move_child(_gear_button, -1)
+	_ui_layer.move_child(_log.button, -1)
+
+
+## The log's own button already opened or closed it; the other screens close.
+func _on_log_toggled() -> void:
+	_panel.visible = false
+	_gear.visible = false
+	_move_index = -1
+	_button_index = -1
+	_world.cancel_charge()
 
 
 func _toggle_gear() -> void:
 	_gear.visible = not _gear.visible
 	_panel.visible = false
+	_log.set_expanded(false)
 	if _gear.visible:
 		_gear.rebuild()
 	_move_index = -1
@@ -266,6 +285,7 @@ func _toggle_gear() -> void:
 func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	_gear.visible = false
+	_log.set_expanded(false)
 	_move_index = -1
 	_button_index = -1
 	_world.cancel_charge()
@@ -288,6 +308,13 @@ func relayout() -> void:
 		_gear.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear_button.reset_size()
 		_gear_button.position = _tune_button.position - Vector2(_gear_button.size.x + 8.0, 0.0)
+		_log.button.reset_size()
+		# Under TUNE: the top row has no room left of GEAR on narrow screens (HP readout).
+		_log.button.position = Vector2(_safe.end.x - _log.button.size.x, _tune_button.position.y + _tune_button.size.y + 8.0)
+		var below_log := _log.button.position.y + _log.button.size.y + 4.0
+		# Below the boss bar too (see _draw_boss_bar), so the two never overlap.
+		var u := float(maxi(2, mini(w, h) / 180))
+		_log.layout(_safe, maxf(_tune_button.position.y + _tune_button.size.y + 4.0, _safe.position.y + u * 40.0), below_log)
 	_scale = _pixel_scale()
 	queue_redraw()
 
@@ -347,8 +374,9 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen is open.
-	_world.paused = _panel.visible or _gear.visible or _frozen
+	_world.paused = _panel.visible or _gear.visible or _log.expanded or _frozen
 	_world.update(dt)
+	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)
@@ -405,12 +433,14 @@ func _update_move_target() -> void:
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
 ## to charge), K dash-attacks and L dashes where you steer.
 func _input(event: InputEvent) -> void:
-	if _panel.visible or _gear.visible:
+	if _panel.visible or _gear.visible or _log.expanded:
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			if _tune_button.get_global_rect().has_point(touch.position) or _gear_button.get_global_rect().has_point(touch.position):
+				return
+			if _log.button.visible and _log.button.get_global_rect().has_point(touch.position):
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
@@ -1306,6 +1336,10 @@ func _drive_smoke(dt: float) -> void:
 		_toggle_panel()
 	if _smoke_frames == 210:
 		_toggle_panel()
+	if _smoke_frames == 220:
+		_log.toggle()
+	if _smoke_frames == 230:
+		_log.toggle()
 		_move_index = 0
 	if _smoke_frames == 250:
 		_toggle_gear()
@@ -1397,6 +1431,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "swarm":
 		_stage_swarm()
+		return
+	if pose == "fight":
+		_stage_fight()
 		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
@@ -1684,6 +1721,30 @@ func _stage_boss(bare: bool) -> void:
 		_frozen = true
 		_smoke_pose_at = _smoke_time + 0.25
 	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## A short live fight for event log screenshots: enemies around the hero, a few swings and
+## a charge, then the shot (with --log=strip or --log=full).
+func _stage_fight() -> void:
+	var p := _world.player
+	if _smoke_frames == 20:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var spots: Array[Vector2] = [Vector2(14, 0), Vector2(-16, 6), Vector2(4, -16), Vector2(-6, 18)]
+		var ids: Array[String] = ["slime", "red_slime", "pip", "brute"]
+		for i: int in spots.size():
+			_world.enemies.append(Actors.Enemy.new(_world.def_by_id(ids[i]), p.x + spots[i].x, p.y + spots[i].y))
+	elif _smoke_frames > 20 and _smoke_frames < 200:
+		match _smoke_frames % 40:
+			0:
+				_press_attack()
+			8:
+				_world.release_attack()
+	if _smoke_frames == 210:
+		tuning().show_debug_overlay = true
+		_log.set_expanded(open_log == "full")
+	elif _smoke_frames == 214:
 		shot_ready = true
 
 

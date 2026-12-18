@@ -80,6 +80,9 @@ Keep it current when something important changes.
 - Lighting (Dec 18): dimmed dungeon with flickering wall torches, hero lantern, glowing
   elemental effects, drop shadows and wall-foot shading, all TUNE toggles to compare look and
   phone performance. `scripts/screenshot.sh ... --seed=N` fixes the dungeon layout.
+- Event log (Dec 18): a debug combat log (damage dealt and taken with enemy ids, blocks,
+  deaths, sticky grip) on screen in debug overlay mode, with a LOG button for the full log
+  that pauses. `scripts/screenshot.sh ... --pose=fight --log=strip|full` stages it.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

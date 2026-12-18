@@ -161,6 +161,12 @@ truth; propose changes via PR, don't silently diverge.
 - `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
+- Debug event log: rules call `GameWorld.log_event(text)` for combat events (hits and damage
+  on enemies and the hero with the attacker, shield and armor blocks, status ticks, bursts,
+  deaths, clinger grip). Enemies are named by `Enemy.tag()` ("slime#4", a serial per world).
+  With TUNE "Show debug overlay" on, the newest 5 lines float under the top buttons in small
+  outlined text with no background; the LOG button opens the whole log (last 200 lines) and
+  pauses the game. Dev-only, never saved.
 - CI (`.github/workflows/godot.yml`): import, tests, a scripted smoke run of the game,
   builds the updater plugin, then a signed Gradle-based Android export. Pushes to `main`
   publish release `build-N` with N = 1000 + run number (above the old libGDX builds 1-9,
