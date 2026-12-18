@@ -50,8 +50,8 @@ Keep it current when something important changes.
   steering remain as options. Auto-aim on by default.
 - Shield faces the steering direction and blocks hits from that arc with a bounce.
 - Momentum-conserving bumps by mass, player-vs-enemy and enemy-vs-enemy (TUNE toggle);
-  immovable enemies make the player rebound. Contact
-  only hurts above an aggression speed.
+  immovable enemies make the player rebound. Touching
+  an enemy always hurts and knocks the player back unless the shield blocks it (Dec 18).
 - Test enemies: pip (light), slime, red slime (charger), brute (heavy, 2x), stone slime
   (immovable, 2x).
 - Juice: hitstop, screen shake, knockback, hit flash, attack haptics.

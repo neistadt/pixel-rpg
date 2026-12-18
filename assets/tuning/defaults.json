@@ -24,6 +24,8 @@
   "bumpRestitution": 0.3,
   "playerMass": 3,
   "aggressionSpeed": 35,
+  "touchAlwaysHurts": true,
+  "touchKnockback": 140,
   "staggerTime": 0.2,
   "enemyCollisions": true,
   "chargeMoveFactor": 0.5,

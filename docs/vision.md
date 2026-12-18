@@ -102,8 +102,11 @@ truth; propose changes via PR, don't silently diverge.
   inverse mass), player-vs-enemy and enemy-vs-enemy. Heavier things win: the player
   shoves light enemies aside, heavy
   chargers knock the player back, immovable enemies make the player rebound.
-- Touching only hurts when an enemy is moving into the player faster than the
-  aggression speed; a shield block turns that into a bouncy, harmless collision.
+- Touching an enemy always hurts and throws the player back (David, Dec 18: otherwise the
+  shield adds nothing). A shield block turns it into a harmless bounce: the enemy is shoved
+  away and the player only gets a small push. Clinging pips and fusing exploders never hurt
+  by touch; dashing passes through safely. TUNE: "Touching enemies always hurts" (off = the
+  old rule, only above the aggression speed) and "Touch knockback".
 - Enemy mass, size (radius and sprite scale) and immovability are content data in
   `assets/content/enemies.json`.
 
