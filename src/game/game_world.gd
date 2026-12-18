@@ -1210,19 +1210,19 @@ func _spawn_boss() -> void:
 
 
 ## Once you step into the boss room the door locks behind you (tuning), until the boss is
-## beaten.
+## beaten or you end up outside it again (respawning after a death, or a TUNE jump).
 func _update_boss_door() -> void:
 	if not map.has_boss_room():
 		return
 	var alive := boss_alive()
+	var tx := floori(player.x / GridPhysics.TILE)
+	var ty := floori(player.y / GridPhysics.TILE)
 	if map.door_locked:
-		if not alive or not _tuning.boss_door_locks:
+		if not alive or not _tuning.boss_door_locks or not map.in_boss_room(tx, ty):
 			map.door_locked = false
 		return
 	if not alive or not _tuning.boss_door_locks:
 		return
-	var tx := floori(player.x / GridPhysics.TILE)
-	var ty := floori(player.y / GridPhysics.TILE)
 	# Fully inside: past the door row, so the closing door can't trap the hero in the wall.
 	if map.in_boss_room(tx, floori((player.y - player.radius) / GridPhysics.TILE)) and map.in_boss_room(tx, ty):
 		map.door_locked = true
