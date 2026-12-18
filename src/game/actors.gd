@@ -51,6 +51,9 @@ class Enemy:
 	## The last element that hit it (see [WeaponDef]) and how long its look lasts.
 	var element: String = "none"
 	var element_timer: float = 0.0
+	## Seconds of burning left (fire), and until its next tick of damage.
+	var burn: float = 0.0
+	var burn_tick: float = 0.0
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def

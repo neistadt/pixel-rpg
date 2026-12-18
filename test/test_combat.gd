@@ -308,6 +308,34 @@ func test_fire_burns_for_extra_damage() -> void:
 	_run(world, 0.5)
 	eq(brute.hp, 8 - 3 - GameWorld.FIRE_DAMAGE, "shockwave plus burn")
 	eq(brute.element, "fire", "burning")
+	check(brute.burn > 0.0, "still burning")
+
+
+func test_fire_keeps_burning_for_its_burn_time() -> void:
+	var t := defaults()
+	t.burn_time = 3.0
+	var world := _arena(t)
+	var brute := _brute(world, 40.0)
+	brute.stun = 10.0
+	world.apply_element(brute, "fire")
+	eq(brute.hp, 8 - GameWorld.FIRE_DAMAGE, "burns on the hit")
+	_run(world, 2.5)
+	eq(brute.hp, 8 - 3 * GameWorld.FIRE_DAMAGE, "a tick each second")
+	_run(world, 1.0)
+	eq(brute.hp, 8 - 4 * GameWorld.FIRE_DAMAGE, "last tick at 3 s")
+	eq(brute.burn, 0.0, "burnt out")
+	_run(world, 2.0)
+	eq(brute.hp, 8 - 4 * GameWorld.FIRE_DAMAGE, "no more damage")
+
+
+func test_ice_puts_out_fire() -> void:
+	var world := _arena()
+	var brute := _brute(world, 40.0)
+	world.apply_element(brute, "fire")
+	world.apply_element(brute, "ice")
+	eq(brute.burn, 0.0, "extinguished")
+	eq(brute.element, "ice", "frozen")
+	near(brute.stun, world._tuning.freeze_time, 0.01, "frozen for the tuned time")
 
 
 func test_ice_freezes_longer_than_electric_stuns() -> void:

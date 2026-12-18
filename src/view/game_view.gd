@@ -65,6 +65,9 @@ var _fx_rng := RandomNumberGenerator.new()
 var _trail: Array[Vector3] = []
 var _last_level: int = 0
 var _white_textures: Dictionary = {}
+## Sprite key -> PixelAssets.Outline, so status effects fit each enemy's shape.
+var _outlines: Dictionary = {}
+var _status_fx: StatusFx = StatusFx.new(self)
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
 var _shake_rng := RandomNumberGenerator.new()
@@ -183,6 +186,7 @@ func _load_texture(key: String, path: String, palette_override: Dictionary) -> v
 		push_error("Bad sprite %s: %s" % [path, PixelAssets.last_error])
 		return
 	_textures[key] = PixelAssets.make_texture(sprite, palette_override)
+	_outlines[key] = PixelAssets.outline(sprite)
 	_white_textures[key] = PixelAssets.make_texture(sprite, palette_override, true)
 
 
@@ -749,9 +753,11 @@ func _draw_blade_fx(grip: Vector2, dir: Vector2, element: String, length: float)
 			var flame: Array[Color] = [c_gold, c_orange, c_shadow]
 			for t: int in range(2, n):
 				var at := grip + dir * float(t) + perp * _fx_rng.randf_range(-1.5, 1.5)
-				var height := _fx_rng.randi_range(1, 5)
+				var height := _fx_rng.randi_range(2, 9)
 				for k: int in height:
 					_pixel(at + Vector2(0.0, k + 1), flame[mini(k * 3 / height, 2)])
+					if k < height / 2:
+						_pixel(at + Vector2(1.0, k + 1), flame[mini(k * 3 / height, 2)])
 		"ice":
 			for _i: int in 4:
 				var at := grip + dir * _fx_rng.randf_range(3.0, length - 2.0) + perp * _fx_rng.randf_range(-2.5, 2.5)
@@ -836,17 +842,41 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var windup_blink := e.state == Actors.Enemy.State.WINDUP and int(_world.time * 16.0) % 2 == 0
 	var flash := e.flash > 0.0 or windup_blink
 	var tint := Color.WHITE
-	if e.element_timer > 0.0:
+	var key := "enemy:" + e.def.id
+	var status := ""
+	var remaining := 0.0
+	if e.element_timer > 0.0 and e.element != "fire":
+		status = e.element
+		remaining = e.element_timer
 		match e.element:
 			"electric":
 				# Twitching: alternates a white flash and a yellow glow.
 				flash = flash or int(_world.time * 20.0) % 3 == 0
 				tint = Color(1.5, 1.5, 0.6)
-			"fire":
-				tint = Color(1.7, 0.75, 0.45)
 			"ice":
-				tint = Color(0.6, 0.9, 1.7)
-	_draw_sprite("enemy:" + e.def.id, e.x, e.y, e.facing_left, flash, origin, s, e.def.scale, tint)
+				tint = Color(0.75, 0.95, 1.5)
+	if e.burn > 0.0:
+		status = "fire"
+		remaining = e.burn
+		tint = Color(1.5, 0.85, 0.6)
+	var shape := _enemy_shape(e, key)
+	# Each enemy flickers on its own beat.
+	var seed_value := e.get_instance_id() % 10007
+	if shape != null and status != "":
+		_status_fx.draw_behind(status, shape, _world.time, remaining, seed_value)
+	_draw_sprite(key, e.x, e.y, e.facing_left, flash, origin, s, e.def.scale, tint)
+	if shape != null and status != "":
+		_status_fx.draw_front(status, shape, _world.time, remaining, seed_value)
+
+
+## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
+func _enemy_shape(e: Actors.Enemy, key: String) -> StatusFx.Shape:
+	if not _outlines.has(key):
+		return null
+	var o: PixelAssets.Outline = _outlines[key]
+	var w := float(o.width * e.def.scale)
+	var h := float(o.height * e.def.scale)
+	return StatusFx.Shape.new(o, floorf(e.x - w / 2.0), floorf(e.y - h / 2.0), e.def.scale, e.facing_left)
 
 
 func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, origin: Vector2, s: float, sprite_scale: int, tint: Color = Color.WHITE) -> void:
@@ -941,20 +971,27 @@ func _draw_electric_wave(x: float, y: float, r: float, fade: float) -> void:
 			p = q
 
 
-## A ring of flickering flames, licking upward.
+## A ring of big flickering flames, licking upward, with embers above.
 func _draw_fire_wave(x: float, y: float, r: float, fade: float) -> void:
-	var steps := maxi(20, int(r * 0.9))
-	var colors: Array[Color] = [c_gold, c_gold, c_orange, c_orange, c_shadow, c_shadow]
+	var steps := maxi(28, int(r * 1.4))
+	# Stays bright longer than the plain ring before it fades.
+	fade = sqrt(maxf(0.0, fade))
+	var colors: Array[Color] = [c_white, c_gold, c_gold, c_orange, c_orange, c_orange, c_shadow, c_shadow, c_shadow_dim]
 	for i: int in steps:
 		var a := TAU * i / steps
 		var base := Vector2(floorf(x + cos(a) * r), floorf(y + sin(a) * r))
-		var height := _fx_rng.randi_range(2, 6)
+		var height := _fx_rng.randi_range(6, 15)
 		for k: int in height:
-			# Two pixels wide, hottest at the bottom.
-			var c := Color(colors[mini(k, colors.size() - 1)], fade)
-			_pixel(base + Vector2(0.0, k), c)
-			if k < height - 1:
-				_pixel(base + Vector2(1.0, k), c)
+			# Three pixels wide at the root, narrowing to a tip, hottest at the bottom.
+			var c := Color(colors[mini(k * colors.size() / height, colors.size() - 1)], fade)
+			var sway := roundf(sin(k * 0.6 + _world.time * 12.0 + i) * k / 6.0)
+			_pixel(base + Vector2(sway, k), c)
+			if k < height - 2:
+				_pixel(base + Vector2(sway + 1.0, k), c)
+			if k < height / 2:
+				_pixel(base + Vector2(sway - 1.0, k), Color(c, fade * 0.7))
+		if i % 3 == 0:
+			_pixel(base + Vector2(_fx_rng.randf_range(-2.0, 2.0), height + _fx_rng.randi_range(2, 6)), Color(c_gold, fade * 0.8))
 	for i: int in steps / 2:
 		var a := TAU * i / (steps / 2)
 		_pixel(Vector2(x + cos(a) * (r - 4.0), y + sin(a) * (r - 4.0)), Color(c_shadow_dim, fade * 0.7))
@@ -1111,6 +1148,44 @@ func _select_weapon(id: String) -> void:
 			_equipment.weapon_index = i
 
 
+## Screenshots: one enemy of each kind around the hero, burning, frozen or shocked, so
+## every effect shows on small and big enemies.
+func _drive_status_pose() -> void:
+	var p := _world.player
+	if _smoke_frames == 60:
+		var elements: Array[String] = ["fire", "ice", "electric"]
+		var by_kind: Dictionary = {}
+		for e: Actors.Enemy in _world.enemies:
+			e.x = p.x + 1000.0
+			if not by_kind.has(e.def.id):
+				by_kind[e.def.id] = e
+		var rows: Array[float] = [140.0, 95.0, 50.0, -40.0, -110.0]
+		var row := 0
+		for id: String in ["pip", "slime", "red_slime", "brute", "stone_slime"]:
+			if not by_kind.has(id):
+				continue
+			var first: Actors.Enemy = by_kind[id]
+			var spacing := 30.0 if first.def.scale == 1 else 48.0
+			for k: int in 3:
+				var e := first
+				if k > 0:
+					e = Actors.Enemy.new(e.def, 0.0, 0.0)
+					_world.enemies.append(e)
+				e.x = p.x + (k - 1) * spacing
+				e.y = p.y + rows[row]
+				e.facing_left = k == 2
+				_world.apply_element(e, elements[k])
+				e.hp = 99
+			row += 1
+		_smoke_pose_at = _smoke_time + 0.35
+	elif _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+	for e: Actors.Enemy in _world.enemies:
+		e.state = Actors.Enemy.State.IDLE
+		e.vx = 0.0
+		e.vy = 0.0
+
+
 ## Screenshots: gathers a few enemies around the hero, then stages the pose.
 func _drive_pose() -> void:
 	var p := _world.player
@@ -1123,6 +1198,9 @@ func _drive_pose() -> void:
 	for e: Actors.Enemy in _world.enemies:
 		e.stun = maxf(e.stun, 0.5)
 		e.state = Actors.Enemy.State.IDLE
+	if pose == "status":
+		_drive_status_pose()
+		return
 	if _smoke_frames == 60:
 		var spots: Array[Vector2] = [Vector2(22, 6), Vector2(-20, 12), Vector2(8, -22), Vector2(-26, -14), Vector2(40, -8)]
 		var n := 0

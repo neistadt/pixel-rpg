@@ -44,3 +44,13 @@ func test_rejects_pixels_without_palette_entry() -> void:
 
 func test_parses_colors() -> void:
 	check(PixelAssets.parse_color("#29366F").is_equal_approx(Color(41 / 255.0, 54 / 255.0, 111 / 255.0)), "color")
+
+
+func test_outline_follows_the_sprite_shape() -> void:
+	var sprite := PixelAssets.parse_sprite(asset("sprites/slime.json"))
+	var o := PixelAssets.outline(sprite)
+	eq(o.bounds, Rect2i(1, 5, 14, 11), "opaque bounds")
+	eq(o.top[0], -1, "empty column")
+	eq(o.top[6], 5, "top of the dome")
+	eq(o.top[1], 10, "lower at the side")
+	eq(o.bottom[3], 15, "bottom row")

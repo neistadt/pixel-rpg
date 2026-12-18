@@ -67,6 +67,11 @@ truth; propose changes via PR, don't silently diverge.
   and how many levels it reaches (some stop at 2). The sword flashes at each level; at full
   charge an elemental blade crackles, burns or frosts, and releasing it sends out that
   element's area attack (electric stuns, fire burns for extra damage, ice freezes).
+- Elemental status looks are fitted to each enemy's outline and size (`src/view/status_fx.gd`),
+  so they work on any enemy shape: a burning enemy is engulfed in flames (see-through over
+  its body) and takes 1 damage a second; a frozen one sits inside a stylized see-through ice
+  block; a stunned one has lightning wrapping around it. Ice puts out fire. Durations are
+  TUNE sliders ("Elements": burn 3 s, freeze 2.5 s, stun 1 s by default).
 - Two-handed weapons (bow, longsword) leave no hand for the shield. The longsword's benefit
   is reach: its swings and charged moves go farther (`reach` in the weapon data).
 - Ranged weapons (bow): tap ATK to shoot on release, hold to draw (2 levels). Auto-aim locks
