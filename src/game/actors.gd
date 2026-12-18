@@ -27,6 +27,9 @@ class Player:
 	## A dash attack hits what it passes through (each enemy once).
 	var dash_strike: bool = false
 	var dash_hits: Array[Actors.Enemy] = []
+	## Character stat: how much grip a dash tears off each clinger (never damage). Leveling
+	## will raise it later.
+	var dash_power: int = 1
 
 	func _init(px: float, py: float) -> void:
 		x = px
@@ -40,7 +43,7 @@ class Enemy:
 	enum State { IDLE, WINDUP, DASH, REST }
 	enum LeapState { READY, CROUCH, AIR }
 	enum FistState { READY, WINDUP, SWING }
-	enum ClingState { READY, AIM, FLY, ATTACHED }
+	enum ClingState { READY, AIM, FLY, ATTACHED, HOP }
 	var def: EnemyDef
 	var hp: int = 1
 	var flash: float = 0.0
@@ -78,6 +81,12 @@ class Enemy:
 	var cling_angle: float = 0.0
 	var cling_spin: float = 1.0
 	var cling_height: float = 0.0
+	## Grip left while stuck: hits and dashes wear it down before any damage gets through.
+	## Refilled on every new stick.
+	var grip: int = 0
+	## Jumping off the hero once its grip is gone: seconds into the hop and how high it is.
+	var hop_time: float = 0.0
+	var hop_height: float = 0.0
 	## Guards its spot: stays at [member home] until the player comes into its area (a boss:
 	## its room), and goes back once they leave.
 	var guarding: bool = false
@@ -134,6 +143,10 @@ class Enemy:
 
 	func attached() -> bool:
 		return cling_state == ClingState.ATTACHED
+
+	## Jumping off the hero (grip gone). Nothing touches or hits it until it lands.
+	func hopping() -> bool:
+		return cling_state == ClingState.HOP
 
 	## Still inside its shell (shell trait).
 	func shelled() -> bool:
@@ -255,6 +268,24 @@ class Wave:
 	func radius() -> float:
 		var t := clampf(age / DURATION, 0.0, 1.0)
 		return max_radius * (1.0 - (1.0 - t) * (1.0 - t))
+
+
+## An enemy dying (one without a burst or a boss shatter), for drawing: it flashes white,
+## squashes flat and pops into droplets instead of just vanishing.
+class Death:
+	extends RefCounted
+	const DURATION := 0.45
+	var x: float
+	var y: float
+	var def: EnemyDef
+	var facing_left: bool
+	var age: float = 0.0
+
+	func _init(px: float, py: float, enemy_def: EnemyDef, left: bool) -> void:
+		x = px
+		y = py
+		def = enemy_def
+		facing_left = left
 
 
 ## An enemy bursting (explode on death), for drawing; its damage is applied when it starts.

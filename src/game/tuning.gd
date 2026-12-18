@@ -14,7 +14,8 @@ const FIELDS: Array[String] = [
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
 	"bossDoorLocks", "shieldBlocksFist", "clingSlowFactor", "clingMaxSlow", "dashShakesClingers",
-	"aoeHitsClingers", "shieldBlocksClingers", "swarmChanceFactor",
+	"aoeHitsClingers", "shieldBlocksClingers", "swarmChanceFactor", "clingGripBonus",
+	"chargedHitsClingers",
 	"lighting", "darkness", "wallTorches", "torchSpacing", "torchRadius", "heroLight",
 	"heroLightRadius", "elementLights", "lightBands", "lightGlow", "dropShadows", "wallShade",
 ]
@@ -109,8 +110,13 @@ var wall_shade: bool = true
 var cling_slow_factor: float = 1.0
 ## Clingers can never slow the hero by more than this fraction.
 var cling_max_slow: float = 0.6
-## Open question: does a dash fling clingers off?
+## Open question: does a dash loosen clingers (tears off the hero's dash power in grip)?
 var dash_shakes_clingers: bool = true
+## Extra grip added to every clinger's data value, to feel tougher clingers.
+var cling_grip_bonus: int = 0
+## Open question: does a charged swing hit every clinger with its full damage (instead of
+## its points going one per clinger)?
+var charged_hits_clingers: bool = true
 ## Open question: do area attacks (shockwave, element bursts) hit every clinger?
 var aoe_hits_clingers: bool = true
 ## Open question: does the raised shield bat away clingers flying at it?

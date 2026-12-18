@@ -77,6 +77,9 @@ Keep it current when something important changes.
   stages them for art reviews.
 - Boss (Dec 18): bigger 24x24 enemies, then the Stone Slime boss in a boss room with a locking
   door; `--pose=boss` and `--pose=boss_bare` stage the fight for screenshots.
+- Clinger grip (Dec 18): pips and other clingers have a hidden grip meter that hits and dashes
+  wear down before damage gets through; knocked-off clingers always hop off, and every enemy
+  now has a death effect. Grip changes are written to the world's debug event log.
 - Lighting (Dec 18): dimmed dungeon with flickering wall torches, hero lantern, glowing
   elemental effects, drop shadows and wall-foot shading, all TUNE toggles to compare look and
   phone performance. `scripts/screenshot.sh ... --seed=N` fixes the dungeon layout.

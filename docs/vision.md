@@ -133,9 +133,18 @@ truth; propose changes via PR, don't silently diverge.
   - **Shoot** (`shoot`): balls fired at the player; the shield stops them.
   - **Burst** (`burst`): shakes, then bursts out 4 to 6 minions picked from a list.
   - **Cling** (`cling`): when you come close it tenses (blinking), shoots at you and sticks on.
-    Clingers don't hurt; each slows you (TUNE scales it, capped by "Max slow"). A swing's damage
-    points each hit one clinger by 1, weakest first, so you chip them off. TUNE toggles: dash
-    shakes them off (on), area attacks hit every clinger (on), shield bats them away (off).
+    Clingers don't hurt; each slows you (TUNE scales it, capped by "Max slow"). Each has a hidden
+    grip meter (`cling.grip`, per enemy type, plus TUNE "Extra clinger grip"), refilled on every
+    new stick: hit points wear the grip down first and only what's left does damage (damage taken
+    stays across sticks), so stronger clingers take more swings to knock off. A swing's points go
+    one per clinger, weakest first; a charged swing gives every clinger its full damage (TUNE, on),
+    so a level 1 charge knocks pips off and kills them while a plain swing only knocks one off.
+    A dash tears the hero's dash power (a character stat, 1 for now) off every clinger's grip and
+    never damages them (TUNE "Dash loosens clingers", on). Once its grip is gone a clinger always
+    jumps off in a little arc and, if the hit killed it, dies where it lands. Area attacks hit
+    every clinger (on); the shield bats them away (off).
+  - Every enemy gets a death effect, never just vanishing: exploders burst, the boss shatters,
+    the rest flash, squash flat and pop into droplets (`--pose=unstick` stages it).
   - **Swarm** (`swarm`): a random spawn of this type brings a clustered group at its chance
     (TUNE scales it). Pips are a clinging swarm.
   - Fist, shoot and burst can be limited to a phase: `shelled` or `bare`.

@@ -17,6 +17,8 @@ enum Phase { ANY, SHELLED, BARE }
 ## Clings to the player: once they come within [member aggro_range] it tenses for
 ## [member aim] seconds, then shoots at them at [member launch_speed] and sticks on. Stuck
 ## clingers don't hurt; each slows the player by [member slow] (a fraction of their speed).
+## [member grip] is how many points of hits (or dash power) it takes to knock it off; only
+## what's left after the grip is gone does damage. It refills on every new stick.
 class Cling:
 	extends RefCounted
 	var aggro_range: float = 70.0
@@ -24,6 +26,7 @@ class Cling:
 	var launch_speed: float = 170.0
 	var cooldown: float = 1.2
 	var slow: float = 0.12
+	var grip: int = 1
 
 
 ## Spawns in groups: when picked for a random spawn, [member chance] of the time it brings
@@ -256,6 +259,7 @@ static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
 		e.cling.launch_speed = float(d.get("speed", e.cling.launch_speed))
 		e.cling.cooldown = float(d.get("cooldown", e.cling.cooldown))
 		e.cling.slow = float(d.get("slow", e.cling.slow))
+		e.cling.grip = int(d.get("grip", e.cling.grip))
 	if item.has("swarm"):
 		var d: Dictionary = item["swarm"]
 		e.swarm = Swarm.new()

@@ -45,6 +45,10 @@ const LANDING_PUSH := 160.0
 const MINION_LAUNCH := 150.0
 ## Lines the debug event log keeps.
 const MAX_EVENTS := 200
+## A clinger jumping off the hero: how long the hop lasts, how high and how fast it goes.
+const HOP_TIME := 0.35
+const HOP_HEIGHT := 8.0
+const HOP_SPEED := 90.0
 
 var map: DungeonMap
 var player: Actors.Player
@@ -57,6 +61,8 @@ var blasts: Array[Actors.Blast] = []
 ## Balls enemies shot (shooter trait), and chunks of broken shells, for drawing.
 var shots: Array[Actors.Shot] = []
 var chunks: Array[Actors.Chunk] = []
+## Enemies dying (every one gets a death effect; none just vanishes), for drawing.
+var deaths: Array[Actors.Death] = []
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
@@ -288,13 +294,13 @@ func dash(dir: Vector2, strike: bool) -> bool:
 	if strike and _tuning.auto_aim:
 		d = dash_aim(d)
 	cancel_charge()
+	p.dash_hits.clear()
 	if _tuning.dash_shakes_clingers:
-		shake_off_clingers()
+		loosen_clingers(p.dash_power)
 	p.dash_dir = d
 	p.dash_timer = _tuning.dash_time
 	p.dash_cooldown = _tuning.dash_time + _tuning.dash_cooldown
 	p.dash_strike = strike
-	p.dash_hits.clear()
 	p.stagger = 0.0
 	if absf(d.x) > 0.1:
 		p.facing_left = d.x < 0.0
@@ -331,6 +337,7 @@ func regenerate(dungeon: DungeonMap) -> void:
 	blasts.clear()
 	shots.clear()
 	chunks.clear()
+	deaths.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
@@ -371,6 +378,12 @@ func update(dt: float) -> void:
 		if b.age < Actors.Blast.DURATION:
 			live_blasts.append(b)
 	blasts = live_blasts
+	var live_deaths: Array[Actors.Death] = []
+	for d: Actors.Death in deaths:
+		d.age += dt
+		if d.age < Actors.Death.DURATION:
+			live_deaths.append(d)
+	deaths = live_deaths
 	shake = maxf(0.0, shake - dt * 25.0)
 	player.shield_flash -= dt
 	if hitstop > 0.0:
@@ -476,7 +489,7 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var spin := move.kind == WeaponDef.Kind.SPIN
 	var arc := 360.0 if spin else move.arc_degrees
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, arc, reach, Actors.Slash.SPIN_DURATION if spin else Actors.Slash.DURATION))
-	if _strike(dir, arc, reach, move.damage, move.knockback):
+	if _strike(dir, arc, reach, move.damage, move.knockback, _tuning.charged_hits_clingers):
 		_impact(1.5)
 
 
@@ -496,7 +509,9 @@ func _attack_dir() -> Vector2:
 
 
 ## Hits every enemy within [param reach] and the arc around [param dir]. True if any was hit.
-func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float) -> bool:
+## Clingers on the hero share the damage one point each, unless [param every_clinger] (a
+## charged swing, when tuned so) gives each of them all of it.
+func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, every_clinger: bool = false) -> bool:
 	var p := player
 	var landed := false
 	for e: Actors.Enemy in enemies:
@@ -511,7 +526,7 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float) 
 			continue
 		_hit(e, to / d if d > 0.01 else dir, damage, knock)
 		landed = true
-	if _hit_clingers(damage):
+	if _hit_clingers(damage, every_clinger):
 		landed = true
 	return landed
 
@@ -527,8 +542,11 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 	if e.shelled():
 		_hit_shell(e, damage)
 		return
-	# A hit that knocks a clinger (an area attack) throws it off the hero.
-	if e.attached() or e.cling_state == Actors.Enemy.ClingState.FLY:
+	# A clinger on the hero: its grip takes the hit first (an area attack).
+	if e.attached():
+		_wear_grip(e, damage, away)
+		return
+	if e.cling_state == Actors.Enemy.ClingState.FLY:
 		_unstick(e)
 	# A hit interrupts a jump: a crouch is cancelled, and a jumper hit mid-air drops.
 	if e.leap_state != Actors.Enemy.LeapState.READY:
@@ -619,7 +637,8 @@ func _dash_hits() -> void:
 	var landed := false
 	var move := weapon.dash_strike
 	for e: Actors.Enemy in enemies:
-		if p.dash_hits.has(e):
+		# A dash never damages clingers, even the ones it just tore loose.
+		if p.dash_hits.has(e) or e.attached() or e.hopping():
 			continue
 		var to := Vector2(e.x - p.x, e.y - p.y)
 		var d := to.length()
@@ -683,6 +702,9 @@ func _update_enemies(dt: float) -> void:
 		if e.attached():
 			_stick(e, dt)
 			continue
+		if e.hopping():
+			_hop(e, dt)
+			continue
 		if e.fusing():
 			e.fuse = maxf(0.0, e.fuse - dt)
 			e.stun = 0.0
@@ -737,7 +759,11 @@ func _update_enemies(dt: float) -> void:
 	var alive: Array[Actors.Enemy] = []
 	var bursting: Array[Actors.Enemy] = []
 	for e: Actors.Enemy in enemies:
-		if e.hp > 0:
+		if e.hp > 0 or e.hopping():
+			alive.append(e)
+		elif e.attached():
+			# Killed while stuck (burning, bleeding): it still jumps off, and dies on landing.
+			_jump_off(e, e.cling_offset)
 			alive.append(e)
 		elif e.def.boss:
 			# A boss falls apart into a shower of chunks.
@@ -753,6 +779,9 @@ func _update_enemies(dt: float) -> void:
 				alive.append(e)
 			else:
 				bursting.append(e)
+		else:
+			deaths.append(Actors.Death.new(e.x, e.y, e.def, e.facing_left))
+			log_event("%s dies" % e.tag())
 	enemies = alive
 	for e: Actors.Enemy in bursting:
 		_burst(e)
@@ -808,7 +837,7 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
-		if e.airborne() or e.attached() or e.cling_state == Actors.Enemy.ClingState.FLY:
+		if e.airborne() or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
 			continue
 		var delta := Vector2(p.x - e.x, p.y - e.y)
 		var d := delta.length()
@@ -865,11 +894,11 @@ func _handle_enemy_contacts() -> void:
 	var count := enemies.size()
 	for i: int in count:
 		var a := enemies[i]
-		if a.airborne() or a.attached():
+		if a.airborne() or a.attached() or a.hopping():
 			continue
 		for k: int in range(i + 1, count):
 			var b := enemies[k]
-			if b.airborne() or b.attached():
+			if b.airborne() or b.attached() or b.hopping():
 				continue
 			var delta := Vector2(a.x - b.x, a.y - b.y)
 			var min_dist := a.radius + b.radius
@@ -1044,7 +1073,7 @@ func _throw_player(from: Vector2, push: float) -> void:
 
 ## Jumping enemies can't be hit in the air (unless tuned so).
 func _hittable(e: Actors.Enemy) -> bool:
-	return not e.airborne() or _tuning.hit_jumpers_midair
+	return not e.hopping() and (not e.airborne() or _tuning.hit_jumpers_midair)
 
 
 ## True if armor takes a hit pushing the enemy along [param away] (the hit comes from the
@@ -1528,6 +1557,8 @@ func _attach(e: Actors.Enemy) -> void:
 	e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
 	e.cling_height = _rng.randf_range(-3.0, 7.0)
 	e.stun = 0.0
+	e.grip = full_grip(e)
+	log_event("%s sticks, grip %d, hp %d" % [e.tag(), e.grip, e.hp])
 	_stick(e)
 
 
@@ -1560,29 +1591,93 @@ func _unstick(e: Actors.Enemy) -> void:
 	e.stun = maxf(e.stun, 0.3)
 
 
-## Flings every clinger off the hero (a dash, when tuned so).
-func shake_off_clingers() -> void:
+## A clinger's grip on a fresh stick: its data value plus the TUNE bonus.
+func full_grip(e: Actors.Enemy) -> int:
+	if e.def.cling == null:
+		return 0
+	return maxi(1, e.def.cling.grip + _tuning.cling_grip_bonus)
+
+
+## A dash tears [param power] grip off every clinger, never hurting them; the ones whose grip
+## runs out jump off (and the dash strike leaves them alone).
+func loosen_clingers(power: int) -> void:
 	for e: Actors.Enemy in enemies:
 		if not e.attached():
 			continue
-		var out := e.cling_offset.normalized() if e.cling_offset.length() > 0.01 else Vector2.RIGHT
-		_unstick(e)
-		e.vx = out.x * 140.0
-		e.vy = out.y * 140.0
-		e.stun = 0.5
+		var before := e.grip
+		e.grip = maxi(0, e.grip - power)
+		e.flash = 0.08
+		log_event("dash: %s grip %d->%d%s" % [e.tag(), before, e.grip, ", jumps off" if e.grip == 0 else ""])
+		if e.grip <= 0:
+			_jump_off(e, e.cling_offset)
+			player.dash_hits.append(e)
 
 
-## A swing's damage on the clingers: each point hurts one of them by one, weakest first, so
-## they can be chipped off one at a time. True if any was hit.
-func _hit_clingers(damage: int) -> bool:
+## [param damage] points on one clinger: they wear its grip down first, and only what's left
+## hurts it. Once the grip is gone it jumps off along [param away].
+func _wear_grip(e: Actors.Enemy, damage: int, away: Vector2) -> void:
+	var on_grip := mini(damage, e.grip)
+	var grip_before := e.grip
+	var hp_before := e.hp
+	e.grip -= on_grip
+	e.hp -= damage - on_grip
+	e.flash = 0.12
+	var line := "%s hit %d: grip %d->%d" % [e.tag(), damage, grip_before, e.grip]
+	if e.hp != hp_before:
+		line += ", hp %d->%d" % [hp_before, e.hp]
+	log_event(line + (", jumps off" if e.grip <= 0 else ""))
+	if e.grip <= 0:
+		_jump_off(e, away)
+
+
+## A swing's damage on the clingers: each point goes to one of them, weakest first (going
+## around again if there are more points than clingers), so they're chipped off one at a
+## time. With [param every_clinger] each one takes all of it. True if any was hit.
+func _hit_clingers(damage: int, every_clinger: bool = false) -> bool:
 	var stuck: Array[Actors.Enemy] = []
 	for e: Actors.Enemy in enemies:
 		if e.attached():
 			stuck.append(e)
 	if stuck.is_empty():
 		return false
-	stuck.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.hp < b.hp)
-	for i: int in mini(damage, stuck.size()):
-		stuck[i].hp -= 1
-		stuck[i].flash = 0.12
+	var points: Array[int] = []
+	points.resize(stuck.size())
+	if every_clinger:
+		points.fill(damage)
+	else:
+		stuck.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.grip + a.hp < b.grip + b.hp)
+		points.fill(0)
+		for i: int in damage:
+			points[i % stuck.size()] += 1
+	for i: int in stuck.size():
+		if points[i] > 0:
+			_wear_grip(stuck[i], points[i], stuck[i].cling_offset)
 	return true
+
+
+## Grip gone: the clinger always jumps off the hero along [param away], in a little arc, and
+## lands on the ground (dying there if it took a killing hit).
+func _jump_off(e: Actors.Enemy, away: Vector2) -> void:
+	var out := away.normalized() if away.length() > 0.01 else Vector2.RIGHT
+	e.cling_state = Actors.Enemy.ClingState.HOP
+	e.hop_time = 0.0
+	e.vx = out.x * HOP_SPEED
+	e.vy = out.y * HOP_SPEED
+	if absf(out.x) > 0.1:
+		e.facing_left = out.x < 0.0
+
+
+## Flying off the hero: slides outward until it lands, then sits stunned a moment.
+func _hop(e: Actors.Enemy, dt: float) -> void:
+	e.hop_time += dt
+	var t := minf(1.0, e.hop_time / HOP_TIME)
+	e.hop_height = sin(PI * t) * HOP_HEIGHT
+	var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, e.vx * dt, e.vy * dt)
+	e.x = r.x
+	e.y = r.y
+	if t >= 1.0:
+		e.hop_height = 0.0
+		_unstick(e)
+		e.vx *= 0.3
+		e.vy *= 0.3
+		e.stun = maxf(e.stun, 0.4)
