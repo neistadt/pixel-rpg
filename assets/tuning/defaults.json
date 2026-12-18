@@ -38,5 +38,6 @@
   "bleedTime": 3.0,
   "spawnOnly": "",
   "shieldBlocksExplosions": false,
-  "hitJumpersMidair": false
+  "hitJumpersMidair": false,
+  "armorTurnFactor": 1.0
 }

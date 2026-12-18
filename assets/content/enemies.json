@@ -95,7 +95,7 @@
       "weight": 2,
       "armor": {
         "arcDegrees": 150,
-        "turnSpeed": 110
+        "turnSpeed": 60
       }
     },
     {

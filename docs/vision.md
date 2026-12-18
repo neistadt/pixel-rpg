@@ -104,7 +104,8 @@ truth; propose changes via PR, don't silently diverge.
   `assets/content/enemies.json`), so random enemies can later combine them. Each trait pushes
   the player toward a different tool. Built so far:
   - **Armor** (`armor`): hits from its front arc only shove it (steel plate, sparks); it turns
-    toward the player at a set speed, so dash or step around it.
+    toward the player at a set speed (slowed to 60 degrees/s after playtesting; TUNE
+    scales it), so dash or step around it.
   - **Leap** (`leap`): crouches (blinking), jumps to where the player stood at takeoff (shadow
     and a red landing ring), and hurts whoever is under it. The shield can't stop it; moving or
     dashing away does. It can't be hit mid-air (TUNE toggle).

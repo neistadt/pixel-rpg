@@ -12,7 +12,7 @@ const FIELDS: Array[String] = [
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
-	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair",
+	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
 ]
 
 var move_speed: float = 0.0
@@ -73,6 +73,8 @@ var spawn_only: String = ""
 var shield_blocks_explosions: bool = false
 ## Open question: can attacks hit a jumping enemy in the air (knocking it down)?
 var hit_jumpers_midair: bool = false
+## Scales how fast armored enemies turn to face you (1 = their data speed).
+var armor_turn_factor: float = 1.0
 
 
 static func property_name(key: String) -> String:
