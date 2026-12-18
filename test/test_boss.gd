@@ -113,8 +113,10 @@ func test_door_locks_once_inside_and_opens_when_the_boss_falls() -> void:
 	for e: Actors.Enemy in world.enemies:
 		if e.def.boss:
 			e.hp = 0
-	_run(world, 0.1)
-	check(not world.map.door_locked, "opens once the boss is beaten")
+	_run(world, 0.5)
+	check(world.map.door_locked, "stays shut while the boss dies")
+	_run(world, world._tuning.boss_death_time)
+	check(not world.map.door_locked, "opens once the boss is gone")
 
 
 func test_door_opens_when_you_respawn_after_dying_inside() -> void:
@@ -221,3 +223,84 @@ func test_boss_waits_at_its_spot_until_you_enter_the_room() -> void:
 	world.go_to_boss_door()
 	_run(world, 8.0)
 	check(Vector2(boss.x, boss.y).distance_to(home) < 2.5, "goes back when you leave")
+
+
+## The boss with [param count] of its minions around it, bare and about to die.
+func _dying_boss_with_minions(world: GameWorld, count: int) -> Actors.Enemy:
+	var b := _boss(world, 120.0, 0.0)
+	b.shell_hp = 0
+	for i: int in count:
+		var m := Actors.Enemy.new(world.def_by_id("slime"), b.x - 40.0, b.y - 60.0 + 30.0 * i)
+		m.summoner = b.uid
+		world.enemies.append(m)
+	b.hp = 0
+	return b
+
+
+func test_boss_keeps_at_most_its_cap_of_minions_alive() -> void:
+	var t := defaults()
+	t.boss_max_minions = 3
+	var world := _arena(t)
+	var b := _boss(world, 120.0, 0.0)
+	b.shell_hp = 0
+	b.shot_cooldown = 999.0
+	var most := 0
+	for _i: int in 4:
+		b.burst_cooldown = 0.0
+		_run(world, b.def.burst.shake + 0.2)
+		most = maxi(most, world.minion_count(b))
+	eq(most, 3, "bursts stop at the cap")
+	# Room again once one dies.
+	var minion: Actors.Enemy = null
+	for e: Actors.Enemy in world.enemies:
+		if e.summoner == b.uid:
+			minion = e
+	world.enemies.erase(minion)
+	b.burst_cooldown = 0.0
+	_run(world, b.def.burst.shake + 0.2)
+	eq(world.minion_count(b), 3, "tops back up to the cap")
+
+
+func test_boss_death_freezes_minions_then_they_collapse_and_a_corpse_stays() -> void:
+	var world := _arena()
+	var hp := world.player.hp
+	var b := _dying_boss_with_minions(world, 3)
+	world.update(DT)
+	check(world.boss_fall != null, "the ceremony starts")
+	check(not world.enemies.has(b), "the boss leaves the fight")
+	for e: Actors.Enemy in world.enemies:
+		check(e.held, "minions freeze")
+	var spot := Vector2(world.enemies[0].x, world.enemies[0].y)
+	_run(world, 1.0)
+	eq(Vector2(world.enemies[0].x, world.enemies[0].y), spot, "frozen minions stay put")
+	world.player.invulnerable = 0.0
+	check(not world._hurt_player(1, "test"), "nothing hurts the hero meanwhile")
+	eq(world.player.hp, hp, "hero unhurt")
+	_run(world, world._tuning.boss_death_time)
+	check(world.boss_fall == null, "the ceremony ends")
+	eq(world.minion_count(b), 0, "every minion collapsed")
+	eq(world.corpses.size(), 1, "the boss leaves a corpse")
+
+
+func test_boss_death_pops_explosions_across_its_body() -> void:
+	var world := _arena()
+	var b := _dying_boss_with_minions(world, 0)
+	var pops := 0
+	for _i: int in roundi(world._tuning.boss_death_time * 0.6 / DT):
+		world.update(DT)
+		for bl: Actors.Blast in world.blasts:
+			if bl.age == 0.0:
+				pops += 1
+				check(Vector2(bl.x - b.x, bl.y - b.y).length() <= b.radius * 1.3, "on the body")
+	check(pops >= 6, "a ripple of explosions, got %d" % pops)
+
+
+func test_without_the_ceremony_the_boss_shatters_and_minions_die() -> void:
+	var t := defaults()
+	t.boss_death_ceremony = false
+	var world := _arena(t)
+	_dying_boss_with_minions(world, 2)
+	world.update(DT)
+	check(world.boss_fall == null, "no ceremony: it shatters")
+	eq(world.enemies.size(), 0, "its minions die with it")
+	eq(world.corpses.size(), 0, "no corpse")

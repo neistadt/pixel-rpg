@@ -165,6 +165,13 @@ truth; propose changes via PR, don't silently diverge.
   back if you leave, so it never camps the door. In its shell it is slow and punches; bare it shoots slime balls
   and bursts into slimes of different shapes and sizes. A health bar shows the shell (grey) and
   the slime (green). TUNE "Go to the boss door" jumps there.
+  - It keeps at most TUNE "Boss max minions alive" (8) of its minions alive; bursts skip or
+    shrink at the cap.
+  - Its death is a ceremony (TUNE toggle and length, 3.5 s): everything in the room freezes,
+    explosions ripple across it faster and faster, then it melts flat and leaves a corpse
+    (`corpse` sprite in the enemy data) that stays on the floor. Its minions collapse one by one
+    wherever they are; nothing hurts the hero meanwhile and the door opens at the end.
+    `--pose=boss_death|boss_melt|boss_corpse` stages it.
 - Planned traits from David's list: burrowers (pop up under you, unblockable), split
   into minis on death, passive until hit then enraged, summoners, elemental auras (melee or
   bumping burns/freezes/shocks you, pushing ranged and AoE).

@@ -152,6 +152,8 @@ var cling: Cling = null
 var swarm: Swarm = null
 ## A boss waits in the dungeon's boss room and never spawns at random.
 var boss: bool = false
+## Sprite left on the floor where it died (a boss's corpse); empty for none.
+var corpse_path: String = ""
 var fist: Fist = null
 var shooter: Shooter = null
 var burst: Burst = null
@@ -182,6 +184,7 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.radius = float(item.get("radius", 6.0))
 		e.scale = int(item.get("scale", 1))
 		e.boss = bool(item.get("boss", false))
+		e.corpse_path = str(item.get("corpse", ""))
 		_parse_traits(e, item)
 		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
 		if e.behavior == Behavior.CHARGE and e.charge_speed <= 0.0:
@@ -226,6 +229,8 @@ func all_sprites() -> Array[String]:
 	var paths: Array[String] = [sprite_path]
 	if shell != null:
 		paths.append_array(shell.sprites)
+	if corpse_path != "":
+		paths.append(corpse_path)
 	return paths
 
 
