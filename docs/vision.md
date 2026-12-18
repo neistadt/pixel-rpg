@@ -117,7 +117,19 @@ truth; propose changes via PR, don't silently diverge.
   Boomling); pips stay 16x16; brutes and stone slimes are drawn at 2x.
 - Test enemies: Shield Grunt (armor, chase), Hopper (leap), Boomling (explode, chase), Pop
   Hopper (leap + explode, to show traits mixing).
-- Planned traits from David's list: shooters, burrowers (pop up under you, unblockable), split
+  - **Shell** (`shell`): takes the damage until it breaks, cracking through one sprite per
+    stage (visible damage progression), slower while it holds; chunks fly when it breaks.
+  - **Fist** (`fist`): stone arms; a fist pulls back and blinks, then punches out (the shield
+    blocks it: TUNE toggle).
+  - **Shoot** (`shoot`): balls fired at the player; the shield stops them.
+  - **Burst** (`burst`): shakes, then bursts out 4 to 6 minions picked from a list.
+  - Fist, shoot and burst can be limited to a phase: `shelled` or `bare`.
+- Boss: the Stone Slime (`boss: true`, weight 0) waits in each dungeon's boss room, a walled
+  20x16-tile arena at the top of the map reached through one door. The door locks behind you
+  until it falls (TUNE toggle). In its shell it is slow and punches; bare it shoots slime balls
+  and bursts into slimes of different shapes and sizes. A health bar shows the shell (grey) and
+  the slime (green). TUNE "Go to the boss door" jumps there.
+- Planned traits from David's list: burrowers (pop up under you, unblockable), split
   into minis on death, passive until hit then enraged, summoners, elemental auras (melee or
   bumping burns/freezes/shocks you, pushing ranged and AoE).
 - TUNE "Enemy test": buttons drop one of each type in front of the hero, a picker limits random

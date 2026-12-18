@@ -13,6 +13,7 @@ const FIELDS: Array[String] = [
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
+	"bossDoorLocks", "shieldBlocksFist",
 ]
 
 var move_speed: float = 0.0
@@ -75,6 +76,10 @@ var shield_blocks_explosions: bool = false
 var hit_jumpers_midair: bool = false
 ## Scales how fast armored enemies turn to face you (1 = their data speed).
 var armor_turn_factor: float = 1.0
+## The boss room's door locks behind you until the boss is beaten.
+var boss_door_locks: bool = true
+## Open question: does a raised shield stop a boss's fist?
+var shield_blocks_fist: bool = true
 
 
 static func property_name(key: String) -> String:

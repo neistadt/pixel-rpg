@@ -39,5 +39,7 @@
   "spawnOnly": "",
   "shieldBlocksExplosions": false,
   "hitJumpersMidair": false,
-  "armorTurnFactor": 1.0
+  "armorTurnFactor": 1.0,
+  "bossDoorLocks": true,
+  "shieldBlocksFist": true
 }

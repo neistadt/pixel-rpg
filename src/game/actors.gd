@@ -39,6 +39,7 @@ class Enemy:
 	extends Body
 	enum State { IDLE, WINDUP, DASH, REST }
 	enum LeapState { READY, CROUCH, AIR }
+	enum FistState { READY, WINDUP, SWING }
 	var def: EnemyDef
 	var hp: int = 1
 	var flash: float = 0.0
@@ -64,6 +65,19 @@ class Enemy:
 	var leap_to: Vector2 = Vector2.ZERO
 	## Explode trait: seconds left before it bursts; below 0 while it is still alive.
 	var fuse: float = -1.0
+	## Shell trait: hp left in the shell (0 once it has broken off).
+	var shell_hp: int = 0
+	## Fist trait: pulling back, then punching out along [member fist_dir].
+	var fist_state: FistState = FistState.READY
+	var fist_time: float = 0.0
+	var fist_cooldown: float = 0.0
+	var fist_dir: Vector2 = Vector2.RIGHT
+	var fist_landed: bool = false
+	## Shooter trait: seconds until it can shoot again.
+	var shot_cooldown: float = 0.0
+	## Burst trait: seconds until the next burst, and seconds left shaking before it.
+	var burst_cooldown: float = 0.0
+	var shaking: float = 0.0
 	## Seconds of burning left (fire), and until its next tick of damage.
 	var burn: float = 0.0
 	var burn_tick: float = 0.0
@@ -78,10 +92,43 @@ class Enemy:
 		hp = enemy_def.hp
 		inv_mass = enemy_def.inv_mass()
 		radius = enemy_def.radius
+		if enemy_def.shell != null:
+			shell_hp = enemy_def.shell.hp
+		if enemy_def.burst != null:
+			burst_cooldown = enemy_def.burst.every
 
 	## In the air: nothing touches it and (unless tuned otherwise) nothing hits it.
 	func airborne() -> bool:
 		return leap_state == LeapState.AIR
+
+	## Still inside its shell (shell trait).
+	func shelled() -> bool:
+		return shell_hp > 0
+
+	## Whether a trait limited to [param phase] works now.
+	func in_phase(phase: EnemyDef.Phase) -> bool:
+		match phase:
+			EnemyDef.Phase.SHELLED:
+				return shelled()
+			EnemyDef.Phase.BARE:
+				return not shelled()
+		return true
+
+	## How far the fist reaches out from the body right now (world px past its edge).
+	func fist_extent() -> float:
+		if def.fist == null:
+			return 0.0
+		match fist_state:
+			FistState.WINDUP:
+				return -def.fist.size * 0.5
+			FistState.SWING:
+				var t := clampf(fist_time / def.fist.swing_time, 0.0, 1.0)
+				return def.fist.reach * sin(t * PI)
+		return 0.0
+
+	## Where the punching fist is (world).
+	func fist_pos() -> Vector2:
+		return Vector2(x, y) + fist_dir * (radius + def.fist.size * 0.5 + fist_extent())
 
 	## Dead and about to burst.
 	func fusing() -> bool:
@@ -187,3 +234,48 @@ class Blast:
 		x = px
 		y = py
 		radius = blast_radius
+
+
+## A ball an enemy shot (shooter trait). Stops at walls, at the end of its range, or on the
+## player (the shield blocks it).
+class Shot:
+	extends RefCounted
+	var x: float
+	var y: float
+	var dir: Vector2
+	var speed: float
+	var range_left: float
+	var damage: int
+	var size: float
+	var done: bool = false
+	var age: float = 0.0
+
+	func _init(px: float, py: float, direction: Vector2, fly_speed: float, fly_range: float) -> void:
+		x = px
+		y = py
+		dir = direction
+		speed = fly_speed
+		range_left = fly_range
+
+
+## A chunk of a broken shell flying off, for drawing.
+class Chunk:
+	extends RefCounted
+	const DURATION := 0.7
+	var x: float
+	var y: float
+	var vx: float
+	var vy: float
+	## Height above the ground, and how fast it rises (it arcs and falls back).
+	var z: float = 0.0
+	var vz: float
+	var size: int
+	var age: float = 0.0
+
+	func _init(px: float, py: float, velocity: Vector2, up: float, chunk_size: int) -> void:
+		x = px
+		y = py
+		vx = velocity.x
+		vy = velocity.y
+		vz = up
+		size = chunk_size

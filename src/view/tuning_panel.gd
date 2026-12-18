@@ -106,6 +106,15 @@ func _build() -> void:
 	_toggle("Shield blocks explosions", "shield_blocks_explosions")
 	_toggle("Attacks hit jumpers mid-air", "hit_jumpers_midair")
 	_slider("Armored enemies turn speed (x)", 0.2, 2.0, 0.1, "armor_turn_factor")
+	_toggle("Boss door locks behind you", "boss_door_locks")
+	_toggle("Shield blocks the boss fist", "shield_blocks_fist")
+	var boss_row := HBoxContainer.new()
+	boss_row.add_theme_constant_override("separation", int(8 * _ui_scale))
+	boss_row.add_child(_button("Go to the boss door", func() -> void:
+		_game.go_to_boss_door()
+		visible = false
+	))
+	_col.add_child(boss_row)
 
 	_header("Settings")
 	var settings := _game.settings()
