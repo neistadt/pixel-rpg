@@ -13,7 +13,7 @@ const FIELDS: Array[String] = [
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
-	"bossDoorLocks", "shieldBlocksFist", "clingSlowFactor", "clingMaxSlow", "dashShakesClingers",
+	"bossDoorLocks", "bossMaxMinions", "bossDeathCeremony", "bossDeathTime", "shieldBlocksFist", "clingSlowFactor", "clingMaxSlow", "dashShakesClingers",
 	"aoeHitsClingers", "shieldBlocksClingers", "swarmChanceFactor", "clingGripBonus",
 	"chargedHitsClingers",
 	"lighting", "darkness", "wallTorches", "torchSpacing", "torchRadius", "heroLight",
@@ -86,6 +86,13 @@ var hit_jumpers_midair: bool = false
 var armor_turn_factor: float = 1.0
 ## The boss room's door locks behind you until the boss is beaten.
 var boss_door_locks: bool = true
+## The most minions a boss's bursts can have alive at once; it skips bursts at the cap.
+var boss_max_minions: int = 8
+## A boss's death is a ceremony (room freezes, explosions, it melts, minions collapse,
+## a corpse stays); off = it just shatters.
+var boss_death_ceremony: bool = true
+## Seconds the ceremony lasts.
+var boss_death_time: float = 3.5
 ## Open question: does a raised shield stop a boss's fist?
 var shield_blocks_fist: bool = true
 ## Lighting: the dungeon is dimmed and lights brighten it (off = flat, fully lit).

@@ -65,6 +65,9 @@ var shots: Array[Actors.Shot] = []
 var chunks: Array[Actors.Chunk] = []
 ## Enemies dying (every one gets a death effect; none just vanishes), for drawing.
 var deaths: Array[Actors.Death] = []
+## A boss dying (the death ceremony), or null; and the corpses bosses left behind.
+var boss_fall: Actors.BossFall = null
+var corpses: Array[Actors.Corpse] = []
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
@@ -340,6 +343,8 @@ func regenerate(dungeon: DungeonMap) -> void:
 	shots.clear()
 	chunks.clear()
 	deaths.clear()
+	boss_fall = null
+	corpses.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
@@ -391,6 +396,7 @@ func update(dt: float) -> void:
 	if hitstop > 0.0:
 		hitstop -= dt
 		return
+	_update_boss_fall(dt)
 	_update_player(dt)
 	_update_arrows(dt)
 	_update_shots(dt)
@@ -712,6 +718,10 @@ func _update_enemies(dt: float) -> void:
 		e.flash -= dt
 		e.element_timer -= dt
 		e.guard_flash -= dt
+		if e.held and not e.attached():
+			e.vx = 0.0
+			e.vy = 0.0
+			continue
 		_update_burn(e, dt)
 		_update_bleed(e, dt)
 		if e.attached():
@@ -773,6 +783,7 @@ func _update_enemies(dt: float) -> void:
 			e.facing_left = e.vx < 0.0
 	var alive: Array[Actors.Enemy] = []
 	var bursting: Array[Actors.Enemy] = []
+	var fallen_bosses: Array[int] = []
 	for e: Actors.Enemy in enemies:
 		if e.hp > 0 or e.hopping():
 			alive.append(e)
@@ -780,11 +791,14 @@ func _update_enemies(dt: float) -> void:
 			# Killed while stuck (burning, bleeding): it still jumps off, and dies on landing.
 			_jump_off(e, e.cling_offset)
 			alive.append(e)
+		elif e.def.boss and _tuning.boss_death_ceremony:
+			_start_boss_fall(e)
 		elif e.def.boss:
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
 			shake = maxf(shake, _tuning.screen_shake * 4.0)
 			log_event("%s dies" % e.tag())
+			fallen_bosses.append(e.uid)
 		elif e.def.explode != null:
 			# Dying lights the fuse; it bursts once the fuse runs out.
 			if not e.fusing():
@@ -801,6 +815,8 @@ func _update_enemies(dt: float) -> void:
 	enemies = alive
 	for e: Actors.Enemy in bursting:
 		_burst(e)
+	for uid: int in fallen_bosses:
+		_kill_minions(uid)
 
 
 func _wander(e: Actors.Enemy, dt: float, speed: float) -> void:
@@ -854,7 +870,7 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
-		if e.airborne() or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
+		if e.held or e.airborne() or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
 			continue
 		var delta := Vector2(p.x - e.x, p.y - e.y)
 		var d := delta.length()
@@ -917,11 +933,11 @@ func _handle_enemy_contacts() -> void:
 	var count := enemies.size()
 	for i: int in count:
 		var a := enemies[i]
-		if a.airborne() or a.attached() or a.hopping():
+		if a.held or a.airborne() or a.attached() or a.hopping():
 			continue
 		for k: int in range(i + 1, count):
 			var b := enemies[k]
-			if b.airborne() or b.attached() or b.hopping():
+			if b.held or b.airborne() or b.attached() or b.hopping():
 				continue
 			var delta := Vector2(a.x - b.x, a.y - b.y)
 			var min_dist := a.radius + b.radius
@@ -1074,7 +1090,8 @@ func clear_enemies() -> void:
 ## [param source] names the attacker in the event log.
 func _hurt_player(damage: int, source: String = "hit") -> bool:
 	var p := player
-	if p.invulnerable > 0.0 or p.dash_timer > 0.0:
+	# Nothing hurts the hero while a boss dies.
+	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null:
 		return false
 	var hp_before := p.hp
 	p.hp -= damage
@@ -1251,9 +1268,13 @@ func boss_def() -> EnemyDef:
 	return null
 
 
+## Still fighting or still dying (the door stays shut until its death ceremony ends).
 func boss_alive() -> bool:
+	if boss_fall != null:
+		return true
+	# A boss stays in the list until the end of the frame it dies in.
 	for e: Actors.Enemy in enemies:
-		if e.def.boss and e.hp > 0:
+		if e.def.boss:
 			return true
 	return false
 
@@ -1486,6 +1507,10 @@ func _update_burst(e: Actors.Enemy, dt: float) -> bool:
 	e.burst_cooldown -= dt
 	if e.burst_cooldown > 0.0 or e.fist_state != Actors.Enemy.FistState.READY:
 		return false
+	if minion_count(e) >= _minion_cap(e):
+		# Full house: check again in a moment instead of bursting out nothing.
+		e.burst_cooldown = minf(b.every, 1.0)
+		return false
 	e.shaking = b.shake
 	e.burst_cooldown = b.every
 	return true
@@ -1493,7 +1518,9 @@ func _update_burst(e: Actors.Enemy, dt: float) -> bool:
 
 func _burst_minions(e: Actors.Enemy) -> void:
 	var b := e.def.burst
-	var count := _rng.randi_range(b.min_count, b.max_count)
+	var count := mini(_rng.randi_range(b.min_count, b.max_count), _minion_cap(e) - minion_count(e))
+	if count <= 0:
+		return
 	var start := _rng.randf() * TAU
 	for i: int in count:
 		var def := def_by_id(b.minions[_rng.randi_range(0, b.minions.size() - 1)])
@@ -1509,8 +1536,103 @@ func _burst_minions(e: Actors.Enemy) -> void:
 		m.vx = dir.x * MINION_LAUNCH
 		m.vy = dir.y * MINION_LAUNCH
 		m.stun = 0.35
+		m.summoner = e.uid
 		enemies.append(m)
 	shake = maxf(shake, _tuning.screen_shake * 2.0)
+
+
+## How many minions [param e] burst out are still around.
+func minion_count(e: Actors.Enemy) -> int:
+	var n := 0
+	for m: Actors.Enemy in enemies:
+		if m.summoner == e.uid:
+			n += 1
+	return n
+
+
+## A boss keeps at most this many minions alive (TUNE); other enemies have no cap.
+func _minion_cap(e: Actors.Enemy) -> int:
+	return _tuning.boss_max_minions if e.def.boss else 1000
+
+
+## The boss died: the room freezes and its death ceremony starts (see [Actors.BossFall]).
+func _start_boss_fall(e: Actors.Enemy) -> void:
+	boss_fall = Actors.BossFall.new(e, _tuning.boss_death_time)
+	log_event("%s falls" % e.tag())
+	shots.clear()
+	hitstop = maxf(hitstop, 0.25)
+	shake = maxf(shake, _tuning.screen_shake * 4.0)
+	var d := boss_fall.duration
+	for other: Actors.Enemy in enemies:
+		if other == e:
+			continue
+		if other.summoner == e.uid:
+			other.held = true
+			# They collapse one after another while it melts.
+			other.collapse_at = _rng.randf_range(0.4, 0.85) * d
+		elif map.in_boss_room(floori(other.x / GridPhysics.TILE), floori(other.y / GridPhysics.TILE)):
+			other.held = true
+
+
+## Explosions ripple across the dying boss, faster and faster, then it melts while its
+## minions collapse. At the end it leaves its corpse and the room comes back to life.
+func _update_boss_fall(dt: float) -> void:
+	var bf := boss_fall
+	if bf == null:
+		return
+	bf.age += dt
+	bf.flash -= dt
+	var t := bf.progress()
+	if t < Actors.BossFall.POPS_UNTIL:
+		bf.next_pop -= dt
+		if bf.next_pop <= 0.0:
+			bf.next_pop = lerpf(0.28, 0.07, t / Actors.BossFall.POPS_UNTIL) * bf.duration / 3.5
+			# A second one at once as the ripple builds up.
+			for _k: int in 1 + int(t > 0.25) + int(t > 0.45):
+				_boss_pop(bf)
+	var collapsing: Array[Actors.Enemy] = []
+	for m: Actors.Enemy in enemies:
+		if m.collapse_at >= 0.0 and (bf.age >= m.collapse_at or t >= 1.0):
+			collapsing.append(m)
+	for m: Actors.Enemy in collapsing:
+		_collapse(m)
+	if t < 1.0:
+		return
+	if bf.def.corpse_path != "":
+		corpses.append(Actors.Corpse.new(bf.x, bf.y, bf.def, bf.facing_left))
+	for m: Actors.Enemy in enemies:
+		m.held = false
+	log_event("%s collapses" % bf.tag)
+	shake = maxf(shake, _tuning.screen_shake * 2.0)
+	boss_fall = null
+
+
+## One explosion somewhere on the dying boss's body (only for show: it hurts nobody).
+func _boss_pop(bf: Actors.BossFall) -> void:
+	var r := bf.def.radius
+	var at := Vector2(bf.x + _rng.randf_range(-r, r) * 0.85, bf.y + _rng.randf_range(-r * 0.8, r * 0.5))
+	var pop := Actors.Blast.new(at.x, at.y, _rng.randf_range(r * 0.3, r * 0.55))
+	pop.light = 0.35
+	blasts.append(pop)
+	bf.flash = 0.04
+	shake = maxf(shake, _tuning.screen_shake * 2.0)
+
+
+## A minion of a dead boss dies on the spot with the usual death effect.
+func _collapse(m: Actors.Enemy) -> void:
+	enemies.erase(m)
+	deaths.append(Actors.Death.new(m.x, m.y, m.def, m.facing_left))
+	log_event("%s collapses" % m.tag())
+
+
+## Without the ceremony a dead boss's minions still die with it.
+func _kill_minions(uid: int) -> void:
+	var minions: Array[Actors.Enemy] = []
+	for m: Actors.Enemy in enemies:
+		if m.summoner == uid:
+			minions.append(m)
+	for m: Actors.Enemy in minions:
+		_collapse(m)
 
 
 ## Puts the hero in the corridor just outside the boss room's door (dev shortcut).

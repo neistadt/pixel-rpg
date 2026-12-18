@@ -214,6 +214,7 @@
       "name": "Stone Slime",
       "boss": true,
       "sprite": "sprites/stone_boss_core.json",
+      "corpse": "sprites/stone_boss_corpse.json",
       "palette": {},
       "hp": 24,
       "speed": 30,

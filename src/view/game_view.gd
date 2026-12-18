@@ -173,6 +173,8 @@ func _ready() -> void:
 		if def.shell != null:
 			for i: int in def.shell.sprites.size():
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
+		if def.corpse_path != "":
+			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	var seed_value := map_seed if map_seed != 0 else Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true), tuning(), _defs, seed_value)
 	apply_equipment(true)
@@ -530,8 +532,11 @@ func _draw_world() -> void:
 	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
+	_draw_corpses(origin, s)
 	_draw_boss_door()
 	_draw_waves()
+	# Under the explosions rippling across it.
+	_draw_boss_fall(origin, s)
 	_draw_blasts()
 	_draw_drop_shadows()
 	_draw_deaths(origin, s)
@@ -970,7 +975,7 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
 	# Shaking before a burst: it jitters and flashes.
 	var jitter := 0.0
-	if e.shaking > 0.0:
+	if e.shaking > 0.0 and not e.held:
 		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
 		flash = flash or int(_world.time * 12.0) % 3 == 0
 	var status := ""
@@ -992,6 +997,9 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		status = "fire"
 		remaining = e.burn
 		tint = Color(1.5, 0.85, 0.6)
+	# Frozen in awe while a boss dies: dimmed and still.
+	if e.held:
+		tint = tint * Color(0.65, 0.65, 0.8)
 	# Jumpers: a shadow on the ground and a marker where they'll land; crouching sits lower.
 	var lift := 0.0
 	if e.airborne():
@@ -1131,6 +1139,58 @@ func _draw_deaths(origin: Vector2, s: float) -> void:
 			var at := Vector2(d.x + cos(a) * speed * sec, foot + sin(a) * speed * sec * 0.5 + maxf(0.0, up * sec - 60.0 * sec * sec))
 			_pixel(at + Vector2(0, 1), Color(c_outline, fade))
 			_pixel(at, Color(color, fade))
+
+
+## Dead bosses' remains on the floor.
+func _draw_corpses(origin: Vector2, s: float) -> void:
+	for c: Actors.Corpse in _world.corpses:
+		_draw_sprite("corpse:" + c.def.id, c.x, c.y, c.facing_left, false, origin, s, c.def.scale)
+
+
+## A dying boss: it jitters and flashes as explosions ripple across it, then melts down
+## (squashing flat and wide, darkening, dripping) into its corpse, which fades in under it.
+func _draw_boss_fall(origin: Vector2, s: float) -> void:
+	var bf := _world.boss_fall
+	if bf == null:
+		return
+	var key := "enemy:" + bf.def.id
+	if not _textures.has(key):
+		return
+	var t := bf.progress()
+	var m := bf.melt()
+	var corpse_key := "corpse:" + bf.def.id
+	if m > 0.0 and _textures.has(corpse_key):
+		_draw_sprite(corpse_key, bf.x, bf.y, bf.facing_left, false, origin, s, bf.def.scale, Color(1, 1, 1, m))
+	var tex: Texture2D = _white_textures[key] if bf.flash > 0.0 else _textures[key]
+	var w := float(tex.get_width() * bf.def.scale)
+	var h := float(tex.get_height() * bf.def.scale)
+	var jitter := 0.0
+	if t < Actors.BossFall.POPS_UNTIL:
+		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
+	var foot := floorf(bf.y - h / 2.0)
+	var dw := roundf(w * (1.0 + 0.35 * m))
+	var dh := maxf(1.0, roundf(h * (1.0 - 0.9 * m)))
+	var rect := Rect2(floorf(bf.x + jitter - dw / 2.0), -(foot + dh), dw, dh)
+	var tint := Color.WHITE.lerp(Color(0.55, 0.7, 0.65), m)
+	tint.a = 1.0 - smoothstep(0.75, 1.0, m)
+	if bf.facing_left:
+		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + dw / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+		draw_texture_rect(tex, rect, false, tint)
+		draw_set_transform(origin, 0.0, Vector2(s, s))
+	else:
+		draw_texture_rect(tex, rect, false, tint)
+	if m <= 0.0:
+		return
+	# Drips sliding down its sagging sides.
+	var color := _body_color(key)
+	_fx_rng.seed = bf.get_instance_id()
+	for i: int in 10:
+		var px := bf.x + _fx_rng.randf_range(-0.42, 0.42) * dw
+		var top := _fx_rng.randf_range(0.3, 0.8) * h * (1.0 - 0.9 * m)
+		var slide := fmod(bf.age * _fx_rng.randf_range(14.0, 26.0), maxf(1.0, top))
+		var at := Vector2(px, foot + top - slide)
+		_pixel(at + Vector2(0, -1), Color(c_outline, tint.a))
+		_pixel(at, Color(color, tint.a))
 
 
 ## The most common bright color of a sprite (its body), cached per key.
@@ -1431,6 +1491,12 @@ func _drive_smoke(dt: float) -> void:
 			if e.def.explode != null:
 				e.hp = 0
 				break
+	# A boss's death ceremony (it was spawned just above).
+	if _smoke_frames == 330:
+		for e: Actors.Enemy in _world.enemies:
+			if e.def.boss:
+				e.shell_hp = 0
+				e.hp = 0
 	# Bow with each kind of arrow, swipe-aimed, then the longsword.
 	if _smoke_frames == 360:
 		_select_weapon("bow")
@@ -1509,6 +1575,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
+		return
+	if pose == "boss_death" or pose == "boss_melt" or pose == "boss_corpse":
+		_stage_boss_death({"boss_death": 0.3, "boss_melt": 0.8, "boss_corpse": 2.0}[pose])
 		return
 	var p := _world.player
 	tuning().show_debug_overlay = false
@@ -1796,6 +1865,39 @@ func _stage_boss(bare: bool) -> void:
 		shot_ready = true
 
 
+## The boss's death ceremony with minions around, shot [param at] of the way through
+## (above 1: after it, with the corpse left).
+func _stage_boss_death(at: float) -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var room := _world.map.boss_room
+		p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+		p.y = (room.position.y + 4) * GridPhysics.TILE
+		p.aim = Vector2(0, 1)
+		_world.camera = Vector2(p.x, p.y + 30)
+		_world.map.door_locked = true
+		var boss := Actors.Enemy.new(_world.boss_def(), p.x + 6, p.y + 58)
+		_world.enemies.append(boss)
+		boss.shell_hp = 0
+		boss.hp = 0
+		var spots: Array[Vector2] = [Vector2(-50, 8), Vector2(52, 18), Vector2(-34, 44), Vector2(40, 52), Vector2(-60, -30), Vector2(30, -26)]
+		var ids: Array[String] = ["slime_tall", "slime_puddle", "pip", "red_slime", "slime", "pip"]
+		for i: int in spots.size():
+			var m := Actors.Enemy.new(_world.def_by_id(ids[i]), boss.x + spots[i].x, boss.y + spots[i].y)
+			m.summoner = boss.uid
+			_world.enemies.append(m)
+	elif _smoke_frames > 60 and not _frozen:
+		var bf := _world.boss_fall
+		if (bf != null and bf.progress() >= at) or (bf == null and not _world.corpses.is_empty()):
+			_frozen = true
+			_smoke_pose_at = _smoke_time + 0.25
+	elif _frozen and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
 ## A short live fight for event log screenshots: enemies around the hero, a few swings and
 ## a charge, then the shot (with --log=strip or --log=full).
 func _stage_fight() -> void:
@@ -2023,7 +2125,7 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))
 		_add_light(lights, Vector2(w.x, w.y), w.radius() * 1.5 + 12.0, _element_light(w.element) * 1.2 * fade, origin, s)
 	for b: Actors.Blast in _world.blasts:
-		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (1.0 - b.age / Actors.Blast.DURATION), origin, s)
+		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (b.light * (1.0 - b.age / Actors.Blast.DURATION)), origin, s)
 	for sh: Actors.Shot in _world.shots:
 		_add_light(lights, Vector2(sh.x, sh.y), 16.0 + sh.size * 2.0, _element_light("slime") * 0.8, origin, s)
 	for ar: Actors.Arrow in _world.arrows:
