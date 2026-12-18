@@ -11,7 +11,7 @@ const FIELDS: Array[String] = [
 	"cameraOffset", "shieldEnabled", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
-	"dashTime", "dashCooldown",
+	"dashTime", "dashCooldown", "spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair",
 ]
 
 var move_speed: float = 0.0
@@ -59,6 +59,12 @@ var dash_speed: float = 300.0
 var dash_time: float = 0.15
 ## Seconds after a dash before the next one.
 var dash_cooldown: float = 0.4
+## Enemy id that random spawns are limited to, for testing one type ("" = every type).
+var spawn_only: String = ""
+## Open question: does a raised shield stop an exploding enemy's blast?
+var shield_blocks_explosions: bool = false
+## Open question: can attacks hit a jumping enemy in the air (knocking it down)?
+var hit_jumpers_midair: bool = false
 
 
 static func property_name(key: String) -> String:

@@ -94,6 +94,12 @@ func _build() -> void:
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Show debug overlay", "show_debug_overlay")
 
+	_header("Enemy test")
+	_spawn_picker()
+	_spawn_buttons()
+	_toggle("Shield blocks explosions", "shield_blocks_explosions")
+	_toggle("Attacks hit jumpers mid-air", "hit_jumpers_midair")
+
 	_header("Settings")
 	var settings := _game.settings()
 	_col.add_child(TouchControls.TuneToggle.new("Attack button on the left (left-handed)",
@@ -183,3 +189,45 @@ func _button(title: String, action: Callable) -> Control:
 
 func _format(value: float, step: float) -> String:
 	return str(roundi(value)) if step >= 1.0 else "%.2f" % value
+
+
+## Which enemies random spawns pick from: every type, or just one to test it.
+func _spawn_picker() -> void:
+	var t := _game.tuning()
+	var defs := _game.enemy_defs()
+	var picker := OptionButton.new()
+	picker.add_item("Random spawns: every type", 0)
+	var selected := 0
+	for i: int in defs.size():
+		picker.add_item("Random spawns: only %s" % defs[i].display_name, i + 1)
+		if defs[i].id == t.spawn_only:
+			selected = i + 1
+	picker.select(selected)
+	picker.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picker.item_selected.connect(func(index: int) -> void:
+		t.spawn_only = "" if index == 0 else defs[index - 1].id
+		_game.tuning_store().save()
+	)
+	_col.add_child(TouchControls.TapArea.new(picker, _ui_scale, func() -> void: picker.show_popup()))
+
+
+## One button per enemy type: drops it in front of the hero and closes the panel.
+func _spawn_buttons() -> void:
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", int(8 * _ui_scale))
+	grid.add_theme_constant_override("v_separation", int(6 * _ui_scale))
+	for def: EnemyDef in _game.enemy_defs():
+		var id := def.id
+		var b := _button("+ " + def.display_name, func() -> void:
+			_game.spawn_enemy(id)
+			visible = false
+		)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(b)
+	grid.add_child(_button("Clear enemies", func() -> void:
+		_game.clear_enemies()
+		visible = false
+	))
+	_col.add_child(grid)

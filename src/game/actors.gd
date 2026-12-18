@@ -38,6 +38,7 @@ class Player:
 class Enemy:
 	extends Body
 	enum State { IDLE, WINDUP, DASH, REST }
+	enum LeapState { READY, CROUCH, AIR }
 	var def: EnemyDef
 	var hp: int = 1
 	var flash: float = 0.0
@@ -51,6 +52,18 @@ class Enemy:
 	## The last element that hit it (see [WeaponDef]) and how long its look lasts.
 	var element: String = "none"
 	var element_timer: float = 0.0
+	## Where it faces (world, y up). Armor covers the front.
+	var face: Vector2 = Vector2(0, -1)
+	## Sparks off the armor after a blocked hit.
+	var guard_flash: float = 0.0
+	## Leap trait: crouching, then flying from [member leap_from] to [member leap_to].
+	var leap_state: LeapState = LeapState.READY
+	var leap_time: float = 0.0
+	var leap_cooldown: float = 0.0
+	var leap_from: Vector2 = Vector2.ZERO
+	var leap_to: Vector2 = Vector2.ZERO
+	## Explode trait: seconds left before it bursts; below 0 while it is still alive.
+	var fuse: float = -1.0
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def
@@ -59,6 +72,20 @@ class Enemy:
 		hp = enemy_def.hp
 		inv_mass = enemy_def.inv_mass()
 		radius = enemy_def.radius
+
+	## In the air: nothing touches it and (unless tuned otherwise) nothing hits it.
+	func airborne() -> bool:
+		return leap_state == LeapState.AIR
+
+	## Dead and about to burst.
+	func fusing() -> bool:
+		return fuse >= 0.0
+
+	## How far through the jump it is (0 to 1), for drawing its height.
+	func air_progress() -> float:
+		if not airborne() or def.leap == null:
+			return 0.0
+		return clampf(leap_time / def.leap.air_time, 0.0, 1.0)
 
 
 ## A sword swing or spin, for drawing; its hits are applied when it starts.
@@ -137,3 +164,18 @@ class Wave:
 	func radius() -> float:
 		var t := clampf(age / DURATION, 0.0, 1.0)
 		return max_radius * (1.0 - (1.0 - t) * (1.0 - t))
+
+
+## An enemy bursting (explode on death), for drawing; its damage is applied when it starts.
+class Blast:
+	extends RefCounted
+	const DURATION := 0.3
+	var x: float
+	var y: float
+	var radius: float
+	var age: float = 0.0
+
+	func _init(px: float, py: float, blast_radius: float) -> void:
+		x = px
+		y = py
+		radius = blast_radius

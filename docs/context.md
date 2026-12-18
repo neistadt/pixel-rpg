@@ -71,6 +71,10 @@ Keep it current when something important changes.
   bigger square 24x24 sprites with a wider view. `scripts/screenshot.sh` renders the game under
   Xvfb for art reviews before an APK.
 - Races (Dec 17): human, elf, orc with randomized features and REROLL on the title screen.
+- Enemy traits (Dec 18): mix-and-match armor, leap and explode-on-death traits with a TUNE
+  enemy spawner; David's long-term goal is randomly generated enemies mixing these traits
+  (wish list in docs/vision.md "Enemy traits"). `scripts/screenshot.sh ... --pose=enemies`
+  stages them for art reviews.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

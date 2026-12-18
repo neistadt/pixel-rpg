@@ -17,7 +17,7 @@ func test_all_sprites_parse() -> void:
 
 func test_enemies_parse_and_reference_real_sprites() -> void:
 	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
-	check(defs.size() == 5, "five test enemies")
+	check(defs.size() >= 9, "test enemies, traits included")
 	var has_charger := false
 	for def: EnemyDef in defs:
 		has_charger = has_charger or def.behavior == EnemyDef.Behavior.CHARGE

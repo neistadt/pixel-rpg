@@ -31,5 +31,8 @@
   "steerDoubleTapDash": true,
   "dashSpeed": 300,
   "dashTime": 0.15,
-  "dashCooldown": 0.4
+  "dashCooldown": 0.4,
+  "spawnOnly": "",
+  "shieldBlocksExplosions": false,
+  "hitJumpersMidair": false
 }

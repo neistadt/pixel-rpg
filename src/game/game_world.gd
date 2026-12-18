@@ -31,6 +31,13 @@ const POWER_SHOT_SPEED := 1.4
 const POWER_SHOT_KNOCKBACK := 1.8
 ## Arrows move at most this far per collision check (world px).
 const ARROW_STEP := 3.0
+## A chasing enemy walks at the player once they are this close (world px).
+const CHASE_SIGHT := 150.0
+## Armor takes this share of a hit's knockback.
+const ARMOR_PUSH := 0.5
+## How hard a blast or a landing throws the player (world px/s).
+const BLAST_PUSH := 220.0
+const LANDING_PUSH := 160.0
 
 var map: DungeonMap
 var player: Actors.Player
@@ -38,6 +45,8 @@ var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
 var waves: Array[Actors.Wave] = []
 var arrows: Array[Actors.Arrow] = []
+## Enemies bursting (explode on death), for drawing.
+var blasts: Array[Actors.Blast] = []
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
@@ -122,6 +131,8 @@ func shot_target() -> Actors.Enemy:
 	var best: Actors.Enemy = null
 	var best_d := INF
 	for e: Actors.Enemy in enemies:
+		if not _hittable(e):
+			continue
 		var to := Vector2(e.x - player.x, e.y - player.y)
 		var d := to.length()
 		if d > weapon.shot_range or d >= best_d or d < 0.01:
@@ -269,6 +280,8 @@ func dash_aim(dir: Vector2) -> Vector2:
 	var best := dir
 	var best_d := INF
 	for e: Actors.Enemy in enemies:
+		if not _hittable(e):
+			continue
 		var to := Vector2(e.x - player.x, e.y - player.y)
 		var d := to.length() - e.radius
 		if d > reach or d >= best_d or to.length() < 0.01:
@@ -287,6 +300,7 @@ func regenerate(dungeon: DungeonMap) -> void:
 	slashes.clear()
 	waves.clear()
 	arrows.clear()
+	blasts.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
@@ -320,6 +334,12 @@ func update(dt: float) -> void:
 		if s.age < s.duration:
 			live_slashes.append(s)
 	slashes = live_slashes
+	var live_blasts: Array[Actors.Blast] = []
+	for b: Actors.Blast in blasts:
+		b.age += dt
+		if b.age < Actors.Blast.DURATION:
+			live_blasts.append(b)
+	blasts = live_blasts
 	shake = maxf(0.0, shake - dt * 25.0)
 	player.shield_flash -= dt
 	if hitstop > 0.0:
@@ -459,6 +479,15 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float) 
 ## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
 ## enemies fly less far, immovable ones not at all.
 func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none") -> void:
+	if not _hittable(e):
+		return
+	if _armor_blocks(e, away):
+		_guard(e, away, knock)
+		return
+	# A hit interrupts a jump: a crouch is cancelled, and a jumper hit mid-air drops.
+	if e.leap_state != Actors.Enemy.LeapState.READY:
+		e.leap_state = Actors.Enemy.LeapState.READY
+		e.leap_cooldown = e.def.leap.cooldown if e.def.leap != null else 0.0
 	e.hp -= damage
 	e.flash = 0.12
 	if not e.def.immovable:
@@ -542,6 +571,8 @@ func _nearest_enemy(max_dist: float) -> Actors.Enemy:
 	var best: Actors.Enemy = null
 	var best_d := INF
 	for e: Actors.Enemy in enemies:
+		if not _hittable(e):
+			continue
 		var d := Vector2(e.x - player.x, e.y - player.y).length() - e.radius
 		if d < best_d:
 			best_d = d
@@ -553,18 +584,35 @@ func _update_enemies(dt: float) -> void:
 	for e: Actors.Enemy in enemies:
 		e.flash -= dt
 		e.element_timer -= dt
-		if e.stun > 0.0:
+		e.guard_flash -= dt
+		if e.fusing():
+			e.fuse = maxf(0.0, e.fuse - dt)
+			e.stun = 0.0
+			var slide := maxf(0.0, 1.0 - dt * 5.0)
+			e.vx *= slide
+			e.vy *= slide
+		elif e.airborne():
+			_leap_air(e, dt)
+		elif e.stun > 0.0:
 			e.stun -= dt
 			var friction := maxf(0.0, 1.0 - dt * 8.0)
 			e.vx *= friction
 			e.vy *= friction
+		elif e.def.leap != null and _leap_ground(e, dt):
+			pass
 		elif e.def.behavior == EnemyDef.Behavior.CHARGE:
 			_charge(e, dt)
+		elif e.def.behavior == EnemyDef.Behavior.CHASE:
+			_chase(e, dt)
 		else:
 			_wander(e, dt, e.def.speed)
+		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
+			_turn_toward_player(e, dt)
 		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, e.vx * dt, e.vy * dt)
 		e.x = r.x
 		e.y = r.y
+		if e.airborne() and e.leap_time >= e.def.leap.air_time:
+			_land(e)
 		if r.hit_x or r.hit_y:
 			if e.state == Actors.Enemy.State.DASH:
 				e.state = Actors.Enemy.State.REST
@@ -573,13 +621,29 @@ func _update_enemies(dt: float) -> void:
 				e.vy = 0.0
 			else:
 				e.wander_timer = 0.0
-		if absf(e.vx) > 1.0:
+		if e.def.armor != null:
+			if absf(e.face.x) > 0.1:
+				e.facing_left = e.face.x < 0.0
+		elif absf(e.vx) > 1.0:
 			e.facing_left = e.vx < 0.0
 	var alive: Array[Actors.Enemy] = []
+	var bursting: Array[Actors.Enemy] = []
 	for e: Actors.Enemy in enemies:
 		if e.hp > 0:
 			alive.append(e)
+		elif e.def.explode != null:
+			# Dying lights the fuse; it bursts once the fuse runs out.
+			if not e.fusing():
+				e.fuse = e.def.explode.fuse
+				e.leap_state = Actors.Enemy.LeapState.READY
+				alive.append(e)
+			elif e.fuse > 0.0:
+				alive.append(e)
+			else:
+				bursting.append(e)
 	enemies = alive
+	for e: Actors.Enemy in bursting:
+		_burst(e)
 
 
 func _wander(e: Actors.Enemy, dt: float, speed: float) -> void:
@@ -632,6 +696,8 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
+		if e.airborne():
+			continue
 		var delta := Vector2(p.x - e.x, p.y - e.y)
 		var d := delta.length()
 		var min_dist := p.radius + e.radius
@@ -644,7 +710,7 @@ func _handle_contacts() -> void:
 
 		# How fast the enemy is driving into the player, before the bump changes anything.
 		var enemy_approach := e.vx * n.x + e.vy * n.y
-		var attacking := enemy_approach > _tuning.aggression_speed
+		var attacking := enemy_approach > _tuning.aggression_speed and not e.fusing()
 		var blocked := shield_blocks(-n)
 		var restitution := shield.bounce if blocked else _tuning.bump_restitution
 
@@ -673,13 +739,8 @@ func _handle_contacts() -> void:
 			if blocked:
 				p.shield_flash = 0.15
 				shake = maxf(shake, 1.0)
-			elif p.invulnerable <= 0.0 and p.dash_timer <= 0.0:
-				p.hp -= 1
-				p.invulnerable = INVULN_TIME
-				shake = maxf(shake, 3.0)
-				if p.hp <= 0:
-					_respawn_player()
-					return
+			elif _hurt_player(1):
+				return
 
 
 ## Enemy vs enemy bumps: the same momentum trade as with the player, so a heavy charger
@@ -688,8 +749,12 @@ func _handle_enemy_contacts() -> void:
 	var count := enemies.size()
 	for i: int in count:
 		var a := enemies[i]
+		if a.airborne():
+			continue
 		for k: int in range(i + 1, count):
 			var b := enemies[k]
+			if b.airborne():
+				continue
 			var delta := Vector2(a.x - b.x, a.y - b.y)
 			var min_dist := a.radius + b.radius
 			var d2 := delta.length_squared()
@@ -774,6 +839,9 @@ func _spawn_enemy() -> void:
 
 
 func _pick_def() -> EnemyDef:
+	var only := def_by_id(_tuning.spawn_only)
+	if only != null:
+		return only
 	var total := 0
 	for def: EnemyDef in _defs:
 		total += def.weight
@@ -787,3 +855,177 @@ func _pick_def() -> EnemyDef:
 
 func _cell_center(cell: int) -> float:
 	return cell * GridPhysics.TILE + GridPhysics.TILE / 2.0
+
+
+
+func def_by_id(id: String) -> EnemyDef:
+	for def: EnemyDef in _defs:
+		if def.id == id:
+			return def
+	return null
+
+
+## Test spawner: puts an enemy a short way in front of the hero (or wherever there's room),
+## held still for a moment so it doesn't strike at once. Null if there's no room.
+func spawn_near_player(def: EnemyDef) -> Actors.Enemy:
+	var p := player
+	var ahead := p.aim if p.aim.length() > 0.01 else Vector2.RIGHT
+	for dist: float in [48.0, 36.0, 64.0, 28.0]:
+		for step: int in 8:
+			# Straight ahead first, then fanning out to either side.
+			var angle := floorf((step + 1) / 2.0) * (PI / 4.0) * (1.0 if step % 2 == 1 else -1.0)
+			var spot := Vector2(p.x, p.y) + ahead.rotated(angle) * (dist + def.radius)
+			if GridPhysics.overlaps(map, spot.x, spot.y, def.radius, def.radius):
+				continue
+			var e := Actors.Enemy.new(def, spot.x, spot.y)
+			e.stun = 0.6
+			e.face = (Vector2(p.x, p.y) - spot).normalized()
+			enemies.append(e)
+			return e
+	return null
+
+
+func clear_enemies() -> void:
+	enemies.clear()
+	_pending_spawns.clear()
+
+
+## Hurts the player unless they are dashing or still invulnerable. True if that killed them
+## (they respawn at the start).
+func _hurt_player(damage: int) -> bool:
+	var p := player
+	if p.invulnerable > 0.0 or p.dash_timer > 0.0:
+		return false
+	p.hp -= damage
+	p.invulnerable = INVULN_TIME
+	shake = maxf(shake, 3.0)
+	if p.hp <= 0:
+		_respawn_player()
+		return true
+	return false
+
+
+## Throws the player away from [param from] (world point).
+func _throw_player(from: Vector2, push: float) -> void:
+	var p := player
+	var away := Vector2(p.x, p.y) - from
+	away = away.normalized() if away.length() > 0.01 else Vector2.RIGHT
+	p.vx = away.x * push
+	p.vy = away.y * push
+	p.stagger = maxf(p.stagger, _tuning.stagger_time)
+
+
+## Jumping enemies can't be hit in the air (unless tuned so).
+func _hittable(e: Actors.Enemy) -> bool:
+	return not e.airborne() or _tuning.hit_jumpers_midair
+
+
+## True if armor takes a hit pushing the enemy along [param away] (the hit comes from the
+## opposite way), because it lands inside the armored front.
+func _armor_blocks(e: Actors.Enemy, away: Vector2) -> bool:
+	return e.def.armor != null and not e.fusing() and Movement.in_arc(e.face, -away, e.def.armor.arc_degrees)
+
+
+## A blocked hit: sparks and a shove, no damage and no element.
+func _guard(e: Actors.Enemy, away: Vector2, knock: float) -> void:
+	e.guard_flash = 0.15
+	if not e.def.immovable:
+		var push := _tuning.knockback * knock * ARMOR_PUSH * (REFERENCE_MASS / e.def.mass)
+		e.vx = away.x * push
+		e.vy = away.y * push
+		e.stun = maxf(e.stun, 0.15)
+	shake = maxf(shake, 1.0)
+
+
+func _turn_toward_player(e: Actors.Enemy, dt: float) -> void:
+	var to := Vector2(player.x - e.x, player.y - e.y)
+	if to.length() < 0.01:
+		return
+	var step := deg_to_rad(e.def.armor.turn_speed) * dt
+	e.face = e.face.rotated(clampf(e.face.angle_to(to), -step, step)).normalized()
+
+
+## Walks at the player once they're in sight, otherwise wanders.
+func _chase(e: Actors.Enemy, dt: float) -> void:
+	var to := Vector2(player.x - e.x, player.y - e.y)
+	var d := to.length()
+	if d > CHASE_SIGHT or d < 0.01:
+		_wander(e, dt, e.def.speed)
+		return
+	e.vx = to.x / d * e.def.speed
+	e.vy = to.y / d * e.def.speed
+
+
+## The leap on the ground: waits for its cooldown and for the player to come in range, then
+## crouches and takes off at where the player stands. True while it controls the enemy.
+func _leap_ground(e: Actors.Enemy, dt: float) -> bool:
+	var lp := e.def.leap
+	e.leap_cooldown -= dt
+	var to := Vector2(player.x - e.x, player.y - e.y)
+	match e.leap_state:
+		Actors.Enemy.LeapState.READY:
+			if e.leap_cooldown > 0.0 or to.length() > lp.jump_range:
+				return false
+			e.leap_state = Actors.Enemy.LeapState.CROUCH
+			e.leap_time = 0.0
+		Actors.Enemy.LeapState.CROUCH:
+			e.leap_time += dt
+			if e.leap_time >= lp.windup:
+				e.leap_state = Actors.Enemy.LeapState.AIR
+				e.leap_time = 0.0
+				e.leap_from = Vector2(e.x, e.y)
+				# Locks onto where the player is now, so moving or dashing away dodges it.
+				e.leap_to = e.leap_from + to.limit_length(lp.jump_range * 1.25)
+	e.vx = 0.0
+	e.vy = 0.0
+	if to.length() > 0.01:
+		e.dir = to.normalized()
+		e.facing_left = to.x < 0.0
+	return true
+
+
+func _leap_air(e: Actors.Enemy, dt: float) -> void:
+	e.leap_time += dt
+	var v := (e.leap_to - e.leap_from) / e.def.leap.air_time
+	e.vx = v.x
+	e.vy = v.y
+
+
+## Comes down: whoever is under it gets hurt and thrown, shield or not.
+func _land(e: Actors.Enemy) -> void:
+	var lp := e.def.leap
+	e.leap_state = Actors.Enemy.LeapState.READY
+	e.leap_cooldown = lp.cooldown
+	e.vx = 0.0
+	e.vy = 0.0
+	shake = maxf(shake, _tuning.screen_shake)
+	var spot := Vector2(e.x, e.y)
+	if (Vector2(player.x, player.y) - spot).length() > e.radius + player.radius + lp.land_radius:
+		return
+	if player.invulnerable <= 0.0 and player.dash_timer <= 0.0 and not _hurt_player(lp.damage):
+		_throw_player(spot, LANDING_PUSH)
+
+
+## The fuse ran out: hurts the player (a raised shield stops it only if tuned so) and every
+## other enemy in the blast, which can set off more of them.
+func _burst(e: Actors.Enemy) -> void:
+	var ex := e.def.explode
+	var at := Vector2(e.x, e.y)
+	blasts.append(Actors.Blast.new(at.x, at.y, ex.blast_radius))
+	shake = maxf(shake, _tuning.screen_shake * 2.5)
+	hitstop = maxf(hitstop, _tuning.hitstop)
+	var to_player := Vector2(player.x, player.y) - at
+	if to_player.length() <= ex.blast_radius + player.radius:
+		var blocked := _tuning.shield_blocks_explosions and shield_blocks(-to_player)
+		if blocked:
+			player.shield_flash = 0.15
+			_throw_player(at, BLAST_PUSH * 0.5)
+		elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
+			if not _hurt_player(ex.damage):
+				_throw_player(at, BLAST_PUSH)
+	for other: Actors.Enemy in enemies:
+		var to := Vector2(other.x, other.y) - at
+		var d := to.length()
+		if other == e or d > ex.blast_radius + other.radius:
+			continue
+		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0)

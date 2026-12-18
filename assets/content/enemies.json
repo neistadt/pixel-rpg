@@ -1,6 +1,6 @@
 {
-  "formatVersion": 2,
-  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed.",
+  "formatVersion": 3,
+  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed. Optional traits mix freely on any enemy: armor {arcDegrees, turnSpeed} blocks hits from the front; leap {range, windup, airTime, cooldown, damage, landRadius} jumps onto the player past the shield; onDeath.explode {fuse, radius, damage} bursts after dying. behavior: wander, charge or chase.",
   "enemies": [
     {
       "id": "pip",
@@ -80,6 +80,95 @@
       "radius": 13,
       "scale": 2,
       "weight": 1
+    },
+    {
+      "id": "shield_grunt",
+      "name": "Shield Grunt",
+      "sprite": "sprites/knight.json",
+      "palette": {},
+      "hp": 4,
+      "speed": 22,
+      "behavior": "chase",
+      "mass": 4,
+      "radius": 6,
+      "scale": 1,
+      "weight": 2,
+      "armor": {
+        "arcDegrees": 150,
+        "turnSpeed": 110
+      }
+    },
+    {
+      "id": "hopper",
+      "name": "Hopper",
+      "sprite": "sprites/hopper.json",
+      "palette": {},
+      "hp": 2,
+      "speed": 30,
+      "behavior": "wander",
+      "mass": 1.5,
+      "radius": 5,
+      "scale": 1,
+      "weight": 2,
+      "leap": {
+        "range": 80,
+        "windup": 0.55,
+        "airTime": 0.55,
+        "cooldown": 1.6,
+        "damage": 1,
+        "landRadius": 3
+      }
+    },
+    {
+      "id": "boomling",
+      "name": "Boomling",
+      "sprite": "sprites/boomling.json",
+      "palette": {},
+      "hp": 1,
+      "speed": 34,
+      "behavior": "chase",
+      "mass": 2,
+      "radius": 6,
+      "scale": 1,
+      "weight": 2,
+      "onDeath": {
+        "explode": {
+          "fuse": 0.9,
+          "radius": 30,
+          "damage": 1
+        }
+      }
+    },
+    {
+      "id": "pop_hopper",
+      "name": "Pop Hopper",
+      "sprite": "sprites/hopper.json",
+      "palette": {
+        "2": "#333C57",
+        "3": "#FFCD75"
+      },
+      "hp": 1,
+      "speed": 30,
+      "behavior": "wander",
+      "mass": 1.5,
+      "radius": 5,
+      "scale": 1,
+      "weight": 1,
+      "leap": {
+        "range": 70,
+        "windup": 0.6,
+        "airTime": 0.6,
+        "cooldown": 2.0,
+        "damage": 1,
+        "landRadius": 3
+      },
+      "onDeath": {
+        "explode": {
+          "fuse": 0.7,
+          "radius": 26,
+          "damage": 1
+        }
+      }
     }
   ]
 }
