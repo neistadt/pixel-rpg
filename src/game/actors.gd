@@ -101,9 +101,14 @@ class Enemy:
 	## Seconds of bleeding left (piercing arrows), and until its next tick of damage.
 	var bleed: float = 0.0
 	var bleed_tick: float = 0.0
+	## Serial number for the event log (see [method tag]); [GameWorld] restarts the count.
+	var uid: int = 0
+	static var next_uid: int = 1
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def
+		uid = next_uid
+		next_uid += 1
 		x = px
 		y = py
 		hp = enemy_def.hp
@@ -123,6 +128,10 @@ class Enemy:
 		return attached() and sin(cling_angle) > 0.0
 
 	## Stuck on the player (cling trait).
+	## Names this enemy in the event log, e.g. "pip#7".
+	func tag() -> String:
+		return "%s#%d" % [def.id, uid]
+
 	func attached() -> bool:
 		return cling_state == ClingState.ATTACHED
 

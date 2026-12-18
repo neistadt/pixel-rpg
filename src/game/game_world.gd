@@ -43,6 +43,8 @@ const BLAST_PUSH := 220.0
 const LANDING_PUSH := 160.0
 ## How fast burst minions fly out (world px/s).
 const MINION_LAUNCH := 150.0
+## Lines the debug event log keeps.
+const MAX_EVENTS := 200
 
 var map: DungeonMap
 var player: Actors.Player
@@ -67,6 +69,9 @@ var camera: Vector2 = Vector2.ZERO
 var time: float = 0.0
 ## While a menu (TUNE, GEAR) is open the world stands still: [method update] does nothing.
 var paused: bool = false
+## Debug event log (damage, deaths, clinger grip), oldest first, as "<seconds> <text>".
+## Shown by the debug overlay; see [method log_event].
+var events: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
 var move_target: Vector2 = Vector2.ZERO
@@ -82,6 +87,7 @@ var _shot_aim: Vector2 = Vector2.ZERO
 
 
 func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_value: int) -> void:
+	Actors.Enemy.next_uid = 1
 	map = dungeon
 	_tuning = tuning
 	_defs = defs
@@ -91,6 +97,14 @@ func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_valu
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
 	_spawn_boss()
+
+
+## Adds a line to the debug event log, stamped with the world time. Keeps the newest
+## [constant MAX_EVENTS] lines.
+func log_event(text: String) -> void:
+	events.append("%.1f %s" % [time, text])
+	while events.size() > MAX_EVENTS:
+		events.pop_front()
 
 
 ## Buffered briefly, so a press slightly before the cooldown ends still counts.
