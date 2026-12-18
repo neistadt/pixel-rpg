@@ -41,5 +41,17 @@
   "hitJumpersMidair": false,
   "armorTurnFactor": 1.0,
   "bossDoorLocks": true,
-  "shieldBlocksFist": true
+  "shieldBlocksFist": true,
+  "lighting": true,
+  "darkness": 0.4,
+  "wallTorches": true,
+  "torchSpacing": 7,
+  "torchRadius": 72,
+  "heroLight": true,
+  "heroLightRadius": 64,
+  "elementLights": true,
+  "lightBands": true,
+  "lightGlow": true,
+  "dropShadows": true,
+  "wallShade": true
 }

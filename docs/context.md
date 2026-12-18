@@ -77,6 +77,9 @@ Keep it current when something important changes.
   stages them for art reviews.
 - Boss (Dec 18): bigger 24x24 enemies, then the Stone Slime boss in a boss room with a locking
   door; `--pose=boss` and `--pose=boss_bare` stage the fight for screenshots.
+- Lighting (Dec 18): dimmed dungeon with flickering wall torches, hero lantern, glowing
+  elemental effects, drop shadows and wall-foot shading, all TUNE toggles to compare look and
+  phone performance. `scripts/screenshot.sh ... --seed=N` fixes the dungeon layout.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

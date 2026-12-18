@@ -35,6 +35,15 @@ truth; propose changes via PR, don't silently diverge.
   orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
   magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the
   roll's seed are saved. A full character editor can pick from the same pools later.
+- Lighting (prototype, every piece a TUNE toggle under "Lighting"): the dungeon is dimmed to a
+  cool ambient and lights brighten it, computed per art pixel in stepped bands with dithered
+  edges (`src/view/light_overlay.gd`: a multiply pass, plus an additive glow pass for hot
+  cores). Flickering torches hang on wall faces above floor, spaced apart (`src/game/torches.gd`;
+  boss-arena torches burn green); the hero carries a soft lantern glow; elemental waves,
+  blasts, slime balls, elemental arrows, burning/stunned/frozen enemies, fusing exploders and
+  a charging weapon light their surroundings. Characters cast drop shadows and the floor at a
+  wall's foot is shaded. Light never shows through solid rock. Not built: torch-cast wall
+  shadows (costly on phones), fog, vignette, hit flashes.
 - Later ideas, not built: zoom-ins for special moves/level-ups with high-res effects and
   optional edge smoothing; a slight whole-screen zoom for bosses.
 - Server renders PNG previews for moderation and thumbnails (later).
