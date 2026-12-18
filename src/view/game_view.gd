@@ -533,12 +533,18 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	sorted.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.y > b.y)
 	var player_drawn := false
 	for e: Actors.Enemy in sorted:
+		# Clingers are drawn over the hero, below.
+		if e.attached():
+			continue
 		if not player_drawn and e.y < p.y:
 			_draw_player(origin, s)
 			player_drawn = true
 		_draw_enemy(e, origin, s)
 	if not player_drawn:
 		_draw_player(origin, s)
+	for e: Actors.Enemy in sorted:
+		if e.attached():
+			_draw_enemy(e, origin, s)
 
 
 func _draw_player(origin: Vector2, s: float) -> void:
@@ -881,7 +887,8 @@ func _hand(right: bool) -> Vector3:
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var crouching := e.leap_state == Actors.Enemy.LeapState.CROUCH
-	var windup_blink := (e.state == Actors.Enemy.State.WINDUP or crouching) and int(_world.time * 16.0) % 2 == 0
+	var aiming := e.cling_state == Actors.Enemy.ClingState.AIM
+	var windup_blink := (e.state == Actors.Enemy.State.WINDUP or crouching or aiming) and int(_world.time * 16.0) % 2 == 0
 	var flash := e.flash > 0.0 or windup_blink
 	var tint := Color.WHITE
 	var key := "enemy:" + e.def.id
@@ -1347,6 +1354,9 @@ func _drive_pose() -> void:
 	if pose == "enemies":
 		_stage_enemies()
 		return
+	if pose == "swarm":
+		_stage_swarm()
+		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
 		return
@@ -1630,6 +1640,42 @@ func _stage_boss(bare: bool) -> void:
 			boss.fist_time = boss.def.fist.swing_time * 0.45
 			boss.fist_dir = Vector2(-0.35, -1).normalized()
 			_world._scatter_chunks(boss, 5, 0.6)
+		_frozen = true
+		_smoke_pose_at = _smoke_time + 0.25
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## Screenshots of a pip swarm: five stuck on the hero, one flying in, one tensing, and a
+## cluster on its way.
+func _stage_swarm() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2.RIGHT
+		# The open boss arena makes a clear backdrop.
+		var room := _world.map.boss_room
+		p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+		p.y = (room.position.y + room.size.y / 2) * GridPhysics.TILE
+		_world.camera = Vector2(p.x, p.y)
+		var pip := _world.def_by_id("pip")
+		for i: int in 5:
+			var e := Actors.Enemy.new(pip, p.x, p.y)
+			e.cling_state = Actors.Enemy.ClingState.ATTACHED
+			e.cling_offset = Vector2.RIGHT.rotated(0.4 + i * 1.25) * 7.5
+			_world.enemies.append(e)
+		var flyer := Actors.Enemy.new(pip, p.x - 22, p.y + 12)
+		flyer.cling_state = Actors.Enemy.ClingState.FLY
+		_world.enemies.append(flyer)
+		var aimer := Actors.Enemy.new(pip, p.x + 30, p.y - 26)
+		aimer.cling_state = Actors.Enemy.ClingState.AIM
+		_world.enemies.append(aimer)
+		for i: int in 7:
+			var a := i * 0.9
+			_world.enemies.append(Actors.Enemy.new(pip, p.x + 52 + cos(a) * (6 + i * 2), p.y + 30 + sin(a) * (6 + i * 2)))
+		_world.update(0.0)
 		_frozen = true
 		_smoke_pose_at = _smoke_time + 0.25
 	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
