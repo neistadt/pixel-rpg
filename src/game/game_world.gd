@@ -797,6 +797,10 @@ func _handle_contacts() -> void:
 		var min_dist := p.radius + e.radius
 		if d >= min_dist:
 			continue
+		# Clingers stick on any touch, unless just thrown off (stunned) or the hero is dashing.
+		if e.def.cling != null and e.stun <= 0.0 and p.dash_timer <= 0.0 and not e.fusing():
+			_attach(e)
+			continue
 		if d < 0.01:
 			delta = Vector2.RIGHT
 			d = 1.0
@@ -1489,12 +1493,7 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 					e.vy = -e.cling_dir.y * c.launch_speed * 0.5
 					_unstick(e)
 				elif player.dash_timer <= 0.0:
-					e.cling_state = Actors.Enemy.ClingState.ATTACHED
-					var away := -to.normalized() if to.length() > 0.01 else Vector2.RIGHT
-					e.cling_angle = away.angle()
-					e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
-					e.cling_height = _rng.randf_range(-3.0, 7.0)
-					_stick(e)
+					_attach(e)
 			elif e.cling_time > (c.aggro_range * 1.6) / c.launch_speed:
 				_unstick(e)
 	if absf(to.x) > 0.1:
@@ -1503,6 +1502,17 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 
 
 ## Keeps a clinger on the hero, wobbling a little.
+## Sticks a clinger on the hero on the side it touched them.
+func _attach(e: Actors.Enemy) -> void:
+	var away := Vector2(e.x - player.x, e.y - player.y)
+	e.cling_state = Actors.Enemy.ClingState.ATTACHED
+	e.cling_angle = away.angle() if away.length() > 0.01 else 0.0
+	e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	e.cling_height = _rng.randf_range(-3.0, 7.0)
+	e.stun = 0.0
+	_stick(e)
+
+
 ## Keeps a clinger on the hero, crawling around them on a flattened ring (so it passes
 ## behind and in front), bobbing up and down their body and now and then turning back.
 func _stick(e: Actors.Enemy, dt: float = 0.0) -> void:
