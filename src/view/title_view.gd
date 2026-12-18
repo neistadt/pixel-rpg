@@ -6,7 +6,9 @@ extends Node2D
 
 signal start_requested
 
-const RELEASES_URL := "https://api.github.com/repos/neistadt/pixel-rpg/releases?per_page=20"
+## A small file CI rewrites on every main build. Plain release downloads are not rate
+## limited, unlike the GitHub API (60 requests an hour per IP without a token).
+const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/latest.json"
 const UPDATER := "PixelUpdater"
 
 var c_background := Color.html("#29366f")
@@ -67,17 +69,20 @@ func _process(_delta: float) -> void:
 
 func _check_for_update() -> void:
 	_set_button("CHECKING...", false)
-	var err := _http.request(RELEASES_URL, PackedStringArray(["User-Agent: pixel-rpg-updater", "Accept: application/vnd.github+json"]))
+	_http.cancel_request()
+	var err := _http.request(MANIFEST_URL, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
 	if err != OK:
-		_set_button("CHECK FAILED - RETRY", true)
+		_set_button("CHECK FAILED (E%d) - RETRY" % err, true)
 
 
 func _on_releases(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_available = null
-		_set_button("CHECK FAILED - RETRY", true)
+		# Show why, so a phone screenshot is enough to diagnose it.
+		var reason := "HTTP %d" % code if result == HTTPRequest.RESULT_SUCCESS else "R%d" % result
+		_set_button("CHECK FAILED (%s) - RETRY" % reason, true)
 		return
-	var latest := ReleaseParser.latest_build(body.get_string_from_utf8())
+	var latest := ReleaseParser.from_manifest(body.get_string_from_utf8())
 	if latest != null and latest.build_number > _build_number:
 		_available = latest
 		_set_button("UPDATE TO BUILD %d" % latest.build_number, true)

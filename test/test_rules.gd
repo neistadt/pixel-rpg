@@ -288,6 +288,16 @@ func test_release_parser_picks_highest_build() -> void:
 	check(ReleaseParser.latest_build("[]") == null, "none")
 
 
+func test_release_manifest_gives_build_and_apk() -> void:
+	var latest := ReleaseParser.from_manifest('{"build": 1063, "apk_url": "https://x/pixel-rpg-build-1063.apk"}')
+	check(latest != null, "found")
+	eq(latest.build_number, 1063, "build")
+	eq(latest.apk_url, "https://x/pixel-rpg-build-1063.apk", "url")
+	check(ReleaseParser.from_manifest("Not Found") == null, "not json")
+	check(ReleaseParser.from_manifest('{"build": 1063}') == null, "no apk")
+	check(ReleaseParser.from_manifest('{"build": 0, "apk_url": "https://x/a.apk"}') == null, "no build")
+
+
 func test_update_status_shows_download_percent() -> void:
 	var s := UpdateStatus.parse("progress:2621440:10485760")
 	eq(s.kind, "downloading", "kind")

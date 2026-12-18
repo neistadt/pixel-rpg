@@ -123,3 +123,18 @@ jobs:
           target_commitish: ${{ github.sha }}
           body: Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
           files: build/pixel-rpg-build-${{ env.BUILD }}.apk
+
+      # The app reads this small file instead of the GitHub API, which rate-limits phones
+      # (60 requests an hour per IP) and made the update check fail.
+      - name: Publish latest.json for the in-app update check
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_SIGNING_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="https://github.com/${{ github.repository }}/releases/download/build-$BUILD/pixel-rpg-build-$BUILD.apk"
+          printf '{"build": %d, "apk_url": "%s"}\n' "$BUILD" "$url" > build/latest.json
+          if ! gh release view latest-build >/dev/null 2>&1; then
+            gh release create latest-build --prerelease --latest=false --target "${{ github.sha }}" \
+              --title "Latest build pointer" --notes "latest.json points the in-app updater at the newest build-N release."
+          fi
+          gh release upload latest-build build/latest.json --clobber

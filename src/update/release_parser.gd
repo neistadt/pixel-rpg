@@ -1,6 +1,6 @@
 class_name ReleaseParser
 extends RefCounted
-## Finds the newest "build-N" GitHub release with an APK attached (dev builds only).
+## Finds the newest dev build: from CI's latest.json manifest, or from the GitHub releases list.
 
 
 class AvailableBuild:
@@ -35,3 +35,19 @@ static func latest_build(releases_json: String, tag_prefix: String = "build-") -
 					best.apk_url = str(asset.get("browser_download_url", ""))
 				break
 	return best
+
+
+## Reads CI's latest.json: {"build": N, "apk_url": "..."}. Returns null when unusable.
+static func from_manifest(manifest_json: String) -> AvailableBuild:
+	var data: Variant = JSON.parse_string(manifest_json)
+	if typeof(data) != TYPE_DICTIONARY:
+		return null
+	var manifest: Dictionary = data
+	var number := int(manifest.get("build", 0))
+	var url := str(manifest.get("apk_url", ""))
+	if number <= 0 or not url.ends_with(".apk"):
+		return null
+	var build := AvailableBuild.new()
+	build.build_number = number
+	build.apk_url = url
+	return build
