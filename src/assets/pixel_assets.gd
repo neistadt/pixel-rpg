@@ -23,6 +23,18 @@ class IndexedSprite:
 	var pixels: PackedStringArray = PackedStringArray()
 
 
+## A sprite's outline as data, so effects can hug any enemy's shape and size: per column,
+## the topmost and bottommost opaque row (-1 for an empty column), plus the opaque bounds.
+class Outline:
+	extends RefCounted
+	var width: int = 0
+	var height: int = 0
+	var top: PackedInt32Array = PackedInt32Array()
+	var bottom: PackedInt32Array = PackedInt32Array()
+	## Opaque pixels' bounding box, rows counted from the top.
+	var bounds: Rect2i = Rect2i()
+
+
 static func read_text(path: String) -> String:
 	return FileAccess.get_file_as_string(path)
 
@@ -110,3 +122,28 @@ static func make_texture(sprite: IndexedSprite, palette_override: Dictionary = {
 				var color: Color = palette[c]
 				image.set_pixel(x, y, Color.WHITE if silhouette else color)
 	return ImageTexture.create_from_image(image)
+
+
+static func outline(sprite: IndexedSprite) -> Outline:
+	var o := Outline.new()
+	o.width = sprite.width
+	o.height = sprite.height
+	o.top.resize(sprite.width)
+	o.bottom.resize(sprite.width)
+	o.top.fill(-1)
+	o.bottom.fill(-1)
+	var first := true
+	for y: int in sprite.height:
+		var row: String = sprite.pixels[y]
+		for x: int in sprite.width:
+			if row[x] == ".":
+				continue
+			if o.top[x] < 0:
+				o.top[x] = y
+			o.bottom[x] = y
+			if first:
+				o.bounds = Rect2i(x, y, 1, 1)
+				first = false
+			else:
+				o.bounds = o.bounds.expand(Vector2i(x, y)).expand(Vector2i(x + 1, y + 1))
+	return o

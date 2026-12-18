@@ -32,6 +32,9 @@
   "dashSpeed": 300,
   "dashTime": 0.15,
   "dashCooldown": 0.4,
+  "burnTime": 3.0,
+  "freezeTime": 2.5,
+  "shockTime": 1.0,
   "spawnOnly": "",
   "shieldBlocksExplosions": false,
   "hitJumpersMidair": false

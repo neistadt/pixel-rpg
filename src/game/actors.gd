@@ -64,6 +64,9 @@ class Enemy:
 	var leap_to: Vector2 = Vector2.ZERO
 	## Explode trait: seconds left before it bursts; below 0 while it is still alive.
 	var fuse: float = -1.0
+	## Seconds of burning left (fire), and until its next tick of damage.
+	var burn: float = 0.0
+	var burn_tick: float = 0.0
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def

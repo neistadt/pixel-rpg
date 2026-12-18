@@ -77,6 +77,11 @@ func _build() -> void:
 	_slider("Dash time (s)", 0.05, 0.4, 0.01, "dash_time")
 	_slider("Dash cooldown (s)", 0.0, 2.0, 0.05, "dash_cooldown")
 
+	_header("Elements")
+	_slider("Fire burn time (s; 1 damage per second)", 0.0, 8.0, 0.5, "burn_time")
+	_slider("Ice freeze time (s)", 0.5, 6.0, 0.25, "freeze_time")
+	_slider("Electric stun time (s)", 0.2, 3.0, 0.1, "shock_time")
+
 	_header("Shield and weight")
 	_toggle("Shield (faces where you steer)", "shield_enabled")
 	_slider("Bump bounce", 0.0, 1.0, 0.05, "bump_restitution")
