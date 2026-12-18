@@ -11,8 +11,8 @@ const FIELDS: Array[String] = [
 	"cameraOffset", "shieldEnabled", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
-	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "spawnOnly",
-	"shieldBlocksExplosions", "hitJumpersMidair",
+	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
+	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair",
 ]
 
 var move_speed: float = 0.0
@@ -65,6 +65,8 @@ var dash_cooldown: float = 0.4
 var burn_time: float = 3.0
 var freeze_time: float = 2.5
 var shock_time: float = 1.0
+## Seconds a piercing arrow's wound bleeds (1 damage per second).
+var bleed_time: float = 3.0
 ## Enemy id that random spawns are limited to, for testing one type ("" = every type).
 var spawn_only: String = ""
 ## Open question: does a raised shield stop an exploding enemy's blast?

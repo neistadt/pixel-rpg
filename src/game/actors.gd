@@ -67,6 +67,9 @@ class Enemy:
 	## Seconds of burning left (fire), and until its next tick of damage.
 	var burn: float = 0.0
 	var burn_tick: float = 0.0
+	## Seconds of bleeding left (piercing arrows), and until its next tick of damage.
+	var bleed: float = 0.0
+	var bleed_tick: float = 0.0
 
 	func _init(enemy_def: EnemyDef, px: float, py: float) -> void:
 		def = enemy_def
@@ -129,6 +132,8 @@ class Arrow:
 	var element: String
 	var aoe_radius: float
 	var burst: bool
+	## Fired from a piercing quiver: every enemy it hits bleeds.
+	var bleeds: bool = false
 	## The charge level it was fired at (for drawing).
 	var level: int
 	var done: bool = false

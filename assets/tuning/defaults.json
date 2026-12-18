@@ -35,6 +35,7 @@
   "burnTime": 3.0,
   "freezeTime": 2.5,
   "shockTime": 1.0,
+  "bleedTime": 3.0,
   "spawnOnly": "",
   "shieldBlocksExplosions": false,
   "hitJumpersMidair": false

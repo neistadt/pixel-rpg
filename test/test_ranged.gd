@@ -228,3 +228,31 @@ func test_longsword_reaches_farther() -> void:
 	_shoot(world2, 0.0)
 	_run(world2, 0.3)
 	check(hit.hp < 8, "the longsword reaches")
+
+
+# ---------------------------------------------------------------- bleeding
+
+func test_piercing_arrows_make_enemies_bleed() -> void:
+	var world := _arena()
+	world.quiver = _arrows("piercing_arrows")
+	var t := world._tuning
+	t.bleed_time = 3.0
+	var near_one := _brute(world, 30.0)
+	var far_one := _brute(world, 60.0)
+	_shoot(world, 0.05)
+	_run(world, 0.3)
+	var after_hit := near_one.hp
+	check(after_hit < 8, "hit")
+	check(near_one.bleed > 0.0 and far_one.bleed > 0.0, "both pierced enemies bleed")
+	_run(world, 3.0)
+	eq(near_one.hp, after_hit - 3 * GameWorld.BLEED_DAMAGE, "a tick each second for 3 s")
+	eq(near_one.bleed, 0.0, "stopped bleeding")
+
+
+func test_plain_arrows_do_not_bleed() -> void:
+	var world := _arena()
+	var brute := _brute(world, 30.0)
+	_shoot(world, 0.05)
+	_run(world, 0.3)
+	check(brute.hp < 8, "hit")
+	eq(brute.bleed, 0.0, "no bleeding")

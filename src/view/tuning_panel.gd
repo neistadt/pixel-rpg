@@ -81,6 +81,7 @@ func _build() -> void:
 	_slider("Fire burn time (s; 1 damage per second)", 0.0, 8.0, 0.5, "burn_time")
 	_slider("Ice freeze time (s)", 0.5, 6.0, 0.25, "freeze_time")
 	_slider("Electric stun time (s)", 0.2, 3.0, 0.1, "shock_time")
+	_slider("Bleed time, piercing arrows (s; 1 damage per second)", 0.0, 8.0, 0.5, "bleed_time")
 
 	_header("Shield and weight")
 	_toggle("Shield (faces where you steer)", "shield_enabled")

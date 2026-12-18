@@ -879,6 +879,9 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 				tint = Color(1.5, 1.5, 0.6)
 			"ice":
 				tint = Color(0.75, 0.95, 1.5)
+	if e.bleed > 0.0 and status == "":
+		# A red pulse with each heartbeat.
+		tint = Color.WHITE.lerp(Color(1.3, 0.8, 0.8), absf(sin(_world.time * 6.0)))
 	if e.burn > 0.0:
 		status = "fire"
 		remaining = e.burn
@@ -900,6 +903,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var shape := _enemy_shape(e, key, lift)
 	# Each enemy flickers on its own beat.
 	var seed_value := e.get_instance_id() % 10007
+	if shape != null and e.bleed > 0.0:
+		_status_fx.draw_bleed_behind(shape, e.bleed, seed_value)
 	if shape != null and status != "":
 		_status_fx.draw_behind(status, shape, _world.time, remaining, seed_value)
 	var plate_behind := e.face.y > 0.3
@@ -910,6 +915,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
 		_status_fx.draw_front(status, shape, _world.time, remaining, seed_value)
+	if shape != null and e.bleed > 0.0:
+		_status_fx.draw_bleed_front(shape, _world.time, e.bleed, seed_value)
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
@@ -1263,12 +1270,12 @@ func _select_weapon(id: String) -> void:
 			_equipment.weapon_index = i
 
 
-## Screenshots: one enemy of each kind around the hero, burning, frozen or shocked, so
+## Screenshots: one enemy of each kind around the hero, burning, frozen, shocked or bleeding, so
 ## every effect shows on small and big enemies.
 func _drive_status_pose() -> void:
 	var p := _world.player
 	if _smoke_frames == 60:
-		var elements: Array[String] = ["fire", "ice", "electric"]
+		var elements: Array[String] = ["fire", "ice", "electric", "bleed"]
 		var by_kind: Dictionary = {}
 		for e: Actors.Enemy in _world.enemies:
 			e.x = p.x + 1000.0
@@ -1280,16 +1287,19 @@ func _drive_status_pose() -> void:
 			if not by_kind.has(id):
 				continue
 			var first: Actors.Enemy = by_kind[id]
-			var spacing := 30.0 if first.def.scale == 1 else 48.0
-			for k: int in 3:
+			var spacing := 30.0 if first.def.scale == 1 else 44.0
+			for k: int in 4:
 				var e := first
 				if k > 0:
 					e = Actors.Enemy.new(e.def, 0.0, 0.0)
 					_world.enemies.append(e)
-				e.x = p.x + (k - 1) * spacing
+				e.x = p.x + (k - 1.5) * spacing
 				e.y = p.y + rows[row]
 				e.facing_left = k == 2
-				_world.apply_element(e, elements[k])
+				if elements[k] == "bleed":
+					_world.apply_bleed(e)
+				else:
+					_world.apply_element(e, elements[k])
 				e.hp = 99
 			row += 1
 		_smoke_pose_at = _smoke_time + 0.35

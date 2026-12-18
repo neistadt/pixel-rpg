@@ -26,6 +26,10 @@ const ELEMENT_WAVE_KNOCKBACK := 1.5
 ## How long electric stuns, ice freezes and fire burns is tuning (TUNE "Elements").
 const FIRE_DAMAGE := 1
 const BURN_TICK := 1.0
+## Piercing arrows make enemies bleed: this much damage every [constant BLEED_TICK] seconds,
+## for TUNE "Bleed time".
+const BLEED_DAMAGE := 1
+const BLEED_TICK := 1.0
 const POWER_SHOT_SPEED := 1.4
 const POWER_SHOT_KNOCKBACK := 1.8
 ## Arrows move at most this far per collision check (world px).
@@ -166,6 +170,7 @@ func _shoot(level: int) -> void:
 	a.pierce = quiver.pierce
 	a.element = quiver.element
 	a.aoe_radius = quiver.aoe_radius
+	a.bleeds = quiver.pierce > 0
 	a.level = level
 	if level >= 1:
 		a.speed *= POWER_SHOT_SPEED
@@ -206,6 +211,8 @@ func _update_arrows(dt: float) -> void:
 					continue
 				a.hits.append(e)
 				_hit(e, a.dir, a.damage, a.knockback, a.element)
+				if a.bleeds:
+					apply_bleed(e)
 				landed = true
 				if a.pierce <= 0:
 					_end_arrow(a)
@@ -525,6 +532,27 @@ func apply_element(e: Actors.Enemy, element: String) -> void:
 	e.element = element
 
 
+## Starts (or restarts) an enemy bleeding. The first drop of damage comes a tick later.
+func apply_bleed(e: Actors.Enemy) -> void:
+	if e.bleed <= 0.0:
+		e.bleed_tick = BLEED_TICK
+	e.bleed = _tuning.bleed_time
+
+
+## A bleeding enemy takes [constant BLEED_DAMAGE] every [constant BLEED_TICK] seconds.
+func _update_bleed(e: Actors.Enemy, dt: float) -> void:
+	if e.bleed <= 0.0:
+		return
+	e.bleed -= dt
+	e.bleed_tick -= dt
+	if e.bleed_tick <= 0.001:
+		e.bleed_tick += BLEED_TICK
+		e.hp -= BLEED_DAMAGE
+		e.flash = 0.08
+	if e.bleed <= 0.001:
+		e.bleed = 0.0
+
+
 ## A burning enemy takes [constant FIRE_DAMAGE] every [constant BURN_TICK] seconds.
 func _update_burn(e: Actors.Enemy, dt: float) -> void:
 	if e.burn <= 0.0:
@@ -607,6 +635,7 @@ func _update_enemies(dt: float) -> void:
 		e.element_timer -= dt
 		e.guard_flash -= dt
 		_update_burn(e, dt)
+		_update_bleed(e, dt)
 		if e.fusing():
 			e.fuse = maxf(0.0, e.fuse - dt)
 			e.stun = 0.0
