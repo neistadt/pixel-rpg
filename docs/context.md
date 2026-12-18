@@ -86,6 +86,9 @@ Keep it current when something important changes.
 - Event log (Dec 18): a debug combat log (damage dealt and taken with enemy ids, blocks,
   deaths, sticky grip) on screen in debug overlay mode, with a LOG button for the full log
   that pauses. `scripts/screenshot.sh ... --pose=fight --log=strip|full` stages it.
+- Stamina (Dec 18): health bar with HP inside and a stamina bar under it; shield blocks and
+  charging spend stamina, running dry makes the hero tired (sweat, panting, slow, shield
+  down). `scripts/screenshot.sh ... --pose=tired --face=down|left|right|up` stages it.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

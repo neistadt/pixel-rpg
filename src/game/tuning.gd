@@ -18,6 +18,9 @@ const FIELDS: Array[String] = [
 	"chargedHitsClingers",
 	"lighting", "darkness", "wallTorches", "torchSpacing", "torchRadius", "heroLight",
 	"heroLightRadius", "elementLights", "lightBands", "lightGlow", "dropShadows", "wallShade",
+	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
+	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
+	"staminaReleaseWhenEmpty",
 ]
 
 var move_speed: float = 0.0
@@ -127,6 +130,24 @@ var aoe_hits_clingers: bool = true
 var shield_blocks_clingers: bool = false
 ## Scales every swarm type's chance to spawn as a group.
 var swarm_chance_factor: float = 1.0
+## Stamina (out of 100; see [Stamina]): shield blocks and charging spend it, plain attacks don't.
+var stamina_enabled: bool = true
+## Spent by every shield block.
+var stamina_block_cost: float = 20.0
+## Spent per second while an attack charges (or a bow draws), so longer charges cost more.
+var stamina_charge_drain: float = 25.0
+## Refilled per second once the pause after spending is over.
+var stamina_regen_rate: float = 40.0
+## Seconds with nothing spent before stamina starts refilling.
+var stamina_regen_delay: float = 0.8
+## Longer pause before refilling after running dry (tired).
+var stamina_tired_delay: float = 2.0
+## Move speed multiplier while tired.
+var stamina_tired_speed: float = 0.6
+## Tired lasts until stamina is back to this share of the bar.
+var stamina_tired_until: float = 1.0
+## Open question: running dry mid-charge releases the move reached so far (off = it fizzles).
+var stamina_release_when_empty: bool = true
 
 
 static func property_name(key: String) -> String:

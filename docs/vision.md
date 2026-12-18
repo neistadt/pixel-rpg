@@ -107,6 +107,14 @@ truth; propose changes via PR, don't silently diverge.
   away and the player only gets a small push. Clinging pips and fusing exploders never hurt
   by touch; dashing passes through safely. TUNE: "Touching enemies always hurts" (off = the
   old rule, only above the aggression speed) and "Touch knockback".
+- Stamina (Dec 18, David): a bar under the health bar (top left, HP shown inside it). Every
+  shield block and every charge-up spend it (charging drains per second held, so longer
+  charges cost more; a bow's draw counts); plain swings are free. It refills after a short
+  pause with nothing spent. Running dry makes the hero tired: sweat drops and panting, slower
+  movement, the shield swung out to the side (blocks nothing), no charging, and a longer
+  pause before refilling; tired lasts until the bar is back to "Tired until" (full by
+  default). All numbers are TUNE "Stamina" sliders (`src/game/stamina.gd`); open question
+  toggle: running dry mid-charge releases the move reached (on) or fizzles.
 - Enemy mass, size (radius and sprite scale) and immovability are content data in
   `assets/content/enemies.json`.
 

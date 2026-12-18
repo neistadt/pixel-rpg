@@ -645,11 +645,56 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var shield := _world.has_shield()
 	if shield and shield_behind:
 		_draw_shield(origin, s)
-	_draw_hero(p, Vector2(p.x, p.y), origin, s, false, Color.WHITE)
+	_draw_hero(p, Vector2(p.x, p.y - _pant()), origin, s, false, Color.WHITE)
 	if shield and not shield_behind:
 		_draw_shield(origin, s)
 	if not sword_behind:
 		_draw_sword(sword, origin, s)
+	_draw_tired(p)
+
+
+## Out of stamina the hero pants: the body dips a pixel on each quick breath.
+func _pant() -> float:
+	if not _world.stamina.tired:
+		return 0.0
+	return 1.0 if int(_world.time * 7.0) % 2 == 0 else 0.0
+
+
+## Tired: sweat drops fly off the head and little breath puffs come out in front.
+func _draw_tired(p: Actors.Player) -> void:
+	if not _world.stamina.tired:
+		return
+	var head := Vector2(p.x, p.y + 15.0 - _pant())
+	# Drops leave the temples and arc out and down: a pointed tip over a 2-pixel bead.
+	for i: int in 4:
+		var f := fmod(_world.time * 1.4 + i * 0.25, 1.0)
+		if f > 0.8:
+			continue
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var spread := 7.0 + 3.0 * (i / 2)
+		var at := head + Vector2(side * (6.0 + f * spread), 2.0 + f * 6.0 - f * f * 14.0)
+		_pixel(at + Vector2(0.0, 1.0), c_ice)
+		_pixel(at, c_ice)
+		_pixel(at + Vector2(side, 0.0), c_debug)
+		_pixel(at + Vector2(0.0, -1.0), c_debug)
+		_pixel(at + Vector2(side, -1.0), c_ice)
+	var dir := PaperDoll.direction_for(p.aim)
+	if dir == "up":
+		return
+	var forward := Vector2(0.0, -1.0) if dir == "down" else Vector2(-1.0 if PaperDoll.faces_left(p.aim) else 1.0, 0.0)
+	var mouth := head + Vector2(forward.x * 7.0, -3.0 + (-4.0 if dir == "down" else 0.0))
+	if dir == "down":
+		mouth.x += 4.0
+	# Two puffs in flight at a time, one per quick breath, growing as they fade.
+	for k: int in 2:
+		var b := fmod(_world.time * 3.5 + k * 0.5, 1.0)
+		var puff := mouth + Vector2(forward.x, 0.0) * b * 6.0 + Vector2(0.0, b * 3.0 - (b * 4.0 if dir == "down" else 0.0))
+		var c := Color(c_white, 0.85 * (1.0 - b))
+		_pixel(puff, c)
+		_pixel(puff + Vector2(1.0, 0.0), c)
+		if b > 0.3:
+			_pixel(puff + Vector2(0.0, 1.0), c)
+			_pixel(puff + Vector2(1.0, 1.0), Color(c, c.a * 0.6))
 
 
 ## The hero with a bow in the left hand: held point-out at the side at rest, raised toward
@@ -936,8 +981,18 @@ func _draw_shield(origin: Vector2, s: float) -> void:
 	var p := _world.player
 	var hand := _hand(false)
 	var lowered := _world.shield_lowered()
+	# Tired, it swings well out to the side and droops, so it's clear it isn't blocking.
+	# Facing sideways it hangs off the hero's back instead, never out in front.
+	var tired := _world.stamina.tired
 	var x := p.x + hand.x + (signf(hand.x) * 2.0 if lowered else 0.0)
 	var y := p.y + hand.y - (4.0 if lowered else 0.0)
+	if tired:
+		var dir := PaperDoll.direction_for(p.aim)
+		if dir == "down" or dir == "up":
+			x = p.x + hand.x + signf(hand.x) * 5.0
+		else:
+			x = p.x + (8.0 if PaperDoll.faces_left(p.aim) else -8.0)
+		y = p.y + hand.y - 6.0 - _pant()
 	var tint := Color(0.7, 0.7, 0.8) if lowered else Color.WHITE
 	_draw_sprite("shield", x, y, false, p.shield_flash > 0.0, origin, s, 1, tint)
 
@@ -1344,8 +1399,7 @@ func _draw_ui() -> void:
 	PixelText.draw(_hud, _font, label,
 		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
 		label_scale, label_color)
-	var p := _world.player
-	PixelText.draw(_hud, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(_safe.position) + Vector2(u * 2.0, u * 2.0), u * 2.0, c_white)
+	_draw_vitals(u)
 	_draw_boss_bar(u)
 	if tuning().show_debug_overlay:
 		_draw_steering_guide()
@@ -1510,6 +1564,9 @@ func _drive_pose() -> void:
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
 		return
+	if pose == "tired":
+		_stage_tired()
+		return
 	var p := _world.player
 	tuning().show_debug_overlay = false
 	# World y points up, so facing down the screen is (0, -1).
@@ -1577,6 +1634,27 @@ func _drive_pose() -> void:
 				_smoke_pose_at = _smoke_time + 0.06
 	elif _smoke_time >= _smoke_pose_at:
 		shot_ready = true
+
+
+## Screenshots of a tired hero: out of stamina after blocking, one hit down, sweating and
+## panting with the shield swung out to the side.
+func _stage_tired() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var faces: Dictionary = {"down": Vector2(0, -1), "up": Vector2(0, 1), "left": Vector2.LEFT, "right": Vector2.RIGHT}
+		p.aim = faces.get(face_override, Vector2(0, -1))
+		p.hp = Actors.Player.MAX_HP - 2
+		_world.spend_stamina(Stamina.MAX, "pose")
+		_smoke_pose_at = _smoke_time + 0.4
+	elif _smoke_frames > 60:
+		# Partway refilled, so the orange tired bar shows.
+		_world.stamina.pause = 0.0
+		_world.stamina.value = Stamina.MAX * 0.35
+		if _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+			shot_ready = true
 
 
 ## Screenshots of the enemy traits: an armored grunt sparking off a hit, a hopper mid-jump
@@ -1731,6 +1809,49 @@ func _draw_boss_door() -> void:
 
 ## The boss's health across the top of the screen while you fight it: grey for the shell,
 ## green for the slime inside.
+## Top left: the health bar with "HP 3/5" inside it and the thinner stamina bar under it.
+## Tired, the stamina bar turns orange and blinks while it waits to refill.
+func _draw_vitals(u: float) -> void:
+	var p := _world.player
+	var x := float(_safe.position.x) + u * 3.0
+	var y := float(_safe.position.y) + u * 3.0
+	var w := u * 64.0
+	var hp_h := u * 9.0
+	var hp_frac := clampf(float(p.hp) / Actors.Player.MAX_HP, 0.0, 1.0)
+	var hp_fill := c_shadow
+	if p.hp <= 1 and int(_world.time * 4.0) % 2 == 0:
+		hp_fill = c_orange
+	_draw_meter(Rect2(x, y, w, hp_h), hp_frac, hp_fill, u)
+	var label := "HP %d/%d" % [maxi(p.hp, 0), Actors.Player.MAX_HP]
+	var tx := floorf(x + (w - PixelText.width(_font, label) * u) / 2.0)
+	var ty := y + u
+	PixelText.draw(_hud, _font, label, Vector2(tx + u, ty + u), u, c_outline)
+	PixelText.draw(_hud, _font, label, Vector2(tx, ty), u, c_white)
+	if not tuning().stamina_enabled:
+		return
+	var st := _world.stamina
+	var st_fill := c_slime
+	if st.tired:
+		st_fill = c_orange
+		if st.pause > 0.0 and int(_world.time * 6.0) % 2 == 0:
+			st_fill = c_shadow
+	# Empty and tired: the frame blinks orange too, so the bar never just looks blank.
+	var frame := c_orange if st.tired and st.fraction() <= 0.0 and int(_world.time * 6.0) % 2 == 0 else c_outline
+	_draw_meter(Rect2(x, y + hp_h + u * 3.0, w, u * 4.0), st.fraction(), st_fill, u, frame)
+
+
+## An outlined bar filled to [param frac], with a lighter top edge on the fill.
+func _draw_meter(r: Rect2, frac: float, fill: Color, u: float, frame: Color = c_outline) -> void:
+	_hud.draw_rect(Rect2(r.position - Vector2(u, u), r.size + Vector2(u * 2.0, u * 2.0)), frame)
+	_hud.draw_rect(r, Color.html("#333c57"))
+	var fw := floorf(r.size.x * frac / u) * u
+	if fw <= 0.0:
+		return
+	_hud.draw_rect(Rect2(r.position, Vector2(fw, r.size.y)), fill)
+	_hud.draw_rect(Rect2(r.position, Vector2(fw, u)), fill.lightened(0.35))
+	_hud.draw_rect(Rect2(r.position + Vector2(0.0, r.size.y - u), Vector2(fw, u)), fill.darkened(0.3))
+
+
 func _draw_boss_bar(u: float) -> void:
 	var boss: Actors.Enemy = null
 	for e: Actors.Enemy in _world.enemies:
