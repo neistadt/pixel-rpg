@@ -14,6 +14,27 @@ enum Behavior { WANDER, CHARGE, CHASE }
 enum Phase { ANY, SHELLED, BARE }
 
 
+## Clings to the player: once they come within [member aggro_range] it tenses for
+## [member aim] seconds, then shoots at them at [member launch_speed] and sticks on. Stuck
+## clingers don't hurt; each slows the player by [member slow] (a fraction of their speed).
+class Cling:
+	extends RefCounted
+	var aggro_range: float = 70.0
+	var aim: float = 0.35
+	var launch_speed: float = 170.0
+	var cooldown: float = 1.2
+	var slow: float = 0.12
+
+
+## Spawns in groups: when picked for a random spawn, [member chance] of the time it brings
+## [member min_count] to [member max_count] of its kind, clustered together.
+class Swarm:
+	extends RefCounted
+	var chance: float = 0.5
+	var min_count: int = 4
+	var max_count: int = 8
+
+
 ## A breakable shell: it takes the damage until its own hp runs out, cracking more and more
 ## (one sprite per stage, intact first), then bursts off. Slower while it holds.
 class Shell:
@@ -124,6 +145,8 @@ var armor: Armor = null
 var leap: Leap = null
 var explode: Explode = null
 var shell: Shell = null
+var cling: Cling = null
+var swarm: Swarm = null
 ## A boss waits in the dungeon's boss room and never spawns at random.
 var boss: bool = false
 var fist: Fist = null
@@ -165,6 +188,8 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		if e.explode != null and (e.explode.fuse < 0.0 or e.explode.blast_radius <= 0.0):
 			valid = false
 		if e.shell != null and (e.shell.hp <= 0 or e.shell.sprites.is_empty()):
+			valid = false
+		if e.swarm != null and (e.swarm.min_count < 1 or e.swarm.max_count < e.swarm.min_count):
 			valid = false
 		if e.burst != null and (e.burst.minions.is_empty() or e.burst.max_count < e.burst.min_count):
 			valid = false
@@ -223,6 +248,20 @@ static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
 		e.explode.fuse = float(d.get("fuse", e.explode.fuse))
 		e.explode.blast_radius = float(d.get("radius", e.explode.blast_radius))
 		e.explode.damage = int(d.get("damage", e.explode.damage))
+	if item.has("cling"):
+		var d: Dictionary = item["cling"]
+		e.cling = Cling.new()
+		e.cling.aggro_range = float(d.get("range", e.cling.aggro_range))
+		e.cling.aim = float(d.get("aim", e.cling.aim))
+		e.cling.launch_speed = float(d.get("speed", e.cling.launch_speed))
+		e.cling.cooldown = float(d.get("cooldown", e.cling.cooldown))
+		e.cling.slow = float(d.get("slow", e.cling.slow))
+	if item.has("swarm"):
+		var d: Dictionary = item["swarm"]
+		e.swarm = Swarm.new()
+		e.swarm.chance = float(d.get("chance", e.swarm.chance))
+		e.swarm.min_count = int(d.get("min", e.swarm.min_count))
+		e.swarm.max_count = int(d.get("max", e.swarm.max_count))
 	if item.has("shell"):
 		var d: Dictionary = item["shell"]
 		e.shell = Shell.new()
