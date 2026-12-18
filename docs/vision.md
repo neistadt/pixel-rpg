@@ -70,8 +70,10 @@ truth; propose changes via PR, don't silently diverge.
 - Elemental status looks are fitted to each enemy's outline and size (`src/view/status_fx.gd`),
   so they work on any enemy shape: a burning enemy is engulfed in flames (see-through over
   its body) and takes 1 damage a second; a frozen one sits inside see-through ice
-  that follows its outline in angular, gem-like facets; a stunned one has lightning wrapping around it. Ice puts out fire. Durations are
-  TUNE sliders ("Elements": burn 3 s, freeze 2.5 s, stun 1 s by default).
+  that follows its outline in angular, gem-like facets; a stunned one has lightning wrapping around it. Ice puts out fire.
+  Piercing arrows (any quiver with pierce) make every enemy they hit bleed: gashes that
+  spurt and drip, a pool under it, 1 damage per second, alongside any element. Durations are
+  TUNE sliders ("Elements": burn 3 s, freeze 2.5 s, stun 1 s, bleed 3 s by default).
 - Two-handed weapons (bow, longsword) leave no hand for the shield. The longsword's benefit
   is reach: its swings and charged moves go farther (`reach` in the weapon data).
 - Ranged weapons (bow): tap ATK to shoot on release, hold to draw (2 levels). Auto-aim locks

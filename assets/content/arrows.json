@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "Arrows go in the quiver and are fired by a ranged weapon. element: none, electric, fire or ice; direct hits carry it, and a level 2 shot bursts into its area attack where it lands, aoeRadius wide (world px). pierce: how many enemies an arrow passes through before stopping. damage per hit. palette recolors the arrow sprite (4 = head).",
+  "notes": "Arrows go in the quiver and are fired by a ranged weapon. element: none, electric, fire or ice; direct hits carry it, and a level 2 shot bursts into its area attack where it lands, aoeRadius wide (world px). pierce: how many enemies an arrow passes through before stopping; arrows with pierce make every enemy they hit bleed. damage per hit. palette recolors the arrow sprite (4 = head).",
   "arrows": [
     {
       "id": "arrows",

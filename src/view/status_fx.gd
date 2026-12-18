@@ -17,6 +17,8 @@ var c_ice := Color.html("#94d4f6")
 var c_cyan := Color.html("#73eff7")
 var c_sky := Color.html("#41a6f6")
 var c_blue := Color.html("#3b5dc9")
+var c_blood := Color.html("#e0304a")
+var c_blood_dark := Color.html("#8a1c32")
 
 
 ## Where an enemy's sprite sits in the world and its outline, for fitting effects to it.
@@ -287,6 +289,71 @@ func _electric(shape: Shape, time: float, remaining: float, seed_value: int, fro
 			var q := p + out * 3.0 + Vector2(-out.y, out.x) * _rng.randf_range(-2.0, 2.0)
 			_line(p, q, Color(c_white, 0.9))
 			p = q
+
+
+## Bleeding (piercing arrows), on top of any element: a pool spreading on the floor under
+## the enemy, drawn behind it and peeking out below its feet.
+func draw_bleed_behind(shape: Shape, remaining: float, seed_value: int) -> void:
+	var w := shape.width()
+	var grow := clampf(1.3 - remaining / 3.0, 0.4, 1.0)
+	var rx := maxf(3.0, w * 0.5 * grow)
+	var ry := maxf(2.0, roundf(rx * 0.3))
+	var cx := (shape.x0 + shape.x1) / 2.0 + float(seed_value % 5 - 2)
+	var cy := shape.y0 - ry + 1.0
+	for yi: int in range(int(-ry), int(ry) + 1):
+		var half := roundf(rx * sqrt(maxf(0.0, 1.0 - float(yi * yi) / (ry * ry))))
+		if half < 1.0:
+			continue
+		_rect(cx - half, cy + yi, half * 2.0, 1.0, Color(c_blood, 0.85))
+		_rect(cx - half, cy + yi, 1.0, 1.0, Color(c_blood_dark, 0.9))
+		_rect(cx + half - 1.0, cy + yi, 1.0, 1.0, Color(c_blood_dark, 0.9))
+	# A shine on the pool.
+	_rect(cx - roundf(rx * 0.5), cy - roundf(ry * 0.4), maxf(1.0, roundf(rx * 0.3)), 1.0, Color(c_orange, 0.6))
+
+
+## Bleeding over the sprite: gashes on the body that spurt droplets and drip, the drops
+## running down and falling to the floor. Wounds spread over the outline, more on wider
+## enemies, bigger on bigger ones.
+func draw_bleed_front(shape: Shape, time: float, remaining: float, seed_value: int) -> void:
+	_rng.seed = seed_value * 31 + 7
+	var wounds := maxi(1, int(shape.width() / 7.0))
+	var size := float(shape.scale)
+	var fade := clampf(remaining / 0.5, 0.0, 1.0)
+	for i: int in wounds:
+		var wx := floorf(lerpf(shape.x0 + 2.0, shape.x1 - 3.0, (i + _rng.randf_range(0.2, 0.8)) / wounds))
+		var col := shape.column(wx + 0.5)
+		if col == Vector2.ZERO:
+			continue
+		var wy := floorf(lerpf(col.y, col.x, _rng.randf_range(0.45, 0.75)))
+		# The gash: a dark slash with a bright red rim.
+		var slant := 1.0 if i % 2 == 0 else -1.0
+		for k: int in int(size) + 2:
+			_rect(wx + k, floorf(wy + slant * k * 0.5), size, size, Color(c_blood_dark, fade))
+			_rect(wx + k, floorf(wy + slant * k * 0.5) + size, size, 1.0, Color(c_blood, fade))
+			_rect(wx + k, floorf(wy + slant * k * 0.5) - 1.0, size, 1.0, Color(c_blood, fade))
+		# A trickle under it.
+		var trickle := floorf((wy - col.y) * 0.5)
+		_rect(wx, wy - trickle, size, trickle, Color(c_blood, 0.9 * fade))
+		var period := 0.6 + _rng.randf() * 0.4
+		var offset := _rng.randf()
+		var t := fposmod(time / period + offset, 1.0)
+		# A drop swells at the end of the trickle, then falls to the floor.
+		var start := wy - trickle
+		if t < 0.4:
+			if t > 0.2:
+				_rect(wx, start - size, size + 1.0, size, Color(c_blood, fade))
+		else:
+			var f := (t - 0.4) / 0.6
+			var y := floorf(lerpf(start - size, shape.y0 - 1.0, f * f))
+			_rect(wx, y, size + 1.0, size + 1.0, Color(c_blood, fade))
+			_pixel(Vector2(wx, y + size + 1.0), Color(c_blood, 0.5 * fade))
+		# Droplets spurting out of the wound in an arc.
+		var side := -1.0 if wx < (shape.x0 + shape.x1) / 2.0 else 1.0
+		for d: int in 2:
+			var u := fposmod(time / period + offset + d * 0.5, 1.0)
+			var reach := (5.0 + d * 3.0) * (1.0 + 0.5 * (shape.scale - 1))
+			var p := Vector2(wx + side * reach * u, wy + 4.0 * u - 14.0 * u * u)
+			_rect(floorf(p.x), floorf(p.y), size + 1.0, size + 1.0, Color(c_blood, fade * (1.0 - u * 0.4)))
 
 
 func _pixel(at: Vector2, color: Color) -> void:
