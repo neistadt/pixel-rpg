@@ -55,7 +55,8 @@ Keep it current when something important changes.
 - Test enemies: pip (light), slime, red slime (charger), brute (heavy, 2x), stone slime
   (immovable, 2x).
 - Juice: hitstop, screen shake, knockback, hit flash, attack haptics.
-- TUNE panel exposes every feel value; values persist on the device. Its rows are built for
+- TUNE panel exposes every feel value; values persist on the device. Gameplay pauses while
+  the TUNE or GEAR screen is open. Its rows are built for
   thumbs (`src/view/touch_controls.gd`): a tap flips a big switch, only a sideways drag moves
   a slider, and up/down drags just scroll.
 - HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
