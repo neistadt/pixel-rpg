@@ -66,5 +66,14 @@
   "lightBands": true,
   "lightGlow": true,
   "dropShadows": true,
-  "wallShade": true
+  "wallShade": true,
+  "staminaEnabled": true,
+  "staminaBlockCost": 20,
+  "staminaChargeDrain": 25,
+  "staminaRegenRate": 40,
+  "staminaRegenDelay": 0.8,
+  "staminaTiredDelay": 2.0,
+  "staminaTiredSpeed": 0.6,
+  "staminaTiredUntil": 1.0,
+  "staminaReleaseWhenEmpty": true
 }

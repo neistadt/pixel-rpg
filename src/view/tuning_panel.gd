@@ -70,6 +70,17 @@ func _build() -> void:
 	_toggle("Auto-aim at nearest enemy", "auto_aim")
 	_slider("Move speed while charging", 0.0, 1.0, 0.05, "charge_move_factor")
 
+	_header("Stamina")
+	_toggle("Stamina (blocks and charging spend it)", "stamina_enabled")
+	_slider("Shield block cost (of 100)", 0.0, 60.0, 5.0, "stamina_block_cost")
+	_slider("Charging cost per second", 0.0, 100.0, 5.0, "stamina_charge_drain")
+	_slider("Refill per second", 5.0, 150.0, 5.0, "stamina_regen_rate")
+	_slider("Pause before refilling (s)", 0.0, 3.0, 0.1, "stamina_regen_delay")
+	_slider("Tired: pause before refilling (s)", 0.0, 6.0, 0.25, "stamina_tired_delay")
+	_slider("Tired: move speed", 0.2, 1.0, 0.05, "stamina_tired_speed")
+	_slider("Tired until stamina is back to", 0.1, 1.0, 0.05, "stamina_tired_until")
+	_toggle("Running dry mid-charge releases the move", "stamina_release_when_empty")
+
 	_header("Dash")
 	_toggle("Swipe off ATK: dash attack", "swipe_dash_attack")
 	_toggle("Double-tap steering: dash", "steer_double_tap_dash")

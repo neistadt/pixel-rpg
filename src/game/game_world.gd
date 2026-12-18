@@ -74,6 +74,8 @@ var quiver: ArrowDef = ArrowDef.basic()
 var weapon: WeaponDef = WeaponDef.basic()
 ## The shield in the hero's other hand: how wide it blocks and how bouncy a block is.
 var shield: ShieldDef = ShieldDef.basic()
+## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
+var stamina: Stamina = Stamina.new()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -132,7 +134,8 @@ func press_attack() -> void:
 		_shot_aim = Vector2.ZERO
 		return
 	queue_attack()
-	player.holding = weapon.levels() > 0
+	# Too tired to charge: the swing still comes out.
+	player.holding = weapon.levels() > 0 and not stamina.tired
 
 
 ## The attack button came up: release the charged move for the level reached, if any, or
@@ -365,7 +368,25 @@ func has_shield() -> bool:
 
 ## While charging an attack the shield hangs at the hero's side and blocks nothing.
 func shield_lowered() -> bool:
-	return player.holding and player.charge_time > CHARGE_SLOW_DELAY
+	return stamina.tired or (player.holding and player.charge_time > CHARGE_SLOW_DELAY)
+
+
+## Spends stamina and logs it when the hero runs dry. True if this made them tired.
+func spend_stamina(amount: float, why: String) -> bool:
+	if stamina.spend(amount, _tuning):
+		log_event("hero out of stamina (%s): tired" % why)
+		return true
+	return false
+
+
+## The shield stopped something: it glints and the block costs stamina (once per glint, so
+## an enemy pressing on the shield for a few frames is one block, not one per frame).
+func _shield_hit(what: String) -> void:
+	var fresh := player.shield_flash <= 0.0
+	player.shield_flash = 0.15
+	log_event("shield blocks %s" % what)
+	if fresh:
+		spend_stamina(_tuning.stamina_block_cost, "block")
 
 
 func update(dt: float) -> void:
@@ -418,11 +439,22 @@ func _update_player(dt: float) -> void:
 	var desired := Vector2.ZERO
 	if has_move_target:
 		desired = Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning)
-	if p.holding:
+	if stamina.update(dt, _tuning):
+		log_event("hero got their breath back")
+	# A tired hero can't charge (a bow still shoots, undrawn). Charging costs stamina for as
+	# long as it is held, past the quick-tap grace.
+	if p.holding and not stamina.tired:
 		p.charge_time += dt
+		if p.charge_time > CHARGE_SLOW_DELAY and spend_stamina(_tuning.stamina_charge_drain * dt, "charge"):
+			if _tuning.stamina_release_when_empty:
+				release_attack()
+			else:
+				cancel_charge()
 	# Charging slows you down; the shield still follows your steering.
 	var speed_factor := _tuning.charge_move_factor if p.holding and p.charge_time > CHARGE_SLOW_DELAY else 1.0
 	speed_factor *= cling_slow_factor()
+	if stamina.tired:
+		speed_factor *= _tuning.stamina_tired_speed
 	var current := Vector2(p.vx, p.vy)
 	var accel := _tuning.acceleration
 	var v: Vector2
@@ -916,9 +948,8 @@ func _handle_contacts() -> void:
 
 		if attacking and p.dash_timer <= 0.0:
 			if blocked:
-				p.shield_flash = 0.15
+				_shield_hit(e.tag() + " bump")
 				shake = maxf(shake, 1.0)
-				log_event("shield blocks %s bump" % e.tag())
 				_shove_off_shield(e, -n)
 				_knock_player(n, _tuning.touch_knockback * SHIELD_BLOCK_PUSH)
 			else:
@@ -981,6 +1012,7 @@ func _respawn_player() -> void:
 		if e.attached():
 			_unstick(e)
 	p.hp = Actors.Player.MAX_HP
+	stamina.refill()
 	p.x = _cell_center(map.start_x)
 	p.y = _cell_center(map.start_y)
 	p.vx = 0.0
@@ -1246,8 +1278,7 @@ func _burst(e: Actors.Enemy) -> void:
 	if to_player.length() <= ex.blast_radius + player.radius:
 		var blocked := _tuning.shield_blocks_explosions and shield_blocks(-to_player)
 		if blocked:
-			player.shield_flash = 0.15
-			log_event("shield blocks %s blast" % e.tag())
+			_shield_hit(e.tag() + " blast")
 			_throw_player(at, BLAST_PUSH * 0.5)
 		elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
 			if not _hurt_player(ex.damage, e.tag() + " blast"):
@@ -1434,8 +1465,7 @@ func _fist_hits_player(e: Actors.Enemy) -> void:
 	var from := Vector2(e.x - player.x, e.y - player.y)
 	shake = maxf(shake, _tuning.screen_shake * 1.5)
 	if _tuning.shield_blocks_fist and shield_blocks(from):
-		player.shield_flash = 0.15
-		log_event("shield blocks %s fist" % e.tag())
+		_shield_hit(e.tag() + " fist")
 		_throw_player(Vector2(e.x, e.y), f.knockback * 0.6)
 		return
 	if player.invulnerable > 0.0 or player.dash_timer > 0.0:
@@ -1480,8 +1510,7 @@ func _update_shots(dt: float) -> void:
 			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:
 				b.done = true
 				if shield_blocks(-b.dir):
-					player.shield_flash = 0.15
-					log_event("shield blocks %s" % b.source)
+					_shield_hit(b.source)
 				elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
 					_hurt_player(b.damage, b.source)
 			if b.range_left <= 0.0:
@@ -1714,7 +1743,7 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 			var reach := e.radius + player.radius + 2.0
 			if to.length() <= reach:
 				if _tuning.shield_blocks_clingers and shield_blocks(-to):
-					player.shield_flash = 0.15
+					_shield_hit(e.tag() + " leap")
 					e.vx = -e.cling_dir.x * c.launch_speed * 0.5
 					e.vy = -e.cling_dir.y * c.launch_speed * 0.5
 					_unstick(e)
