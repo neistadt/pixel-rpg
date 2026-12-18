@@ -110,6 +110,12 @@ class Enemy:
 	## Seconds of bleeding left (piercing arrows), and until its next tick of damage.
 	var bleed: float = 0.0
 	var bleed_tick: float = 0.0
+	## The [member uid] of the enemy that burst it out (burst trait), 0 if none.
+	var summoner: int = 0
+	## Frozen in place while a boss dies (see [GameWorld.boss_fall]): it neither moves nor
+	## hurts. A boss's minions also collapse at [member collapse_at] seconds into its death.
+	var held: bool = false
+	var collapse_at: float = -1.0
 	## Serial number for the event log (see [method tag]); [GameWorld] restarts the count.
 	var uid: int = 0
 	static var next_uid: int = 1
@@ -288,6 +294,56 @@ class Death:
 		facing_left = left
 
 
+## A boss dying: explosions ripple across its body, then it melts and collapses into a
+## [Corpse]. Everything in its room stands frozen meanwhile and its minions collapse too.
+class BossFall:
+	extends RefCounted
+	## Share of the fall spent exploding; it melts from [constant MELT_FROM] to the end.
+	const POPS_UNTIL := 0.65
+	const MELT_FROM := 0.55
+	var x: float
+	var y: float
+	var def: EnemyDef
+	var facing_left: bool
+	var duration: float
+	var age: float = 0.0
+	## Seconds until the next explosion, and how long its body still flashes from the last.
+	var next_pop: float = 0.0
+	var flash: float = 0.0
+	var tag: String
+
+	func _init(e: Enemy, seconds: float) -> void:
+		x = e.x
+		y = e.y
+		def = e.def
+		facing_left = e.facing_left
+		duration = maxf(seconds, 0.1)
+		tag = e.tag()
+
+	## 0 at the start, 1 when it has collapsed.
+	func progress() -> float:
+		return clampf(age / duration, 0.0, 1.0)
+
+	## How far it has melted: 0 standing, 1 a flat puddle.
+	func melt() -> float:
+		return smoothstep(MELT_FROM, 1.0, progress())
+
+
+## What a dead boss leaves on the floor, for drawing.
+class Corpse:
+	extends RefCounted
+	var x: float
+	var y: float
+	var def: EnemyDef
+	var facing_left: bool
+
+	func _init(px: float, py: float, enemy_def: EnemyDef, left: bool) -> void:
+		x = px
+		y = py
+		def = enemy_def
+		facing_left = left
+
+
 ## An enemy bursting (explode on death), for drawing; its damage is applied when it starts.
 class Blast:
 	extends RefCounted
@@ -296,6 +352,9 @@ class Blast:
 	var y: float
 	var radius: float
 	var age: float = 0.0
+	## How brightly it lights its surroundings (the boss's death pops glow less, as they
+	## overlap).
+	var light: float = 1.0
 
 	func _init(px: float, py: float, blast_radius: float) -> void:
 		x = px
