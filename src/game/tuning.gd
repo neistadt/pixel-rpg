@@ -11,7 +11,7 @@ const FIELDS: Array[String] = [
 	"cameraOffset", "shieldEnabled", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
-	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime",
+	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 ]
 
 var move_speed: float = 0.0
@@ -64,6 +64,8 @@ var dash_cooldown: float = 0.4
 var burn_time: float = 3.0
 var freeze_time: float = 2.5
 var shock_time: float = 1.0
+## Seconds a piercing arrow's wound bleeds (1 damage per second).
+var bleed_time: float = 3.0
 
 
 static func property_name(key: String) -> String:
