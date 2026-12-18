@@ -619,6 +619,8 @@ func _dash_hits() -> void:
 		_impact(1.0)
 
 
+## A wave freezes the game only on its first hit: enemies at different distances meet it on
+## different frames, and a fresh hitstop for each made the game stutter.
 func _update_waves(dt: float) -> void:
 	var live: Array[Actors.Wave] = []
 	var landed := false
@@ -634,7 +636,9 @@ func _update_waves(dt: float) -> void:
 				continue
 			w.hits.append(e)
 			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element)
-			landed = true
+			if not w.impacted:
+				w.impacted = true
+				landed = true
 		if w.age < Actors.Wave.DURATION:
 			live.append(w)
 	waves = live
