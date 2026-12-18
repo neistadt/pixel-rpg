@@ -93,6 +93,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Every push to `main` publishes release `build-N` (N = 1000 + run number) with the APK.
 - On the phone: the title screen's update button finds the newer `build-N` and installs it
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
+  It reads `latest.json` from the fixed `latest-build` release (CI rewrites it each main
+  build), not the GitHub API: the API's 60 requests/hour per IP limit made checks fail (Dec 18).
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
   `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before
