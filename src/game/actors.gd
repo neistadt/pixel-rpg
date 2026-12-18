@@ -83,6 +83,35 @@ class Slash:
 		duration = seconds
 
 
+## An arrow in flight. It hits each enemy once, passes through [member pierce] of them, and
+## stops at a wall or the end of its range. A [member burst] arrow sends out its element's
+## area attack where it stops.
+class Arrow:
+	extends RefCounted
+	var x: float
+	var y: float
+	var dir: Vector2
+	var speed: float
+	var range_left: float
+	var damage: int
+	var knockback: float
+	var pierce: int
+	var element: String
+	var aoe_radius: float
+	var burst: bool
+	## The charge level it was fired at (for drawing).
+	var level: int
+	var done: bool = false
+	var hits: Array[Actors.Enemy] = []
+
+	func _init(px: float, py: float, direction: Vector2, fly_speed: float, fly_range: float) -> void:
+		x = px
+		y = py
+		dir = direction
+		speed = fly_speed
+		range_left = fly_range
+
+
 ## A ring that grows from where it was released and hits each enemy once as it passes.
 class Wave:
 	extends RefCounted

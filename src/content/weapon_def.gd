@@ -9,6 +9,8 @@ const KINDS: Dictionary = {"swing": Kind.SWING, "spin": Kind.SPIN, "shockwave": 
 ## What a weapon's area attack is made of. "none" is a plain shockwave.
 const ELEMENTS: Array[String] = ["none", "electric", "fire", "ice"]
 const MAX_LEVELS := 3
+## A ranged weapon's levels: 1 is a power shot, 2 bursts the arrows' element on impact.
+const RANGED_LEVELS := 2
 
 
 class Move:
@@ -44,18 +46,31 @@ var aoe_radius: float = 64.0
 var charge_time: float = 0.7
 ## How many of [member charged] this weapon can reach (some stop at 2).
 var charge_levels: int = MAX_LEVELS
+## Takes both hands, so no shield.
+var two_handed: bool = false
+## Multiplies every melee move's range (a longsword reaches farther).
+var reach: float = 1.0
+## Fires arrows from the quiver instead of swinging.
+var ranged: bool = false
+## Ranged: arrow speed (world px/s), knockback multiplier, how far arrows fly (world px), and
+## the cone around where you steer in which auto-aim locks onto an enemy.
+var arrow_speed: float = 260.0
+var momentum: float = 1.0
+var shot_range: float = 180.0
+var aim_cone: float = 60.0
 
 
 ## Charge levels this weapon can actually reach.
 func levels() -> int:
-	return clampi(charge_levels, 0, charged.size())
+	return clampi(charge_levels, 0, RANGED_LEVELS if ranged else charged.size())
 
 
 ## A full copy, so a variant can be tweaked (gear screen) without touching the original.
 func duplicate_def() -> WeaponDef:
 	var w := WeaponDef.new()
 	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "diagonal_grip",
-			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels"]:
+			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels", "two_handed", "reach",
+			"ranged", "arrow_speed", "momentum", "shot_range", "aim_cone"]:
 		w.set(prop, get(prop))
 	w.charged = charged.duplicate()
 	w.palette_override = palette_override.duplicate()
@@ -87,7 +102,16 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.aoe_radius = float(item.get("aoeRadius", 64.0))
 		w.charge_time = float(item.get("chargeTime", 0.7))
 		w.charge_levels = int(item.get("chargeLevels", MAX_LEVELS))
-		var valid := w.id != "" and ELEMENTS.has(w.element) and w.aoe_radius > 0.0 and w.charge_time > 0.0
+		w.two_handed = int(item.get("hands", 1)) == 2
+		w.reach = float(item.get("reach", 1.0))
+		w.ranged = str(item.get("type", "melee")) == "ranged"
+		w.arrow_speed = float(item.get("arrowSpeed", 260.0))
+		w.momentum = float(item.get("momentum", 1.0))
+		w.shot_range = float(item.get("range", 180.0))
+		w.aim_cone = float(item.get("aimConeDegrees", 60.0))
+		var valid := w.id != "" and ELEMENTS.has(w.element) and w.aoe_radius > 0.0 and w.charge_time > 0.0 and w.reach > 0.0
+		if w.ranged and (w.arrow_speed <= 0.0 or w.shot_range <= 0.0):
+			valid = false
 		var swing_data: Dictionary = item.get("swing", {})
 		w.swing = _move(swing_data, "swing")
 		var dash_data: Dictionary = item.get("dashStrike", {})

@@ -27,12 +27,19 @@ const ELEMENT_WAVE_KNOCKBACK := 1.5
 const ELECTRIC_STUN := 0.7
 const ICE_FREEZE := 1.6
 const FIRE_DAMAGE := 1
+const POWER_SHOT_SPEED := 1.4
+const POWER_SHOT_KNOCKBACK := 1.8
+## Arrows move at most this far per collision check (world px).
+const ARROW_STEP := 3.0
 
 var map: DungeonMap
 var player: Actors.Player
 var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
 var waves: Array[Actors.Wave] = []
+var arrows: Array[Actors.Arrow] = []
+## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
+var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
 var weapon: WeaponDef = WeaponDef.basic()
 ## The shield in the hero's other hand: how wide it blocks and how bouncy a block is.
@@ -51,6 +58,8 @@ var _defs: Array[EnemyDef]
 var _rng := RandomNumberGenerator.new()
 var _pending_spawns: Array[float] = []
 var _attack_buffer: float = 0.0
+## A swipe off the attack button while drawing a bow aims the shot that way.
+var _shot_aim: Vector2 = Vector2.ZERO
 
 
 func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_value: int) -> void:
@@ -69,19 +78,141 @@ func queue_attack() -> void:
 	_attack_buffer = ATTACK_BUFFER
 
 
-## The attack button went down: swing now, and charge while it stays down.
+## The attack button went down: a melee weapon swings now and charges while it stays down;
+## a bow starts drawing and shoots on release.
 func press_attack() -> void:
+	player.charge_time = 0.0
+	if weapon.ranged:
+		player.holding = true
+		_shot_aim = Vector2.ZERO
+		return
 	queue_attack()
 	player.holding = weapon.levels() > 0
-	player.charge_time = 0.0
 
 
-## The attack button came up: release the charged move for the level reached, if any.
+## The attack button came up: release the charged move for the level reached, if any, or
+## loose the arrow.
 func release_attack() -> void:
+	var was_holding := player.holding
 	var level := charge_level()
 	cancel_charge()
+	if weapon.ranged:
+		if was_holding and player.cooldown <= 0.0:
+			_shoot(level)
+		return
 	if level > 0:
 		_charged_attack(weapon.charged[level - 1], level == weapon.levels())
+
+
+## A swipe while drawing: the shot goes that way (world, y up), still locking onto an enemy
+## near that direction with auto-aim.
+func aim_shot(dir: Vector2) -> void:
+	if dir.length() > 0.01:
+		_shot_aim = dir.normalized()
+
+
+## The enemy a shot would lock onto now: the nearest one in range inside the weapon's aim
+## cone around where you steer (or swiped). Null without auto-aim or when none is there.
+func shot_target() -> Actors.Enemy:
+	if not weapon.ranged or not _tuning.auto_aim:
+		return null
+	var base := _shot_base()
+	var best: Actors.Enemy = null
+	var best_d := INF
+	for e: Actors.Enemy in enemies:
+		var to := Vector2(e.x - player.x, e.y - player.y)
+		var d := to.length()
+		if d > weapon.shot_range or d >= best_d or d < 0.01:
+			continue
+		if not Movement.in_arc(base, to, weapon.aim_cone):
+			continue
+		best_d = d
+		best = e
+	return best
+
+
+## Which way a shot would fly now.
+func shot_dir() -> Vector2:
+	var target := shot_target()
+	if target != null:
+		return Vector2(target.x - player.x, target.y - player.y).normalized()
+	return _shot_base()
+
+
+func _shot_base() -> Vector2:
+	return _shot_aim if _shot_aim != Vector2.ZERO else player.aim
+
+
+## Looses an arrow. Level 1 flies faster and hits harder; level 2 bursts the arrows' element
+## where it lands (plain arrows just hit harder still).
+func _shoot(level: int) -> void:
+	var p := player
+	var dir := shot_dir()
+	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed, weapon.shot_range)
+	a.damage = quiver.damage
+	a.knockback = weapon.momentum
+	a.pierce = quiver.pierce
+	a.element = quiver.element
+	a.aoe_radius = quiver.aoe_radius
+	a.level = level
+	if level >= 1:
+		a.speed *= POWER_SHOT_SPEED
+		a.damage += 1
+		a.knockback *= POWER_SHOT_KNOCKBACK
+	if level >= 2:
+		if quiver.element != "none":
+			a.burst = true
+		else:
+			a.damage += 1
+			a.knockback *= POWER_SHOT_KNOCKBACK
+	arrows.append(a)
+	p.cooldown = _tuning.attack_cooldown
+	_shot_aim = Vector2.ZERO
+	if absf(dir.x) > 0.1:
+		p.facing_left = dir.x < 0.0
+
+
+## Moves arrows in small steps so fast ones can't skip past an enemy or through a wall.
+func _update_arrows(dt: float) -> void:
+	var live: Array[Actors.Arrow] = []
+	var landed := false
+	for a: Actors.Arrow in arrows:
+		var travel := minf(a.speed * dt, a.range_left)
+		while travel > 0.0 and not a.done:
+			var step := minf(ARROW_STEP, travel)
+			travel -= step
+			a.range_left -= step
+			var nx := a.x + a.dir.x * step
+			var ny := a.y + a.dir.y * step
+			if map.is_solid(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
+				_end_arrow(a)
+				break
+			a.x = nx
+			a.y = ny
+			for e: Actors.Enemy in enemies:
+				if a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
+					continue
+				a.hits.append(e)
+				_hit(e, a.dir, a.damage, a.knockback, a.element)
+				landed = true
+				if a.pierce <= 0:
+					_end_arrow(a)
+					break
+				a.pierce -= 1
+			if a.range_left <= 0.0 and not a.done:
+				_end_arrow(a)
+		if not a.done:
+			live.append(a)
+	arrows = live
+	if landed:
+		_impact(0.6)
+
+
+func _end_arrow(a: Actors.Arrow) -> void:
+	a.done = true
+	if a.burst:
+		waves.append(Actors.Wave.new(a.x, a.y, a.aoe_radius, ELEMENT_WAVE_DAMAGE, ELEMENT_WAVE_KNOCKBACK, a.element))
+		shake = maxf(shake, _tuning.screen_shake * 1.5)
 
 
 func cancel_charge() -> void:
@@ -153,6 +284,7 @@ func regenerate(dungeon: DungeonMap) -> void:
 	_pending_spawns.clear()
 	slashes.clear()
 	waves.clear()
+	arrows.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
@@ -162,7 +294,12 @@ func regenerate(dungeon: DungeonMap) -> void:
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
 func shield_blocks(from: Vector2) -> bool:
-	return _tuning.shield_enabled and not shield_lowered() and Movement.in_arc(player.aim, from, shield.arc_degrees)
+	return has_shield() and not shield_lowered() and Movement.in_arc(player.aim, from, shield.arc_degrees)
+
+
+## A two-handed weapon leaves no hand for the shield.
+func has_shield() -> bool:
+	return _tuning.shield_enabled and not weapon.two_handed
 
 
 ## While charging an attack the shield hangs at the hero's side and blocks nothing.
@@ -185,6 +322,7 @@ func update(dt: float) -> void:
 		hitstop -= dt
 		return
 	_update_player(dt)
+	_update_arrows(dt)
 	_update_waves(dt)
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
@@ -250,11 +388,15 @@ func _update_player(dt: float) -> void:
 func _attack() -> void:
 	var p := player
 	_attack_buffer = 0.0
+	if weapon.ranged:
+		_shoot(0)
+		return
 	p.cooldown = _tuning.attack_cooldown
 	var dir := _attack_dir()
-	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, _tuning.attack_range))
+	var range_px := _tuning.attack_range * weapon.reach
+	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
 	var move := weapon.swing
-	if _strike(dir, _tuning.attack_arc_degrees, _tuning.attack_range * move.reach, move.damage, move.knockback):
+	if _strike(dir, _tuning.attack_arc_degrees, range_px * move.reach, move.damage, move.knockback):
 		_impact(1.0)
 
 
@@ -264,7 +406,7 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var p := player
 	p.cooldown = _tuning.attack_cooldown
 	var dir := _attack_dir()
-	var reach := _tuning.attack_range * move.reach
+	var reach := _tuning.attack_range * weapon.reach * move.reach
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
 		var damage := move.damage if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_DAMAGE
 		var push := move.knockback if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_KNOCKBACK
@@ -284,7 +426,7 @@ func _attack_dir() -> Vector2:
 	var p := player
 	var dir := p.aim
 	if _tuning.auto_aim:
-		var target := _nearest_enemy(_tuning.attack_range * 2.5)
+		var target := _nearest_enemy(_tuning.attack_range * weapon.reach * 2.5)
 		if target != null:
 			var to := Vector2(target.x - p.x, target.y - p.y)
 			if to.length() > 0.01:
