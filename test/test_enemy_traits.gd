@@ -204,6 +204,7 @@ func _clinger(world: GameWorld, hp: int, angle: float) -> Actors.Enemy:
 	e.hp = hp
 	e.cling_state = Actors.Enemy.ClingState.ATTACHED
 	e.cling_angle = angle
+	e.grip = world.full_grip(e)
 	return e
 
 
@@ -232,29 +233,105 @@ func test_clinger_slow_is_capped() -> void:
 	near(world.cling_slow_factor(), 1.0 - world._tuning.cling_max_slow, 0.001, "capped")
 
 
-func test_swing_damage_points_each_hit_one_clinger_weakest_first() -> void:
+func test_swing_points_wear_grip_weakest_first() -> void:
 	var world := _arena()
 	var strong := _clinger(world, 3, 0.0)
 	var weak := _clinger(world, 1, 2.0)
 	var mid := _clinger(world, 2, 4.0)
 	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
-	eq(weak.hp, 0, "weakest takes a point")
-	eq(mid.hp, 1, "next weakest takes the second point")
-	eq(strong.hp, 3, "no third point")
-	world._strike(Vector2.RIGHT, 120.0, 22.0, 1, 1.0)
+	check(weak.hopping() and mid.hopping(), "the two weakest lose their grip and jump off")
+	eq(weak.hp, 1, "knocked off, not hurt")
+	eq(mid.hp, 2, "knocked off, not hurt")
+	check(strong.attached(), "no third point")
+	eq(world.clinger_count(), 1, "chipped off one at a time")
+
+
+func test_grip_soaks_damage_before_hp() -> void:
+	var t := defaults()
+	t.cling_grip_bonus = 2
+	var world := _arena(t)
+	var e := _clinger(world, 5, 0.0)
+	eq(e.grip, 3, "pip grip 1 plus the TUNE bonus")
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
+	eq(e.grip, 1, "a 2-point swing takes 2 grip")
+	eq(e.hp, 5, "no damage yet")
+	check(e.attached(), "still stuck")
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
+	eq(e.grip, 0, "grip gone")
+	eq(e.hp, 4, "the leftover point hurts")
+	check(e.hopping(), "and it jumps off")
+	_run(world, 0.5)
+	check(not e.hopping() and not e.attached(), "landed")
+	world._attach(e)
+	eq(e.grip, 3, "a new stick refills the grip")
+	eq(e.hp, 4, "but the damage stays")
+
+
+func test_knocked_off_clingers_jump_and_die_on_landing() -> void:
+	var world := _arena()
+	var e := _clinger(world, 1, 0.0)
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
+	eq(e.hp, 0, "a 2-point hit knocks a pip off and kills it")
 	world.update(DT)
-	eq(world.clinger_count(), 2, "chipped off one at a time")
+	check(world.enemies.has(e), "it doesn't vanish on the hero")
+	check(e.hopping(), "it jumps off first")
+	check(e.hop_height > 0.0, "up in the air")
+	eq(world.deaths.size(), 0, "not dead yet")
+	_run(world, 0.5)
+	check(not world.enemies.has(e), "gone after landing")
+	eq(world.deaths.size(), 1, "with a death effect")
+	check(Vector2(world.deaths[0].x - world.player.x, world.deaths[0].y - world.player.y).length() > 10.0, "off the hero")
 
 
-func test_dash_shakes_clingers_off_when_tuned() -> void:
-	for shakes: bool in [true, false]:
+func test_clinger_killed_while_stuck_still_jumps_off() -> void:
+	var world := _arena()
+	var e := _clinger(world, 1, 0.0)
+	e.hp = 0
+	world.update(DT)
+	check(e.hopping(), "jumps off even when burning or bleeding kills it")
+
+
+func test_every_enemy_gets_a_death_effect() -> void:
+	var world := _arena()
+	var e := _add(world, "slime", 40.0, 0.0)
+	e.hp = 0
+	world.update(DT)
+	eq(world.enemies.size(), 0, "removed")
+	eq(world.deaths.size(), 1, "but leaves a death effect")
+	_run(world, 1.0)
+	eq(world.deaths.size(), 0, "which fades")
+
+
+func test_dash_wears_grip_but_never_hurts_clingers() -> void:
+	for loosens: bool in [true, false]:
 		var t := defaults()
-		t.dash_shakes_clingers = shakes
+		t.dash_shakes_clingers = loosens
+		t.cling_grip_bonus = 1
 		var world := _arena(t)
-		_clinger(world, 1, 0.0)
-		_clinger(world, 1, 3.0)
-		world.dash(Vector2.UP, false)
-		eq(world.clinger_count(), 0 if shakes else 2, "dash (tuned %s)" % shakes)
+		var a := _clinger(world, 1, 0.0)
+		var b := _clinger(world, 1, 3.0)
+		eq(world.player.dash_power, 1, "dash power starts at 1")
+		world.dash(Vector2.UP, true)
+		eq(world.clinger_count(), 2, "grip 2 holds through one dash (tuned %s)" % loosens)
+		eq(a.grip, 1 if loosens else 2, "one grip torn off (tuned %s)" % loosens)
+		world.player.dash_cooldown = 0.0
+		world.dash(Vector2.UP, true)
+		_run(world, 0.1)
+		eq(world.clinger_count(), 0 if loosens else 2, "second dash (tuned %s)" % loosens)
+		eq(a.hp + b.hp, 2, "the dash strike never damages them (tuned %s)" % loosens)
+
+
+func test_charged_swings_hit_every_clinger_when_tuned() -> void:
+	for every: bool in [true, false]:
+		var t := defaults()
+		t.charged_hits_clingers = every
+		var world := _arena(t)
+		for i: int in 3:
+			_clinger(world, 1, i * 2.0)
+		world.weapon = WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "short_sword")
+		world._charged_attack(world.weapon.charged[0], false)
+		_run(world, 0.6)
+		eq(world.enemies.size(), 0 if every else 3, "charged level 1 (tuned %s)" % every)
 
 
 func test_area_attacks_hit_every_clinger_when_tuned() -> void:
@@ -264,8 +341,8 @@ func test_area_attacks_hit_every_clinger_when_tuned() -> void:
 		var world := _arena(t)
 		for i: int in 4:
 			_clinger(world, 1, i * 1.5)
-		world.waves.append(Actors.Wave.new(world.player.x, world.player.y, 40.0, 1, 1.0))
-		_run(world, 0.4)
+		world.waves.append(Actors.Wave.new(world.player.x, world.player.y, 40.0, 2, 1.0))
+		_run(world, 0.6)
 		eq(world.clinger_count(), 0 if aoe else 4, "wave (tuned %s)" % aoe)
 		if aoe:
 			eq(world.enemies.size(), 0, "all four took the hit")
@@ -316,3 +393,14 @@ func test_pip_sticks_when_you_walk_into_it() -> void:
 	var hp := world.player.hp
 	world.update(DT)
 	eq(world.player.hp, hp, "no damage")
+
+
+func test_grip_wear_is_logged_for_the_debug_overlay() -> void:
+	var world := _arena()
+	var e := _clinger(world, 1, 0.0)
+	world._strike(Vector2.RIGHT, 120.0, 22.0, 2, 1.0)
+	check(world.events.size() > 0, "logged")
+	var last := world.events[world.events.size() - 1]
+	check(last.contains(e.tag()) and last.contains("grip 1->0") and last.contains("hp 1->0"), last)
+	_run(world, 0.5)
+	check(world.events[world.events.size() - 1].contains("dies"), "death logged")

@@ -19,7 +19,8 @@
         "aim": 0.35,
         "speed": 170,
         "cooldown": 1.2,
-        "slow": 0.12
+        "slow": 0.12,
+        "grip": 1
       },
       "swarm": {
         "chance": 0.6,

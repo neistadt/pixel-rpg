@@ -50,6 +50,8 @@
   "aoeHitsClingers": true,
   "shieldBlocksClingers": false,
   "swarmChanceFactor": 1.0,
+  "clingGripBonus": 0,
+  "chargedHitsClingers": true,
   "lighting": true,
   "darkness": 0.4,
   "wallTorches": true,
