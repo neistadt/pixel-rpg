@@ -112,6 +112,8 @@ truth; propose changes via PR, don't silently diverge.
     marked, can still be knocked away, then bursts, hurting the player (the shield doesn't stop
     it; TUNE toggle) and other enemies, which can chain.
   - Movement behaviors: wander, charge, chase.
+- Sizes: regular enemies use 24x24 sprites like the hero (slime, Shield Grunt, Hopper,
+  Boomling); pips stay 16x16; brutes and stone slimes are drawn at 2x.
 - Test enemies: Shield Grunt (armor, chase), Hopper (leap), Boomling (explode, chase), Pop
   Hopper (leap + explode, to show traits mixing).
 - Planned traits from David's list: shooters, burrowers (pop up under you, unblockable), split

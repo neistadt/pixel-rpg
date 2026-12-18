@@ -18,20 +18,20 @@
     {
       "id": "slime",
       "name": "Slime",
-      "sprite": "sprites/slime.json",
+      "sprite": "sprites/slime24.json",
       "palette": {},
       "hp": 3,
       "speed": 28,
       "behavior": "wander",
       "mass": 2,
-      "radius": 6,
+      "radius": 8,
       "scale": 1,
       "weight": 3
     },
     {
       "id": "red_slime",
       "name": "Red Slime",
-      "sprite": "sprites/slime.json",
+      "sprite": "sprites/slime24.json",
       "palette": {
         "2": "#B13E53",
         "3": "#EF7D57",
@@ -42,7 +42,7 @@
       "behavior": "charge",
       "chargeSpeed": 150,
       "mass": 4,
-      "radius": 6,
+      "radius": 8,
       "scale": 1,
       "weight": 2
     },
@@ -90,7 +90,7 @@
       "speed": 22,
       "behavior": "chase",
       "mass": 4,
-      "radius": 6,
+      "radius": 8,
       "scale": 1,
       "weight": 2,
       "armor": {
@@ -107,16 +107,16 @@
       "speed": 30,
       "behavior": "wander",
       "mass": 1.5,
-      "radius": 5,
+      "radius": 7,
       "scale": 1,
       "weight": 2,
       "leap": {
-        "range": 80,
+        "range": 90,
         "windup": 0.55,
         "airTime": 0.55,
         "cooldown": 1.6,
         "damage": 1,
-        "landRadius": 3
+        "landRadius": 4
       }
     },
     {
@@ -128,13 +128,13 @@
       "speed": 34,
       "behavior": "chase",
       "mass": 2,
-      "radius": 6,
+      "radius": 8,
       "scale": 1,
       "weight": 2,
       "onDeath": {
         "explode": {
           "fuse": 0.9,
-          "radius": 30,
+          "radius": 36,
           "damage": 1
         }
       }
@@ -151,7 +151,7 @@
       "speed": 30,
       "behavior": "wander",
       "mass": 1.5,
-      "radius": 5,
+      "radius": 7,
       "scale": 1,
       "weight": 1,
       "leap": {
@@ -160,12 +160,12 @@
         "airTime": 0.6,
         "cooldown": 2.0,
         "damage": 1,
-        "landRadius": 3
+        "landRadius": 4
       },
       "onDeath": {
         "explode": {
           "fuse": 0.7,
-          "radius": 26,
+          "radius": 32,
           "damage": 1
         }
       }
