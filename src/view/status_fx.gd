@@ -146,56 +146,105 @@ func _fire(shape: Shape, time: float, remaining: float, seed_value: int, front: 
 		_pixel(Vector2(ex, ey), Color(c_gold if i % 2 == 0 else c_orange, 1.0 - p))
 
 
-## A stylized block of ice: a see-through front face with the enemy inside, a lighter top
-## face, chipped corners, a dark rim, white glints and a twinkle. Cracks show as it thaws.
+## A crystal of ice grown around the enemy: its top follows the body's outline in angular
+## facets, tapering down at the sides, with a dark rim, a bright edge, facet lines like a cut
+## gem, glints and a twinkle. See-through, so the enemy shows inside. Cracks as it thaws.
 func _ice(shape: Shape, time: float, remaining: float, seed_value: int) -> void:
-	var pad := 2.0
-	var x0 := floorf(shape.x0 - pad)
-	var x1 := ceilf(shape.x1 + pad)
-	var y0 := floorf(shape.y0 - 1.0)
-	var y1 := ceilf(shape.y1 + pad)
-	var w := x1 - x0
-	var h := y1 - y0
-	var depth := maxf(3.0, roundf(h * 0.22))
-	var top := y1 + depth
+	var tops := _ice_vertices(shape, seed_value)
+	var base := floorf(shape.y0 - 1.0)
 	var rim := Color(c_blue, 0.95)
-	# Faces.
-	_rect(x0, y0, w, h, Color(c_ice, 0.38))
-	_rect(x0, y1, w, depth, Color(0.86, 0.96, 1.0, 0.7))
-	# Inner shading: a darker band at the bottom, a light streak down the left side.
-	_rect(x0 + 1.0, y0 + 1.0, w - 2.0, maxf(1.0, roundf(h * 0.18)), Color(c_sky, 0.35))
-	_rect(x0 + 1.0, y0 + 2.0, 1.0, h - 3.0, Color(c_white, 0.5))
-	# Rim, with the corners chipped off.
-	_rect(x0 + 1.0, y0, w - 2.0, 1.0, rim)
-	_rect(x0 + 1.0, top - 1.0, w - 2.0, 1.0, rim)
-	_rect(x0, y0 + 1.0, 1.0, depth + h - 2.0, rim)
-	_rect(x1 - 1.0, y0 + 1.0, 1.0, depth + h - 2.0, rim)
-	# The edge between the top and front faces catches the light.
-	_rect(x0 + 1.0, y1, w - 2.0, 1.0, Color(c_white, 0.9))
-	# Glints: two diagonal streaks across the front face.
-	var glint := maxf(3.0, roundf(minf(w, h) * 0.35))
+	var first := tops[0]
+	var last := tops[tops.size() - 1]
+	# Fill, column by column under the faceted top edge: clear ice, lighter near the top.
+	for xi: int in range(int(first.x), int(last.x) + 1):
+		var top := floorf(_ice_top(tops, float(xi)))
+		var h := top - base
+		_rect(float(xi), base, 1.0, h, Color(c_ice, 0.32))
+		_rect(float(xi), base, 1.0, maxf(1.0, roundf(h * 0.2)), Color(c_sky, 0.3))
+		_rect(float(xi), top - 3.0, 1.0, 2.0, Color(c_white, 0.35))
+		_pixel(Vector2(xi, top - 1.0), Color(c_white, 0.85))
+		_pixel(Vector2(xi, top), rim)
+	# Sides and base.
+	_rect(first.x, base, 1.0, first.y - base, rim)
+	_rect(last.x, base, 1.0, last.y - base, rim)
+	_rect(first.x, base - 1.0, last.x - first.x + 1.0, 1.0, rim)
+	# Facets: a zigzag girdle under the top, lines from each peak down to it, and from the
+	# girdle to a point low in the middle, like a cut crystal.
+	var cx := (first.x + last.x) / 2.0
+	var heart := Vector2(cx, base + (shape.height()) * 0.15)
+	var girdle: Array[Vector2] = []
+	for i: int in tops.size():
+		var v := tops[i]
+		var dip := 0.55 if i % 2 == 0 else 0.7
+		girdle.append(Vector2(v.x + (1.0 if v.x < cx else -1.0) * (0.0 if i == 0 or i == tops.size() - 1 else 1.0), base + (v.y - base) * dip))
+	var facet := Color(c_white, 0.45)
+	var facet_dim := Color(c_cyan, 0.4)
+	for i: int in tops.size():
+		if i > 0:
+			_line(girdle[i - 1], girdle[i], facet)
+			_line(tops[i] + Vector2.DOWN, girdle[i - 1], facet_dim)
+		if i < tops.size() - 1:
+			_line(tops[i] + Vector2.DOWN, girdle[i + 1], facet_dim)
+		if i > 0 and i < tops.size() - 1:
+			_line(girdle[i], heart, Color(c_white, 0.25))
+	# Glint: a diagonal streak on the left side.
+	var glint := maxf(3.0, roundf(shape.height() * 0.3))
 	for i: int in int(glint):
-		_pixel(Vector2(x0 + 2.0 + i, y0 + h * 0.4 + i), Color(c_white, 0.6))
-		if i < glint - 2.0:
-			_pixel(Vector2(x0 + 4.0 + i, y0 + h * 0.4 + i), Color(c_white, 0.35))
+		_pixel(Vector2(first.x + 2.0 + i, base + 2.0 + i), Color(c_white, 0.6))
 	# Frost creeping along the floor at its base.
-	for xi: int in int(w):
+	for xi: int in int(last.x - first.x) + 3:
 		if (xi + seed_value) % 3 != 0:
-			_pixel(Vector2(x0 + xi, y0 - 1.0), Color(c_white if xi % 2 == 0 else c_ice, 0.6))
-	# A twinkle that hops between corners.
-	var corners: Array[Vector2] = [Vector2(x1 - 3.0, top - 2.0), Vector2(x0 + 2.0, y1 - 2.0), Vector2(x1 - 3.0, y0 + 3.0)]
-	var which := int(time * 1.7 + seed_value) % corners.size()
+			_pixel(Vector2(first.x - 1.0 + xi, base - 2.0), Color(c_white if xi % 2 == 0 else c_ice, 0.55))
+	# A twinkle hopping between peaks.
 	if fposmod(time * 1.7, 1.0) < 0.6:
-		_sparkle(corners[which], c_white)
+		var peak := tops[(int(time * 1.7) + seed_value) % tops.size()]
+		_sparkle(peak + Vector2(0.0, -2.0), c_white)
 	# Cracks as it's about to thaw.
 	if remaining < 0.8:
 		_rng.seed = seed_value
-		var p := Vector2(x0 + w * _rng.randf_range(0.3, 0.7), top - 1.0)
-		var steps := int(remaining < 0.4) + 3
+		var p := tops[tops.size() / 2] + Vector2.DOWN
+		var steps := 4 if remaining < 0.4 else 2
 		for _i: int in steps:
-			var q := p + Vector2(_rng.randf_range(-3.0, 3.0), -h / 4.0)
+			var q := p + Vector2(_rng.randf_range(-3.0, 3.0), -(p.y - base) / 4.0)
 			_line(p, q, Color(c_white, 0.9))
 			p = q
+
+
+## The ice crystal's top edge as peaks across the body: each a little above the tallest part
+## of the body under it, jagged, the outer ones low so the crystal tapers in at the sides.
+func _ice_vertices(shape: Shape, seed_value: int) -> Array[Vector2]:
+	var pad := 2.0 + shape.scale
+	var x0 := floorf(shape.x0 - pad)
+	var x1 := ceilf(shape.x1 + pad)
+	var count := maxi(4, roundi((x1 - x0) / (4.0 + shape.scale * 2.0)))
+	var tops: Array[Vector2] = []
+	for i: int in count + 1:
+		var x := roundf(lerpf(x0, x1, float(i) / count))
+		var high := shape.y0
+		var half := (x1 - x0) / count / 2.0 + 1.0
+		var sx := x - half
+		while sx <= x + half:
+			var col := shape.column(sx)
+			if col != Vector2.ZERO:
+				high = maxf(high, col.x)
+			sx += 1.0
+		var y := high + pad
+		# Alternate peaks and notches, so the edge reads as crystal rather than a blob.
+		y += 1.5 if (i + seed_value) % 2 == 0 else -0.5
+		if i == 0 or i == count:
+			# Tapered: the sides only come partway up.
+			y = shape.y0 + shape.height() * 0.55
+		tops.append(Vector2(x, roundf(y)))
+	return tops
+
+
+func _ice_top(tops: Array[Vector2], x: float) -> float:
+	for i: int in range(1, tops.size()):
+		if x <= tops[i].x:
+			var a := tops[i - 1]
+			var b := tops[i]
+			return lerpf(a.y, b.y, (x - a.x) / maxf(1.0, b.x - a.x))
+	return tops[tops.size() - 1].y
 
 
 ## Lightning wrapping around the body: jagged rings at different heights and tilts that
