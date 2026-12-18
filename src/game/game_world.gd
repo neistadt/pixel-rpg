@@ -41,6 +41,8 @@ const ARMOR_PUSH := 0.5
 ## How hard a blast or a landing throws the player (world px/s).
 const BLAST_PUSH := 220.0
 const LANDING_PUSH := 160.0
+## Share of the touch knockback the player still feels when the shield blocks a touch.
+const SHIELD_BLOCK_PUSH := 0.35
 ## How fast burst minions fly out (world px/s).
 const MINION_LAUNCH := 150.0
 
@@ -788,9 +790,10 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 				e.state = Actors.Enemy.State.IDLE
 
 
-## Player vs enemy bumps. Momentum is traded by mass (see [Collisions]). Touching only hurts
-## when the enemy is moving into the player faster than aggression speed, and the shield
-## turns that into a bouncy block instead.
+## Player vs enemy bumps. Momentum is traded by mass (see [Collisions]). Touching an enemy
+## hurts and throws the player back (TUNE: "Touching enemies always hurts"; off = only above
+## aggression speed). The shield turns that into a block: no damage, a small push for the
+## player and a shove for the enemy. Clingers and fusing exploders never hurt by touch.
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
@@ -812,7 +815,8 @@ func _handle_contacts() -> void:
 
 		# How fast the enemy is driving into the player, before the bump changes anything.
 		var enemy_approach := e.vx * n.x + e.vy * n.y
-		var attacking := enemy_approach > _tuning.aggression_speed and not e.fusing()
+		var harmless := e.fusing() or e.def.cling != null
+		var attacking := not harmless and (_tuning.touch_always_hurts or enemy_approach > _tuning.aggression_speed)
 		var blocked := shield_blocks(-n)
 		var restitution := shield.bounce if blocked else _tuning.bump_restitution
 
@@ -837,12 +841,16 @@ func _handle_contacts() -> void:
 			if kick > 40.0:
 				p.stagger = maxf(p.stagger, _tuning.stagger_time)
 
-		if attacking:
+		if attacking and p.dash_timer <= 0.0:
 			if blocked:
 				p.shield_flash = 0.15
 				shake = maxf(shake, 1.0)
-			elif _hurt_player(1):
-				return
+				_shove_off_shield(e, -n)
+				_knock_player(n, _tuning.touch_knockback * SHIELD_BLOCK_PUSH)
+			else:
+				if _hurt_player(1):
+					return
+				_knock_player(n, _tuning.touch_knockback)
 
 
 ## Enemy vs enemy bumps: the same momentum trade as with the player, so a heavy charger
@@ -1026,6 +1034,31 @@ func _throw_player(from: Vector2, push: float) -> void:
 	p.vx = away.x * push
 	p.vy = away.y * push
 	p.stagger = maxf(p.stagger, _tuning.stagger_time)
+
+
+## Pushes the player along [param away] at no less than [param push] (keeps a faster bump).
+func _knock_player(away: Vector2, push: float) -> void:
+	if push <= 0.0:
+		return
+	var p := player
+	var along := p.vx * away.x + p.vy * away.y
+	if along < push:
+		p.vx += away.x * (push - along)
+		p.vy += away.y * (push - along)
+	p.stagger = maxf(p.stagger, _tuning.stagger_time)
+
+
+## An enemy that ran into the raised shield bounces off it, lighter ones further.
+func _shove_off_shield(e: Actors.Enemy, away: Vector2) -> void:
+	if e.def.immovable or _tuning.touch_knockback <= 0.0:
+		return
+	var push := _tuning.touch_knockback * (REFERENCE_MASS / e.def.mass)
+	e.vx = away.x * push
+	e.vy = away.y * push
+	e.stun = maxf(e.stun, 0.2)
+	if e.state == Actors.Enemy.State.DASH:
+		e.state = Actors.Enemy.State.REST
+		e.timer = REST_TIME
 
 
 ## Jumping enemies can't be hit in the air (unless tuned so).

@@ -87,7 +87,9 @@ func _build() -> void:
 	_toggle("Shield (faces where you steer)", "shield_enabled")
 	_slider("Bump bounce", 0.0, 1.0, 0.05, "bump_restitution")
 	_slider("Player mass", 0.5, 12.0, 0.5, "player_mass")
-	_slider("Aggression speed (contact hurts above)", 0.0, 120.0, 5.0, "aggression_speed")
+	_toggle("Touching enemies always hurts", "touch_always_hurts")
+	_slider("Aggression speed (touch hurts above, when the toggle is off)", 0.0, 120.0, 5.0, "aggression_speed")
+	_slider("Touch knockback (shield cuts it)", 0.0, 400.0, 10.0, "touch_knockback")
 	_slider("Stagger after knockback (s)", 0.0, 0.6, 0.05, "stagger_time")
 	_toggle("Enemies bump into each other", "enemy_collisions")
 
