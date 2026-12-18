@@ -22,11 +22,10 @@ const DASH_HIT_PAD := 4.0
 ## An elemental weapon's area attack when its top move isn't already a shockwave.
 const ELEMENT_WAVE_DAMAGE := 1
 const ELEMENT_WAVE_KNOCKBACK := 1.5
-## Seconds an element's hit holds an enemy: electric stuns, ice freezes; fire burns for
-## extra damage instead.
-const ELECTRIC_STUN := 0.7
-const ICE_FREEZE := 1.6
+## Fire's damage on the hit, then again every [constant BURN_TICK] seconds while it burns.
+## How long electric stuns, ice freezes and fire burns is tuning (TUNE "Elements").
 const FIRE_DAMAGE := 1
+const BURN_TICK := 1.0
 const POWER_SHOT_SPEED := 1.4
 const POWER_SHOT_KNOCKBACK := 1.8
 ## Arrows move at most this far per collision check (world px).
@@ -471,23 +470,45 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		e.stun = 0.25
 		e.state = Actors.Enemy.State.REST
 		e.timer = 0.5
-	_apply_element(e, element)
+	apply_element(e, element)
 
 
-func _apply_element(e: Actors.Enemy, element: String) -> void:
+## Puts an element's status on an enemy: electric stuns, ice freezes (and puts out fire),
+## fire burns.
+func apply_element(e: Actors.Enemy, element: String) -> void:
 	match element:
 		"electric":
-			e.stun = maxf(e.stun, ELECTRIC_STUN)
-			e.element_timer = ELECTRIC_STUN
+			e.stun = maxf(e.stun, _tuning.shock_time)
+			e.element_timer = _tuning.shock_time
 		"ice":
-			e.stun = maxf(e.stun, ICE_FREEZE)
-			e.element_timer = ICE_FREEZE
+			# Ice puts out a fire.
+			e.burn = 0.0
+			e.stun = maxf(e.stun, _tuning.freeze_time)
+			e.element_timer = _tuning.freeze_time
 		"fire":
 			e.hp -= FIRE_DAMAGE
-			e.element_timer = 0.6
+			if e.burn <= 0.0:
+				e.burn_tick = BURN_TICK
+			e.burn = _tuning.burn_time
+			e.element_timer = _tuning.burn_time
 		_:
 			return
 	e.element = element
+
+
+## A burning enemy takes [constant FIRE_DAMAGE] every [constant BURN_TICK] seconds.
+func _update_burn(e: Actors.Enemy, dt: float) -> void:
+	if e.burn <= 0.0:
+		return
+	e.burn -= dt
+	e.burn_tick -= dt
+	# A small margin so a 3 s burn reliably ticks at 1, 2 and 3 s.
+	if e.burn_tick <= 0.001:
+		e.burn_tick += BURN_TICK
+		e.hp -= FIRE_DAMAGE
+		e.flash = 0.08
+	if e.burn <= 0.001:
+		e.burn = 0.0
 
 
 func _impact(strength: float) -> void:
@@ -553,6 +574,7 @@ func _update_enemies(dt: float) -> void:
 	for e: Actors.Enemy in enemies:
 		e.flash -= dt
 		e.element_timer -= dt
+		_update_burn(e, dt)
 		if e.stun > 0.0:
 			e.stun -= dt
 			var friction := maxf(0.0, 1.0 - dt * 8.0)
