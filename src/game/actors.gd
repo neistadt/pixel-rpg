@@ -78,6 +78,10 @@ class Enemy:
 	var cling_angle: float = 0.0
 	var cling_spin: float = 1.0
 	var cling_height: float = 0.0
+	## Guards its spot: stays at [member home] until the player comes into its area (a boss:
+	## its room), and goes back once they leave.
+	var guarding: bool = false
+	var home: Vector2 = Vector2.ZERO
 	## Shell trait: hp left in the shell (0 once it has broken off).
 	var shell_hp: int = 0
 	## Fist trait: pulling back, then punching out along [member fist_dir].

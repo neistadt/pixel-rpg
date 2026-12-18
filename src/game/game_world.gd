@@ -682,6 +682,8 @@ func _update_enemies(dt: float) -> void:
 			pass
 		elif e.def.cling != null and _cling_ground(e, dt):
 			pass
+		elif e.guarding and not _aggro(e):
+			_return_home(e)
 		elif _update_burst(e, dt) or _update_fist(e, dt):
 			pass
 		elif e.def.behavior == EnemyDef.Behavior.CHARGE:
@@ -690,7 +692,7 @@ func _update_enemies(dt: float) -> void:
 			_chase(e, dt)
 		else:
 			_wander(e, dt, _move_speed(e))
-		if e.def.shooter != null and e.stun <= 0.0 and not e.fusing() and not e.airborne():
+		if e.def.shooter != null and e.stun <= 0.0 and not e.fusing() and not e.airborne() and (not e.guarding or _aggro(e)):
 			_update_shooter(e, dt)
 		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
 			_turn_toward_player(e, dt)
@@ -1161,6 +1163,8 @@ func _spawn_boss() -> void:
 	var y := _cell_center(room.position.y + room.size.y * 2 / 3)
 	var e := Actors.Enemy.new(def, x, y)
 	e.face = Vector2(0, -1)
+	e.guarding = true
+	e.home = Vector2(x, y)
 	enemies.append(e)
 
 
@@ -1182,6 +1186,27 @@ func _update_boss_door() -> void:
 	if map.in_boss_room(tx, floori((player.y - player.radius) / GridPhysics.TILE)) and map.in_boss_room(tx, ty):
 		map.door_locked = true
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
+
+
+## A guarding enemy wakes up only while the player is in its area: a boss's room.
+func _aggro(e: Actors.Enemy) -> bool:
+	if e.def.boss and map.has_boss_room():
+		return map.in_boss_room(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+	return Vector2(player.x - e.home.x, player.y - e.home.y).length() < CHASE_SIGHT
+
+
+## Walks back to its spot and waits there, facing the way the player would come in.
+func _return_home(e: Actors.Enemy) -> void:
+	var to := e.home - Vector2(e.x, e.y)
+	e.fist_state = Actors.Enemy.FistState.READY
+	e.shaking = 0.0
+	if to.length() < 2.0:
+		e.vx = 0.0
+		e.vy = 0.0
+		return
+	var speed := _move_speed(e)
+	e.vx = to.x / to.length() * speed
+	e.vy = to.y / to.length() * speed
 
 
 func _move_speed(e: Actors.Enemy) -> float:
