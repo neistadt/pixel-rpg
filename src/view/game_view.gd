@@ -289,9 +289,12 @@ func _process(delta: float) -> void:
 		_drive_smoke(dt)
 	_update_camera_base()
 	_update_move_target()
+	# Gameplay pauses while the TUNE or GEAR screen is open.
+	_world.paused = _panel.visible or _gear.visible
 	_world.update(dt)
 	_update_camera_base()
-	_update_trail(dt)
+	if not _world.paused:
+		_update_trail(dt)
 	# A buzz at each charge level, so you can feel it without looking.
 	var level := _world.charge_level()
 	if level > _last_level and _settings.haptics:

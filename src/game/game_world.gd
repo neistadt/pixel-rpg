@@ -48,6 +48,8 @@ var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
 var time: float = 0.0
+## While a menu (TUNE, GEAR) is open the world stands still: [method update] does nothing.
+var paused: bool = false
 
 ## World position the movement thumb points at; only used while [member has_move_target].
 var move_target: Vector2 = Vector2.ZERO
@@ -308,6 +310,8 @@ func shield_lowered() -> bool:
 
 
 func update(dt: float) -> void:
+	if paused:
+		return
 	time += dt
 	_attack_buffer -= dt
 	var live_slashes: Array[Actors.Slash] = []

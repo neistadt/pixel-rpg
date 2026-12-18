@@ -68,6 +68,25 @@ func _run(world: GameWorld, seconds: float) -> void:
 
 # ---------------------------------------------------------------- data
 
+## The TUNE and GEAR screens pause the game: nothing moves, charges or ticks while paused.
+func test_paused_world_stands_still() -> void:
+	var world := _arena()
+	world.has_move_target = true
+	world.move_target = Vector2(world.player.x + 100.0, world.player.y)
+	world.press_attack()
+	world.paused = true
+	var x := world.player.x
+	var t := world.time
+	_run(world, 0.5)
+	near(world.player.x, x, 0.0001, "hero stays put")
+	near(world.player.charge_time, 0.0, 0.0001, "charge doesn't grow")
+	near(world.time, t, 0.0001, "clock stopped")
+	world.paused = false
+	_run(world, 0.5)
+	check(world.player.x > x, "moves again once unpaused")
+	check(world.player.charge_time > 0.0, "charges again once unpaused")
+
+
 func test_sword_data_has_three_charge_levels() -> void:
 	var sword := _sword()
 	eq(sword.id, "storm_sword", "found")
