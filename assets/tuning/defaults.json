@@ -47,5 +47,17 @@
   "dashShakesClingers": true,
   "aoeHitsClingers": true,
   "shieldBlocksClingers": false,
-  "swarmChanceFactor": 1.0
+  "swarmChanceFactor": 1.0,
+  "lighting": true,
+  "darkness": 0.4,
+  "wallTorches": true,
+  "torchSpacing": 7,
+  "torchRadius": 72,
+  "heroLight": true,
+  "heroLightRadius": 64,
+  "elementLights": true,
+  "lightBands": true,
+  "lightGlow": true,
+  "dropShadows": true,
+  "wallShade": true
 }

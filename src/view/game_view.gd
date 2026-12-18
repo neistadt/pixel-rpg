@@ -32,6 +32,8 @@ var shield_override: String = ""
 var arrow_override: String = ""
 ## Dev screenshots: which way the hero faces ("down", "up", "left" or "right").
 var face_override: String = ""
+## Dev screenshots: a fixed dungeon seed (0 = random), to compare looks on the same map.
+var map_seed: int = 0
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -79,6 +81,16 @@ var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
 var _shake_rng := RandomNumberGenerator.new()
 var _world_origin: Vector2 = Vector2.ZERO
+## Lighting passes over the world and the HUD drawn above them (children draw after us).
+var _shade: LightOverlay
+var _glow: LightOverlay
+var _hud: Hud
+var _void_mask: VoidMask
+## Tiles drawn this frame (for the void mask).
+var _visible_tiles: Rect2i = Rect2i()
+var _torches: Array[Vector2i] = []
+var _torches_for: DungeonMap = null
+var _torches_spacing: int = 0
 
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
@@ -128,6 +140,7 @@ func _ready() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
+	_load_texture("torch", "res://assets/sprites/torch.json", {})
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
 		push_error("Bad weapons: " + PixelAssets.last_error)
@@ -154,10 +167,18 @@ func _ready() -> void:
 		if def.shell != null:
 			for i: int in def.shell.sprites.size():
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
-	var seed_value := Time.get_ticks_usec()
+	var seed_value := map_seed if map_seed != 0 else Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true), tuning(), _defs, seed_value)
 	apply_equipment(true)
 	_fx_rng.seed = seed_value
+	_shade = LightOverlay.new(false)
+	add_child(_shade)
+	_glow = LightOverlay.new(true)
+	add_child(_glow)
+	_void_mask = VoidMask.new(self)
+	add_child(_void_mask)
+	_hud = Hud.new(self)
+	add_child(_hud)
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
 	relayout()
@@ -337,6 +358,8 @@ func _process(delta: float) -> void:
 		Input.vibrate_handheld(20 + 10 * level)
 	_last_level = level
 	queue_redraw()
+	_hud.queue_redraw()
+	_void_mask.queue_redraw()
 
 
 func _update_trail(dt: float) -> void:
@@ -460,7 +483,6 @@ func _draw() -> void:
 	if _world == null:
 		return
 	_draw_world()
-	_draw_ui()
 
 
 ## World coordinates are y-up; locally we draw at (x, -y) under a scaled transform.
@@ -479,6 +501,7 @@ func _draw_world() -> void:
 	_draw_boss_door()
 	_draw_waves()
 	_draw_blasts()
+	_draw_drop_shadows()
 	_draw_entities(origin, s)
 	_draw_shots()
 	_draw_chunks()
@@ -488,6 +511,7 @@ func _draw_world() -> void:
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_update_lights(origin, s)
 
 
 func _draw_tiles(cam: Vector2, s: float) -> void:
@@ -512,8 +536,10 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	var x1 := mini(map.width - 1, ceili((cam.x + half.x) / t) + 1)
 	var y0 := maxi(0, floori((cam.y - half.y) / t) - 1)
 	var y1 := mini(map.height - 1, ceili((cam.y + half.y) / t) + 1)
+	_visible_tiles = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
 	var floor_tex: Texture2D = _textures["floor"]
 	var wall_tex: Texture2D = _textures["wall"]
+	var shade := tuning().wall_shade
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			var kind: int = _tile_kinds[ty * map.width + tx]
@@ -521,8 +547,11 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 				# The boss arena's floor is tinted so you know where you are.
 				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
 				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false, tint)
+				if shade and ty + 1 < map.height and _tile_kinds[(ty + 1) * map.width + tx] != FLOOR:
+					_draw_wall_shade(tx, ty, t)
 			elif kind == WALL:
 				draw_texture_rect(wall_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
+	_draw_torches(x0, x1, y0, y1)
 
 
 func _draw_entities(origin: Vector2, s: float) -> void:
@@ -1194,13 +1223,13 @@ func _draw_ui() -> void:
 	var u := float(maxi(2, int(minf(_size.x, _size.y)) / 180))
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
-	draw_circle(bpos, r, Color(c_outline, 0.55))
+	_hud.draw_circle(bpos, r, Color(c_outline, 0.55))
 	var fill := c_shadow
 	if _button_index >= 0:
 		fill = c_gold
 	elif _world.player.cooldown > 0.0:
 		fill = c_shadow_dim
-	draw_circle(bpos, r - u * 2.0, Color(fill, 0.7))
+	_hud.draw_circle(bpos, r - u * 2.0, Color(fill, 0.7))
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
@@ -1209,15 +1238,15 @@ func _draw_ui() -> void:
 		if level >= _weapon.levels():
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
-		draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
+		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
 	var label_scale := maxf(2.0, floorf(r / 10.0))
 	var label := "ATK"
 	var label_color := c_outline if _button_index >= 0 else c_white
-	PixelText.draw(self, _font, label,
+	PixelText.draw(_hud, _font, label,
 		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
 		label_scale, label_color)
 	var p := _world.player
-	PixelText.draw(self, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(_safe.position) + Vector2(u * 2.0, u * 2.0), u * 2.0, c_white)
+	PixelText.draw(_hud, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(_safe.position) + Vector2(u * 2.0, u * 2.0), u * 2.0, c_white)
 	_draw_boss_bar(u)
 	if tuning().show_debug_overlay:
 		_draw_steering_guide()
@@ -1240,10 +1269,10 @@ func _draw_steering_guide() -> void:
 			return
 		center = _anchor
 		radius = t.drag_size * short_side
-	draw_arc(center, radius, 0.0, TAU, 48, c_debug, 2.0)
-	draw_circle(center, 4.0, c_debug)
+	_hud.draw_arc(center, radius, 0.0, TAU, 48, c_debug, 2.0)
+	_hud.draw_circle(center, 4.0, c_debug)
 	if _move_index >= 0:
-		draw_line(center, _move_pos, c_debug, 2.0)
+		_hud.draw_line(center, _move_pos, c_debug, 2.0)
 
 
 # ------------------------------------------------------------------ CI smoke test
@@ -1609,13 +1638,13 @@ func _draw_boss_bar(u: float) -> void:
 	# Below the HP text and the TUNE and GEAR buttons.
 	var y := float(_safe.position.y) + u * 34.0
 	var name := boss.def.display_name.to_upper()
-	PixelText.draw(self, _font, name, Vector2(x + w / 2.0 - PixelText.width(_font, name) * u / 2.0, y - u * 10.0), u, c_white)
-	draw_rect(Rect2(x - u, y - u, w + u * 2.0, h + u * 2.0), c_outline)
+	PixelText.draw(_hud, _font, name, Vector2(x + w / 2.0 - PixelText.width(_font, name) * u / 2.0, y - u * 10.0), u, c_white)
+	_hud.draw_rect(Rect2(x - u, y - u, w + u * 2.0, h + u * 2.0), c_outline)
 	var total := float(boss.def.hp + (boss.def.shell.hp if boss.def.shell != null else 0))
 	var core_w := w * maxf(0.0, boss.hp) / total
-	draw_rect(Rect2(x, y, core_w, h), c_slime)
+	_hud.draw_rect(Rect2(x, y, core_w, h), c_slime)
 	if boss.shelled():
-		draw_rect(Rect2(x + core_w, y, w * boss.shell_hp / total, h), c_stone_light)
+		_hud.draw_rect(Rect2(x + core_w, y, w * boss.shell_hp / total, h), c_stone_light)
 
 
 ## Screenshots of the boss fight: inside the arena with the door locked behind, the Stone
@@ -1656,6 +1685,237 @@ func _stage_boss(bare: bool) -> void:
 		_smoke_pose_at = _smoke_time + 0.25
 	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
 		shot_ready = true
+
+
+# ------------------------------------------------------------------ lighting and shadows
+
+## Draws the HUD above the lighting passes (children draw after the game view).
+class Hud:
+	extends Node2D
+	var _view: GameView
+
+	func _init(view: GameView) -> void:
+		_view = view
+
+	func _draw() -> void:
+		if _view._world != null:
+			_view._draw_ui()
+
+
+## Covers the solid rock behind walls again after lighting, so light never shows through walls.
+class VoidMask:
+	extends Node2D
+	var _view: GameView
+
+	func _init(view: GameView) -> void:
+		_view = view
+
+	func _draw() -> void:
+		if _view._world != null and _view.tuning().lighting:
+			_view._draw_void(self)
+
+
+func _draw_void(canvas: CanvasItem) -> void:
+	var map := _world.map
+	if _tile_kinds_for != map:
+		return
+	var t := float(GridPhysics.TILE)
+	canvas.draw_set_transform(_world_origin, 0.0, Vector2(_scale, _scale))
+	for ty: int in range(_visible_tiles.position.y, _visible_tiles.end.y):
+		var run_start := -1
+		for tx: int in range(_visible_tiles.position.x, _visible_tiles.end.x + 1):
+			var is_void := tx < _visible_tiles.end.x and _tile_kinds[ty * map.width + tx] == 0
+			if is_void and run_start < 0:
+				run_start = tx
+			elif not is_void and run_start >= 0:
+				canvas.draw_rect(Rect2(run_start * t, -(ty * t + t), (tx - run_start) * t, t), c_outline)
+				run_start = -1
+
+
+func _torch_tiles() -> Array[Vector2i]:
+	var spacing := tuning().torch_spacing
+	if _torches_for != _world.map or _torches_spacing != spacing:
+		_torches = Torches.place(_world.map, spacing)
+		_torches_for = _world.map
+		_torches_spacing = spacing
+	return _torches
+
+
+## Where a torch's flame sits (world px, y up): just above its cup.
+func _torch_flame(tile: Vector2i) -> Vector2:
+	var t := float(GridPhysics.TILE)
+	return Vector2(tile.x * t + 8.0, tile.y * t + 11.0)
+
+
+## Torches in the boss arena burn slime green.
+func _torch_in_arena(tile: Vector2i) -> bool:
+	return _world.map.in_boss_room(tile.x, tile.y - 1)
+
+
+## Wall torches in the visible tile range: an iron cup on the wall face, a flickering flame
+## and embers drifting up.
+func _draw_torches(x0: int, x1: int, y0: int, y1: int) -> void:
+	if not tuning().wall_torches or not _textures.has("torch"):
+		return
+	var tex: Texture2D = _textures["torch"]
+	var t := float(GridPhysics.TILE)
+	for tile: Vector2i in _torch_tiles():
+		if tile.x < x0 or tile.x > x1 or tile.y < y0 or tile.y > y1:
+			continue
+		var bottom := tile.y * t + 3.0
+		draw_texture_rect(tex, Rect2(tile.x * t + 5.0, -(bottom + 8.0), 7.0, 8.0), false)
+		_draw_flame(_torch_flame(tile), Torches.phase_of(tile), _torch_in_arena(tile))
+
+
+func _draw_flame(base: Vector2, phase: float, arena: bool) -> void:
+	var time := _world.time
+	var f := Torches.flicker(time, phase)
+	var hot := c_slime_light if arena else c_gold
+	var mid := c_slime if arena else c_orange
+	var tip := Color.html("#257179") if arena else c_shadow
+	var height := 4 + int((f - 0.75) * 12.0) + int(time * 10.0 + phase * 7.0) % 2
+	for k: int in height:
+		var frac := float(k) / height
+		var sway := roundf(sin(time * 9.0 + phase) * frac * 1.4)
+		var core := c_white if frac < 0.3 else (hot if frac < 0.65 else mid)
+		_pixel(base + Vector2(sway, k), core)
+		if frac < 0.55:
+			var side := hot if frac < 0.3 else mid
+			_pixel(base + Vector2(sway - 1.0, k), side)
+			_pixel(base + Vector2(sway + 1.0, k), side)
+		elif k == height - 1:
+			_pixel(base + Vector2(sway, k + 1), tip)
+	for i: int in 2:
+		var u := fmod(time * 0.7 + phase * 0.13 + i * 0.5, 1.0)
+		var at := base + Vector2(roundf(sin(u * 6.0 + phase + i) * 2.0), 5.0 + u * 14.0)
+		_pixel(at, Color(hot if u < 0.5 else mid, 1.0 - u))
+
+
+## A soft dark oval on the floor at a character's feet.
+func _draw_drop_shadow(x: float, feet: float, width: float) -> void:
+	var w := maxf(4.0, roundf(width))
+	var left := floorf(x - w / 2.0)
+	var c := Color(c_outline, 0.45)
+	draw_rect(Rect2(left + 2.0, -(feet - 1.0), w - 4.0, 1.0), c)
+	draw_rect(Rect2(left, -(feet + 1.0), w, 2.0), c)
+	draw_rect(Rect2(left + 1.0, -(feet + 2.0), w - 2.0, 1.0), c)
+
+
+## Every grounded character's shadow, drawn before any of them so none covers a sprite.
+func _draw_drop_shadows() -> void:
+	if not tuning().drop_shadows:
+		return
+	var p := _world.player
+	_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
+	for e: Actors.Enemy in _world.enemies:
+		if e.airborne():
+			continue
+		var key := "enemy:" + e.def.id
+		if e.shelled():
+			key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+		var shape := _enemy_shape(e, key)
+		if shape != null:
+			_draw_drop_shadow((shape.x0 + shape.x1) / 2.0, shape.y0, (shape.x1 - shape.x0) * 0.85)
+
+
+## The floor just below a wall gets a short shadow, as if the wall stands in the light.
+func _draw_wall_shade(tx: int, ty: int, t: float) -> void:
+	var top := -(ty * t + t)
+	draw_rect(Rect2(tx * t, top, t, 1.0), Color(c_outline, 0.4))
+	draw_rect(Rect2(tx * t, top + 1.0, t, 1.0), Color(c_outline, 0.25))
+	draw_rect(Rect2(tx * t, top + 2.0, t, 1.0), Color(c_outline, 0.12))
+
+
+## Light color per element (added to the ambient light, so above 1 glows).
+func _element_light(element: String) -> Color:
+	match element:
+		"fire":
+			return Color(1.2, 0.6, 0.25)
+		"electric":
+			return Color(0.75, 1.0, 1.15)
+		"ice":
+			return Color(0.45, 0.75, 1.15)
+		"slime":
+			return Color(0.3, 0.85, 0.4)
+		"blast":
+			return Color(1.4, 0.8, 0.35)
+	return Color(0.7, 0.9, 1.0)
+
+
+func _add_light(lights: Array[LightOverlay.Light], world: Vector2, radius: float, color: Color, origin: Vector2, s: float) -> void:
+	var at := origin + Vector2(world.x, -world.y) * s
+	var r := radius * s
+	if at.x < -r or at.y < -r or at.x > _size.x + r or at.y > _size.y + r:
+		return
+	lights.append(LightOverlay.Light.new(at, r, color))
+
+
+## Gathers this frame's lights (screen space) and hands them to the lighting passes.
+func _update_lights(origin: Vector2, s: float) -> void:
+	var t := tuning()
+	_shade.visible = t.lighting
+	_glow.visible = t.lighting and t.light_glow
+	if not t.lighting:
+		return
+	var lights: Array[LightOverlay.Light] = []
+	var p := _world.player
+	if t.wall_torches:
+		for tile: Vector2i in _torch_tiles():
+			var f := Torches.flicker(_world.time, Torches.phase_of(tile))
+			var warm := Color(0.45, 1.0, 0.5) if _torch_in_arena(tile) else Color(1.05, 0.7, 0.35)
+			_add_light(lights, _torch_flame(tile) - Vector2(0.0, 10.0), t.torch_radius * (0.9 + 0.1 * f), warm * f, origin, s)
+	if t.hero_light:
+		_add_light(lights, Vector2(p.x, p.y), t.hero_light_radius, Color(0.55, 0.5, 0.42), origin, s)
+	if t.element_lights:
+		_add_element_lights(lights, origin, s)
+	# Too many: keep the ones nearest the hero.
+	if lights.size() > LightOverlay.MAX_LIGHTS:
+		var hero := origin + Vector2(p.x, -p.y) * s
+		lights.sort_custom(func(a: LightOverlay.Light, b: LightOverlay.Light) -> bool:
+			return a.at.distance_squared_to(hero) < b.at.distance_squared_to(hero))
+	var d := t.darkness
+	var a := 1.0 - d
+	# Unlit places go a little cool, so warm torchlight stands out.
+	var ambient := Color(a * (1.0 - 0.15 * d), a * (1.0 - 0.08 * d), minf(1.0, a * (1.0 + 0.2 * d)))
+	var bands := 6.0 if t.light_bands else 0.0
+	_shade.set_lights(_size, origin, s, ambient, bands, lights)
+	_glow.set_lights(_size, origin, s, ambient, bands, lights)
+
+
+func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: float) -> void:
+	var p := _world.player
+	var flick := 0.85 + 0.15 * sin(_world.time * 23.0)
+	for w: Actors.Wave in _world.waves:
+		# Like the fire ring itself, stays bright before it fades.
+		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))
+		_add_light(lights, Vector2(w.x, w.y), w.radius() * 1.5 + 12.0, _element_light(w.element) * 1.2 * fade, origin, s)
+	for b: Actors.Blast in _world.blasts:
+		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (1.0 - b.age / Actors.Blast.DURATION), origin, s)
+	for sh: Actors.Shot in _world.shots:
+		_add_light(lights, Vector2(sh.x, sh.y), 16.0 + sh.size * 2.0, _element_light("slime") * 0.8, origin, s)
+	for ar: Actors.Arrow in _world.arrows:
+		if ar.element != "none":
+			_add_light(lights, Vector2(ar.x, ar.y), 20.0, _element_light(ar.element) * 0.7, origin, s)
+	for e: Actors.Enemy in _world.enemies:
+		var at := Vector2(e.x, e.y)
+		var size := float(e.def.scale)
+		if e.burn > 0.0:
+			_add_light(lights, at, 26.0 * size, _element_light("fire") * flick, origin, s)
+		elif e.element_timer > 0.0 and e.element == "electric":
+			_add_light(lights, at, 22.0 * size, _element_light("electric") * 0.7 * flick, origin, s)
+		elif e.element_timer > 0.0 and e.element == "ice":
+			_add_light(lights, at, 18.0 * size, _element_light("ice") * 0.4, origin, s)
+		if e.fusing():
+			var left := e.fuse / maxf(0.01, e.def.explode.fuse)
+			var pulse := 0.5 + 0.5 * sin(_world.time * lerpf(10.0, 40.0, 1.0 - left))
+			_add_light(lights, at, e.def.explode.blast_radius, _element_light("blast") * 0.6 * pulse, origin, s)
+	# A charging weapon glows brighter with each level; elemental ones in their color.
+	var level := _world.charge_level()
+	if level > 0:
+		var element := _world.quiver.element if _weapon.ranged else _weapon.element
+		var amount := float(level) / maxf(1.0, _weapon.levels())
+		var color := Color(0.6, 0.55, 0.35) if element == "none" else _element_light(element)
+		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
 
 
 ## Screenshots of a pip swarm: five stuck on the hero, one flying in, one tensing, and a

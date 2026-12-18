@@ -15,6 +15,8 @@ const FIELDS: Array[String] = [
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
 	"bossDoorLocks", "shieldBlocksFist", "clingSlowFactor", "clingMaxSlow", "dashShakesClingers",
 	"aoeHitsClingers", "shieldBlocksClingers", "swarmChanceFactor",
+	"lighting", "darkness", "wallTorches", "torchSpacing", "torchRadius", "heroLight",
+	"heroLightRadius", "elementLights", "lightBands", "lightGlow", "dropShadows", "wallShade",
 ]
 
 var move_speed: float = 0.0
@@ -81,6 +83,28 @@ var armor_turn_factor: float = 1.0
 var boss_door_locks: bool = true
 ## Open question: does a raised shield stop a boss's fist?
 var shield_blocks_fist: bool = true
+## Lighting: the dungeon is dimmed and lights brighten it (off = flat, fully lit).
+var lighting: bool = true
+## How dark unlit places get (0 = no dimming, 1 = black).
+var darkness: float = 0.4
+## Flickering torches on wall faces, at least [member torch_spacing] tiles apart.
+var wall_torches: bool = true
+var torch_spacing: int = 7
+## Torch light reach (world px).
+var torch_radius: float = 72.0
+## A soft lantern glow around the hero.
+var hero_light: bool = true
+var hero_light_radius: float = 64.0
+## Elemental effects, charged blades, blasts and slime balls light up what is around them.
+var element_lights: bool = true
+## Pixel-art light: stepped brightness bands with dithered edges (off = smooth falloff).
+var light_bands: bool = true
+## Bright cores add light on top (an extra full-screen pass).
+var light_glow: bool = true
+## Dark shadows on the floor under the hero and every enemy.
+var drop_shadows: bool = true
+## Floor next to the bottom of a wall is shaded, as if the wall casts a short shadow.
+var wall_shade: bool = true
 ## Scales how much each clinger slows the hero (1 = their data value).
 var cling_slow_factor: float = 1.0
 ## Clingers can never slow the hero by more than this fraction.
