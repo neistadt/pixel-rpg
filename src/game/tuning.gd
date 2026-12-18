@@ -9,7 +9,7 @@ const FIELDS: Array[String] = [
 	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
 	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
 	"cameraOffset", "shieldEnabled", "bumpRestitution",
-	"playerMass", "aggressionSpeed", "staggerTime", "enemyCollisions", "viewTiles",
+	"playerMass", "aggressionSpeed", "touchAlwaysHurts", "touchKnockback", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
 	"dashTime", "dashCooldown", "burnTime", "freezeTime", "shockTime", "bleedTime",
 	"spawnOnly", "shieldBlocksExplosions", "hitJumpersMidair", "armorTurnFactor",
@@ -50,6 +50,10 @@ var bump_restitution: float = 0.0
 var player_mass: float = 3.0
 ## Contact only hurts if the enemy is moving into you faster than this (world px/s).
 var aggression_speed: float = 0.0
+## Touching an enemy always hurts (off = only above [member aggression_speed]).
+var touch_always_hurts: bool = true
+## How hard touching an enemy throws the player back (world px/s; the shield cuts it).
+var touch_knockback: float = 140.0
 ## Seconds of reduced control after being knocked back.
 var stagger_time: float = 0.0
 ## Enemies bump into each other (momentum by mass), not just into the player.
