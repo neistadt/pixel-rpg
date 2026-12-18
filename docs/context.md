@@ -75,6 +75,8 @@ Keep it current when something important changes.
   enemy spawner; David's long-term goal is randomly generated enemies mixing these traits
   (wish list in docs/vision.md "Enemy traits"). `scripts/screenshot.sh ... --pose=enemies`
   stages them for art reviews.
+- Boss (Dec 18): bigger 24x24 enemies, then the Stone Slime boss in a boss room with a locking
+  door; `--pose=boss` and `--pose=boss_bare` stage the fight for screenshots.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

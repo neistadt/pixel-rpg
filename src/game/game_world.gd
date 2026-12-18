@@ -41,6 +41,8 @@ const ARMOR_PUSH := 0.5
 ## How hard a blast or a landing throws the player (world px/s).
 const BLAST_PUSH := 220.0
 const LANDING_PUSH := 160.0
+## How fast burst minions fly out (world px/s).
+const MINION_LAUNCH := 150.0
 
 var map: DungeonMap
 var player: Actors.Player
@@ -50,6 +52,9 @@ var waves: Array[Actors.Wave] = []
 var arrows: Array[Actors.Arrow] = []
 ## Enemies bursting (explode on death), for drawing.
 var blasts: Array[Actors.Blast] = []
+## Balls enemies shot (shooter trait), and chunks of broken shells, for drawing.
+var shots: Array[Actors.Shot] = []
+var chunks: Array[Actors.Chunk] = []
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
@@ -85,6 +90,7 @@ func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_valu
 	camera = Vector2(player.x, player.y)
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
+	_spawn_boss()
 
 
 ## Buffered briefly, so a press slightly before the cooldown ends still counts.
@@ -307,11 +313,14 @@ func regenerate(dungeon: DungeonMap) -> void:
 	waves.clear()
 	arrows.clear()
 	blasts.clear()
+	shots.clear()
+	chunks.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
+	_spawn_boss()
 
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
@@ -353,6 +362,9 @@ func update(dt: float) -> void:
 		return
 	_update_player(dt)
 	_update_arrows(dt)
+	_update_shots(dt)
+	_update_chunks(dt)
+	_update_boss_door()
 	_update_waves(dt)
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
@@ -489,6 +501,9 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		return
 	if _armor_blocks(e, away):
 		_guard(e, away, knock)
+		return
+	if e.shelled():
+		_hit_shell(e, damage)
 		return
 	# A hit interrupts a jump: a crouch is cancelled, and a jumper hit mid-air drops.
 	if e.leap_state != Actors.Enemy.LeapState.READY:
@@ -651,12 +666,16 @@ func _update_enemies(dt: float) -> void:
 			e.vy *= friction
 		elif e.def.leap != null and _leap_ground(e, dt):
 			pass
+		elif _update_burst(e, dt) or _update_fist(e, dt):
+			pass
 		elif e.def.behavior == EnemyDef.Behavior.CHARGE:
 			_charge(e, dt)
 		elif e.def.behavior == EnemyDef.Behavior.CHASE:
 			_chase(e, dt)
 		else:
-			_wander(e, dt, e.def.speed)
+			_wander(e, dt, _move_speed(e))
+		if e.def.shooter != null and e.stun <= 0.0 and not e.fusing() and not e.airborne():
+			_update_shooter(e, dt)
 		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
 			_turn_toward_player(e, dt)
 		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, e.vx * dt, e.vy * dt)
@@ -682,6 +701,10 @@ func _update_enemies(dt: float) -> void:
 	for e: Actors.Enemy in enemies:
 		if e.hp > 0:
 			alive.append(e)
+		elif e.def.boss:
+			# A boss falls apart into a shower of chunks.
+			_scatter_chunks(e, 24, 1.4)
+			shake = maxf(shake, _tuning.screen_shake * 4.0)
 		elif e.def.explode != null:
 			# Dying lights the fuse; it bursts once the fuse runs out.
 			if not e.fusing():
@@ -881,6 +904,9 @@ func _spawn_enemy() -> void:
 	var def := _pick_def()
 	for _attempt: int in 60:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
+		# The boss room is kept for the boss.
+		if map.in_boss_room(idx % map.width, idx / map.width):
+			continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)
 		var far_enough := Vector2(x - player.x, y - player.y).length() > MIN_SPAWN_DIST
@@ -1000,11 +1026,13 @@ func _turn_toward_player(e: Actors.Enemy, dt: float) -> void:
 func _chase(e: Actors.Enemy, dt: float) -> void:
 	var to := Vector2(player.x - e.x, player.y - e.y)
 	var d := to.length()
-	if d > CHASE_SIGHT or d < 0.01:
-		_wander(e, dt, e.def.speed)
+	var speed := _move_speed(e)
+	# Bosses always know where you are.
+	if (d > CHASE_SIGHT and not e.def.boss) or d < 0.01:
+		_wander(e, dt, speed)
 		return
-	e.vx = to.x / d * e.def.speed
-	e.vy = to.y / d * e.def.speed
+	e.vx = to.x / d * speed
+	e.vy = to.y / d * speed
 
 
 ## The leap on the ground: waits for its cooldown and for the player to come in range, then
@@ -1080,3 +1108,260 @@ func _burst(e: Actors.Enemy) -> void:
 		if other == e or d > ex.blast_radius + other.radius:
 			continue
 		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0)
+
+
+
+func boss_def() -> EnemyDef:
+	for def: EnemyDef in _defs:
+		if def.boss:
+			return def
+	return null
+
+
+func boss_alive() -> bool:
+	for e: Actors.Enemy in enemies:
+		if e.def.boss and e.hp > 0:
+			return true
+	return false
+
+
+## The boss waits in the upper part of the boss room, facing the door.
+func _spawn_boss() -> void:
+	var def := boss_def()
+	if def == null or not map.has_boss_room():
+		return
+	var room := map.boss_room
+	var x := _cell_center(room.position.x + room.size.x / 2) - GridPhysics.TILE / 2.0
+	var y := _cell_center(room.position.y + room.size.y * 2 / 3)
+	var e := Actors.Enemy.new(def, x, y)
+	e.face = Vector2(0, -1)
+	enemies.append(e)
+
+
+## Once you step into the boss room the door locks behind you (tuning), until the boss is
+## beaten.
+func _update_boss_door() -> void:
+	if not map.has_boss_room():
+		return
+	var alive := boss_alive()
+	if map.door_locked:
+		if not alive or not _tuning.boss_door_locks:
+			map.door_locked = false
+		return
+	if not alive or not _tuning.boss_door_locks:
+		return
+	var tx := floori(player.x / GridPhysics.TILE)
+	var ty := floori(player.y / GridPhysics.TILE)
+	# Fully inside: past the door row, so the closing door can't trap the hero in the wall.
+	if map.in_boss_room(tx, floori((player.y - player.radius) / GridPhysics.TILE)) and map.in_boss_room(tx, ty):
+		map.door_locked = true
+		shake = maxf(shake, _tuning.screen_shake * 1.5)
+
+
+func _move_speed(e: Actors.Enemy) -> float:
+	if e.shelled():
+		return e.def.speed * e.def.shell.speed_factor
+	return e.def.speed
+
+
+## The shell takes the hit: it flashes and cracks, and breaks off once its hp runs out.
+func _hit_shell(e: Actors.Enemy, damage: int) -> void:
+	e.shell_hp -= damage
+	e.flash = 0.1
+	e.guard_flash = 0.12
+	shake = maxf(shake, 1.0)
+	if e.shell_hp > 0:
+		return
+	e.shell_hp = 0
+	_scatter_chunks(e, 18, 1.0)
+	e.fist_state = Actors.Enemy.FistState.READY
+	e.stun = 0.8
+	e.vx = 0.0
+	e.vy = 0.0
+	if e.def.burst != null:
+		e.burst_cooldown = e.def.burst.every * 0.5
+	shake = maxf(shake, _tuning.screen_shake * 3.0)
+	hitstop = maxf(hitstop, _tuning.hitstop * 2.0)
+
+
+func _scatter_chunks(e: Actors.Enemy, count: int, power: float) -> void:
+	for i: int in count:
+		var a := TAU * i / count + _rng.randf_range(-0.3, 0.3)
+		var speed := _rng.randf_range(40.0, 120.0) * power
+		var at := Vector2(e.x, e.y) + Vector2(cos(a), sin(a)) * e.radius * 0.6
+		chunks.append(Actors.Chunk.new(at.x, at.y, Vector2(cos(a), sin(a)) * speed,
+			_rng.randf_range(40.0, 110.0) * power, _rng.randi_range(2, 4)))
+
+
+func _update_chunks(dt: float) -> void:
+	var live: Array[Actors.Chunk] = []
+	for c: Actors.Chunk in chunks:
+		c.age += dt
+		c.x += c.vx * dt
+		c.y += c.vy * dt
+		c.vz -= 400.0 * dt
+		c.z = maxf(0.0, c.z + c.vz * dt)
+		if c.z <= 0.0:
+			# Rolls to a stop once it has landed.
+			c.vx *= maxf(0.0, 1.0 - dt * 6.0)
+			c.vy *= maxf(0.0, 1.0 - dt * 6.0)
+		if c.age < Actors.Chunk.DURATION:
+			live.append(c)
+	chunks = live
+
+
+## The fist: winds up while tracking the player, then punches out along that line. True
+## while it holds the enemy still.
+func _update_fist(e: Actors.Enemy, dt: float) -> bool:
+	var f := e.def.fist
+	if f == null or not e.in_phase(f.phase):
+		e.fist_state = Actors.Enemy.FistState.READY
+		return false
+	var to := Vector2(player.x - e.x, player.y - e.y)
+	match e.fist_state:
+		Actors.Enemy.FistState.READY:
+			e.fist_cooldown -= dt
+			if e.fist_cooldown > 0.0 or to.length() - e.radius - player.radius > f.reach + f.size:
+				return false
+			e.fist_state = Actors.Enemy.FistState.WINDUP
+			e.fist_time = 0.0
+			e.fist_landed = false
+			if to.length() > 0.01:
+				e.fist_dir = to.normalized()
+		Actors.Enemy.FistState.WINDUP:
+			e.fist_time += dt
+			if to.length() > 0.01:
+				e.fist_dir = to.normalized()
+			if e.fist_time >= f.windup:
+				e.fist_state = Actors.Enemy.FistState.SWING
+				e.fist_time = 0.0
+		Actors.Enemy.FistState.SWING:
+			e.fist_time += dt
+			if not e.fist_landed:
+				var fp := e.fist_pos()
+				if (Vector2(player.x, player.y) - fp).length() <= f.size * 0.5 + player.radius + 1.0:
+					e.fist_landed = true
+					_fist_hits_player(e)
+			if e.fist_time >= f.swing_time:
+				e.fist_state = Actors.Enemy.FistState.READY
+				e.fist_cooldown = f.cooldown
+	e.vx = 0.0
+	e.vy = 0.0
+	if absf(e.fist_dir.x) > 0.1:
+		e.facing_left = e.fist_dir.x < 0.0
+	return true
+
+
+func _fist_hits_player(e: Actors.Enemy) -> void:
+	var f := e.def.fist
+	var from := Vector2(e.x - player.x, e.y - player.y)
+	shake = maxf(shake, _tuning.screen_shake * 1.5)
+	if _tuning.shield_blocks_fist and shield_blocks(from):
+		player.shield_flash = 0.15
+		_throw_player(Vector2(e.x, e.y), f.knockback * 0.6)
+		return
+	if player.invulnerable > 0.0 or player.dash_timer > 0.0:
+		return
+	if not _hurt_player(f.damage):
+		_throw_player(Vector2(e.x, e.y), f.knockback)
+
+
+func _update_shooter(e: Actors.Enemy, dt: float) -> void:
+	var sh := e.def.shooter
+	if not e.in_phase(sh.phase) or e.shaking > 0.0 or e.fist_state != Actors.Enemy.FistState.READY:
+		return
+	e.shot_cooldown -= dt
+	var to := Vector2(player.x - e.x, player.y - e.y)
+	var d := to.length()
+	if e.shot_cooldown > 0.0 or d > sh.shot_range or d < 0.01:
+		return
+	var dir := to / d
+	var shot := Actors.Shot.new(e.x + dir.x * e.radius, e.y + dir.y * e.radius, dir, sh.speed, sh.shot_range * 1.3)
+	shot.damage = sh.damage
+	shot.size = sh.size
+	shots.append(shot)
+	e.shot_cooldown = sh.cooldown
+
+
+## Moves shots in small steps. The shield stops one coming from in front.
+func _update_shots(dt: float) -> void:
+	var live: Array[Actors.Shot] = []
+	for b: Actors.Shot in shots:
+		b.age += dt
+		var travel := minf(b.speed * dt, b.range_left)
+		while travel > 0.0 and not b.done:
+			var step := minf(ARROW_STEP, travel)
+			travel -= step
+			b.range_left -= step
+			b.x += b.dir.x * step
+			b.y += b.dir.y * step
+			if map.is_solid(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
+				b.done = true
+				break
+			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:
+				b.done = true
+				if shield_blocks(-b.dir):
+					player.shield_flash = 0.15
+				elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
+					_hurt_player(b.damage)
+			if b.range_left <= 0.0:
+				b.done = true
+		if not b.done:
+			live.append(b)
+	shots = live
+
+
+## Every so often it stops, shakes (the tell), then bursts out a handful of minions. True
+## while it is shaking.
+func _update_burst(e: Actors.Enemy, dt: float) -> bool:
+	var b := e.def.burst
+	if b == null or not e.in_phase(b.phase):
+		return false
+	if e.shaking > 0.0:
+		e.shaking -= dt
+		e.vx = 0.0
+		e.vy = 0.0
+		if e.shaking <= 0.0:
+			_burst_minions(e)
+		return true
+	e.burst_cooldown -= dt
+	if e.burst_cooldown > 0.0 or e.fist_state != Actors.Enemy.FistState.READY:
+		return false
+	e.shaking = b.shake
+	e.burst_cooldown = b.every
+	return true
+
+
+func _burst_minions(e: Actors.Enemy) -> void:
+	var b := e.def.burst
+	var count := _rng.randi_range(b.min_count, b.max_count)
+	var start := _rng.randf() * TAU
+	for i: int in count:
+		var def := def_by_id(b.minions[_rng.randi_range(0, b.minions.size() - 1)])
+		if def == null:
+			continue
+		var dir := Vector2.RIGHT.rotated(start + TAU * i / count)
+		var spot := Vector2(e.x, e.y) + dir * (e.radius + def.radius + 1.0)
+		if GridPhysics.overlaps(map, spot.x, spot.y, def.radius, def.radius):
+			spot = Vector2(e.x, e.y) + dir * (e.radius * 0.5)
+			if GridPhysics.overlaps(map, spot.x, spot.y, def.radius, def.radius):
+				continue
+		var m := Actors.Enemy.new(def, spot.x, spot.y)
+		m.vx = dir.x * MINION_LAUNCH
+		m.vy = dir.y * MINION_LAUNCH
+		m.stun = 0.35
+		enemies.append(m)
+	shake = maxf(shake, _tuning.screen_shake * 2.0)
+
+
+## Puts the hero in the corridor just outside the boss room's door (dev shortcut).
+func go_to_boss_door() -> void:
+	if not map.has_boss_room() or map.door_cells.is_empty():
+		return
+	var door: int = map.door_cells[map.door_cells.size() - 1]
+	player.x = float((door % map.width) * GridPhysics.TILE)
+	player.y = _cell_center(door / map.width - 2)
+	player.vx = 0.0
+	player.vy = 0.0
+	player.aim = Vector2(0, 1)
+	camera = Vector2(player.x, player.y)

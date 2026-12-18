@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed. Optional traits mix freely on any enemy: armor {arcDegrees, turnSpeed} blocks hits from the front; leap {range, windup, airTime, cooldown, damage, landRadius} jumps onto the player past the shield; onDeath.explode {fuse, radius, damage} bursts after dying. behavior: wander, charge or chase.",
+  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed. Optional traits mix freely on any enemy: armor {arcDegrees, turnSpeed} blocks hits from the front; leap {range, windup, airTime, cooldown, damage, landRadius} jumps onto the player past the shield; onDeath.explode {fuse, radius, damage} bursts after dying. behavior: wander, charge or chase. shell {hp, sprites (intact to most cracked), speedFactor} takes damage first and cracks; fist {reach, windup, swingTime, cooldown, damage, knockback, size, phase}; shoot {range, cooldown, speed, damage, size, phase}; burst {every, shake, min, max, minions (ids), phase}. phase: any, shelled (while the shell holds) or bare (once it broke). boss: true waits in the boss room and never spawns at random (weight 0).",
   "enemies": [
     {
       "id": "pip",
@@ -168,6 +168,88 @@
           "radius": 32,
           "damage": 1
         }
+      }
+    },
+    {
+      "id": "slime_tall",
+      "name": "Tall Slime",
+      "sprite": "sprites/slime_tall.json",
+      "palette": {},
+      "hp": 2,
+      "speed": 36,
+      "behavior": "wander",
+      "mass": 1.5,
+      "radius": 6,
+      "scale": 1,
+      "weight": 1
+    },
+    {
+      "id": "slime_puddle",
+      "name": "Puddle Slime",
+      "sprite": "sprites/slime_puddle.json",
+      "palette": {},
+      "hp": 3,
+      "speed": 24,
+      "behavior": "chase",
+      "mass": 3,
+      "radius": 8,
+      "scale": 1,
+      "weight": 1
+    },
+    {
+      "id": "stone_boss",
+      "name": "Stone Slime",
+      "boss": true,
+      "sprite": "sprites/stone_boss_core.json",
+      "palette": {},
+      "hp": 24,
+      "speed": 30,
+      "behavior": "chase",
+      "immovable": true,
+      "radius": 19,
+      "scale": 1,
+      "weight": 0,
+      "shell": {
+        "hp": 16,
+        "speedFactor": 0.45,
+        "sprites": [
+          "sprites/stone_boss_shell0.json",
+          "sprites/stone_boss_shell1.json",
+          "sprites/stone_boss_shell2.json",
+          "sprites/stone_boss_shell3.json"
+        ]
+      },
+      "fist": {
+        "reach": 34,
+        "windup": 0.7,
+        "swingTime": 0.3,
+        "cooldown": 1.3,
+        "damage": 1,
+        "knockback": 240,
+        "size": 10,
+        "phase": "shelled"
+      },
+      "shoot": {
+        "range": 150,
+        "cooldown": 1.1,
+        "speed": 120,
+        "damage": 1,
+        "size": 3,
+        "phase": "bare"
+      },
+      "burst": {
+        "every": 7.0,
+        "shake": 1.1,
+        "min": 4,
+        "max": 6,
+        "minions": [
+          "pip",
+          "slime",
+          "red_slime",
+          "slime_tall",
+          "slime_puddle"
+        ],
+        "phase": "bare"
       }
     }
   ]

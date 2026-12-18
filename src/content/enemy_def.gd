@@ -5,10 +5,69 @@ extends RefCounted
 ##
 ## Besides how it moves ([member behavior]), an enemy can have any mix of traits, each
 ## optional and independent, so later random enemies can combine them:
-## armor (immune to hits from the front), leap (jumps onto you, past the shield) and
-## explode on death.
+## armor (immune to hits from the front), leap (jumps onto you, past the shield),
+## explode on death, a breakable shell, a fist on stone arms, shooting and bursting into
+## minions. Fist, shooting and bursting can be limited to a [enum Phase]: while the shell
+## holds, or once it has broken.
 
 enum Behavior { WANDER, CHARGE, CHASE }
+enum Phase { ANY, SHELLED, BARE }
+
+
+## A breakable shell: it takes the damage until its own hp runs out, cracking more and more
+## (one sprite per stage, intact first), then bursts off. Slower while it holds.
+class Shell:
+	extends RefCounted
+	var hp: int = 10
+	var sprites: Array[String] = []
+	var speed_factor: float = 0.5
+
+	## Which stage sprite to show for [param left] shell hp: 0 while intact, then more
+	## cracked as it wears down.
+	func stage(left: int) -> int:
+		if sprites.size() <= 1 or hp <= 0:
+			return 0
+		var worn := 1.0 - clampf(float(left) / hp, 0.0, 1.0)
+		return mini(sprites.size() - 1, ceili(worn * (sprites.size() - 1)))
+
+
+## A fist on an arm: pulls back for [member windup] seconds (the tell), then punches out to
+## [member reach] past its body over [member swing_time] seconds, hurting the player once.
+class Fist:
+	extends RefCounted
+	var reach: float = 30.0
+	var windup: float = 0.6
+	var swing_time: float = 0.25
+	var cooldown: float = 1.5
+	var damage: int = 1
+	## How hard a punch throws the player (world px/s).
+	var knockback: float = 200.0
+	## The fist itself (world px).
+	var size: float = 6.0
+	var phase: Phase = Phase.ANY
+
+
+## Shoots balls at the player when they are within [member shot_range]. The shield stops them.
+class Shooter:
+	extends RefCounted
+	var shot_range: float = 140.0
+	var cooldown: float = 1.4
+	var speed: float = 110.0
+	var damage: int = 1
+	var size: float = 3.0
+	var phase: Phase = Phase.ANY
+
+
+## Every [member every] seconds it shakes for [member shake] seconds (the tell), then bursts
+## out [member min_count] to [member max_count] minions picked from [member minions] (ids).
+class Burst:
+	extends RefCounted
+	var every: float = 7.0
+	var shake: float = 1.0
+	var min_count: int = 4
+	var max_count: int = 6
+	var minions: Array[String] = []
+	var phase: Phase = Phase.ANY
 
 
 ## Armored front: hits from within [member arc_degrees] of where it faces only push it.
@@ -64,6 +123,12 @@ var scale: int = 1
 var armor: Armor = null
 var leap: Leap = null
 var explode: Explode = null
+var shell: Shell = null
+## A boss waits in the dungeon's boss room and never spawns at random.
+var boss: bool = false
+var fist: Fist = null
+var shooter: Shooter = null
+var burst: Burst = null
 
 
 func inv_mass() -> float:
@@ -90,13 +155,18 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.immovable = bool(item.get("immovable", false))
 		e.radius = float(item.get("radius", 6.0))
 		e.scale = int(item.get("scale", 1))
+		e.boss = bool(item.get("boss", false))
 		_parse_traits(e, item)
-		var valid := e.hp > 0 and e.weight > 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
+		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
 		if e.behavior == Behavior.CHARGE and e.charge_speed <= 0.0:
 			valid = false
 		if e.leap != null and (e.leap.jump_range <= 0.0 or e.leap.air_time <= 0.0):
 			valid = false
 		if e.explode != null and (e.explode.fuse < 0.0 or e.explode.blast_radius <= 0.0):
+			valid = false
+		if e.shell != null and (e.shell.hp <= 0 or e.shell.sprites.is_empty()):
+			valid = false
+		if e.burst != null and (e.burst.minions.is_empty() or e.burst.max_count < e.burst.min_count):
 			valid = false
 		if not valid:
 			PixelAssets.last_error = "Enemy '%s' is invalid" % e.id
@@ -112,6 +182,23 @@ static func _behavior(name: String) -> Behavior:
 		"chase":
 			return Behavior.CHASE
 	return Behavior.WANDER
+
+
+static func _phase(name: String) -> Phase:
+	match name.to_lower():
+		"shelled":
+			return Phase.SHELLED
+		"bare":
+			return Phase.BARE
+	return Phase.ANY
+
+
+## Every sprite this enemy can show: its own and its shell's stages.
+func all_sprites() -> Array[String]:
+	var paths: Array[String] = [sprite_path]
+	if shell != null:
+		paths.append_array(shell.sprites)
+	return paths
 
 
 static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
@@ -136,3 +223,40 @@ static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
 		e.explode.fuse = float(d.get("fuse", e.explode.fuse))
 		e.explode.blast_radius = float(d.get("radius", e.explode.blast_radius))
 		e.explode.damage = int(d.get("damage", e.explode.damage))
+	if item.has("shell"):
+		var d: Dictionary = item["shell"]
+		e.shell = Shell.new()
+		e.shell.hp = int(d.get("hp", e.shell.hp))
+		e.shell.speed_factor = float(d.get("speedFactor", e.shell.speed_factor))
+		for path: Variant in d.get("sprites", []):
+			e.shell.sprites.append(str(path))
+	if item.has("fist"):
+		var d: Dictionary = item["fist"]
+		e.fist = Fist.new()
+		e.fist.reach = float(d.get("reach", e.fist.reach))
+		e.fist.windup = float(d.get("windup", e.fist.windup))
+		e.fist.swing_time = float(d.get("swingTime", e.fist.swing_time))
+		e.fist.cooldown = float(d.get("cooldown", e.fist.cooldown))
+		e.fist.damage = int(d.get("damage", e.fist.damage))
+		e.fist.knockback = float(d.get("knockback", e.fist.knockback))
+		e.fist.size = float(d.get("size", e.fist.size))
+		e.fist.phase = _phase(str(d.get("phase", "any")))
+	if item.has("shoot"):
+		var d: Dictionary = item["shoot"]
+		e.shooter = Shooter.new()
+		e.shooter.shot_range = float(d.get("range", e.shooter.shot_range))
+		e.shooter.cooldown = float(d.get("cooldown", e.shooter.cooldown))
+		e.shooter.speed = float(d.get("speed", e.shooter.speed))
+		e.shooter.damage = int(d.get("damage", e.shooter.damage))
+		e.shooter.size = float(d.get("size", e.shooter.size))
+		e.shooter.phase = _phase(str(d.get("phase", "any")))
+	if item.has("burst"):
+		var d: Dictionary = item["burst"]
+		e.burst = Burst.new()
+		e.burst.every = float(d.get("every", e.burst.every))
+		e.burst.shake = float(d.get("shake", e.burst.shake))
+		e.burst.min_count = int(d.get("min", e.burst.min_count))
+		e.burst.max_count = int(d.get("max", e.burst.max_count))
+		for id: Variant in d.get("minions", []):
+			e.burst.minions.append(str(id))
+		e.burst.phase = _phase(str(d.get("phase", "any")))

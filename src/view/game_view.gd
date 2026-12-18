@@ -43,6 +43,11 @@ var c_white := Color.html("#f4f4f4")
 var c_debug := Color.html("#73eff7")
 var c_orange := Color.html("#ef7d57")
 var c_ice := Color.html("#94d4f6")
+var c_stone := Color.html("#566c86")
+var c_stone_light := Color.html("#94b0c2")
+var c_slime := Color.html("#38b764")
+var c_slime_light := Color.html("#a7f070")
+var c_arena := Color(1.0, 0.82, 0.8)
 ## Charge ring color per level being charged toward.
 var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Color.html("#73eff7")]
 
@@ -146,8 +151,11 @@ func _ready() -> void:
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
+		if def.shell != null:
+			for i: int in def.shell.sprites.size():
+				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
 	var seed_value := Time.get_ticks_usec()
-	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value), tuning(), _defs, seed_value)
+	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true), tuning(), _defs, seed_value)
 	apply_equipment(true)
 	_fx_rng.seed = seed_value
 	_build_ui()
@@ -297,12 +305,17 @@ func spawn_enemy(id: String) -> void:
 		_world.spawn_near_player(def)
 
 
+## TUNE: jumps to just outside the boss room's door.
+func go_to_boss_door() -> void:
+	_world.go_to_boss_door()
+
+
 func clear_enemies() -> void:
 	_world.clear_enemies()
 
 
 func new_map() -> void:
-	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec()))
+	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec(), 0.35, true))
 
 
 func _process(delta: float) -> void:
@@ -463,9 +476,12 @@ func _draw_world() -> void:
 	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
+	_draw_boss_door()
 	_draw_waves()
 	_draw_blasts()
 	_draw_entities(origin, s)
+	_draw_shots()
+	_draw_chunks()
 	_draw_arrows()
 	_draw_aim()
 	_draw_slashes()
@@ -502,7 +518,9 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 		for tx: int in range(x0, x1 + 1):
 			var kind: int = _tile_kinds[ty * map.width + tx]
 			if kind == FLOOR:
-				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
+				# The boss arena's floor is tinted so you know where you are.
+				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
+				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false, tint)
 			elif kind == WALL:
 				draw_texture_rect(wall_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
 
@@ -867,6 +885,13 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var flash := e.flash > 0.0 or windup_blink
 	var tint := Color.WHITE
 	var key := "enemy:" + e.def.id
+	if e.shelled():
+		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	# Shaking before a burst: it jitters and flashes.
+	var jitter := 0.0
+	if e.shaking > 0.0:
+		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
+		flash = flash or int(_world.time * 12.0) % 3 == 0
 	var status := ""
 	var remaining := 0.0
 	if e.element_timer > 0.0 and e.element != "fire":
@@ -910,7 +935,12 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var plate_behind := e.face.y > 0.3
 	if e.def.armor != null and not e.fusing() and plate_behind:
 		_draw_armor_plate(e)
-	_draw_sprite(key, e.x, e.y + lift, e.facing_left, flash, origin, s, e.def.scale, tint)
+	var arms := e.def.fist != null and e.in_phase(e.def.fist.phase)
+	if arms:
+		_draw_arms(e, true)
+	_draw_sprite(key, e.x + jitter, e.y + lift, e.facing_left, flash, origin, s, e.def.scale, tint)
+	if arms:
+		_draw_arms(e, false)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
@@ -1169,6 +1199,7 @@ func _draw_ui() -> void:
 		label_scale, label_color)
 	var p := _world.player
 	PixelText.draw(self, _font, "HP %d/%d" % [p.hp, Actors.Player.MAX_HP], Vector2(_safe.position) + Vector2(u * 2.0, u * 2.0), u * 2.0, c_white)
+	_draw_boss_bar(u)
 	if tuning().show_debug_overlay:
 		_draw_steering_guide()
 
@@ -1316,6 +1347,9 @@ func _drive_pose() -> void:
 	if pose == "enemies":
 		_stage_enemies()
 		return
+	if pose == "boss" or pose == "boss_bare":
+		_stage_boss(pose == "boss_bare")
+		return
 	var p := _world.player
 	tuning().show_debug_overlay = false
 	# World y points up, so facing down the screen is (0, -1).
@@ -1433,3 +1467,170 @@ func _place(e: Actors.Enemy, p: Actors.Player, offset: Vector2) -> void:
 	e.y = p.y + offset.y
 	e.vx = 0.0
 	e.vy = 0.0
+
+
+func _shell_key(def: EnemyDef, stage: int) -> String:
+	return "enemy:%s:shell%d" % [def.id, stage]
+
+
+## Stone arms ending in fists. At rest the fists hang at its sides; winding up, the punching
+## fist pulls in and blinks; punching, the arm shoots out toward the player. Arms reaching up
+## the screen are drawn behind the body ([param behind]), the rest in front.
+func _draw_arms(e: Actors.Enemy, behind: bool) -> void:
+	var f := e.def.fist
+	var center := Vector2(e.x, e.y)
+	var rest_l := center + Vector2(-(e.radius + f.size * 0.3), -e.radius * 0.35)
+	var rest_r := center + Vector2(e.radius + f.size * 0.3, -e.radius * 0.35)
+	if e.fist_state == Actors.Enemy.FistState.READY:
+		if not behind:
+			_draw_fist(rest_l, f.size, false)
+			_draw_fist(rest_r, f.size, false)
+		return
+	# The arm on the side it punches toward does the punching.
+	var punching_right := e.fist_dir.x >= 0.0
+	var idle := rest_l if punching_right else rest_r
+	var reaching_up := e.fist_dir.y > 0.4
+	if not behind:
+		_draw_fist(idle, f.size, false)
+	if reaching_up != behind:
+		return
+	var shoulder := center + e.fist_dir * e.radius * 0.7
+	var fist := e.fist_pos()
+	var steps := maxi(1, int(shoulder.distance_to(fist) / 3.0))
+	for i: int in steps + 1:
+		var at := shoulder.lerp(fist, float(i) / steps)
+		draw_rect(Rect2(floorf(at.x) - 3.0, -(floorf(at.y) + 4.0), 7.0, 7.0), c_outline)
+	for i: int in steps + 1:
+		var at := shoulder.lerp(fist, float(i) / steps)
+		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 5.0, 5.0), c_stone)
+		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 2.0, 1.0), c_stone_light)
+	var blink := e.fist_state == Actors.Enemy.FistState.WINDUP and int(_world.time * 14.0) % 2 == 0
+	_draw_fist(fist, f.size, blink)
+
+
+## A boulder fist: an outlined stone ball with a highlight and knuckle lines.
+func _draw_fist(at: Vector2, size: float, white: bool) -> void:
+	var c := Vector2(floorf(at.x) + 0.5, -floorf(at.y) - 0.5)
+	var r := size * 0.5
+	draw_circle(c, r + 1.0, c_outline)
+	draw_circle(c, r, c_white if white else c_stone)
+	if white:
+		return
+	draw_circle(c + Vector2(-r * 0.35, -r * 0.35), r * 0.35, c_stone_light)
+	for k: int in 3:
+		draw_rect(Rect2(floorf(c.x - r * 0.5 + k * r * 0.4), floorf(c.y + r * 0.25), 1.0, 1.0), c_outline)
+
+
+## Enemy shots: green slime balls with a wobbling highlight.
+func _draw_shots() -> void:
+	for b: Actors.Shot in _world.shots:
+		var c := Vector2(floorf(b.x) + 0.5, -floorf(b.y) - 0.5)
+		var wob := 0.5 * sin(b.age * 25.0)
+		draw_circle(c, b.size + 1.0, c_outline)
+		draw_circle(c, b.size + wob * 0.5, c_slime)
+		draw_rect(Rect2(floorf(c.x - b.size * 0.5), floorf(c.y - b.size * 0.5), 1.0, 1.0), c_slime_light)
+
+
+## Pieces of a broken shell: they fly up, fall back, and fade.
+func _draw_chunks() -> void:
+	for ch: Actors.Chunk in _world.chunks:
+		var fade := 1.0 - maxf(0.0, (ch.age / Actors.Chunk.DURATION - 0.6) / 0.4)
+		var sz := float(ch.size)
+		draw_rect(Rect2(floorf(ch.x - sz / 2.0), -floorf(ch.y) - 1.0, sz, 1.0), Color(c_outline, 0.4 * fade))
+		var top := floorf(ch.y + ch.z)
+		draw_rect(Rect2(floorf(ch.x - sz / 2.0) - 1.0, -(top + sz) - 1.0, sz + 2.0, sz + 2.0), Color(c_outline, fade))
+		draw_rect(Rect2(floorf(ch.x - sz / 2.0), -(top + sz), sz, sz), Color(c_stone, fade))
+		draw_rect(Rect2(floorf(ch.x - sz / 2.0), -(top + sz), 1.0, 1.0), Color(c_stone_light, fade))
+
+
+## The boss room door: stone posts on both sides and, once it locks, iron bars across it.
+func _draw_boss_door() -> void:
+	var map := _world.map
+	if not map.has_boss_room() or map.door_cells.is_empty():
+		return
+	var t := float(GridPhysics.TILE)
+	var first: int = map.door_cells[0]
+	var last: int = map.door_cells[map.door_cells.size() - 1]
+	var x0 := (first % map.width) * t
+	var x1 := (last % map.width + 1) * t
+	var y := (first / map.width) * t
+	for px: float in [x0 - 3.0, x1]:
+		draw_rect(Rect2(px - 1.0, -(y + t + 4.0) - 1.0, 5.0, t + 6.0), c_outline)
+		draw_rect(Rect2(px, -(y + t + 4.0), 3.0, t + 4.0), c_stone_light)
+	draw_rect(Rect2(x0 - 4.0, -(y + t + 6.0), x1 - x0 + 8.0, 3.0), c_outline)
+	draw_rect(Rect2(x0 - 3.0, -(y + t + 5.0), x1 - x0 + 6.0, 1.0), c_gold)
+	if not map.door_locked:
+		return
+	var bx := x0 + 2.0
+	while bx < x1 - 1.0:
+		draw_rect(Rect2(bx - 1.0, -(y + t), 3.0, t), c_outline)
+		draw_rect(Rect2(bx, -(y + t), 1.0, t), c_muted)
+		bx += 4.0
+	draw_rect(Rect2(x0, -(y + t * 0.6), x1 - x0, 2.0), c_outline)
+
+
+## The boss's health across the top of the screen while you fight it: grey for the shell,
+## green for the slime inside.
+func _draw_boss_bar(u: float) -> void:
+	var boss: Actors.Enemy = null
+	for e: Actors.Enemy in _world.enemies:
+		if e.def.boss and e.hp > 0:
+			boss = e
+	if boss == null:
+		return
+	var near := Vector2(boss.x - _world.player.x, boss.y - _world.player.y).length() < 200.0
+	if not near and not _world.map.door_locked:
+		return
+	var w := float(_safe.size.x) * 0.7
+	var h := u * 3.0
+	var x := float(_safe.position.x) + (_safe.size.x - w) / 2.0
+	# Below the HP text and the TUNE and GEAR buttons.
+	var y := float(_safe.position.y) + u * 34.0
+	var name := boss.def.display_name.to_upper()
+	PixelText.draw(self, _font, name, Vector2(x + w / 2.0 - PixelText.width(_font, name) * u / 2.0, y - u * 10.0), u, c_white)
+	draw_rect(Rect2(x - u, y - u, w + u * 2.0, h + u * 2.0), c_outline)
+	var total := float(boss.def.hp + (boss.def.shell.hp if boss.def.shell != null else 0))
+	var core_w := w * maxf(0.0, boss.hp) / total
+	draw_rect(Rect2(x, y, core_w, h), c_slime)
+	if boss.shelled():
+		draw_rect(Rect2(x + core_w, y, w * boss.shell_hp / total, h), c_stone_light)
+
+
+## Screenshots of the boss fight: inside the arena with the door locked behind, the Stone
+## Slime cracked and punching, or (bare) shooting with minions bursting out.
+func _stage_boss(bare: bool) -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var room := _world.map.boss_room
+		p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+		p.y = (room.position.y + 4) * GridPhysics.TILE
+		p.aim = Vector2(0, 1)
+		_world.camera = Vector2(p.x, p.y + 30)
+		_world.map.door_locked = true
+		var boss := Actors.Enemy.new(_world.boss_def(), p.x + 6, p.y + 58)
+		_world.enemies.append(boss)
+		if bare:
+			boss.shell_hp = 0
+			boss.hp = boss.def.hp - 7
+			boss.shaking = 0.4
+			for dir: Vector2 in [Vector2(-0.5, -1).normalized(), Vector2(0.6, -1).normalized()]:
+				var shot := Actors.Shot.new(boss.x + dir.x * (boss.radius + 14), boss.y + dir.y * (boss.radius + 14), dir, 0.0, 100.0)
+				shot.size = boss.def.shooter.size
+				_world.shots.append(shot)
+			var spots: Array[Vector2] = [Vector2(-50, 8), Vector2(52, 18), Vector2(-34, 44), Vector2(40, 52)]
+			var ids: Array[String] = ["slime_tall", "slime_puddle", "pip", "red_slime"]
+			for i: int in spots.size():
+				_world.enemies.append(Actors.Enemy.new(_world.def_by_id(ids[i]), boss.x + spots[i].x, boss.y + spots[i].y))
+		else:
+			boss.shell_hp = boss.def.shell.hp / 2 - 1
+			boss.fist_state = Actors.Enemy.FistState.SWING
+			boss.fist_time = boss.def.fist.swing_time * 0.45
+			boss.fist_dir = Vector2(-0.35, -1).normalized()
+			_world._scatter_chunks(boss, 5, 0.6)
+		_frozen = true
+		_smoke_pose_at = _smoke_time + 0.25
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
