@@ -27,6 +27,8 @@ var shot_ready: bool = false
 ## Dev screenshots: the weapon id to equip instead of the default.
 var weapon_override: String = ""
 var shield_override: String = ""
+## Dev screenshots: which way the hero faces ("down", "up", "left" or "right").
+var face_override: String = ""
 
 # Sweetie 16 palette.
 var c_outline := Color.html("#1a1c2c")
@@ -485,9 +487,12 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var t := tuning()
 	var sword := _sword_pose()
 	var sword_dir := Vector2(sword.z, sword.w)
-	# Things pointing away (up the screen) go behind the hero.
-	var sword_behind := sword_dir.y > 0.7
-	var shield_behind := p.aim.y > 0.35
+	# Each hand is in front of the body or behind it depending on the way the hero faces;
+	# a sword pointing up the screen also goes behind.
+	var sword_behind := _hand(true).z < 0.5 or sword_dir.y > 0.7
+	if not _world.slashes.is_empty() or (_world.is_dashing() and p.dash_strike):
+		sword_behind = sword_dir.y > 0.7
+	var shield_behind := _hand(false).z < 0.5
 	if sword_behind:
 		_draw_sword(sword, origin, s)
 	if t.shield_enabled and shield_behind:
@@ -535,15 +540,19 @@ func _sword_pose() -> Vector4:
 		var a := sl.dir.angle() + half - 2.0 * half * sweep
 		dir = Vector2(cos(a), sin(a))
 	elif p.holding and p.charge_time > GameWorld.CHARGE_SLOW_DELAY:
-		# Held out in front, pointing where you steer, so the charge is easy to see.
+		# Held out in front from the sword hand, pointing where you steer.
+		var r := _hand(true)
 		dir = p.aim
-		return Vector4(hand.x + dir.x * 9.0, hand.y + dir.y * 7.0, dir.x, dir.y)
+		# A little further out to the side, so it shows even when pointing up past the head.
+		return Vector4(p.x + r.x * 1.5 + dir.x * 6.0, p.y + r.y + dir.y * 5.0, dir.x, dir.y)
 	else:
-		# At rest the sword hand holds it out to the side, point away from the body.
-		var side := -1.0 if PaperDoll.faces_left(p.aim) else 1.0
-		if PaperDoll.direction_for(p.aim) == "down":
-			side = -1.0
-		return Vector4(p.x + side * 6.0, p.y + 2.0, side, 0.0)
+		# At rest the sword hand holds it point outward: to that side when facing up or
+		# down, forward when facing sideways.
+		var r := _hand(true)
+		var out := signf(r.x)
+		if PaperDoll.direction_for(p.aim) == "side":
+			out = -1.0 if p.aim.x < 0.0 else 1.0
+		return Vector4(p.x + r.x, p.y + r.y, out, 0.0)
 	return Vector4(hand.x + dir.x * 6.0, hand.y + dir.y * 5.0, dir.x, dir.y)
 
 
@@ -649,9 +658,33 @@ func _draw_charge_ring() -> void:
 		draw_rect(Rect2(px, -(p.y + 24.0), 2.0, 2.0), c_levels[mini(i, c_levels.size() - 1)])
 
 
+## The shield in the hero's left hand. While charging it hangs lower at the side, dimmed,
+## since it doesn't block then.
 func _draw_shield(origin: Vector2, s: float) -> void:
 	var p := _world.player
-	_draw_sprite("shield", p.x + p.aim.x * 7.0, p.y + p.aim.y * 6.0 + 1.0, false, p.shield_flash > 0.0, origin, s, 1)
+	var hand := _hand(false)
+	var lowered := _world.shield_lowered()
+	var x := p.x + hand.x + (signf(hand.x) * 2.0 if lowered else 0.0)
+	var y := p.y + hand.y - (4.0 if lowered else 0.0)
+	var tint := Color(0.7, 0.7, 0.8) if lowered else Color.WHITE
+	_draw_sprite("shield", x, y, false, p.shield_flash > 0.0, origin, s, 1, tint)
+
+
+## Where a hand is relative to the body (x, y) and whether it's in front of it (z = 1) or
+## behind (z = 0), for the way the hero faces. The sword is in the right hand, the shield
+## in the left: facing down the right hand is on the screen's left, facing up on its right,
+## and facing sideways the near hand is in front and the far hand behind.
+func _hand(right: bool) -> Vector3:
+	var aim := _world.player.aim
+	match PaperDoll.direction_for(aim):
+		"down":
+			return Vector3(-6.0, 2.0, 1.0) if right else Vector3(6.0, 1.0, 1.0)
+		"up":
+			return Vector3(6.0, 2.0, 0.0) if right else Vector3(-6.0, 1.0, 0.0)
+	var facing := -1.0 if aim.x < 0.0 else 1.0
+	# Facing right the right hand is the near one; facing left, the left hand is.
+	var near := right == (facing > 0.0)
+	return Vector3(facing * 1.0, 2.0, 1.0) if near else Vector3(facing * 6.0, 1.0, 0.0)
 
 
 func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
@@ -920,6 +953,14 @@ func _drive_smoke(dt: float) -> void:
 func _drive_pose() -> void:
 	var p := _world.player
 	tuning().show_debug_overlay = false
+	# World y points up, so facing down the screen is (0, -1).
+	var faces: Dictionary = {"down": Vector2(0, -1), "up": Vector2(0, 1), "left": Vector2.LEFT, "right": Vector2.RIGHT}
+	if faces.has(face_override):
+		p.aim = faces[face_override]
+	# Nobody moves or bumps the hero mid-pose.
+	for e: Actors.Enemy in _world.enemies:
+		e.stun = maxf(e.stun, 0.5)
+		e.state = Actors.Enemy.State.IDLE
 	if _smoke_frames == 60:
 		var spots: Array[Vector2] = [Vector2(22, 6), Vector2(-20, 12), Vector2(8, -22), Vector2(-26, -14), Vector2(40, -8)]
 		var n := 0

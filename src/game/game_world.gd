@@ -162,7 +162,12 @@ func regenerate(dungeon: DungeonMap) -> void:
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
 func shield_blocks(from: Vector2) -> bool:
-	return _tuning.shield_enabled and Movement.in_arc(player.aim, from, shield.arc_degrees)
+	return _tuning.shield_enabled and not shield_lowered() and Movement.in_arc(player.aim, from, shield.arc_degrees)
+
+
+## While charging an attack the shield hangs at the hero's side and blocks nothing.
+func shield_lowered() -> bool:
+	return player.holding and player.charge_time > CHARGE_SLOW_DELAY
 
 
 func update(dt: float) -> void:

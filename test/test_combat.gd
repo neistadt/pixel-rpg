@@ -323,3 +323,16 @@ func test_ice_freezes_longer_than_electric_stuns() -> void:
 	_run(world2, 0.3)
 	eq(shocked.element, "electric", "shocked")
 	check(shocked.stun > 0.2 and shocked.stun < frozen.stun, "shorter stun (%.2f)" % shocked.stun)
+
+
+func test_shield_does_not_block_while_charging() -> void:
+	var world := _arena()
+	world.player.aim = Vector2.RIGHT
+	check(world.shield_blocks(Vector2.RIGHT), "blocks the front")
+	world.press_attack()
+	_run(world, 0.05)
+	check(world.shield_blocks(Vector2.RIGHT), "a quick tap keeps it up")
+	_run(world, 0.3)
+	check(not world.shield_blocks(Vector2.RIGHT), "lowered while charging")
+	world.release_attack()
+	check(world.shield_blocks(Vector2.RIGHT), "back up after release")
