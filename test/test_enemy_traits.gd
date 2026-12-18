@@ -82,8 +82,16 @@ func test_armor_turns_toward_the_player_over_time() -> void:
 	e.face = Vector2.RIGHT
 	world.update(DT)
 	check(e.face.angle_to(Vector2.LEFT) != 0.0 and absf(e.face.angle_to(Vector2.LEFT)) > 2.0, "can't spin around at once")
-	_run(world, 2.0)
+	_run(world, 1.0)
+	check(absf(e.face.angle_to(Vector2(world.player.x - e.x, world.player.y - e.y))) > 1.0, "still turning after a second")
+	_run(world, 2.5)
 	check(absf(e.face.angle_to(Vector2(world.player.x - e.x, world.player.y - e.y))) < 0.2, "faces the player after a while")
+	# The TUNE factor scales it.
+	world.player.x = e.x - (world.player.x - e.x)
+	var before := e.face
+	world._tuning.armor_turn_factor = 0.5
+	world.update(DT)
+	near(absf(before.angle_to(e.face)), deg_to_rad(e.def.armor.turn_speed * 0.5) * DT, 0.001, "half speed")
 
 
 func test_hopper_lands_on_the_player_past_the_shield() -> void:

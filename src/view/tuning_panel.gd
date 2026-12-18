@@ -105,6 +105,7 @@ func _build() -> void:
 	_spawn_buttons()
 	_toggle("Shield blocks explosions", "shield_blocks_explosions")
 	_toggle("Attacks hit jumpers mid-air", "hit_jumpers_midair")
+	_slider("Armored enemies turn speed (x)", 0.2, 2.0, 0.1, "armor_turn_factor")
 
 	_header("Settings")
 	var settings := _game.settings()

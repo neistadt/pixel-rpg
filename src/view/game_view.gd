@@ -1414,6 +1414,12 @@ func _stage_enemies() -> void:
 		_place(bomb, p, Vector2(14, -30))
 		bomb.hp = 0
 		bomb.fuse = 0.25
+		# Sizes for comparison: a regular slime and a pip.
+		for pair: Array in [["slime", Vector2(-56, -4)], ["pip", Vector2(48, 30)]]:
+			var extra := _world.spawn_near_player(_world.def_by_id(str(pair[0])))
+			if extra != null:
+				_place(extra, p, pair[1])
+				extra.stun = 99.0
 		_world.blasts.append(Actors.Blast.new(p.x + 56, p.y - 30, 26.0))
 		_world.blasts[0].age = 0.08
 		_frozen = true

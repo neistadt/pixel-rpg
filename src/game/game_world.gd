@@ -992,7 +992,7 @@ func _turn_toward_player(e: Actors.Enemy, dt: float) -> void:
 	var to := Vector2(player.x - e.x, player.y - e.y)
 	if to.length() < 0.01:
 		return
-	var step := deg_to_rad(e.def.armor.turn_speed) * dt
+	var step := deg_to_rad(e.def.armor.turn_speed * _tuning.armor_turn_factor) * dt
 	e.face = e.face.rotated(clampf(e.face.angle_to(to), -step, step)).normalized()
 
 
