@@ -1,0 +1,59 @@
+{
+  "formatVersion": 1,
+  "notes": "Arrows go in the quiver and are fired by a ranged weapon. element: none, electric, fire or ice; direct hits carry it, and a level 2 shot bursts into its area attack where it lands, aoeRadius wide (world px). pierce: how many enemies an arrow passes through before stopping. damage per hit. palette recolors the arrow sprite (4 = head).",
+  "arrows": [
+    {
+      "id": "arrows",
+      "name": "Arrows",
+      "element": "none",
+      "aoeRadius": 40,
+      "pierce": 0,
+      "damage": 1,
+      "palette": {}
+    },
+    {
+      "id": "storm_arrows",
+      "name": "Storm Arrows",
+      "element": "electric",
+      "aoeRadius": 48,
+      "pierce": 0,
+      "damage": 1,
+      "palette": {
+        "4": "#73EFF7"
+      }
+    },
+    {
+      "id": "fire_arrows",
+      "name": "Fire Arrows",
+      "element": "fire",
+      "aoeRadius": 40,
+      "pierce": 0,
+      "damage": 1,
+      "palette": {
+        "4": "#EF7D57"
+      }
+    },
+    {
+      "id": "frost_arrows",
+      "name": "Frost Arrows",
+      "element": "ice",
+      "aoeRadius": 44,
+      "pierce": 0,
+      "damage": 1,
+      "palette": {
+        "4": "#94D4F6"
+      }
+    },
+    {
+      "id": "piercing_arrows",
+      "name": "Piercing Arrows",
+      "element": "none",
+      "aoeRadius": 40,
+      "pierce": 2,
+      "damage": 1,
+      "palette": {
+        "4": "#FFCD75"
+      }
+    }
+  ]
+}

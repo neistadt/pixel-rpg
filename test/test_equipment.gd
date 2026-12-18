@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _equipment() -> Equipment:
-	return Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")))
+	return Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")))
 
 
 func test_shield_data_parses() -> void:
@@ -22,7 +22,7 @@ func test_slots_show_what_is_held() -> void:
 func test_switching_wraps_around() -> void:
 	var eq_ := _equipment()
 	eq_.cycle_weapon(-1)
-	eq(eq_.weapon().id, "short_sword", "back from the first is the last")
+	eq(eq_.weapon().id, "bow", "back from the first is the last")
 	eq_.cycle_weapon(1)
 	eq(eq_.weapon().id, "storm_sword", "and forward again")
 	eq_.cycle_shield(1)
@@ -91,3 +91,40 @@ func test_world_uses_the_equipped_shield() -> void:
 	eq_.cycle_shield(1)
 	world.shield = eq_.shield()
 	check(world.shield_blocks(Vector2(1, 1)), "tower shield covers it")
+
+
+func test_two_handed_weapons_fill_both_hands() -> void:
+	var eq_ := _equipment()
+	check(eq_.shield_free(), "sword leaves the left hand free")
+	eq_.cycle_weapon(-1)
+	eq(eq_.weapon().id, "bow", "bow")
+	check(not eq_.shield_free(), "bow takes both hands")
+	check(eq_.slot_item("Right hand").contains("both hands"), "says so: " + eq_.slot_item("Right hand"))
+	eq(eq_.slot_item("Quiver"), "Arrows", "quiver holds arrows")
+
+
+func test_quiver_cycles_tweaks_and_saves() -> void:
+	var a := _equipment()
+	a.cycle_arrows(1)
+	eq(a.quiver().id, "storm_arrows", "next arrows")
+	a.adjust_arrows("pierce", 1)
+	eq(a.quiver().pierce, 1, "pierce up")
+	for _i: int in 10:
+		a.adjust_arrows("pierce", -1)
+	eq(a.quiver().pierce, 0, "floor")
+	a.adjust_arrows("element", 1)
+	eq(a.quiver().element, "fire", "electric -> fire")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(a.to_dict())))
+	eq(b.quiver().id, "storm_arrows", "same arrows")
+	eq(b.quiver().element, "fire", "same tweak")
+
+
+func test_bow_props_are_the_bows() -> void:
+	var eq_ := _equipment()
+	eq_.cycle_weapon(-1)
+	var props := eq_.weapon_props()
+	check(props.has("momentum") and props.has("arrow_speed"), "bow props")
+	check(not props.has("element"), "the arrows carry the element")
+	eq_.adjust_weapon("charge_levels", 1)
+	eq(eq_.weapon().levels(), 2, "bow tops out at 2")

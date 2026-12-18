@@ -27,6 +27,7 @@ var shot_ready: bool = false
 ## Dev screenshots: the weapon id to equip instead of the default.
 var weapon_override: String = ""
 var shield_override: String = ""
+var arrow_override: String = ""
 ## Dev screenshots: which way the hero faces ("down", "up", "left" or "right").
 var face_override: String = ""
 
@@ -67,6 +68,7 @@ var _white_textures: Dictionary = {}
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
 var _shake_rng := RandomNumberGenerator.new()
+var _world_origin: Vector2 = Vector2.ZERO
 
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
@@ -120,7 +122,10 @@ func _ready() -> void:
 	var shields := ShieldDef.parse_all(PixelAssets.read_text("res://assets/content/shields.json"))
 	if shields.is_empty():
 		push_error("Bad shields: " + PixelAssets.last_error)
-	_equipment = Equipment.new(weapons, shields)
+	var arrows := ArrowDef.parse_all(PixelAssets.read_text("res://assets/content/arrows.json"))
+	if arrows.is_empty():
+		push_error("Bad arrows: " + PixelAssets.last_error)
+	_equipment = Equipment.new(weapons, shields, arrows)
 	Stores.EquipmentStore.load_into(_equipment)
 	for i: int in _equipment.weapons.size():
 		if _equipment.weapons[i].id == weapon_override:
@@ -128,6 +133,9 @@ func _ready() -> void:
 	for i: int in _equipment.shields.size():
 		if _equipment.shields[i].id == shield_override:
 			_equipment.shield_index = i
+	for i: int in _equipment.arrows.size():
+		if _equipment.arrows[i].id == arrow_override:
+			_equipment.arrow_index = i
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
@@ -150,6 +158,7 @@ func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
 	_world.weapon = _weapon
 	_world.shield = _equipment.shield()
+	_world.quiver = _equipment.quiver()
 	_world.cancel_charge()
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke:
@@ -160,6 +169,9 @@ func apply_equipment(reload_art: bool) -> void:
 		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, _weapon.palette_override)
 	if _weapon.diagonal_sprite_path != "":
 		_load_texture("weapon_diag", "res://assets/" + _weapon.diagonal_sprite_path, _weapon.palette_override)
+	var quiver := _world.quiver
+	_load_texture("arrow", "res://assets/" + ArrowDef.SPRITE, quiver.palette_override)
+	_load_texture("arrow_diag", "res://assets/" + ArrowDef.DIAGONAL_SPRITE, quiver.palette_override)
 	var shield := _world.shield
 	if shield.sprite_path != "":
 		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
@@ -355,6 +367,11 @@ func _input(event: InputEvent) -> void:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_index:
 			_move_pos = drag.position
+		elif drag.index == _button_index and _swipe != null and _weapon.ranged:
+			# With a bow a swipe off the button aims the shot instead of dashing.
+			var aim := _swipe.move(drag.position)
+			if aim != Vector2.ZERO:
+				_world.aim_shot(Vector2(aim.x, -aim.y))
 		elif drag.index == _button_index and _swipe != null and tuning().swipe_dash_attack:
 			var dir := _swipe.move(drag.position)
 			if dir != Vector2.ZERO:
@@ -417,10 +434,13 @@ func _draw_world() -> void:
 	var cam := ((_cam_base + shake_offset) * s).round() / s
 	var center := _view_center()
 	var origin := Vector2(roundf(center.x - cam.x * s), roundf(center.y + cam.y * s))
+	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
 	_draw_waves()
 	_draw_entities(origin, s)
+	_draw_arrows()
+	_draw_aim()
 	_draw_slashes()
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
@@ -484,7 +504,9 @@ func _draw_player(origin: Vector2, s: float) -> void:
 		_draw_charge_ring()
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
-	var t := tuning()
+	if _weapon.ranged:
+		_draw_archer(p, origin, s)
+		return
 	var sword := _sword_pose()
 	var sword_dir := Vector2(sword.z, sword.w)
 	# Each hand is in front of the body or behind it depending on the way the hero faces;
@@ -495,13 +517,135 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var shield_behind := _hand(false).z < 0.5
 	if sword_behind:
 		_draw_sword(sword, origin, s)
-	if t.shield_enabled and shield_behind:
+	var shield := _world.has_shield()
+	if shield and shield_behind:
 		_draw_shield(origin, s)
 	_draw_hero(p, Vector2(p.x, p.y), origin, s, false, Color.WHITE)
-	if t.shield_enabled and not shield_behind:
+	if shield and not shield_behind:
 		_draw_shield(origin, s)
 	if not sword_behind:
 		_draw_sword(sword, origin, s)
+
+
+## The hero with a bow in the left hand: held point-out at the side at rest, raised toward
+## the shot while drawing, the string pulled back further with each charge level.
+func _draw_archer(p: Actors.Player, origin: Vector2, s: float) -> void:
+	var drawing := p.holding
+	var f := _world.shot_dir()
+	var hand := _hand(false)
+	if not drawing:
+		# At rest the bow hangs point outward from the left hand, like the sword: to that
+		# side facing up or down, forward facing sideways.
+		f = Vector2(signf(hand.x), 0.0)
+		if PaperDoll.direction_for(p.aim) == "side":
+			f = Vector2(-1.0 if p.aim.x < 0.0 else 1.0, 0.0)
+	# The bow turns in steps of 90 degrees so its pixels stay on the grid.
+	var k := posmod(roundi(f.angle() / (PI / 2.0)), 4)
+	var fc := Vector2.RIGHT.rotated(k * PI / 2.0).round()
+	var pivot := Vector2(p.x + hand.x, p.y + hand.y) + fc * 2.0
+	if fc.x != 0.0 and PaperDoll.direction_for(p.aim) == "side":
+		# Facing sideways it's held low and forward, clear of the face.
+		pivot = Vector2(p.x, p.y - 1.0) + fc * 8.0
+	if drawing:
+		# Held out at arm's length, clear of the face when shooting sideways.
+		pivot = Vector2(p.x, p.y + 4.0) + fc * (11.0 if fc.x != 0.0 else 8.0)
+	pivot = pivot.round()
+	var behind := fc.y > 0.5 or (not drawing and hand.z < 0.5)
+	if behind:
+		_draw_bow(pivot, fc, f, k, origin, s)
+	_draw_hero(p, Vector2(p.x, p.y), origin, s, false, Color.WHITE)
+	if not behind:
+		_draw_bow(pivot, fc, f, k, origin, s)
+
+
+func _draw_bow(pivot: Vector2, fc: Vector2, f: Vector2, k: int, origin: Vector2, s: float) -> void:
+	var p := _world.player
+	var level := _world.charge_level()
+	var full := p.holding and level >= _weapon.levels() and level > 0
+	var glint := p.holding and level > 0 and fmod(p.charge_time, _weapon.charge_time) < 0.12
+	var source: Dictionary = _white_textures if glint else _textures
+	if source.has("weapon"):
+		var tex: Texture2D = source["weapon"]
+		var screen := origin + Vector2(pivot.x, -pivot.y) * s
+		draw_set_transform(screen, float(1 - k) * PI / 2.0, Vector2(s, s))
+		draw_texture_rect(tex, Rect2(-_weapon.grip.x, -_weapon.grip.y, tex.get_width(), tex.get_height()), false)
+		draw_set_transform(origin, 0.0, Vector2(s, s))
+	# The string runs between the tips, pulled back to the nock while drawing.
+	var perp := Vector2(-fc.y, fc.x)
+	var tip_a := pivot - fc * 3.0 + perp * 6.0
+	var tip_b := pivot - fc * 3.0 - perp * 6.0
+	if not p.holding:
+		_pixel_line(tip_a, tip_b, c_white)
+		return
+	var pull := 1.0 + 1.5 * float(level) + _world.charge_progress()
+	var nock := pivot - fc * (3.0 + minf(pull, 5.0))
+	_pixel_line(tip_a, nock, c_white)
+	_pixel_line(tip_b, nock, c_white)
+	_draw_arrow_sprite(nock, f, origin, s)
+	if full and _world.quiver.element != "none":
+		_draw_blade_fx(nock, f.normalized(), _world.quiver.element, 9.0)
+
+
+## An arrow pointing along [param dir] with its nock at [param tail], from its upright or
+## diagonal sprite turned in 90 degree steps.
+func _draw_arrow_sprite(tail: Vector2, dir: Vector2, origin: Vector2, s: float) -> void:
+	var k := posmod(roundi(dir.angle() / (PI / 4.0)), 8)
+	var diagonal := k % 2 == 1
+	var key := "arrow_diag" if diagonal else "arrow"
+	if not _textures.has(key):
+		return
+	var tex: Texture2D = _textures[key]
+	# The nock is the bottom middle of the upright sprite, the bottom left of the diagonal.
+	var nock := Vector2(0.0, 6.0) if diagonal else Vector2(1.0, 8.0)
+	var rot := float((1 if diagonal else 2) - k) * PI / 4.0
+	var at := origin + Vector2(roundf(tail.x), -roundf(tail.y)) * s
+	draw_set_transform(at, rot, Vector2(s, s))
+	draw_texture_rect(tex, Rect2(-nock.x, -nock.y, tex.get_width(), tex.get_height()), false)
+	draw_set_transform(origin, 0.0, Vector2(s, s))
+
+
+## Arrows in flight, with their element trailing behind when they'll burst.
+func _draw_arrows() -> void:
+	var s := float(_scale)
+	var origin := _world_origin
+	for a: Actors.Arrow in _world.arrows:
+		var tail := Vector2(a.x, a.y) - a.dir * 8.0
+		if a.burst:
+			_draw_blade_fx(tail - a.dir * 6.0, a.dir, a.element, 10.0)
+		elif a.level > 0:
+			for i: int in 3:
+				_pixel(tail - a.dir * float(3 + i * 3), Color(c_white, 0.6 - i * 0.2))
+		_draw_arrow_sprite(tail, a.dir, origin, s)
+
+
+## While drawing a bow: a dotted line where the shot will fly and brackets on the enemy
+## it has locked onto.
+func _draw_aim() -> void:
+	if not _weapon.ranged or not _world.player.holding:
+		return
+	var p := _world.player
+	var dir := _world.shot_dir()
+	var start := Vector2(p.x, p.y + 4.0)
+	var target := _world.shot_target()
+	var length := _weapon.shot_range
+	if target != null:
+		length = Vector2(target.x - p.x, target.y - p.y).length() - target.radius
+	var color := Color(c_white, 0.5)
+	var d := 12.0
+	while d < length:
+		_pixel(start + dir * d, color)
+		d += 5.0
+	if target == null:
+		return
+	var r := target.radius + 3.0
+	var c := Vector2(target.x, target.y).round()
+	var lock := c_levels[mini(_world.charge_level(), c_levels.size() - 1)]
+	for sx: float in [-1.0, 1.0]:
+		for sy: float in [-1.0, 1.0]:
+			var corner := c + Vector2(sx * r, sy * r)
+			_pixel(corner, lock)
+			_pixel(corner - Vector2(sx, 0.0), lock)
+			_pixel(corner - Vector2(0.0, sy), lock)
 
 
 ## The paper-doll hero, facing where the player steers, feet at the body's bottom edge.
@@ -582,34 +726,35 @@ func _draw_sword(pose_value: Vector4, origin: Vector2, s: float) -> void:
 	draw_texture_rect(tex, Rect2(-grip.x, -grip.y, tex.get_width(), tex.get_height()), false)
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	if full and _weapon.element != "none":
-		_draw_blade_fx(Vector2(roundf(pose_value.x), roundf(pose_value.y)), dir.normalized())
+		_draw_blade_fx(Vector2(roundf(pose_value.x), roundf(pose_value.y)), dir.normalized(), _weapon.element, 14.0)
 
 
 ## Fully charged elemental blade: lightning crawling along it, flames licking up it, or
 ## frost sparkling on it. Redrawn at random every frame so it flickers.
-func _draw_blade_fx(grip: Vector2, dir: Vector2) -> void:
+func _draw_blade_fx(grip: Vector2, dir: Vector2, element: String, length: float) -> void:
 	_fx_rng.seed = int(_world.time * 30.0)
 	var perp := Vector2(-dir.y, dir.x)
-	match _weapon.element:
+	var n := int(length)
+	match element:
 		"electric":
 			var prev := grip + dir * 2.0
-			for t: int in range(4, 15, 2):
+			for t: int in range(4, n + 1, 2):
 				var next := grip + dir * float(t) + perp * _fx_rng.randf_range(-2.5, 2.5)
 				_pixel_line(prev, next, c_white if t % 4 == 0 else c_debug)
 				prev = next
 			for _i: int in 3:
-				var spark := grip + dir * _fx_rng.randf_range(12.0, 16.0) + perp * _fx_rng.randf_range(-4.0, 4.0)
+				var spark := grip + dir * _fx_rng.randf_range(length - 2.0, length + 2.0) + perp * _fx_rng.randf_range(-4.0, 4.0)
 				_pixel(spark, c_white)
 		"fire":
 			var flame: Array[Color] = [c_gold, c_orange, c_shadow]
-			for t: int in range(2, 14):
+			for t: int in range(2, n):
 				var at := grip + dir * float(t) + perp * _fx_rng.randf_range(-1.5, 1.5)
 				var height := _fx_rng.randi_range(1, 5)
 				for k: int in height:
 					_pixel(at + Vector2(0.0, k + 1), flame[mini(k * 3 / height, 2)])
 		"ice":
 			for _i: int in 4:
-				var at := grip + dir * _fx_rng.randf_range(3.0, 12.0) + perp * _fx_rng.randf_range(-2.5, 2.5)
+				var at := grip + dir * _fx_rng.randf_range(3.0, length - 2.0) + perp * _fx_rng.randf_range(-2.5, 2.5)
 				_sparkle(at, c_white if _fx_rng.randf() < 0.5 else c_ice)
 
 
@@ -836,7 +981,7 @@ func _draw_debug_overlay() -> void:
 		draw_line(pos, Vector2(_world.move_target.x, -_world.move_target.y), c_debug, -1.0)
 	draw_arc(pos, t.dead_zone, 0.0, TAU, 24, c_debug, -1.0)
 	draw_arc(pos, t.attack_range, 0.0, TAU, 24, c_shadow, -1.0)
-	if t.shield_enabled:
+	if _world.has_shield():
 		var base := p.aim.angle()
 		var half := deg_to_rad(_world.shield.arc_degrees / 2.0)
 		for edge: float in [base - half, base + half]:
@@ -945,8 +1090,25 @@ func _drive_smoke(dt: float) -> void:
 		_move_index = 0
 	if _smoke_frames == 300:
 		new_map()
+	# Bow with each kind of arrow, swipe-aimed, then the longsword.
+	if _smoke_frames == 360:
+		_select_weapon("bow")
+		_equipment.cycle_arrows(1)
+		_equipment.adjust_arrows("pierce", 1)
+		apply_equipment(true)
+	if _smoke_frames == 370:
+		_world.aim_shot(Vector2.LEFT)
+	if _smoke_frames == 480:
+		_select_weapon("longsword")
+		apply_equipment(true)
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
+
+
+func _select_weapon(id: String) -> void:
+	for i: int in _equipment.weapons.size():
+		if _equipment.weapons[i].id == id:
+			_equipment.weapon_index = i
 
 
 ## Screenshots: gathers a few enemies around the hero, then stages the pose.
@@ -1007,6 +1169,10 @@ func _drive_pose() -> void:
 				if level >= _weapon.levels():
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.22
+			"shot":
+				if level >= _weapon.levels():
+					_world.release_attack()
+					_smoke_pose_at = _smoke_time + 0.04
 			_:
 				_smoke_pose_at = _smoke_time + 0.06
 	elif _smoke_time >= _smoke_pose_at:

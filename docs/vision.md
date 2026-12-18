@@ -56,7 +56,8 @@ truth; propose changes via PR, don't silently diverge.
 - Skills (later) are tied to the hero's class and run on cooldowns that progression shortens.
   Auto-aim stays the default so the controls never feel like a barrier.
 - Gear screen (GEAR button, dev-only): lists each slot (head, body, hands, feet: empty for now;
-  right hand sword, left hand shield), switches between the data's sword and shield variants,
+  right hand weapon, left hand shield, quiver), switches between the data's weapon, shield and
+  arrow variants,
   and has up/down arrows for their properties (element, AoE radius, charge levels, charge time;
   block arc, block bounce). Picks and tweaks are saved on the device; Reset gear restores data.
 - Shields are data too (`assets/content/shields.json`): sprite, block arc and bounce.
@@ -66,6 +67,15 @@ truth; propose changes via PR, don't silently diverge.
   and how many levels it reaches (some stop at 2). The sword flashes at each level; at full
   charge an elemental blade crackles, burns or frosts, and releasing it sends out that
   element's area attack (electric stuns, fire burns for extra damage, ice freezes).
+- Two-handed weapons (bow, longsword) leave no hand for the shield. The longsword's benefit
+  is reach: its swings and charged moves go farther (`reach` in the weapon data).
+- Ranged weapons (bow): tap ATK to shoot on release, hold to draw (2 levels). Auto-aim locks
+  the nearest enemy inside the bow's aim cone around where you steer; a swipe off ATK aims
+  the shot instead of dashing. Level 1 flies faster with more damage and kick; level 2 with
+  elemental arrows bursts into the element's area attack where it lands. The bow sets arrow
+  speed, momentum (knockback), range, aim cone and charge speed; the arrows
+  (`assets/content/arrows.json`, the Quiver slot) carry element, burst radius, pierce and
+  damage. Arrows are infinite for now.
 
 ## Shield and weight
 

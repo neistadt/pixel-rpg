@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the game under a virtual display and saves a PNG (for art reviews before an APK).
-# Usage: scripts/screenshot.sh out.png [WIDTHxHEIGHT] [extra args: --title, --hero=female,elf,7, --tune, --safe=x,y,w,h, --ui-scale=2.6, --pose=swing|charge|full|spin|wave|dash, --weapon=storm_sword, --shield=tower_shield, --gear, --face=down]
+# Usage: scripts/screenshot.sh out.png [WIDTHxHEIGHT] [extra args: --title, --hero=female,elf,7, --tune, --safe=x,y,w,h, --ui-scale=2.6, --pose=swing|charge|full|spin|wave|dash|shot, --weapon=storm_sword, --arrows=fire_arrows, --shield=tower_shield, --gear, --face=down]
 # The game part plays itself (smoke input) for ~2.5 s before the shot. Needs Xvfb.
 set -euo pipefail
 GODOT="${GODOT:-$HOME/godot/godot}"

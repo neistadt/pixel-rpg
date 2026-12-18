@@ -56,20 +56,28 @@ func rebuild() -> void:
 		match slot:
 			"Right hand":
 				_row(text, "<", ">", func(step: int) -> void: eq.cycle_weapon(step), true)
-			"Left hand":
+			"Left hand" when eq.shield_free():
 				_row(text, "<", ">", func(step: int) -> void: eq.cycle_shield(step), true)
+			"Quiver" when eq.weapon().ranged:
+				_row(text, "<", ">", func(step: int) -> void: eq.cycle_arrows(step), true)
 			_:
 				var label := _label(text)
 				label.modulate = Color(1, 1, 1, 0.5)
 				_col.add_child(label)
 
 	_header("Right hand: " + eq.weapon().display_name)
-	for prop: String in Equipment.WEAPON_PROPS:
+	for prop: String in eq.weapon_props():
 		_row(eq.describe_weapon(prop), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step), false)
 
-	_header("Left hand: " + eq.shield().display_name)
-	for prop: String in Equipment.SHIELD_PROPS:
-		_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
+	if eq.weapon().ranged:
+		_header("Quiver: " + eq.quiver().display_name)
+		for prop: String in Equipment.ARROW_PROPS:
+			_row(eq.describe_arrows(prop), "▼", "▲", func(step: int) -> void: eq.adjust_arrows(prop, step), false)
+
+	if eq.shield_free():
+		_header("Left hand: " + eq.shield().display_name)
+		for prop: String in Equipment.SHIELD_PROPS:
+			_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", int(8 * _ui_scale))
