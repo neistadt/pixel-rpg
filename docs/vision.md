@@ -69,7 +69,9 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Shield and weight
 
-- The shield always faces where the player is steering and blocks hits from that arc.
+- The shield always faces where the player is steering and blocks hits from that arc. It is
+  drawn in the hero's left hand and the sword in the right, on their own sides for every
+  facing. While an attack charges, the shield hangs at the side and blocks nothing.
 - Bodies trade momentum when they bump (impulse along the contact normal, split by
   inverse mass), player-vs-enemy and enemy-vs-enemy. Heavier things win: the player
   shoves light enemies aside, heavy
