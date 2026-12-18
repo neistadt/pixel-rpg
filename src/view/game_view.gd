@@ -533,18 +533,30 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	sorted.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.y > b.y)
 	var player_drawn := false
 	for e: Actors.Enemy in sorted:
-		# Clingers are drawn over the hero, below.
+		# Clingers go just behind or in front of the hero, by which side they're crawling on.
 		if e.attached():
 			continue
 		if not player_drawn and e.y < p.y:
+			_draw_clingers(true, origin, s)
 			_draw_player(origin, s)
+			_draw_clingers(false, origin, s)
 			player_drawn = true
 		_draw_enemy(e, origin, s)
 	if not player_drawn:
+		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
-	for e: Actors.Enemy in sorted:
-		if e.attached():
-			_draw_enemy(e, origin, s)
+		_draw_clingers(false, origin, s)
+
+
+func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
+	var stuck: Array[Actors.Enemy] = []
+	for e: Actors.Enemy in _world.enemies:
+		if e.attached() and e.behind_player() == behind:
+			stuck.append(e)
+	# Farther ones first.
+	stuck.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return sin(a.cling_angle) > sin(b.cling_angle))
+	for e: Actors.Enemy in stuck:
+		_draw_enemy(e, origin, s)
 
 
 func _draw_player(origin: Vector2, s: float) -> void:
@@ -1664,7 +1676,8 @@ func _stage_swarm() -> void:
 		for i: int in 5:
 			var e := Actors.Enemy.new(pip, p.x, p.y)
 			e.cling_state = Actors.Enemy.ClingState.ATTACHED
-			e.cling_offset = Vector2.RIGHT.rotated(0.4 + i * 1.25) * 7.5
+			e.cling_angle = 0.4 + i * 1.25
+			e.cling_height = [-2.0, 5.0, 1.0, 6.0, -1.0][i]
 			_world.enemies.append(e)
 		var flyer := Actors.Enemy.new(pip, p.x - 22, p.y + 12)
 		flyer.cling_state = Actors.Enemy.ClingState.FLY

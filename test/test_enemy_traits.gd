@@ -203,7 +203,7 @@ func _clinger(world: GameWorld, hp: int, angle: float) -> Actors.Enemy:
 	var e := _add(world, "pip", 0.0, 0.0)
 	e.hp = hp
 	e.cling_state = Actors.Enemy.ClingState.ATTACHED
-	e.cling_offset = Vector2.RIGHT.rotated(angle) * 7.0
+	e.cling_angle = angle
 	return e
 
 
@@ -289,3 +289,19 @@ func test_swarm_types_spawn_in_clusters() -> void:
 	var world2 := _arena(t2)
 	world2._spawn_enemy()
 	eq(world2.enemies.size(), 1, "no swarm at chance 0")
+
+
+func test_clingers_crawl_around_the_hero() -> void:
+	var world := _arena()
+	var e := _clinger(world, 1, 0.0)
+	world.update(DT)
+	var start := Vector2(e.x - world.player.x, e.y - world.player.y)
+	_run(world, 1.0)
+	var later := Vector2(e.x - world.player.x, e.y - world.player.y)
+	check(start.distance_to(later) > 2.0, "it moves around")
+	check(later.length() < 16.0, "but stays on the hero")
+	# Crawling the ring takes it behind the hero (far side) and back in front.
+	e.cling_angle = PI / 2.0
+	check(e.behind_player(), "far side is behind")
+	e.cling_angle = -PI / 2.0
+	check(not e.behind_player(), "near side is in front")

@@ -663,7 +663,7 @@ func _update_enemies(dt: float) -> void:
 		_update_burn(e, dt)
 		_update_bleed(e, dt)
 		if e.attached():
-			_stick(e)
+			_stick(e, dt)
 			continue
 		if e.fusing():
 			e.fuse = maxf(0.0, e.fuse - dt)
@@ -1466,7 +1466,9 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 				elif player.dash_timer <= 0.0:
 					e.cling_state = Actors.Enemy.ClingState.ATTACHED
 					var away := -to.normalized() if to.length() > 0.01 else Vector2.RIGHT
-					e.cling_offset = away * (player.radius + e.radius * 0.6)
+					e.cling_angle = away.angle()
+					e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
+					e.cling_height = _rng.randf_range(-3.0, 7.0)
 					_stick(e)
 			elif e.cling_time > (c.aggro_range * 1.6) / c.launch_speed:
 				_unstick(e)
@@ -1476,13 +1478,25 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 
 
 ## Keeps a clinger on the hero, wobbling a little.
-func _stick(e: Actors.Enemy) -> void:
-	var wobble := Vector2(sin(time * 9.0 + e.cling_offset.x), cos(time * 7.0 + e.cling_offset.y)) * 0.6
-	e.x = player.x + e.cling_offset.x + wobble.x
-	e.y = player.y + e.cling_offset.y + wobble.y
+## Keeps a clinger on the hero, crawling around them on a flattened ring (so it passes
+## behind and in front), bobbing up and down their body and now and then turning back.
+func _stick(e: Actors.Enemy, dt: float = 0.0) -> void:
+	e.cling_angle = wrapf(e.cling_angle + e.cling_spin * dt, -PI, PI)
+	if _rng.randf() < dt * 0.4:
+		e.cling_spin = -e.cling_spin
+	var ring := player.radius + e.radius * 0.6 + 1.0
+	var phase := e.cling_spin * 3.0 + e.cling_height
+	var bob := e.cling_height + 1.5 * sin(time * 6.0 + phase)
+	var around := Vector2(cos(e.cling_angle) * ring, sin(e.cling_angle) * ring * 0.5)
+	e.cling_offset = around + Vector2(0.0, bob)
+	e.x = player.x + e.cling_offset.x
+	e.y = player.y + e.cling_offset.y
 	e.vx = 0.0
 	e.vy = 0.0
-	e.facing_left = e.cling_offset.x > 0.0
+	# Faces the way it crawls: across the front that's sideways one way, behind the other.
+	var heading := -sin(e.cling_angle) * e.cling_spin
+	if absf(heading) > 0.05:
+		e.facing_left = heading < 0.0
 
 
 ## Lets go (thrown off, blocked or missed): back to the ground for a moment before it can try
