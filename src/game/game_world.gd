@@ -682,6 +682,8 @@ func _update_enemies(dt: float) -> void:
 			pass
 		elif e.def.cling != null and _cling_ground(e, dt):
 			pass
+		elif e.guarding and not _aggro(e):
+			_return_home(e)
 		elif _update_burst(e, dt) or _update_fist(e, dt):
 			pass
 		elif e.def.behavior == EnemyDef.Behavior.CHARGE:
@@ -690,7 +692,7 @@ func _update_enemies(dt: float) -> void:
 			_chase(e, dt)
 		else:
 			_wander(e, dt, _move_speed(e))
-		if e.def.shooter != null and e.stun <= 0.0 and not e.fusing() and not e.airborne():
+		if e.def.shooter != null and e.stun <= 0.0 and not e.fusing() and not e.airborne() and (not e.guarding or _aggro(e)):
 			_update_shooter(e, dt)
 		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
 			_turn_toward_player(e, dt)
@@ -794,6 +796,10 @@ func _handle_contacts() -> void:
 		var d := delta.length()
 		var min_dist := p.radius + e.radius
 		if d >= min_dist:
+			continue
+		# Clingers stick on any touch, unless just thrown off (stunned) or the hero is dashing.
+		if e.def.cling != null and e.stun <= 0.0 and p.dash_timer <= 0.0 and not e.fusing():
+			_attach(e)
 			continue
 		if d < 0.01:
 			delta = Vector2.RIGHT
@@ -1161,6 +1167,8 @@ func _spawn_boss() -> void:
 	var y := _cell_center(room.position.y + room.size.y * 2 / 3)
 	var e := Actors.Enemy.new(def, x, y)
 	e.face = Vector2(0, -1)
+	e.guarding = true
+	e.home = Vector2(x, y)
 	enemies.append(e)
 
 
@@ -1182,6 +1190,27 @@ func _update_boss_door() -> void:
 	if map.in_boss_room(tx, floori((player.y - player.radius) / GridPhysics.TILE)) and map.in_boss_room(tx, ty):
 		map.door_locked = true
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
+
+
+## A guarding enemy wakes up only while the player is in its area: a boss's room.
+func _aggro(e: Actors.Enemy) -> bool:
+	if e.def.boss and map.has_boss_room():
+		return map.in_boss_room(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+	return Vector2(player.x - e.home.x, player.y - e.home.y).length() < CHASE_SIGHT
+
+
+## Walks back to its spot and waits there, facing the way the player would come in.
+func _return_home(e: Actors.Enemy) -> void:
+	var to := e.home - Vector2(e.x, e.y)
+	e.fist_state = Actors.Enemy.FistState.READY
+	e.shaking = 0.0
+	if to.length() < 2.0:
+		e.vx = 0.0
+		e.vy = 0.0
+		return
+	var speed := _move_speed(e)
+	e.vx = to.x / to.length() * speed
+	e.vy = to.y / to.length() * speed
 
 
 func _move_speed(e: Actors.Enemy) -> float:
@@ -1464,12 +1493,7 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 					e.vy = -e.cling_dir.y * c.launch_speed * 0.5
 					_unstick(e)
 				elif player.dash_timer <= 0.0:
-					e.cling_state = Actors.Enemy.ClingState.ATTACHED
-					var away := -to.normalized() if to.length() > 0.01 else Vector2.RIGHT
-					e.cling_angle = away.angle()
-					e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
-					e.cling_height = _rng.randf_range(-3.0, 7.0)
-					_stick(e)
+					_attach(e)
 			elif e.cling_time > (c.aggro_range * 1.6) / c.launch_speed:
 				_unstick(e)
 	if absf(to.x) > 0.1:
@@ -1478,6 +1502,17 @@ func _cling_ground(e: Actors.Enemy, dt: float) -> bool:
 
 
 ## Keeps a clinger on the hero, wobbling a little.
+## Sticks a clinger on the hero on the side it touched them.
+func _attach(e: Actors.Enemy) -> void:
+	var away := Vector2(e.x - player.x, e.y - player.y)
+	e.cling_state = Actors.Enemy.ClingState.ATTACHED
+	e.cling_angle = away.angle() if away.length() > 0.01 else 0.0
+	e.cling_spin = _rng.randf_range(0.7, 1.6) * (1.0 if _rng.randf() < 0.5 else -1.0)
+	e.cling_height = _rng.randf_range(-3.0, 7.0)
+	e.stun = 0.0
+	_stick(e)
+
+
 ## Keeps a clinger on the hero, crawling around them on a flattened ring (so it passes
 ## behind and in front), bobbing up and down their body and now and then turning back.
 func _stick(e: Actors.Enemy, dt: float = 0.0) -> void:

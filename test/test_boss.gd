@@ -182,3 +182,27 @@ func test_bare_boss_shakes_then_bursts_into_minions() -> void:
 	_run(world, b.def.burst.shake + 0.1)
 	var out := world.enemies.size() - before
 	check(out >= b.def.burst.min_count and out <= b.def.burst.max_count, "4 to 6 minions, got %d" % out)
+
+
+func test_boss_waits_at_its_spot_until_you_enter_the_room() -> void:
+	var t := defaults()
+	t.enemy_count = 0
+	t.boss_door_locks = false
+	var world := GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true), t, _defs(), 7)
+	var boss: Actors.Enemy = null
+	for e: Actors.Enemy in world.enemies:
+		if e.def.boss:
+			boss = e
+	var home := Vector2(boss.x, boss.y)
+	world.go_to_boss_door()
+	_run(world, 3.0)
+	check(Vector2(boss.x, boss.y).distance_to(home) < 1.0, "doesn't come to the door")
+	check(world.shots.is_empty(), "nor attack from afar")
+	var room := world.map.boss_room
+	world.player.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+	world.player.y = (room.position.y + 2) * GridPhysics.TILE
+	_run(world, 1.5)
+	check(Vector2(boss.x, boss.y).distance_to(home) > 4.0, "comes for you once you're in")
+	world.go_to_boss_door()
+	_run(world, 8.0)
+	check(Vector2(boss.x, boss.y).distance_to(home) < 2.5, "goes back when you leave")

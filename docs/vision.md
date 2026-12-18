@@ -141,7 +141,8 @@ truth; propose changes via PR, don't silently diverge.
   - Fist, shoot and burst can be limited to a phase: `shelled` or `bare`.
 - Boss: the Stone Slime (`boss: true`, weight 0) waits in each dungeon's boss room, a walled
   20x16-tile arena at the top of the map reached through one door. The door locks behind you
-  until it falls (TUNE toggle). In its shell it is slow and punches; bare it shoots slime balls
+  until it falls (TUNE toggle). It waits at its spot until you step into the room and walks
+  back if you leave, so it never camps the door. In its shell it is slow and punches; bare it shoots slime balls
   and bursts into slimes of different shapes and sizes. A health bar shows the shell (grey) and
   the slime (green). TUNE "Go to the boss door" jumps there.
 - Planned traits from David's list: burrowers (pop up under you, unblockable), split

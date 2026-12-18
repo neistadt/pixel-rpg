@@ -305,3 +305,14 @@ func test_clingers_crawl_around_the_hero() -> void:
 	check(e.behind_player(), "far side is behind")
 	e.cling_angle = -PI / 2.0
 	check(not e.behind_player(), "near side is in front")
+
+
+func test_pip_sticks_when_you_walk_into_it() -> void:
+	var world := _arena()
+	var e := _add(world, "pip", 8.0, 0.0)
+	e.cling_cooldown = 5.0
+	world.update(DT)
+	check(e.attached(), "sticks on touch, even before it launches")
+	var hp := world.player.hp
+	world.update(DT)
+	eq(world.player.hp, hp, "no damage")
