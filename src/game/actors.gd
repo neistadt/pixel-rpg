@@ -46,6 +46,8 @@ class Enemy:
 	enum ClingState { READY, AIM, FLY, ATTACHED, HOP }
 	var def: EnemyDef
 	var hp: int = 1
+	## Punch damage that hasn't added up to a whole hit point yet.
+	var chip: float = 0.0
 	var flash: float = 0.0
 	## While stunned the AI stops steering and the enemy slides on its momentum.
 	var stun: float = 0.0
@@ -407,3 +409,45 @@ class Chunk:
 		vy = velocity.y
 		vz = up
 		size = chunk_size
+
+
+## A heart or arrow bundle a beaten enemy dropped: it pops out of the body in an arc, bounces
+## to a stop and waits on the floor to be walked over, blinking before it fades.
+class Pickup:
+	extends RefCounted
+	var def: PickupDef
+	var x: float
+	var y: float
+	var vx: float
+	var vy: float
+	## Height above the floor, and how fast it rises.
+	var z: float
+	var vz: float
+	var landed: bool = false
+	var age: float = 0.0
+
+	func _init(pickup_def: PickupDef, px: float, py: float, velocity: Vector2, height: float, up: float) -> void:
+		def = pickup_def
+		x = px
+		y = py
+		vx = velocity.x
+		vy = velocity.y
+		z = height
+		vz = up
+
+
+## A "+1" floating up where a pickup was collected, for drawing.
+class Gain:
+	extends RefCounted
+	const DURATION := 0.8
+	var x: float
+	var y: float
+	var text: String
+	var heal: bool
+	var age: float = 0.0
+
+	func _init(px: float, py: float, label: String, is_heal: bool) -> void:
+		x = px
+		y = py
+		text = label
+		heal = is_heal

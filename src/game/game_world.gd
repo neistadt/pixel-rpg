@@ -51,6 +51,15 @@ const MAX_EVENTS := 200
 const HOP_TIME := 0.35
 const HOP_HEIGHT := 8.0
 const HOP_SPEED := 90.0
+## Pickups fall back to the floor this fast (world px/s^2) and stop bouncing below
+## [constant PICKUP_SETTLE] px/s. The hero collects one within [constant PICKUP_REACH] px.
+const PICKUP_GRAVITY := 420.0
+const PICKUP_SETTLE := 45.0
+const PICKUP_REACH := 6.0
+## Seconds before a fresh drop can be picked up, so it is seen popping out first.
+const PICKUP_DELAY := 0.3
+## How wide a punch reaches, degrees.
+const PUNCH_ARC := 90.0
 
 var map: DungeonMap
 var player: Actors.Player
@@ -68,12 +77,25 @@ var deaths: Array[Actors.Death] = []
 ## A boss dying (the death ceremony), or null; and the corpses bosses left behind.
 var boss_fall: Actors.BossFall = null
 var corpses: Array[Actors.Corpse] = []
+## What beaten enemies can drop (assets/content/pickups.json), and the drops on the floor.
+var pickup_defs: Array[PickupDef] = []
+var pickups: Array[Actors.Pickup] = []
+var gains: Array[Actors.Gain] = []
+## Arrows left in the quiver (it holds TUNE "Quiver size"). A bow can't shoot without one.
+var arrows_left: int = 0
+## Blinks the quiver count after trying to shoot with it empty.
+var quiver_flash: float = 0.0
+## Set when an empty quiver should swap to the melee set (TUNE toggle); the view does the swap.
+var swap_requested: bool = false
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
 ## The hero's weapon: its moves come from data (assets/content/weapons.json).
 var weapon: WeaponDef = WeaponDef.basic()
 ## The shield in the hero's other hand: how wide it blocks and how bouncy a block is.
 var shield: ShieldDef = ShieldDef.basic()
+## False when the shield slot or the quiver's arrow slot is empty (see [Equipment]).
+var shield_equipped: bool = true
+var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
 var shake: float = 0.0
@@ -107,6 +129,7 @@ func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_valu
 	_rng.seed = seed_value
 	player = Actors.Player.new(_cell_center(map.start_x), _cell_center(map.start_y))
 	camera = Vector2(player.x, player.y)
+	arrows_left = quiver_size()
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
 	_spawn_boss()
@@ -130,6 +153,9 @@ func queue_attack() -> void:
 func press_attack() -> void:
 	player.charge_time = 0.0
 	if weapon.ranged:
+		if arrows_left <= 0 or not arrows_equipped:
+			_out_of_arrows()
+			return
 		player.holding = true
 		_shot_aim = Vector2.ZERO
 		return
@@ -197,6 +223,10 @@ func _shot_base() -> Vector2:
 ## where it lands (plain arrows just hit harder still).
 func _shoot(level: int) -> void:
 	var p := player
+	if arrows_left <= 0 or not arrows_equipped:
+		_out_of_arrows()
+		return
+	arrows_left -= 1
 	var dir := shot_dir()
 	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed, weapon.shot_range)
 	a.damage = quiver.damage
@@ -224,6 +254,29 @@ func _shoot(level: int) -> void:
 
 
 ## Moves arrows in small steps so fast ones can't skip past an enemy or through a wall.
+## How many arrows the quiver holds.
+func quiver_size() -> int:
+	return maxi(0, _tuning.quiver_size)
+
+
+func _out_of_arrows() -> void:
+	player.holding = false
+	if quiver_flash <= 0.0:
+		log_event("quiver empty" if arrows_equipped else "no arrows equipped")
+	quiver_flash = 0.6
+	if _tuning.empty_quiver_swaps:
+		swap_requested = true
+
+
+## The hero switched weapon sets (see [Equipment]): any charge is dropped and attacks wait
+## out TUNE "Weapon swap time".
+func start_swap() -> void:
+	cancel_charge()
+	_attack_buffer = 0.0
+	player.cooldown = maxf(player.cooldown, _tuning.weapon_swap_time)
+	swap_requested = false
+
+
 func _update_arrows(dt: float) -> void:
 	var live: Array[Actors.Arrow] = []
 	var landed := false
@@ -348,6 +401,8 @@ func regenerate(dungeon: DungeonMap) -> void:
 	deaths.clear()
 	boss_fall = null
 	corpses.clear()
+	pickups.clear()
+	gains.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
 	_respawn_player()
@@ -363,7 +418,7 @@ func shield_blocks(from: Vector2) -> bool:
 
 ## A two-handed weapon leaves no hand for the shield.
 func has_shield() -> bool:
-	return _tuning.shield_enabled and not weapon.two_handed
+	return _tuning.shield_enabled and shield_equipped and not weapon.two_handed and not weapon.ranged
 
 
 ## While charging an attack the shield hangs at the hero's side and blocks nothing.
@@ -412,7 +467,14 @@ func update(dt: float) -> void:
 		if d.age < Actors.Death.DURATION:
 			live_deaths.append(d)
 	deaths = live_deaths
+	var live_gains: Array[Actors.Gain] = []
+	for g: Actors.Gain in gains:
+		g.age += dt
+		if g.age < Actors.Gain.DURATION:
+			live_gains.append(g)
+	gains = live_gains
 	shake = maxf(0.0, shake - dt * 25.0)
+	quiver_flash -= dt
 	player.shield_flash -= dt
 	if hitstop > 0.0:
 		hitstop -= dt
@@ -422,6 +484,7 @@ func update(dt: float) -> void:
 	_update_arrows(dt)
 	_update_shots(dt)
 	_update_chunks(dt)
+	_update_pickups(dt)
 	_update_boss_door()
 	_update_waves(dt)
 	_update_enemies(dt)
@@ -504,6 +567,9 @@ func _attack() -> void:
 		_shoot(0)
 		return
 	p.cooldown = _tuning.attack_cooldown
+	if weapon.unarmed:
+		_punch()
+		return
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
@@ -699,7 +765,11 @@ func _dash_hits() -> void:
 			continue
 		p.dash_hits.append(e)
 		var away := (to / d if d > 0.01 else p.dash_dir) + p.dash_dir
-		_hit(e, away.normalized() if away.length() > 0.01 else p.dash_dir, move.damage, move.knockback, "none", "dash")
+		var dir := away.normalized() if away.length() > 0.01 else p.dash_dir
+		if weapon.unarmed:
+			_punch_hit(e, dir, move.knockback, "dash punch")
+		else:
+			_hit(e, dir, move.damage, move.knockback, "none", "dash")
 		landed = true
 	if landed:
 		_impact(1.0)
@@ -830,6 +900,7 @@ func _update_enemies(dt: float) -> void:
 			_scatter_chunks(e, 24, 1.4)
 			shake = maxf(shake, _tuning.screen_shake * 4.0)
 			log_event("%s dies" % e.tag())
+			drop_loot(e.def, Vector2(e.x, e.y))
 			fallen_bosses.append(e.uid)
 		elif e.def.explode != null:
 			# Dying lights the fuse; it bursts once the fuse runs out.
@@ -844,6 +915,7 @@ func _update_enemies(dt: float) -> void:
 		else:
 			deaths.append(Actors.Death.new(e.x, e.y, e.def, e.facing_left))
 			log_event("%s dies" % e.tag())
+			drop_loot(e.def, Vector2(e.x, e.y))
 	enemies = alive
 	for e: Actors.Enemy in bursting:
 		_burst(e)
@@ -1012,6 +1084,7 @@ func _respawn_player() -> void:
 		if e.attached():
 			_unstick(e)
 	p.hp = Actors.Player.MAX_HP
+	arrows_left = quiver_size()
 	stamina.refill()
 	p.x = _cell_center(map.start_x)
 	p.y = _cell_center(map.start_y)
@@ -1272,6 +1345,7 @@ func _burst(e: Actors.Enemy) -> void:
 	var at := Vector2(e.x, e.y)
 	blasts.append(Actors.Blast.new(at.x, at.y, ex.blast_radius))
 	log_event("%s bursts" % e.tag())
+	drop_loot(e.def, at)
 	shake = maxf(shake, _tuning.screen_shake * 2.5)
 	hitstop = maxf(hitstop, _tuning.hitstop)
 	var to_player := Vector2(player.x, player.y) - at
@@ -1629,6 +1703,7 @@ func _update_boss_fall(dt: float) -> void:
 		return
 	if bf.def.corpse_path != "":
 		corpses.append(Actors.Corpse.new(bf.x, bf.y, bf.def, bf.facing_left))
+	drop_loot(bf.def, Vector2(bf.x, bf.y))
 	for m: Actors.Enemy in enemies:
 		m.held = false
 	log_event("%s collapses" % bf.tag)
@@ -1889,3 +1964,124 @@ func _hop(e: Actors.Enemy, dt: float) -> void:
 		e.vx *= 0.3
 		e.vy *= 0.3
 		e.stun = maxf(e.stun, 0.4)
+
+
+# ------------------------------------------------------------------ drops
+
+## What the hero has and has room for, as [Loot] sees it.
+func loot_need() -> Loot.Need:
+	return Loot.Need.new(player.hp, Actors.Player.MAX_HP, arrows_left, quiver_size())
+
+
+## Rolls what a beaten enemy drops (see [Loot]) and pops it out of the body at [param at]:
+## each pickup flies off in its own direction, spread around, and bounces to a stop.
+func drop_loot(def: EnemyDef, at: Vector2) -> void:
+	var got := Loot.roll(def, loot_need(), pickup_defs, _tuning.drop_rate_factor, _tuning.drop_need_boost, _rng)
+	var start := _rng.randf() * TAU
+	for i: int in got.size():
+		var angle := start + TAU * i / got.size() + _rng.randf_range(-0.4, 0.4)
+		var speed := _rng.randf_range(28.0, 46.0) + 6.0 * def.scale
+		var height := def.radius * 0.8
+		pickups.append(Actors.Pickup.new(got[i], at.x, at.y, Vector2.from_angle(angle) * speed, height, _rng.randf_range(85.0, 110.0)))
+		log_event("%s drops %s" % [def.id, got[i].id])
+
+
+func _update_pickups(dt: float) -> void:
+	var p := player
+	var live: Array[Actors.Pickup] = []
+	for k: Actors.Pickup in pickups:
+		k.age += dt
+		if not k.landed:
+			var r := GridPhysics.move(map, k.x, k.y, 2.0, 2.0, k.vx * dt, k.vy * dt)
+			k.x = r.x
+			k.y = r.y
+			if r.hit_x:
+				k.vx = -k.vx * 0.5
+			if r.hit_y:
+				k.vy = -k.vy * 0.5
+			k.vz -= PICKUP_GRAVITY * dt
+			k.z += k.vz * dt
+			if k.z <= 0.0:
+				k.z = 0.0
+				if absf(k.vz) < PICKUP_SETTLE:
+					k.landed = true
+					k.vx = 0.0
+					k.vy = 0.0
+				else:
+					# Bounce, lower each time, and slow down along the floor.
+					k.vz = -k.vz * 0.4
+					k.vx *= 0.55
+					k.vy *= 0.55
+		if _tuning.pickup_lifetime > 0.0 and k.age >= _tuning.pickup_lifetime:
+			log_event("%s fades" % k.def.id)
+			continue
+		var close := Vector2(k.x - p.x, k.y - p.y).length() <= p.radius + PICKUP_REACH
+		if close and k.age >= PICKUP_DELAY and k.z < 4.0 and _collect(k):
+			continue
+		live.append(k)
+	pickups = live
+
+
+## Takes a pickup if the hero has room for what it gives. False leaves it on the floor.
+func _collect(k: Actors.Pickup) -> bool:
+	var p := player
+	var heal := mini(k.def.heal, Actors.Player.MAX_HP - p.hp)
+	var more := mini(k.def.arrows, quiver_size() - arrows_left)
+	if heal <= 0 and more <= 0:
+		return false
+	p.hp += heal
+	arrows_left += more
+	if heal > 0:
+		log_event("hero picks up %s, hp %d->%d" % [k.def.id, p.hp - heal, p.hp])
+		gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % heal, true))
+	if more > 0:
+		log_event("hero picks up %s, arrows %d->%d" % [k.def.id, arrows_left - more, arrows_left])
+		gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, false))
+	return true
+
+
+## Fills the quiver (gear screen and respawn).
+func refill_quiver() -> void:
+	arrows_left = quiver_size()
+
+
+# ------------------------------------------------------------------ fists
+
+## Nothing in hand: a short jab at whatever is in reach in front, clingers included. It can't
+## charge (Fists have no charge levels).
+func _punch() -> void:
+	var p := player
+	var dir := _attack_dir()
+	var reach := _tuning.attack_range * weapon.reach
+	slashes.append(Actors.Slash.new(p.x, p.y, dir, PUNCH_ARC, reach))
+	var landed := false
+	for e: Actors.Enemy in enemies:
+		var to := Vector2(e.x - p.x, e.y - p.y)
+		var d := to.length()
+		if not e.attached():
+			if d > reach + e.radius or (d > 4.0 and not Movement.in_arc(dir, to, PUNCH_ARC)):
+				continue
+		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback, "punch")
+		landed = true
+	if landed:
+		_impact(0.5)
+
+
+## A punch does only TUNE "Punch damage" (a fraction of a hit). Fractions add up on each
+## enemy, so every few punches take off a whole hit point.
+func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) -> void:
+	e.chip += _tuning.punch_damage
+	var damage := floori(e.chip + 0.0001)
+	e.chip -= damage
+	if damage > 0:
+		_hit(e, away, damage, knock, "none", source)
+		return
+	if not _hittable(e) or e.attached():
+		return
+	# Too weak to hurt yet: it still flinches.
+	e.flash = 0.06
+	log_event("%s %s (%d%% of a hit)" % [source, e.tag(), roundi(e.chip * 100.0)])
+	if not e.def.immovable:
+		var push := _tuning.knockback * knock * 0.5 * (REFERENCE_MASS / e.def.mass)
+		e.vx = away.x * push
+		e.vy = away.y * push

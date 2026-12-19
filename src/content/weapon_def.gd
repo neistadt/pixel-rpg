@@ -30,6 +30,8 @@ var sprite_path: String = ""
 var grip: Vector2i = Vector2i.ZERO
 ## Points up-right, for the diagonal directions.
 var diagonal_sprite_path: String = ""
+## Optional sprite for the SWAP button (otherwise the diagonal sprite, else the sprite).
+var icon_path: String = ""
 var diagonal_grip: Vector2i = Vector2i.ZERO
 var swing: Move = Move.new()
 ## What a held attack releases at charge level 1, 2, 3...
@@ -52,6 +54,8 @@ var two_handed: bool = false
 var reach: float = 1.0
 ## Fires arrows from the quiver instead of swinging.
 var ranged: bool = false
+## Nothing in hand (Fists): weak punches that can't charge.
+var unarmed: bool = false
 ## Ranged: arrow speed (world px/s), knockback multiplier, how far arrows fly (world px), and
 ## the cone around where you steer in which auto-aim locks onto an enemy.
 var arrow_speed: float = 260.0
@@ -62,15 +66,17 @@ var aim_cone: float = 60.0
 
 ## Charge levels this weapon can actually reach.
 func levels() -> int:
+	if unarmed:
+		return 0
 	return clampi(charge_levels, 0, RANGED_LEVELS if ranged else charged.size())
 
 
 ## A full copy, so a variant can be tweaked (gear screen) without touching the original.
 func duplicate_def() -> WeaponDef:
 	var w := WeaponDef.new()
-	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "diagonal_grip",
+	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "icon_path", "diagonal_grip",
 			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels", "two_handed", "reach",
-			"ranged", "arrow_speed", "momentum", "shot_range", "aim_cone"]:
+			"ranged", "unarmed", "arrow_speed", "momentum", "shot_range", "aim_cone"]:
 		w.set(prop, get(prop))
 	w.charged = charged.duplicate()
 	w.palette_override = palette_override.duplicate()
@@ -96,6 +102,7 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.sprite_path = str(item.get("sprite", ""))
 		w.grip = _vec(item.get("grip", []))
 		w.diagonal_sprite_path = str(item.get("diagonalSprite", ""))
+		w.icon_path = str(item.get("icon", ""))
 		w.diagonal_grip = _vec(item.get("diagonalGrip", []))
 		w.palette_override = PixelAssets.parse_palette(item.get("palette", {}))
 		w.element = str(item.get("element", "none"))
@@ -105,6 +112,7 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.two_handed = int(item.get("hands", 1)) == 2
 		w.reach = float(item.get("reach", 1.0))
 		w.ranged = str(item.get("type", "melee")) == "ranged"
+		w.unarmed = str(item.get("type", "melee")) == "unarmed"
 		w.arrow_speed = float(item.get("arrowSpeed", 260.0))
 		w.momentum = float(item.get("momentum", 1.0))
 		w.shot_range = float(item.get("range", 180.0))

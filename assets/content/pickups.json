@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "notes": "What beaten enemies can drop (each enemy's drops {chance, rolls} in enemies.json says how often). heal: hit points a pickup gives back; arrows: arrows it puts in the quiver. weight: how likely this kind is, relative to the others, when a drop happens. A kind the hero has no room for (full health, full quiver) never drops, and the less of it the hero has, the likelier it gets (TUNE Drops).",
+  "pickups": [
+    {
+      "id": "heart",
+      "name": "Heart",
+      "sprite": "sprites/pickup_heart.json",
+      "heal": 1,
+      "weight": 1
+    },
+    {
+      "id": "arrows",
+      "name": "Arrows",
+      "sprite": "sprites/pickup_arrows.json",
+      "arrows": 4,
+      "weight": 1
+    }
+  ]
+}

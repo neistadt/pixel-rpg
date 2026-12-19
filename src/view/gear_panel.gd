@@ -1,7 +1,8 @@
 class_name GearPanel
 extends PanelContainer
-## Dev-only gear screen: what's in each slot, arrows to switch the sword and shield between
-## their data variants, and up/down arrows to tweak each one's properties. Saved on the device.
+## Dev-only gear screen: the melee and ranged weapon sets, arrows to switch each slot between
+## the data's variants, up/down arrows to tweak their properties, and the quiver's arrow count
+## (with a Fill button for testing). Saved on the device.
 
 var _game: GameView
 var _ui_scale: float
@@ -50,34 +51,51 @@ func rebuild() -> void:
 	spacer.custom_minimum_size = Vector2(0, 56 * _ui_scale)
 	_col.add_child(spacer)
 
-	_header("Equipped")
-	for slot: String in Equipment.SLOTS:
-		var text := "%s: %s" % [slot, eq.slot_item(slot)]
-		match slot:
-			"Right hand":
-				_row(text, "<", ">", func(step: int) -> void: eq.cycle_weapon(step), true)
-			"Left hand" when eq.shield_free():
-				_row(text, "<", ">", func(step: int) -> void: eq.cycle_shield(step), true)
-			"Quiver" when eq.weapon().ranged:
-				_row(text, "<", ">", func(step: int) -> void: eq.cycle_arrows(step), true)
-			_:
-				var label := _label(text)
-				label.modulate = Color(1, 1, 1, 0.5)
-				_col.add_child(label)
+	var melee := eq.melee_weapon()
+	var ranged := eq.ranged_weapon()
+	_header("Weapon sets")
+	var in_use := "Ranged set" if eq.ranged_active else "Melee set"
+	if eq.can_swap():
+		_button_row("In use: " + in_use, "Swap", func() -> void:
+			_game.swap_sets()
+			rebuild.call_deferred()
+		)
+	else:
+		_col.add_child(_label("In use: " + in_use))
 
-	_header("Right hand: " + eq.weapon().display_name)
-	for prop: String in eq.weapon_props():
-		_row(eq.describe_weapon(prop), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step), false)
-
-	if eq.weapon().ranged:
-		_header("Quiver: " + eq.quiver().display_name)
-		for prop: String in Equipment.ARROW_PROPS:
-			_row(eq.describe_arrows(prop), "▼", "▲", func(step: int) -> void: eq.adjust_arrows(prop, step), false)
-
-	if eq.shield_free():
-		_header("Left hand: " + eq.shield().display_name)
+	_header("Melee set" + (" (in use)" if not eq.ranged_active else ""))
+	_row("Right hand: " + melee.display_name + (" (both hands)" if melee.two_handed else ""), "<", ">",
+		func(step: int) -> void: eq.cycle_melee(step), true)
+	if eq.melee_shield_free():
+		_row("Left hand: " + (eq.shield().display_name if eq.shield_equipped() else "(empty)"), "<", ">",
+			func(step: int) -> void: eq.cycle_shield(step), true)
+	else:
+		_dim("Left hand: (held by the %s)" % melee.display_name)
+	for prop: String in eq.weapon_props(melee) if not melee.unarmed else Equipment.NO_PROPS:
+		_row(eq.describe_weapon(prop, melee), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, melee), false)
+	if eq.melee_shield_free() and eq.shield_equipped():
 		for prop: String in Equipment.SHIELD_PROPS:
 			_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
+
+	_header("Ranged set" + (" (in use)" if eq.ranged_active else ""))
+	_row("Both hands: " + (ranged.display_name if ranged != null else "(empty)"), "<", ">",
+		func(step: int) -> void: eq.cycle_ranged(step), true)
+	if ranged != null:
+		_row("Quiver: " + (eq.quiver().display_name if eq.arrows_equipped() else "(empty)"), "<", ">",
+			func(step: int) -> void: eq.cycle_arrows(step), true)
+		var world := _game.world()
+		_button_row("Arrows in the quiver: %d/%d" % [world.arrows_left, world.quiver_size()], "Fill", func() -> void:
+			world.refill_quiver()
+			rebuild.call_deferred()
+		)
+		for prop: String in eq.weapon_props(ranged):
+			_row(eq.describe_weapon(prop, ranged), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, ranged), false)
+		for prop: String in Equipment.ARROW_PROPS if eq.arrows_equipped() else Equipment.NO_PROPS:
+			_row(eq.describe_arrows(prop), "▼", "▲", func(step: int) -> void: eq.adjust_arrows(prop, step), false)
+
+	_header("Armor")
+	for slot: String in Equipment.ARMOR_SLOTS:
+		_dim("%s: (empty)" % slot)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", int(8 * _ui_scale))
@@ -93,6 +111,26 @@ func _header(title: String) -> void:
 	var label := _label(title.to_upper())
 	label.add_theme_color_override("font_color", Color.html("#ffcd75"))
 	_col.add_child(label)
+
+
+func _dim(text: String) -> void:
+	var label := _label(text)
+	label.modulate = Color(1, 1, 1, 0.5)
+	_col.add_child(label)
+
+
+## A label with one wide-ish button.
+func _button_row(text: String, title: String, action: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", int(8 * _ui_scale))
+	row.add_child(_label(text))
+	var b := Button.new()
+	b.text = title
+	var area := TouchControls.TapArea.new(b, _ui_scale, action)
+	area.size_flags_horizontal = Control.SIZE_SHRINK_END
+	area.custom_minimum_size = Vector2(136, 56) * _ui_scale
+	row.add_child(area)
+	_col.add_child(row)
 
 
 func _label(text: String) -> Label:

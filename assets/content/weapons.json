@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "notes": "sprite points up; diagonalSprite points up-right; grip is the pixel the hand holds; palette recolors the sprites. element: none, electric, fire or ice (electric stuns, fire burns for extra damage, ice freezes longer). aoeRadius: how far the area attack reaches (world px, 16 per tile). chargeTime: seconds per charge level. chargeLevels: how many of the charged moves this weapon reaches. charged: kind swing (arcDegrees, reach), spin (reach) or shockwave (uses aoeRadius). Releasing at the top level of an elemental weapon also sends out its element's area attack. Reach and knockback multiply the TUNE attack range and knockback; the basic swing uses the TUNE attack arc. hands: 1 (default) or 2; two-handed weapons leave no hand for a shield. reach multiplies every melee move's range (the longsword's 1.5 reaches farther). type ranged (a bow): fires arrows from the quiver (assets/content/arrows.json) on release; arrowSpeed (world px/s), momentum (knockback multiplier), range (world px), aimConeDegrees (auto-aim locks onto the nearest enemy within this cone around where you steer), chargeLevels up to 2 (1: power shot, 2: the arrows' element bursts where they land); its sprite points the way it shoots and grip is its center.",
+  "notes": "sprite points up; diagonalSprite points up-right; grip is the pixel the hand holds; palette recolors the sprites. element: none, electric, fire or ice (electric stuns, fire burns for extra damage, ice freezes longer). aoeRadius: how far the area attack reaches (world px, 16 per tile). chargeTime: seconds per charge level. chargeLevels: how many of the charged moves this weapon reaches. charged: kind swing (arcDegrees, reach), spin (reach) or shockwave (uses aoeRadius). Releasing at the top level of an elemental weapon also sends out its element's area attack. Reach and knockback multiply the TUNE attack range and knockback; the basic swing uses the TUNE attack arc. hands: 1 (default) or 2; two-handed weapons leave no hand for a shield. reach multiplies every melee move's range (the longsword's 1.5 reaches farther). type ranged (a bow): fires arrows from the quiver (assets/content/arrows.json) on release; arrowSpeed (world px/s), momentum (knockback multiplier), range (world px), aimConeDegrees (auto-aim locks onto the nearest enemy within this cone around where you steer), chargeLevels up to 2 (1: power shot, 2: the arrows' element bursts where they land); its sprite points the way it shoots and grip is its center. icon: optional sprite for the SWAP button (default: diagonalSprite, else sprite). type unarmed (Fists): nothing in hand; punches can't charge and each does TUNE \"Punch damage\" (a fraction of a hit, adding up on each enemy); its swing/dashStrike damage is ignored.",
   "weapons": [
     {
       "id": "storm_sword",
@@ -249,11 +249,28 @@
       }
     },
     {
+      "id": "fists",
+      "name": "Fists",
+      "type": "unarmed",
+      "icon": "sprites/fist_icon.json",
+      "chargeLevels": 0,
+      "reach": 0.6,
+      "swing": {
+        "damage": 1,
+        "knockback": 0.5
+      },
+      "dashStrike": {
+        "damage": 1,
+        "knockback": 0.8
+      }
+    },
+    {
       "id": "bow",
       "name": "Bow",
       "hands": 2,
       "type": "ranged",
       "sprite": "sprites/bow.json",
+      "icon": "sprites/bow_icon.json",
       "grip": [
         6,
         1
