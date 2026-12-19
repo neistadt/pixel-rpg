@@ -46,6 +46,8 @@ class Enemy:
 	enum ClingState { READY, AIM, FLY, ATTACHED, HOP }
 	var def: EnemyDef
 	var hp: int = 1
+	## Punch damage that hasn't added up to a whole hit point yet.
+	var chip: float = 0.0
 	var flash: float = 0.0
 	## While stunned the AI stops steering and the enemy slides on its momentum.
 	var stun: float = 0.0

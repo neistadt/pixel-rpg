@@ -67,19 +67,22 @@ func rebuild() -> void:
 	_row("Right hand: " + melee.display_name + (" (both hands)" if melee.two_handed else ""), "<", ">",
 		func(step: int) -> void: eq.cycle_melee(step), true)
 	if eq.melee_shield_free():
-		_row("Left hand: " + eq.shield().display_name, "<", ">", func(step: int) -> void: eq.cycle_shield(step), true)
+		_row("Left hand: " + (eq.shield().display_name if eq.shield_equipped() else "(empty)"), "<", ">",
+			func(step: int) -> void: eq.cycle_shield(step), true)
 	else:
 		_dim("Left hand: (held by the %s)" % melee.display_name)
-	for prop: String in eq.weapon_props(melee):
+	for prop: String in eq.weapon_props(melee) if not melee.unarmed else Equipment.NO_PROPS:
 		_row(eq.describe_weapon(prop, melee), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, melee), false)
-	if eq.melee_shield_free():
+	if eq.melee_shield_free() and eq.shield_equipped():
 		for prop: String in Equipment.SHIELD_PROPS:
 			_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
 
+	_header("Ranged set" + (" (in use)" if eq.ranged_active else ""))
+	_row("Both hands: " + (ranged.display_name if ranged != null else "(empty)"), "<", ">",
+		func(step: int) -> void: eq.cycle_ranged(step), true)
 	if ranged != null:
-		_header("Ranged set" + (" (in use)" if eq.ranged_active else ""))
-		_row("Both hands: " + ranged.display_name, "<", ">", func(step: int) -> void: eq.cycle_ranged(step), true)
-		_row("Quiver: " + eq.quiver().display_name, "<", ">", func(step: int) -> void: eq.cycle_arrows(step), true)
+		_row("Quiver: " + (eq.quiver().display_name if eq.arrows_equipped() else "(empty)"), "<", ">",
+			func(step: int) -> void: eq.cycle_arrows(step), true)
 		var world := _game.world()
 		_button_row("Arrows in the quiver: %d/%d" % [world.arrows_left, world.quiver_size()], "Fill", func() -> void:
 			world.refill_quiver()
@@ -87,7 +90,7 @@ func rebuild() -> void:
 		)
 		for prop: String in eq.weapon_props(ranged):
 			_row(eq.describe_weapon(prop, ranged), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, ranged), false)
-		for prop: String in Equipment.ARROW_PROPS:
+		for prop: String in Equipment.ARROW_PROPS if eq.arrows_equipped() else Equipment.NO_PROPS:
 			_row(eq.describe_arrows(prop), "▼", "▲", func(step: int) -> void: eq.adjust_arrows(prop, step), false)
 
 	_header("Armor")

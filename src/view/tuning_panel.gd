@@ -77,6 +77,7 @@ func _build() -> void:
 	_slider("Drop rate (x every enemy's chance)", 0.0, 3.0, 0.1, "drop_rate_factor")
 	_slider("Drop need boost (1 = double when nearly out)", 0.0, 3.0, 0.25, "drop_need_boost")
 	_slider("Pickups fade after (s; 0 = never)", 0.0, 60.0, 5.0, "pickup_lifetime")
+	_slider("Punch damage, no weapon (share of a hit)", 0.1, 1.0, 0.05, "punch_damage")
 
 	_header("Stamina")
 	_toggle("Stamina (blocks and charging spend it)", "stamina_enabled")

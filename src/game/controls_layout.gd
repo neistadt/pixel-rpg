@@ -85,5 +85,5 @@ static func compute(w: int, h: int, side: int, safe_area: Rect2i = Rect2i()) -> 
 		l.home_x = sx + sw - int(short_side * 0.3)
 	l.swap_radius = int(r * 0.6)
 	l.swap_x = l.button_x
-	l.swap_y = y - int(r * 2.15)
+	l.swap_y = y - int(r * 2.3)
 	return l

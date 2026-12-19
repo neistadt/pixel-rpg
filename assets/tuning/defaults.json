@@ -81,5 +81,6 @@
   "emptyQuiverSwaps": false,
   "dropRateFactor": 1.0,
   "dropNeedBoost": 1.0,
-  "pickupLifetime": 15
+  "pickupLifetime": 15,
+  "punchDamage": 0.34
 }

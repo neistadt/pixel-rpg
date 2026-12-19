@@ -159,9 +159,17 @@ func _ready() -> void:
 		push_error("Bad arrows: " + PixelAssets.last_error)
 	_equipment = Equipment.new(weapons, shields, arrows)
 	Stores.EquipmentStore.load_into(_equipment)
-	for i: int in _equipment.weapons.size():
-		if _equipment.weapons[i].id == weapon_override:
-			_equipment.weapon_index = i
+	# Screenshots: "--weapon=fists,bow" fills both sets (the last one is in use); "no_bow"
+	# empties the ranged set, "--shield=none" the left hand.
+	for id: String in weapon_override.split(",", false):
+		if id == "no_bow":
+			_equipment.ranged_index = -1
+			_equipment.ranged_active = false
+		for i: int in _equipment.weapons.size():
+			if _equipment.weapons[i].id == id:
+				_equipment.weapon_index = i
+	if shield_override == "none":
+		_equipment.shield_index = -1
 	for i: int in _equipment.shields.size():
 		if _equipment.shields[i].id == shield_override:
 			_equipment.shield_index = i
@@ -225,12 +233,18 @@ func apply_equipment(reload_art: bool) -> void:
 	_world.weapon = _weapon
 	_world.shield = _equipment.shield()
 	_world.quiver = _equipment.quiver()
+	_world.shield_equipped = _equipment.shield_equipped()
+	_world.arrows_equipped = _equipment.arrows_equipped()
 	_world.cancel_charge()
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke:
 		Stores.EquipmentStore.save(_equipment)
 	if not reload_art:
 		return
+	# Fists have no weapon sprite.
+	for key: String in ["weapon", "weapon_diag"]:
+		_textures.erase(key)
+		_white_textures.erase(key)
 	if _weapon.sprite_path != "":
 		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, _weapon.palette_override)
 	if _weapon.diagonal_sprite_path != "":
@@ -245,7 +259,9 @@ func apply_equipment(reload_art: bool) -> void:
 	var other := _equipment.other_weapon()
 	_textures.erase("swap_icon")
 	if other != null:
-		var icon := other.diagonal_sprite_path if other.diagonal_sprite_path != "" else other.sprite_path
+		var icon := other.icon_path
+		if icon == "":
+			icon = other.diagonal_sprite_path if other.diagonal_sprite_path != "" else other.sprite_path
 		if icon != "":
 			_load_texture("swap_icon", "res://assets/" + icon, other.palette_override)
 
@@ -1346,6 +1362,9 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 
 ## The swing: chunky pixels along the arc the sword has swept so far, fading out.
 func _draw_slashes() -> void:
+	if _weapon.unarmed:
+		_draw_punches()
+		return
 	for sl: Actors.Slash in _world.slashes:
 		var t := sl.age / sl.duration
 		var alpha := 1.0 - maxf(0.0, (t - 0.5) / 0.5)
@@ -1614,6 +1633,14 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 480:
 		_select_weapon("longsword")
 		apply_equipment(true)
+	# Empty hands: no shield, no bow, punching.
+	if _smoke_frames == 500:
+		_select_weapon("fists")
+		_equipment.shield_index = -1
+		_equipment.cycle_ranged(-1)
+		apply_equipment(true)
+	if _smoke_frames > 500 and _smoke_frames < 560 and _smoke_frames % 10 == 0:
+		_world.queue_attack()
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
 
@@ -1997,7 +2024,9 @@ func _draw_vitals(u: float) -> void:
 	if tuning().stamina_enabled:
 		_draw_stamina(x, below, w, u)
 		below += u * 7.0
-	_draw_quiver(x, below, u)
+	# Only with a bow in the ranged set.
+	if _equipment.ranged_weapon() != null:
+		_draw_quiver(x, below, u)
 
 
 func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
@@ -2031,10 +2060,13 @@ func _draw_quiver(x: float, y: float, u: float) -> void:
 		_hud.draw_rect(Rect2(Vector2(x, ay - u) + o, Vector2(u, u)), feather)
 		_hud.draw_rect(Rect2(Vector2(x, ay + u) + o, Vector2(u, u)), feather)
 		_hud.draw_rect(Rect2(Vector2(x + u, ay) + o, Vector2(u * 7.0, u)), shaft)
-		_hud.draw_rect(Rect2(Vector2(x + u * 7.0, ay - u) + o, Vector2(u, u * 3.0)), tip)
-		_hud.draw_rect(Rect2(Vector2(x + u * 8.0, ay) + o, Vector2(u, u)), tip)
-	var label := "%d/%d" % [left, _world.quiver_size()]
-	var tx := x + u * 11.0
+		_hud.draw_rect(Rect2(Vector2(x + u * 7.0, ay - u * 2.0) + o, Vector2(u, u * 5.0)), tip)
+		_hud.draw_rect(Rect2(Vector2(x + u * 8.0, ay - u) + o, Vector2(u, u * 3.0)), tip)
+		_hud.draw_rect(Rect2(Vector2(x + u * 9.0, ay) + o, Vector2(u, u)), tip)
+	var label := "%d/%d" % [left, _world.quiver_size()] if _world.arrows_equipped else "NONE"
+	if not _world.arrows_equipped:
+		color = c_orange
+	var tx := x + u * 12.0
 	PixelText.draw(_hud, _font, label, Vector2(tx + u, y + u), u, c_outline)
 	PixelText.draw(_hud, _font, label, Vector2(tx, y), u, color)
 
@@ -2050,17 +2082,38 @@ func _draw_swap_button(u: float) -> void:
 	var fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
 	_hud.draw_circle(at, r - u * 2.0, Color(fill, 0.7))
 	var tex: Texture2D = _textures["swap_icon"]
-	var k := maxf(1.0, floorf(r * 1.4 / maxf(tex.get_width(), tex.get_height())))
+	var k := maxf(1.0, floorf(r * 1.6 / maxf(tex.get_width(), tex.get_height())))
 	var size := Vector2(tex.get_width(), tex.get_height()) * k
 	_hud.draw_texture_rect(tex, Rect2((at - size / 2.0).floor(), size), false)
-	# Two little arrows round the rim say it switches.
-	var ring := r + u * 2.0
-	_hud.draw_arc(at, ring, PI * 1.1, PI * 1.6, 12, c_white, u)
-	_hud.draw_arc(at, ring, PI * 0.1, PI * 0.6, 12, c_white, u)
-	var a1 := at + Vector2.from_angle(PI * 1.6) * ring
-	var a2 := at + Vector2.from_angle(PI * 0.6) * ring
-	_hud.draw_rect(Rect2(a1 - Vector2(u, u * 1.5), Vector2(u * 2.0, u * 2.0)), c_white)
-	_hud.draw_rect(Rect2(a2 - Vector2(u, u * 0.5), Vector2(u * 2.0, u * 2.0)), c_white)
+	# Two bold arrows chasing each other round the rim say it switches.
+	var ring := r + u * 3.5
+	for start: float in [PI * 0.95, -PI * 0.05]:
+		var end := start + PI * 0.62
+		_hud.draw_arc(at, ring, start, end, 16, c_outline, u * 4.5)
+		_hud.draw_arc(at, ring, start, end, 16, c_white, u * 2.5)
+		# Arrowhead at the end, pointing along the circle (clockwise on screen).
+		var tip_dir := Vector2.from_angle(end + PI / 2.0)
+		var side := Vector2.from_angle(end)
+		var base := at + side * ring
+		var head := PackedVector2Array([base + tip_dir * u * 5.0, base + side * u * 4.5, base - side * u * 4.5])
+		var outline := PackedVector2Array([base + tip_dir * u * 6.5, base + side * u * 6.0 - tip_dir * u, base - side * u * 6.0 - tip_dir * u])
+		_hud.draw_colored_polygon(outline, c_outline)
+		_hud.draw_colored_polygon(head, c_white)
+
+
+## Bare hands: a fist shoots out toward the target and back, with two short speed lines.
+func _draw_punches() -> void:
+	var skin := c_gold
+	for sl: Actors.Slash in _world.slashes:
+		var t := sl.age / sl.duration
+		var out := sin(PI * minf(1.0, t * 1.3)) * sl.attack_range * 0.85
+		var at := (Vector2(sl.x, sl.y + 6.0) + sl.dir * (6.0 + out)).floor()
+		draw_rect(Rect2(at.x - 2.0, -(at.y + 2.0), 4.0, 4.0), c_outline)
+		draw_rect(Rect2(at.x - 1.0, -(at.y + 1.0), 2.0, 2.0), skin)
+		var side := Vector2(-sl.dir.y, sl.dir.x)
+		for k: int in [-1, 1]:
+			var a := at - sl.dir * 4.0 + side * 2.0 * k
+			_pixel_line(a, a - sl.dir * 3.0, Color(c_white, 0.7 * (1.0 - t)))
 
 
 ## Hearts and arrow bundles on the floor (world space): a shadow under each, the pickup above

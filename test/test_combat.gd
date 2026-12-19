@@ -108,9 +108,9 @@ func test_bad_weapon_data_is_rejected() -> void:
 
 func test_every_weapon_variant_parses() -> void:
 	var weapons := WeaponDef.parse_all(asset("content/weapons.json"))
-	eq(weapons.size(), 6, "variants")
+	eq(weapons.size(), 7, "variants, fists included")
 	for w: WeaponDef in weapons:
-		check(w.levels() >= 1, "%s charges" % w.id)
+		check(w.levels() >= 1 or w.unarmed, "%s charges" % w.id)
 		check(w.ranged or w.aoe_radius > 0.0, "%s aoe" % w.id)
 	eq(WeaponDef.find(weapons, "short_sword").levels(), 2, "short sword stops at 2")
 

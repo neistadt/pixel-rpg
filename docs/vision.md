@@ -109,6 +109,11 @@ truth; propose changes via PR, don't silently diverge.
   are collected by walking over them (only with room for them), and blink then fade after TUNE
   "Pickups fade after" (15 s). `scripts/balance.sh` simulates drop frequency per enemy and play
   style (`tools/balance_drops.gd`).
+- Empty slots (Dec 19, David): the sword, shield, bow and arrow slots can each be empty. An
+  empty melee hand is Fists (`type: unarmed` in weapons.json): a short jab that can't charge
+  and does TUNE "Punch damage" (0.34 of a hit; fractions add up per enemy). The SWAP button
+  shows only when the ranged set has a bow, and shows a fist when the melee set is empty. No
+  arrows equipped: the bow can't shoot and the quiver reads NONE.
 
 ## Shield and weight
 

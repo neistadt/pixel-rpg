@@ -256,3 +256,52 @@ func test_killed_enemies_drop_by_their_data() -> void:
 	none.hp = 0
 	_run(world, DT)
 	eq(world.pickups.size(), 3, "no chance, no drop")
+
+
+# ---------------------------------------------------------------- empty hands
+
+func _fist_world() -> GameWorld:
+	var world := _arena()
+	world.weapon = WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "fists").duplicate_def()
+	return world
+
+
+func test_a_punch_does_a_fraction_of_a_hit() -> void:
+	var world := _fist_world()
+	var e := Actors.Enemy.new(_def("slime"), world.player.x + 12.0, world.player.y)
+	e.stun = 10.0
+	world.enemies.append(e)
+	var hits := 0
+	while e.hp == 3 and hits < 10:
+		world.queue_attack()
+		_run(world, 0.5)
+		e.x = world.player.x + 12.0
+		e.y = world.player.y
+		hits += 1
+	eq(hits, 3, "three punches (0.34 each) take off one hit point")
+	eq(e.hp, 2, "only one")
+
+
+func test_a_punch_cannot_charge() -> void:
+	var world := _fist_world()
+	world.press_attack()
+	_run(world, 2.0)
+	eq(world.charge_level(), 0, "holding does nothing more")
+	check(not world.player.holding, "not charging")
+
+
+func test_no_arrows_equipped_means_no_shot() -> void:
+	var world := _arena()
+	world.arrows_equipped = false
+	world.press_attack()
+	world.release_attack()
+	eq(world.arrows.size(), 0, "nothing to shoot")
+	eq(world.arrows_left, world.quiver_size(), "count untouched")
+
+
+func test_no_shield_equipped_blocks_nothing() -> void:
+	var world := _arena()
+	world.weapon = WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "storm_sword").duplicate_def()
+	check(world.has_shield(), "sword and shield")
+	world.shield_equipped = false
+	check(not world.has_shield(), "empty left hand")

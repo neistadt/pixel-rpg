@@ -22,7 +22,7 @@ const FIELDS: Array[String] = [
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty",
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
-	"pickupLifetime",
+	"pickupLifetime", "punchDamage",
 ]
 
 var move_speed: float = 0.0
@@ -169,6 +169,8 @@ var drop_rate_factor: float = 1.0
 var drop_need_boost: float = 1.0
 ## Seconds a pickup stays on the floor before fading (0 = forever).
 var pickup_lifetime: float = 15.0
+## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).
+var punch_damage: float = 0.34
 
 
 static func property_name(key: String) -> String:

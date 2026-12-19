@@ -22,7 +22,7 @@ func test_slots_show_what_is_held() -> void:
 func test_switching_wraps_around() -> void:
 	var eq_ := _equipment()
 	eq_.cycle_weapon(-1)
-	eq(eq_.weapon().id, "longsword", "back from the first is the last sword (the bow is in the other set)")
+	eq(eq_.weapon().id, "fists", "back from the first is the last melee pick, empty hands (the bow is in the other set)")
 	eq_.cycle_weapon(1)
 	eq(eq_.weapon().id, "storm_sword", "and forward again")
 	eq_.cycle_shield(1)
@@ -146,7 +146,11 @@ func test_each_set_keeps_its_own_picks() -> void:
 	eq_.cycle_melee(1)
 	eq_.swap_set()
 	eq_.cycle_weapon(1)
-	eq(eq_.weapon().id, "bow", "the ranged set only cycles ranged weapons")
+	eq(eq_.weapon().id, "flame_sword", "past the bow is an empty ranged set, so the melee set takes over")
+	check(not eq_.can_swap(), "nothing to swap to")
+	eq_.cycle_ranged(1)
+	eq(eq_.ranged_weapon().id, "bow", "the ranged set only cycles ranged weapons (and none)")
+	eq_.swap_set()
 	eq(eq_.melee_weapon().id, "flame_sword", "melee pick kept while ranged is in use")
 	eq_.adjust_weapon("aoe_radius", 1, eq_.melee_weapon())
 	near(eq_.melee_weapon().aoe_radius, 64.0, 0.001, "tweaks the melee set from the ranged one")
@@ -179,3 +183,31 @@ func test_no_ranged_weapon_means_no_swap() -> void:
 	check(not eq_.can_swap(), "nothing to swap to")
 	check(not eq_.swap_set(), "swap refused")
 	check(eq_.other_weapon() == null, "no icon")
+
+
+func test_slots_can_be_empty() -> void:
+	var eq_ := _equipment()
+	eq_.cycle_shield(-1)
+	check(not eq_.shield_equipped(), "no shield")
+	eq(eq_.slot_item("Left hand"), "(empty)", "says so")
+	eq_.cycle_shield(1)
+	eq(eq_.shield().id, "kite_shield", "back to the first shield")
+	eq_.cycle_arrows(-1)
+	check(not eq_.arrows_equipped(), "no arrows")
+	eq_.cycle_ranged(-1)
+	check(eq_.ranged_weapon() == null and not eq_.can_swap(), "no bow: no swap")
+	eq_.cycle_shield(-1)
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(eq_.to_dict())))
+	check(not b.shield_equipped() and not b.arrows_equipped() and b.ranged_weapon() == null, "empty slots are saved")
+
+
+func test_fists_are_the_empty_melee_hand() -> void:
+	var eq_ := _equipment()
+	eq_.cycle_melee(-1)
+	var fists := eq_.melee_weapon()
+	check(fists.unarmed, "fists")
+	eq(fists.levels(), 0, "a punch can't charge")
+	check(fists.icon_path != "", "fist icon for the SWAP button")
+	eq_.swap_set()
+	eq(eq_.other_weapon().id, "fists", "SWAP shows the fist while the bow is out")

@@ -58,6 +58,8 @@ const PICKUP_SETTLE := 45.0
 const PICKUP_REACH := 6.0
 ## Seconds before a fresh drop can be picked up, so it is seen popping out first.
 const PICKUP_DELAY := 0.3
+## How wide a punch reaches, degrees.
+const PUNCH_ARC := 90.0
 
 var map: DungeonMap
 var player: Actors.Player
@@ -91,6 +93,9 @@ var quiver: ArrowDef = ArrowDef.basic()
 var weapon: WeaponDef = WeaponDef.basic()
 ## The shield in the hero's other hand: how wide it blocks and how bouncy a block is.
 var shield: ShieldDef = ShieldDef.basic()
+## False when the shield slot or the quiver's arrow slot is empty (see [Equipment]).
+var shield_equipped: bool = true
+var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
 var shake: float = 0.0
@@ -148,7 +153,7 @@ func queue_attack() -> void:
 func press_attack() -> void:
 	player.charge_time = 0.0
 	if weapon.ranged:
-		if arrows_left <= 0:
+		if arrows_left <= 0 or not arrows_equipped:
 			_out_of_arrows()
 			return
 		player.holding = true
@@ -218,7 +223,7 @@ func _shot_base() -> Vector2:
 ## where it lands (plain arrows just hit harder still).
 func _shoot(level: int) -> void:
 	var p := player
-	if arrows_left <= 0:
+	if arrows_left <= 0 or not arrows_equipped:
 		_out_of_arrows()
 		return
 	arrows_left -= 1
@@ -257,7 +262,7 @@ func quiver_size() -> int:
 func _out_of_arrows() -> void:
 	player.holding = false
 	if quiver_flash <= 0.0:
-		log_event("quiver empty")
+		log_event("quiver empty" if arrows_equipped else "no arrows equipped")
 	quiver_flash = 0.6
 	if _tuning.empty_quiver_swaps:
 		swap_requested = true
@@ -413,7 +418,7 @@ func shield_blocks(from: Vector2) -> bool:
 
 ## A two-handed weapon leaves no hand for the shield.
 func has_shield() -> bool:
-	return _tuning.shield_enabled and not weapon.two_handed
+	return _tuning.shield_enabled and shield_equipped and not weapon.two_handed and not weapon.ranged
 
 
 ## While charging an attack the shield hangs at the hero's side and blocks nothing.
@@ -562,6 +567,9 @@ func _attack() -> void:
 		_shoot(0)
 		return
 	p.cooldown = _tuning.attack_cooldown
+	if weapon.unarmed:
+		_punch()
+		return
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
@@ -757,7 +765,11 @@ func _dash_hits() -> void:
 			continue
 		p.dash_hits.append(e)
 		var away := (to / d if d > 0.01 else p.dash_dir) + p.dash_dir
-		_hit(e, away.normalized() if away.length() > 0.01 else p.dash_dir, move.damage, move.knockback, "none", "dash")
+		var dir := away.normalized() if away.length() > 0.01 else p.dash_dir
+		if weapon.unarmed:
+			_punch_hit(e, dir, move.knockback, "dash punch")
+		else:
+			_hit(e, dir, move.damage, move.knockback, "none", "dash")
 		landed = true
 	if landed:
 		_impact(1.0)
@@ -2031,3 +2043,45 @@ func _collect(k: Actors.Pickup) -> bool:
 ## Fills the quiver (gear screen and respawn).
 func refill_quiver() -> void:
 	arrows_left = quiver_size()
+
+
+# ------------------------------------------------------------------ fists
+
+## Nothing in hand: a short jab at whatever is in reach in front, clingers included. It can't
+## charge (Fists have no charge levels).
+func _punch() -> void:
+	var p := player
+	var dir := _attack_dir()
+	var reach := _tuning.attack_range * weapon.reach
+	slashes.append(Actors.Slash.new(p.x, p.y, dir, PUNCH_ARC, reach))
+	var landed := false
+	for e: Actors.Enemy in enemies:
+		var to := Vector2(e.x - p.x, e.y - p.y)
+		var d := to.length()
+		if not e.attached():
+			if d > reach + e.radius or (d > 4.0 and not Movement.in_arc(dir, to, PUNCH_ARC)):
+				continue
+		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback, "punch")
+		landed = true
+	if landed:
+		_impact(0.5)
+
+
+## A punch does only TUNE "Punch damage" (a fraction of a hit). Fractions add up on each
+## enemy, so every few punches take off a whole hit point.
+func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) -> void:
+	e.chip += _tuning.punch_damage
+	var damage := floori(e.chip + 0.0001)
+	e.chip -= damage
+	if damage > 0:
+		_hit(e, away, damage, knock, "none", source)
+		return
+	if not _hittable(e) or e.attached():
+		return
+	# Too weak to hurt yet: it still flinches.
+	e.flash = 0.06
+	log_event("%s %s (%d%% of a hit)" % [source, e.tag(), roundi(e.chip * 100.0)])
+	if not e.def.immovable:
+		var push := _tuning.knockback * knock * 0.5 * (REFERENCE_MASS / e.def.mass)
+		e.vx = away.x * push
+		e.vy = away.y * push
