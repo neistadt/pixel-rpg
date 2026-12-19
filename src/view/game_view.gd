@@ -112,6 +112,8 @@ var _ground: GroundLayer
 var _baked: ImageTexture = null
 var _baked_for: DungeonMap = null
 var _baked_key: String = ""
+## Dev screenshots: tuning values to use ("cliffStyle" -> "2"; numbers only), not saved.
+var tuning_overrides: Dictionary = {}
 ## Dev screenshots: start outdoors.
 var start_outdoors: bool = false
 
@@ -152,6 +154,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
+	if not tuning_overrides.is_empty():
+		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
 	var sex := _settings.sex
 	var race := _settings.race
@@ -2795,12 +2799,13 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
 	var tune := tuning()
 	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var key := "%f:%s" % [strength, tune.wall_shade]
+	var paint := "%s:%d" % [tune.wall_shade, tune.cliff_style]
+	var key := "%f:%s" % [strength, paint]
 	if _baked_for != map or _baked_key != key:
 		if _baker == null:
 			_baker = GroundBaker.new(_terrain)
-		if _baked_for != map or not _baked_key.ends_with(str(tune.wall_shade)):
-			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade))
+		if _baked_for != map or not _baked_key.ends_with(paint):
+			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style))
 		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength))
 		var t := float(GridPhysics.TILE)
 		var rock: Array = _ground_colors.get(_terrain.role("top"), [])

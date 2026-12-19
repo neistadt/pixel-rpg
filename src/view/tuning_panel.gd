@@ -137,6 +137,7 @@ func _build() -> void:
 	_toggle("Sun light outdoors (off = dungeon dimming)", "sun_light")
 	_slider("Sun warmth", 0.0, 1.0, 0.1, "sun_warmth")
 	_toggle("Shadows fall away from the sun", "sun_shadows")
+	_slider("Cliff style (0 rock tiles, 1 seamless rock, 2 grassy banks)", 0.0, 2.0, 1.0, "cliff_style")
 	_toggle("Slope shading (sun from the upper left)", "slope_shading")
 	_slider("Slope shading strength", 0.0, 3.0, 0.1, "slope_shade_strength")
 	_slider("Hills: slower uphill, faster downhill (x)", 0.0, 3.0, 0.1, "slope_speed")

@@ -24,7 +24,7 @@ const FIELDS: Array[String] = [
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
-	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows",
+	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 ]
 
 var move_speed: float = 0.0
@@ -196,6 +196,8 @@ var sun_light: bool = true
 var sun_warmth: float = 0.3
 ## Outdoors, characters' shadows fall away from the sun (down and right).
 var sun_shadows: bool = true
+## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks.
+var cliff_style: int = 1
 
 
 static func property_name(key: String) -> String:

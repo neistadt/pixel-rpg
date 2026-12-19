@@ -92,5 +92,6 @@
   "tallGrassHides": true,
   "sunLight": true,
   "sunWarmth": 0.3,
-  "sunShadows": true
+  "sunShadows": true,
+  "cliffStyle": 1
 }

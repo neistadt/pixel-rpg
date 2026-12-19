@@ -13,7 +13,9 @@ const SUN := Vector2(-0.7071, 0.7071)
 var _def: TerrainDef
 ## Ground index -> Array of variant Images.
 var _images: Array = []
-## This bake's base image per cell (its sprite variant).
+## Cliff looks made for a style, by kind.
+var _styled: Dictionary = {}
+## This bake's base image per cell (its sprite variant, or a styled cliff).
 var _base: Array[Image] = []
 ## Edge color for cliffs: the cliff face sprite's darkest color.
 var _rock_dark: Color = Color.BLACK
@@ -66,7 +68,12 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float)
 
 
 ## The baked ground, y down (row 0 is the map's top, world y = height - 1).
-func bake(map: DungeonMap, cliff_shade: bool) -> Image:
+## Cliff looks to compare (TUNE "Cliff style"): the cliff sprites per tile; one seamless
+## rock (every cliff cell the same rock, rims a lighter top of it, so pieces join); or
+## grassy banks (no rock: the ground above darkens down the slope like an earth bank).
+enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS }
+
+func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES) -> Image:
 	var w := map.width
 	var h := map.height
 	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
@@ -75,6 +82,13 @@ func bake(map: DungeonMap, cliff_shade: bool) -> Image:
 	for ty: int in h:
 		for tx: int in w:
 			_base[ty * w + tx] = _cell_image(map, tx, ty)
+	if style != CliffStyle.ROCK_TILES:
+		for ty: int in h:
+			for tx: int in w:
+				if _is_cliff(map, tx, ty) and ty >= Terrain.BORDER and ty < h - Terrain.BORDER and tx >= Terrain.BORDER and tx < w - Terrain.BORDER:
+					_base[ty * w + tx] = _styled_cliff(map, tx, ty, style)
+	for ty: int in h:
+		for tx: int in w:
 			img.blit_rect(_base[ty * w + tx], Rect2i(0, 0, T, T), _corner(map, tx, ty))
 	for ty: int in h:
 		for tx: int in w:
@@ -106,6 +120,56 @@ func bake(map: DungeonMap, cliff_shade: bool) -> Image:
 func _cell_image(map: DungeonMap, tx: int, ty: int) -> Image:
 	var variants: Array = _images[map.ground[ty * map.width + tx]]
 	return variants[cell_hash(tx, ty) % variants.size()]
+
+
+## A cliff cell's look in the seamless-rock or grassy-bank style (see [enum CliffStyle]).
+func _styled_cliff(map: DungeonMap, tx: int, ty: int, style: int) -> Image:
+	var face := map.ground[ty * map.width + tx] == _def.role("face")
+	var key := ""
+	var src: Image
+	if style == CliffStyle.SEAMLESS_ROCK:
+		var rock: Array = _images[_def.role("face")]
+		src = rock[0]
+		key = "rock:%s" % face
+	else:
+		var high := _high_neighbor(map, tx, ty)
+		src = _cell_image(map, high.x, high.y) if high.x >= 0 else _cell_image(map, tx, ty)
+		key = "bank:%d:%s" % [src.get_instance_id(), face]
+	if not _styled.has(key):
+		var out := src.duplicate() as Image
+		for y: int in T:
+			for x: int in T:
+				var c := out.get_pixel(x, y)
+				var f := 1.0
+				if style == CliffStyle.SEAMLESS_ROCK:
+					f = 1.0 if face else 1.2
+				elif face:
+					# An earth bank: darker toward its foot, with vertical runnels.
+					f = 0.72 - 0.18 * y / T
+					if (x * 7 + y / 4) % 5 == 0:
+						f *= 0.8
+				else:
+					f = 0.82
+				out.set_pixel(x, y, Color(minf(1.0, c.r * f), minf(1.0, c.g * f), minf(1.0, c.b * f), c.a))
+		_styled[key] = out
+	return _styled[key]
+
+
+## The open, higher neighbor a cliff cell belongs to (highest level among its 8
+## neighbors), or (-1, -1).
+func _high_neighbor(map: DungeonMap, tx: int, ty: int) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_tier: int = map.tiers[ty * map.width + tx]
+	for d: Vector2i in Terrain.N8:
+		var at := Vector2i(tx + d.x, ty + d.y)
+		var g := map.ground_at(at.x, at.y)
+		if g == null or not g.walkable or g.wade or g.layer < 0:
+			continue
+		var t: int = map.tiers[at.y * map.width + at.x]
+		if t > best_tier:
+			best_tier = t
+			best = at
+	return best
 
 
 func _is_cliff(map: DungeonMap, tx: int, ty: int) -> bool:
