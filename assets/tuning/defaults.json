@@ -83,5 +83,5 @@
   "dropNeedBoost": 1.0,
   "pickupLifetime": 15,
   "punchDamage": 0.34,
-  "swapTradePlaces": false
+  "swapTradePlaces": true
 }

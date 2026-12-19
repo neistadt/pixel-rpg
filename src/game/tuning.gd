@@ -173,7 +173,7 @@ var pickup_lifetime: float = 15.0
 var punch_damage: float = 0.34
 ## Open question: on a swap the ATK and SWAP buttons spin around each other and trade places
 ## (off = both flip over like coins).
-var swap_trade_places: bool = false
+var swap_trade_places: bool = true
 
 
 static func property_name(key: String) -> String:
