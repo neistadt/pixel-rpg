@@ -197,7 +197,7 @@ var sun_warmth: float = 0.3
 ## Outdoors, characters' shadows fall away from the sun (down and right).
 var sun_shadows: bool = true
 ## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks.
-var cliff_style: int = 1
+var cliff_style: int = 0
 
 
 static func property_name(key: String) -> String:

@@ -93,5 +93,5 @@
   "sunLight": true,
   "sunWarmth": 0.3,
   "sunShadows": true,
-  "cliffStyle": 1
+  "cliffStyle": 0
 }
