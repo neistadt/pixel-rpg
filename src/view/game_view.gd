@@ -67,6 +67,12 @@ var _size: Vector2 = Vector2.ONE
 var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
+var _pickup_defs: Array[PickupDef] = []
+## The SWAP animation: seconds since the last swap, and the button icons from before it.
+const SWAP_ANIM_TIME := 0.35
+var _swap_anim: float = SWAP_ANIM_TIME
+var _swap_old_atk: Texture2D = null
+var _swap_old_swap: Texture2D = null
 var _textures: Dictionary = {}
 var _hero: HeroSprites
 var _weapon: WeaponDef = WeaponDef.basic()
@@ -170,15 +176,28 @@ func _ready() -> void:
 		push_error("Bad arrows: " + PixelAssets.last_error)
 	_equipment = Equipment.new(weapons, shields, arrows)
 	Stores.EquipmentStore.load_into(_equipment)
-	for i: int in _equipment.weapons.size():
-		if _equipment.weapons[i].id == weapon_override:
-			_equipment.weapon_index = i
+	# Screenshots: "--weapon=fists,bow" fills both sets (the last one is in use); "no_bow"
+	# empties the ranged set, "--shield=none" the left hand.
+	for id: String in weapon_override.split(",", false):
+		if id == "no_bow":
+			_equipment.ranged_index = -1
+			_equipment.ranged_active = false
+		for i: int in _equipment.weapons.size():
+			if _equipment.weapons[i].id == id:
+				_equipment.weapon_index = i
+	if shield_override == "none":
+		_equipment.shield_index = -1
 	for i: int in _equipment.shields.size():
 		if _equipment.shields[i].id == shield_override:
 			_equipment.shield_index = i
 	for i: int in _equipment.arrows.size():
 		if _equipment.arrows[i].id == arrow_override:
 			_equipment.arrow_index = i
+	_pickup_defs = PickupDef.parse_all(PixelAssets.read_text("res://assets/content/pickups.json"))
+	if _pickup_defs.is_empty():
+		push_error("Bad pickups: " + PixelAssets.last_error)
+	for pd: PickupDef in _pickup_defs:
+		_load_texture("pickup:" + pd.id, "res://assets/" + pd.sprite_path, {})
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
@@ -193,6 +212,7 @@ func _ready() -> void:
 	if _terrain != null:
 		var def := _terrain
 		_world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value)
+	_world.pickup_defs = _pickup_defs
 	if start_outdoors:
 		_world.travel()
 	apply_equipment(true)
@@ -216,6 +236,25 @@ func equipment() -> Equipment:
 	return _equipment
 
 
+func world() -> GameWorld:
+	return _world
+
+
+## Switches between the melee and ranged weapon sets (SWAP button, Q key, gear screen).
+func swap_sets() -> void:
+	if not _equipment.can_swap():
+		return
+	_swap_old_atk = _textures.get("atk_icon", null)
+	_swap_old_swap = _textures.get("swap_icon", null)
+	_equipment.swap_set()
+	_swap_anim = 0.0
+	apply_equipment(true)
+	_world.start_swap()
+	_world.log_event("hero swaps to the %s" % _weapon.display_name)
+	if _settings.haptics:
+		Input.vibrate_handheld(15)
+
+
 ## Hands the equipped sword and shield to the game. Tweaks show up at once, since the world
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
@@ -223,12 +262,18 @@ func apply_equipment(reload_art: bool) -> void:
 	_world.weapon = _weapon
 	_world.shield = _equipment.shield()
 	_world.quiver = _equipment.quiver()
+	_world.shield_equipped = _equipment.shield_equipped()
+	_world.arrows_equipped = _equipment.arrows_equipped()
 	_world.cancel_charge()
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke:
 		Stores.EquipmentStore.save(_equipment)
 	if not reload_art:
 		return
+	# Fists have no weapon sprite.
+	for key: String in ["weapon", "weapon_diag"]:
+		_textures.erase(key)
+		_white_textures.erase(key)
 	if _weapon.sprite_path != "":
 		_load_texture("weapon", "res://assets/" + _weapon.sprite_path, _weapon.palette_override)
 	if _weapon.diagonal_sprite_path != "":
@@ -239,6 +284,26 @@ func apply_equipment(reload_art: bool) -> void:
 	var shield := _world.shield
 	if shield.sprite_path != "":
 		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
+	# ATK shows the weapon in use, SWAP the other set's.
+	_load_icon("atk_icon", _weapon)
+	_load_icon("swap_icon", _equipment.other_weapon())
+
+
+## A weapon's button icon (its icon sprite, else its diagonal or upright sprite). Fists take
+## the hero's own skin colors.
+func _load_icon(key: String, w: WeaponDef) -> void:
+	_textures.erase(key)
+	if w == null:
+		return
+	var icon := w.icon_path
+	if icon == "":
+		icon = w.diagonal_sprite_path if w.diagonal_sprite_path != "" else w.sprite_path
+	if icon == "":
+		return
+	var palette := w.palette_override
+	if w.unarmed and _hero != null:
+		palette = {"3": _hero.skin_light, "2": _hero.skin_shade}
+	_load_texture(key, "res://assets/" + icon, palette)
 
 
 func _load_texture(key: String, path: String, palette_override: Dictionary) -> void:
@@ -426,6 +491,7 @@ func is_outdoors() -> bool:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	_swap_anim = minf(SWAP_ANIM_TIME, _swap_anim + dt)
 	_scale = _pixel_scale()
 	if smoke:
 		_drive_smoke(dt)
@@ -434,6 +500,10 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen is open.
 	_world.paused = _panel.visible or _gear.visible or _log.expanded or _frozen
 	_world.update(dt)
+	if _world.swap_requested:
+		_world.swap_requested = false
+		if _equipment.ranged_active:
+			swap_sets()
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	if not _world.paused:
@@ -489,7 +559,7 @@ func _update_move_target() -> void:
 
 ## Multi-touch: a finger on the attack button attacks; the first finger anywhere else steers.
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
-## to charge), K dash-attacks and L dashes where you steer.
+## to charge), K dash-attacks, L dashes where you steer and Q swaps weapon sets.
 func _input(event: InputEvent) -> void:
 	if _panel.visible or _gear.visible or _log.expanded:
 		return
@@ -499,6 +569,9 @@ func _input(event: InputEvent) -> void:
 			if _tune_button.get_global_rect().has_point(touch.position) or _gear_button.get_global_rect().has_point(touch.position):
 				return
 			if _log.button.visible and _log.button.get_global_rect().has_point(touch.position):
+				return
+			if _equipment.can_swap() and _layout.hits_swap(touch.position) and not _layout.hits_button(touch.position):
+				swap_sets()
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
@@ -539,6 +612,8 @@ func _input(event: InputEvent) -> void:
 			_dash(_world.player.aim, true)
 		elif key.pressed and key.keycode == KEY_L:
 			_dash(_world.player.aim, false)
+		elif key.pressed and key.keycode == KEY_Q:
+			swap_sets()
 
 
 func _steer_down(index: int, at: Vector2) -> void:
@@ -599,12 +674,14 @@ func _draw_world() -> void:
 	_draw_blasts()
 	_draw_drop_shadows()
 	_draw_deaths(origin, s)
+	_draw_pickups()
 	_draw_entities(origin, s)
 	_draw_shots()
 	_draw_chunks()
 	_draw_arrows()
 	_draw_aim()
 	_draw_slashes()
+	_draw_gains()
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1376,6 +1453,9 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 
 ## The swing: chunky pixels along the arc the sword has swept so far, fading out.
 func _draw_slashes() -> void:
+	if _weapon.unarmed:
+		_draw_punches()
+		return
 	for sl: Actors.Slash in _world.slashes:
 		var t := sl.age / sl.duration
 		var alpha := 1.0 - maxf(0.0, (t - 0.5) / 0.5)
@@ -1507,13 +1587,19 @@ func _draw_ui() -> void:
 	var u := float(maxi(2, int(minf(_size.x, _size.y)) / 180))
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
-	_hud.draw_circle(bpos, r, Color(c_outline, 0.55))
 	var fill := c_shadow
 	if _button_index >= 0:
 		fill = c_gold
 	elif _world.player.cooldown > 0.0:
 		fill = c_shadow_dim
-	_hud.draw_circle(bpos, r - u * 2.0, Color(fill, 0.7))
+	var spos := Vector2(_layout.swap_x, _layout.swap_y)
+	var sr := float(_layout.swap_radius)
+	var swap_fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
+	if _swap_anim < SWAP_ANIM_TIME:
+		_draw_swap_anim(bpos, r, fill, spos, sr, swap_fill, u)
+		_draw_vitals(u)
+		_draw_boss_bar(u)
+		return
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
@@ -1523,12 +1609,9 @@ func _draw_ui() -> void:
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
-	var label_scale := maxf(2.0, floorf(r / 10.0))
-	var label := "ATK"
-	var label_color := c_outline if _button_index >= 0 else c_white
-	PixelText.draw(_hud, _font, label,
-		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
-		label_scale, label_color)
+	# The weapon in use, or "ATK" if it has no icon.
+	_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
+	_draw_swap_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
 	if tuning().show_debug_overlay:
@@ -1629,16 +1712,35 @@ func _drive_smoke(dt: float) -> void:
 		apply_equipment(true)
 	if _smoke_frames == 370:
 		_world.aim_shot(Vector2.LEFT)
+	# Weapon set swaps both ways, an empty quiver, and a big drop popping out and collected.
+	if _smoke_frames == 400:
+		swap_sets()
+		swap_sets()
+		_world.arrows_left = 0
+		_world.press_attack()
+		_world.release_attack()
+		_world.player.hp = 2
+		var brute := _world.def_by_id("brute")
+		if brute != null:
+			_world.drop_loot(brute, Vector2(_world.player.x, _world.player.y))
 	if _smoke_frames == 480:
 		_select_weapon("longsword")
 		apply_equipment(true)
-	# Out through the door, a walk in the hills, a new outdoor map and back inside.
+	# Empty hands: no shield, no bow, punching.
 	if _smoke_frames == 500:
+		_select_weapon("fists")
+		_equipment.shield_index = -1
+		_equipment.cycle_ranged(-1)
+		apply_equipment(true)
+	if _smoke_frames > 500 and _smoke_frames < 560 and _smoke_frames % 10 == 0:
+		_world.queue_attack()
+	# Out through the door, a walk in the hills, a new outdoor map and back inside.
+	if _smoke_frames == 565:
 		_world.go_to_exit()
 		travel()
-	if _smoke_frames == 540:
+	if _smoke_frames == 575:
 		new_map()
-	if _smoke_frames == 580:
+	if _smoke_frames == 590:
 		travel()
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
@@ -1716,6 +1818,22 @@ func _drive_pose() -> void:
 		return
 	if pose == "door":
 		_stage_door()
+		return
+	if pose.begins_with("swap_"):
+		# swap_flip_30 / swap_trade_50: that share of the swap animation.
+		var parts := pose.split("_")
+		tuning().show_debug_overlay = false
+		tuning().swap_trade_places = parts[1] == "trade"
+		if _smoke_frames == 60:
+			swap_sets()
+		elif _smoke_frames > 60:
+			_swap_anim = SWAP_ANIM_TIME * int(parts[2]) / 100.0
+			if _smoke_frames == 66:
+				_frozen = true
+				shot_ready = true
+		return
+	if pose == "drops" or pose == "drops_landed":
+		_stage_drops(0.2 if pose == "drops" else 1.6)
 		return
 	if pose == "boss_death" or pose == "boss_melt" or pose == "boss_corpse":
 		_stage_boss_death({"boss_death": 0.3, "boss_melt": 0.8, "boss_corpse": 2.0}[pose])
@@ -1807,6 +1925,48 @@ func _stage_tired() -> void:
 		_world.stamina.pause = 0.0
 		_world.stamina.value = Stamina.MAX * 0.35
 		if _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+			shot_ready = true
+
+
+## Screenshots of drops: a brute just beaten (squashing) with three pickups popping out of it,
+## a heart and an arrow bundle already waiting on the floor, a "+4" from one just collected.
+## Hurt, with few arrows; with the bow equipped the quiver is empty and blinking.
+## [param after]: seconds after the kill (0.2 mid-air, 1.6 landed).
+func _stage_drops(after: float) -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2(0, -1)
+		p.hp = 2
+		_world.arrows_left = 0 if _weapon.ranged else 3
+		var slime := Actors.Enemy.new(_world.def_by_id("slime"), p.x + 22.0, p.y - 40.0)
+		slime.stun = 10.0
+		_world.enemies.append(slime)
+		var brute := _world.def_by_id("brute")
+		var at := Vector2(p.x - 30.0, p.y + 12.0)
+		_world.deaths.append(Actors.Death.new(at.x, at.y, brute, true))
+		var chance := brute.drop_chance
+		brute.drop_chance = 1.0
+		_world.drop_loot(brute, at)
+		brute.drop_chance = chance
+		for spot: Array in [[0, Vector2(-34.0, -30.0)], [1, Vector2(20.0, -22.0)]]:
+			var k := Actors.Pickup.new(_pickup_defs[int(spot[0])], p.x + (spot[1] as Vector2).x, p.y + (spot[1] as Vector2).y, Vector2.ZERO, 0.0, 0.0)
+			k.landed = true
+			k.age = 1.0
+			_world.pickups.append(k)
+		var gain := Actors.Gain.new(p.x, p.y + 10.0, "+4", false)
+		gain.age = 0.25
+		_world.gains.append(gain)
+		_smoke_pose_at = _smoke_time + after
+	elif _smoke_frames > 60 and not _frozen:
+		if _weapon.ranged:
+			_world.quiver_flash = 0.5
+		for g: Actors.Gain in _world.gains:
+			g.age = minf(g.age, 0.3)
+		if _smoke_time >= _smoke_pose_at:
+			_frozen = true
 			shot_ready = true
 
 
@@ -1980,8 +2140,16 @@ func _draw_vitals(u: float) -> void:
 	var ty := y + u
 	PixelText.draw(_hud, _font, label, Vector2(tx + u, ty + u), u, c_outline)
 	PixelText.draw(_hud, _font, label, Vector2(tx, ty), u, c_white)
-	if not tuning().stamina_enabled:
-		return
+	var below := y + hp_h + u * 3.0
+	if tuning().stamina_enabled:
+		_draw_stamina(x, below, w, u)
+		below += u * 7.0
+	# Only with a bow in the ranged set.
+	if _equipment.ranged_weapon() != null:
+		_draw_quiver(x, below, u)
+
+
+func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
 	var st := _world.stamina
 	var st_fill := c_slime
 	if st.tired:
@@ -1990,7 +2158,169 @@ func _draw_vitals(u: float) -> void:
 			st_fill = c_shadow
 	# Empty and tired: the frame blinks orange too, so the bar never just looks blank.
 	var frame := c_orange if st.tired and st.fraction() <= 0.0 and int(_world.time * 6.0) % 2 == 0 else c_outline
-	_draw_meter(Rect2(x, y + hp_h + u * 3.0, w, u * 4.0), st.fraction(), st_fill, u, frame)
+	_draw_meter(Rect2(x, y, w, u * 4.0), st.fraction(), st_fill, u, frame)
+
+
+## Arrows left in the quiver, under the bars: a little arrow and the count. Blinks orange when
+## empty and you try to shoot.
+func _draw_quiver(x: float, y: float, u: float) -> void:
+	var left := _world.arrows_left
+	var color := c_white
+	if left <= 0:
+		color = c_orange if _world.quiver_flash <= 0.0 or int(_world.time * 10.0) % 2 == 0 else c_shadow
+	elif _world.quiver_flash > 0.0 and int(_world.time * 10.0) % 2 == 0:
+		color = c_orange
+	# The arrow, pointing right: fletching, shaft, head; outlined like the text.
+	var ay := y + u * 3.0
+	for pass_i: int in 2:
+		var o := Vector2(u, u) if pass_i == 0 else Vector2.ZERO
+		var shaft := c_outline if pass_i == 0 else c_orange
+		var tip := c_outline if pass_i == 0 else c_stone_light
+		var feather := c_outline if pass_i == 0 else c_white
+		_hud.draw_rect(Rect2(Vector2(x, ay - u) + o, Vector2(u, u)), feather)
+		_hud.draw_rect(Rect2(Vector2(x, ay + u) + o, Vector2(u, u)), feather)
+		_hud.draw_rect(Rect2(Vector2(x + u, ay) + o, Vector2(u * 7.0, u)), shaft)
+		_hud.draw_rect(Rect2(Vector2(x + u * 7.0, ay - u * 2.0) + o, Vector2(u, u * 5.0)), tip)
+		_hud.draw_rect(Rect2(Vector2(x + u * 8.0, ay - u) + o, Vector2(u, u * 3.0)), tip)
+		_hud.draw_rect(Rect2(Vector2(x + u * 9.0, ay) + o, Vector2(u, u)), tip)
+	var label := "%d/%d" % [left, _world.quiver_size()] if _world.arrows_equipped else "NONE"
+	if not _world.arrows_equipped:
+		color = c_orange
+	var tx := x + u * 12.0
+	PixelText.draw(_hud, _font, label, Vector2(tx + u, y + u), u, c_outline)
+	PixelText.draw(_hud, _font, label, Vector2(tx, y), u, color)
+
+
+## The SWAP button above ATK, showing the other set's weapon. Dimmed while a swap or an
+## attack cooldown runs.
+func _draw_swap_button(u: float) -> void:
+	if not _equipment.can_swap() or not _textures.has("swap_icon"):
+		return
+	var at := Vector2(_layout.swap_x, _layout.swap_y)
+	var r := float(_layout.swap_radius)
+	var fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
+	_draw_face(at, r, fill, _textures["swap_icon"], 1.6, 1.0, u)
+	_draw_swap_arrows(at, r, 0.0, u)
+
+
+## A round button: dark rim, [param fill], and an icon [param share] of its radius wide.
+## [param squash] narrows it sideways (1 = round), for the flip animation.
+func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float, squash: float, u: float) -> void:
+	_hud.draw_set_transform(at, 0.0, Vector2(maxf(0.04, squash), 1.0))
+	_hud.draw_circle(Vector2.ZERO, r, Color(c_outline, 0.55))
+	_hud.draw_circle(Vector2.ZERO, r - u * 2.0, Color(fill, 0.7))
+	if tex != null:
+		var k := maxf(1.0, floorf(r * share / maxf(tex.get_width(), tex.get_height())))
+		var size := Vector2(tex.get_width(), tex.get_height()) * k
+		_hud.draw_texture_rect(tex, Rect2((-size / 2.0).floor(), size), false)
+	else:
+		var label_scale := maxf(2.0, floorf(r / 10.0))
+		var label := "ATK"
+		PixelText.draw(_hud, _font, label,
+			Vector2(-PixelText.width(_font, label) * label_scale / 2.0, -_font.height * label_scale / 2.0),
+			label_scale, c_outline if _button_index >= 0 else c_white)
+	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Swapping sets: either both buttons flip over like coins, showing the new weapon on their
+## back, or (TUNE) the two buttons spin around each other and trade places. The swap arrows
+## turn meanwhile.
+func _draw_swap_anim(bpos: Vector2, r: float, fill: Color, spos: Vector2, sr: float, swap_fill: Color, u: float) -> void:
+	var t := clampf(_swap_anim / SWAP_ANIM_TIME, 0.0, 1.0)
+	var ease := t * t * (3.0 - 2.0 * t)
+	if tuning().swap_trade_places:
+		var mid := (bpos + spos) / 2.0
+		var turn := PI * ease
+		# The old ATK face shrinks on its way up, the old SWAP face grows on its way down.
+		# A narrow oval path, so the one passing on the outside stays on screen.
+		var squeeze := Vector2(0.45, 1.0)
+		var up := mid + (bpos - mid).rotated(turn) * squeeze
+		var down := mid + (spos - mid).rotated(turn) * squeeze
+		_draw_face(down, lerpf(sr, r, ease), swap_fill.lerp(fill, ease), _swap_old_swap, lerpf(1.6, 1.3, ease), 1.0, u)
+		_draw_face(up, lerpf(r, sr, ease), fill.lerp(swap_fill, ease), _swap_old_atk, lerpf(1.3, 1.6, ease), 1.0, u)
+		return
+	var squash := absf(cos(PI * ease))
+	var back := ease >= 0.5
+	var atk_tex: Texture2D = _textures.get("atk_icon", null) if back else _swap_old_atk
+	var swap_tex: Texture2D = _textures.get("swap_icon", null) if back else _swap_old_swap
+	_draw_face(bpos, r, fill, atk_tex, 1.3, squash, u)
+	if _equipment.can_swap():
+		_draw_face(spos, sr, swap_fill, swap_tex, 1.6, squash, u)
+		_draw_swap_arrows(spos, sr, PI * ease, u)
+
+
+## Two bold arrows chasing each other round the SWAP button's rim, turned by [param spin].
+func _draw_swap_arrows(at: Vector2, r: float, spin: float, u: float) -> void:
+	var ring := r + u * 3.5
+	for start0: float in [PI * 0.95, -PI * 0.05]:
+		var start := start0 + spin
+		var end := start + PI * 0.62
+		_hud.draw_arc(at, ring, start, end, 16, c_outline, u * 4.5)
+		_hud.draw_arc(at, ring, start, end, 16, c_white, u * 2.5)
+		# Arrowhead at the end, pointing along the circle (clockwise on screen).
+		var tip_dir := Vector2.from_angle(end + PI / 2.0)
+		var side := Vector2.from_angle(end)
+		var base := at + side * ring
+		var head := PackedVector2Array([base + tip_dir * u * 5.0, base + side * u * 4.5, base - side * u * 4.5])
+		var outline := PackedVector2Array([base + tip_dir * u * 6.5, base + side * u * 6.0 - tip_dir * u, base - side * u * 6.0 - tip_dir * u])
+		_hud.draw_colored_polygon(outline, c_outline)
+		_hud.draw_colored_polygon(head, c_white)
+
+
+## Bare hands: a fist shoots out toward the target and back, with two short speed lines.
+func _draw_punches() -> void:
+	var skin := _hero.skin_light if _hero != null else c_gold
+	for sl: Actors.Slash in _world.slashes:
+		var t := sl.age / sl.duration
+		var out := sin(PI * minf(1.0, t * 1.3)) * sl.attack_range * 0.85
+		var at := (Vector2(sl.x, sl.y + 6.0) + sl.dir * (6.0 + out)).floor()
+		draw_rect(Rect2(at.x - 2.0, -(at.y + 2.0), 4.0, 4.0), c_outline)
+		draw_rect(Rect2(at.x - 1.0, -(at.y + 1.0), 2.0, 2.0), skin)
+		var side := Vector2(-sl.dir.y, sl.dir.x)
+		for k: int in [-1, 1]:
+			var a := at - sl.dir * 4.0 + side * 2.0 * k
+			_pixel_line(a, a - sl.dir * 3.0, Color(c_white, 0.7 * (1.0 - t)))
+
+
+## Hearts and arrow bundles on the floor (world space): a shadow under each, the pickup above
+## it at its height while it pops out and bounces, then bobbing gently and glinting. Blinks in
+## its last 3 seconds before fading.
+func _draw_pickups() -> void:
+	var life := tuning().pickup_lifetime
+	for k: Actors.Pickup in _world.pickups:
+		if life > 0.0 and k.age > life - 3.0 and int(k.age * 8.0) % 2 == 0:
+			continue
+		var key := "pickup:" + k.def.id
+		if not _textures.has(key):
+			continue
+		var tex: Texture2D = _textures[key]
+		var w := float(tex.get_width())
+		var h := float(tex.get_height())
+		var bob := 0.0
+		if k.landed:
+			bob = 1.0 if sin(k.age * 5.0) > 0.0 else 0.0
+		var lift := roundf(k.z + bob)
+		var ground := floorf(k.y)
+		var sw := maxf(3.0, w - 2.0 - floorf(k.z / 4.0))
+		draw_rect(Rect2(floorf(k.x - sw / 2.0), -(ground + 1.0), sw, 2.0), Color(c_outline, 0.5))
+		var left := floorf(k.x - w / 2.0)
+		var bottom := ground + 1.0 + lift
+		_draw_sprite(key, left + w / 2.0, bottom + h / 2.0, false, false, _world_origin, float(_scale), 1)
+		# A glint sweeps over it now and then once it has settled.
+		if k.landed and fmod(k.age, 1.6) < 0.12:
+			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
+
+
+## "+1" numbers floating up where something was picked up: red for health, gold for arrows.
+func _draw_gains() -> void:
+	for g: Actors.Gain in _world.gains:
+		var t := g.age / Actors.Gain.DURATION
+		var rise := roundf(10.0 * sqrt(t))
+		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
+		var color := c_shadow if g.heal else c_gold
+		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
+		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
+		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))
 
 
 ## An outlined bar filled to [param frac], with a lighter top edge on the fill.
@@ -2351,6 +2681,9 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (b.light * (1.0 - b.age / Actors.Blast.DURATION)), origin, s)
 	for sh: Actors.Shot in _world.shots:
 		_add_light(lights, Vector2(sh.x, sh.y), 16.0 + sh.size * 2.0, _element_light("slime") * 0.8, origin, s)
+	for k: Actors.Pickup in _world.pickups:
+		var glow := Color(0.5, 0.18, 0.2) if k.def.heal > 0 else Color(0.45, 0.38, 0.22)
+		_add_light(lights, Vector2(k.x, k.y + k.z + 3.0), 14.0, glow, origin, s)
 	for ar: Actors.Arrow in _world.arrows:
 		if ar.element != "none":
 			_add_light(lights, Vector2(ar.x, ar.y), 20.0, _element_light(ar.element) * 0.7, origin, s)

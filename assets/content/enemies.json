@@ -1,6 +1,6 @@
 {
   "formatVersion": 3,
-  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed. Optional traits mix freely on any enemy: armor {arcDegrees, turnSpeed} blocks hits from the front; leap {range, windup, airTime, cooldown, damage, landRadius} jumps onto the player past the shield; onDeath.explode {fuse, radius, damage} bursts after dying. behavior: wander, charge or chase. shell {hp, sprites (intact to most cracked), speedFactor} takes damage first and cracks; fist {reach, windup, swingTime, cooldown, damage, knockback, size, phase}; shoot {range, cooldown, speed, damage, size, phase}; burst {every, shake, min, max, minions (ids), phase}. phase: any, shelled (while the shell holds) or bare (once it broke). boss: true waits in the boss room and never spawns at random (weight 0). cling {range, aim, speed, cooldown, slow} shoots at the player and sticks on, slowing them (no damage); a swing's damage points each hit one clinger, weakest first. swarm {chance, min, max} spawns a clustered group.",
+  "notes": "mass: heavier wins collisions. immovable: never pushed, player rebounds. radius: collision size in world px. scale: whole-number sprite scale. Contact only hurts when the enemy moves into you faster than the tuning's aggressionSpeed. Optional traits mix freely on any enemy: armor {arcDegrees, turnSpeed} blocks hits from the front; leap {range, windup, airTime, cooldown, damage, landRadius} jumps onto the player past the shield; onDeath.explode {fuse, radius, damage} bursts after dying. behavior: wander, charge or chase. shell {hp, sprites (intact to most cracked), speedFactor} takes damage first and cracks; fist {reach, windup, swingTime, cooldown, damage, knockback, size, phase}; shoot {range, cooldown, speed, damage, size, phase}; burst {every, shake, min, max, minions (ids), phase}. phase: any, shelled (while the shell holds) or bare (once it broke). boss: true waits in the boss room and never spawns at random (weight 0). cling {range, aim, speed, cooldown, slow} shoots at the player and sticks on, slowing them (no damage); a swing's damage points each hit one clinger, weakest first. swarm {chance, min, max} spawns a clustered group. drops {chance, rolls}: each roll drops one pickup (assets/content/pickups.json) at that chance, raised when the hero is low on health or arrows and skipped for what they have no room for; bigger enemies roll more than once.",
   "enemies": [
     {
       "id": "pip",
@@ -26,6 +26,10 @@
         "chance": 0.6,
         "min": 5,
         "max": 9
+      },
+      "drops": {
+        "chance": 0.03,
+        "rolls": 1
       }
     },
     {
@@ -39,7 +43,11 @@
       "mass": 2,
       "radius": 8,
       "scale": 1,
-      "weight": 3
+      "weight": 3,
+      "drops": {
+        "chance": 0.08,
+        "rolls": 1
+      }
     },
     {
       "id": "red_slime",
@@ -57,7 +65,11 @@
       "mass": 4,
       "radius": 8,
       "scale": 1,
-      "weight": 2
+      "weight": 2,
+      "drops": {
+        "chance": 0.1,
+        "rolls": 1
+      }
     },
     {
       "id": "brute",
@@ -75,7 +87,11 @@
       "mass": 12,
       "radius": 12,
       "scale": 2,
-      "weight": 1
+      "weight": 1,
+      "drops": {
+        "chance": 0.12,
+        "rolls": 3
+      }
     },
     {
       "id": "stone_slime",
@@ -92,7 +108,11 @@
       "immovable": true,
       "radius": 13,
       "scale": 2,
-      "weight": 1
+      "weight": 1,
+      "drops": {
+        "chance": 0.12,
+        "rolls": 2
+      }
     },
     {
       "id": "shield_grunt",
@@ -109,6 +129,10 @@
       "armor": {
         "arcDegrees": 150,
         "turnSpeed": 60
+      },
+      "drops": {
+        "chance": 0.12,
+        "rolls": 1
       }
     },
     {
@@ -130,6 +154,10 @@
         "cooldown": 1.6,
         "damage": 1,
         "landRadius": 4
+      },
+      "drops": {
+        "chance": 0.08,
+        "rolls": 1
       }
     },
     {
@@ -150,6 +178,10 @@
           "radius": 36,
           "damage": 1
         }
+      },
+      "drops": {
+        "chance": 0.06,
+        "rolls": 1
       }
     },
     {
@@ -181,6 +213,10 @@
           "radius": 32,
           "damage": 1
         }
+      },
+      "drops": {
+        "chance": 0.06,
+        "rolls": 1
       }
     },
     {
@@ -194,7 +230,11 @@
       "mass": 1.5,
       "radius": 6,
       "scale": 1,
-      "weight": 1
+      "weight": 1,
+      "drops": {
+        "chance": 0.06,
+        "rolls": 1
+      }
     },
     {
       "id": "slime_puddle",
@@ -207,7 +247,11 @@
       "mass": 3,
       "radius": 8,
       "scale": 1,
-      "weight": 1
+      "weight": 1,
+      "drops": {
+        "chance": 0.08,
+        "rolls": 1
+      }
     },
     {
       "id": "stone_boss",
@@ -264,6 +308,10 @@
           "slime_puddle"
         ],
         "phase": "bare"
+      },
+      "drops": {
+        "chance": 0.6,
+        "rolls": 6
       }
     }
   ]

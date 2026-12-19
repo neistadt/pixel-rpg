@@ -10,6 +10,9 @@ const CREATION_PATH := "res://assets/characters/creation.json"
 var look: PaperDoll.Look
 var width: int = 0
 var height: int = 0
+## The hero's skin ramp (light, shade), for anything drawn as their bare hands.
+var skin_light: Color = Color.html("#ffcd75")
+var skin_shade: Color = Color.html("#ef7d57")
 ## "down:0" -> ImageTexture.
 var _textures: Dictionary = {}
 var _white: Dictionary = {}
@@ -37,6 +40,12 @@ func _init(hero_look: PaperDoll.Look) -> void:
 	if part_set == null or look == null:
 		push_error("Bad hero data: " + PaperDoll.last_error)
 		return
+	var skins: Dictionary = ramps.groups.get("skin", {})
+	var skin: Dictionary = skins.get(str(look.ramps.get("skin", "")), {})
+	if skin.has("a"):
+		skin_light = skin["a"]
+	if skin.has("b"):
+		skin_shade = skin["b"]
 	width = part_set.width
 	height = part_set.height
 	for direction: String in PaperDoll.DIRECTIONS:

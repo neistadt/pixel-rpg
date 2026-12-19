@@ -21,6 +21,8 @@ const FIELDS: Array[String] = [
 	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty",
+	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
+	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows",
 ]
@@ -157,6 +159,23 @@ var stamina_tired_speed: float = 0.6
 var stamina_tired_until: float = 1.0
 ## Open question: running dry mid-charge releases the move reached so far (off = it fizzles).
 var stamina_release_when_empty: bool = true
+## Arrows the quiver holds; a bow can't shoot without one (refilled by drops and on respawn).
+var quiver_size: int = 20
+## Seconds after swapping weapon sets before you can attack.
+var weapon_swap_time: float = 0.25
+## Open question: trying to shoot with an empty quiver swaps to the melee set.
+var empty_quiver_swaps: bool = false
+## Scales every enemy's drop chance (see [Loot]).
+var drop_rate_factor: float = 1.0
+## How much the hero's need raises the drop chance: 1 doubles it on 1 HP or an empty quiver.
+var drop_need_boost: float = 1.0
+## Seconds a pickup stays on the floor before fading (0 = forever).
+var pickup_lifetime: float = 15.0
+## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).
+var punch_damage: float = 0.34
+## Open question: on a swap the ATK and SWAP buttons spin around each other and trade places
+## (off = both flip over like coins).
+var swap_trade_places: bool = true
 
 ## Outdoors: each ground type's speed attribute changes walking speed (sand, tall grass,
 ## shallow water are slower).
