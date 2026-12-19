@@ -777,7 +777,17 @@ func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
 		_draw_enemy(e, origin, s)
 
 
+## The hero, lifted while hopping down a ledge (the shadow stays on the ground).
 func _draw_player(origin: Vector2, s: float) -> void:
+	var lift := roundf(_world.hop_height())
+	if lift > 0.0:
+		draw_set_transform(origin + Vector2(0.0, -lift * s), 0.0, Vector2(s, s))
+	_draw_player_body(origin, s)
+	if lift > 0.0:
+		draw_set_transform(origin, 0.0, Vector2(s, s))
+
+
+func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
 	for t: Vector3 in _trail:
 		_draw_hero(p, Vector2(t.x, t.y), origin, s, true, Color(1, 1, 1, 0.5 * (1.0 - t.z / 0.15)))
@@ -1823,6 +1833,9 @@ func _drive_pose() -> void:
 	if pose == "door":
 		_stage_door()
 		return
+	if pose == "ledge":
+		_stage_ledge()
+		return
 	if pose.begins_with("swap_"):
 		# swap_flip_30 / swap_trade_50: that share of the swap animation.
 		var parts := pose.split("_")
@@ -2799,14 +2812,14 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
 	var tune := tuning()
 	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var paint := "%s:%d" % [tune.wall_shade, tune.cliff_style]
-	var key := "%f:%s" % [strength, paint]
+	var paint := "%s:%d:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows]
+	var key := "%f:%f:%s" % [strength, tune.level_brightness, paint]
 	if _baked_for != map or _baked_key != key:
 		if _baker == null:
 			_baker = GroundBaker.new(_terrain)
 		if _baked_for != map or not _baked_key.ends_with(paint):
-			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style))
-		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength))
+			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows))
+		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness))
 		var t := float(GridPhysics.TILE)
 		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
 		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
@@ -2852,6 +2865,8 @@ func _draw_way_out(x0: int, x1: int, y0: int, y1: int) -> void:
 ## Tall grass or shallow water covers the hero's feet.
 func _cover_player() -> void:
 	var p := _world.player
+	if _world.hop_height() > 0.0:
+		return
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
 	_draw_cover(p.x, floorf(p.y - p.radius - 1.0), 12.0, 18.0)
@@ -2961,4 +2976,33 @@ func _stage_door() -> void:
 		_world.player.aim = Vector2(0, 1) if _world.map.outdoor else Vector2(0, -1)
 		_smoke_pose_at = _smoke_time + 0.5
 	elif _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## Screenshots of a hop down a ledge, caught near the top of the jump. Needs --outdoors.
+func _stage_ledge() -> void:
+	var map := _world.map
+	tuning().show_debug_overlay = false
+	if not map.outdoor:
+		return
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var start := Vector2i(map.start_x, map.start_y)
+		var p := _world.player
+		var best := INF
+		for i: int in map.floor_cells():
+			var at := Vector2((i % map.width + 0.5) * GridPhysics.TILE, (i / map.width + 0.5) * GridPhysics.TILE)
+			var land := _world.ledge_drop(at.x, at.y, Vector2(0, -90))
+			var d := Vector2(i % map.width - start.x, i / map.width - start.y).length()
+			if land != Vector2.INF and d < best:
+				best = d
+				p.x = at.x
+				p.y = at.y
+		p.invulnerable = 0.0
+		p.aim = Vector2(0, -1)
+		_world.camera = Vector2(p.x, p.y)
+		_world.hop_to(_world.ledge_drop(p.x, p.y, Vector2(0, -90)))
+	elif _smoke_frames > 60 and not _frozen and _world.ledge_hop >= GameWorld.LEDGE_HOP_TIME * 0.45:
+		_frozen = true
 		shot_ready = true

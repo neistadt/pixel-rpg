@@ -98,7 +98,8 @@ Keep it current when something important changes.
   (tiers, cliffs, stairs), lakes in depressions, sand, dirt, pebbles, short and tall grass
   and sun lighting. Tile types are data with attributes so they can drive behavior later;
   the generator plugs into the world through one callable, ready for a bigger world engine.
-  `scripts/screenshot.sh ... --outdoors [--pose=hills|door]` stages it.
+  `scripts/screenshot.sh ... --outdoors [--pose=hills|door|ledge]` stages it. Height cues and
+  ledge hops followed in a second PR after David's playtest.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

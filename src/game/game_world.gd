@@ -51,6 +51,13 @@ const MAX_EVENTS := 200
 const HOP_TIME := 0.35
 const HOP_HEIGHT := 8.0
 const HOP_SPEED := 90.0
+## Hopping down a ledge: how long the jump takes, how high it arcs, and how long you push
+## against the ledge before jumping (so brushing it doesn't throw you off).
+const LEDGE_HOP_TIME := 0.4
+const LEDGE_HOP_HEIGHT := 10.0
+const LEDGE_PUSH_TIME := 0.12
+## The widest drop (cliff cells) a hop clears.
+const LEDGE_MAX_SPAN := 2
 ## Pickups fall back to the floor this fast (world px/s^2) and stop bouncing below
 ## [constant PICKUP_SETTLE] px/s. The hero collects one within [constant PICKUP_REACH] px.
 const PICKUP_GRAVITY := 420.0
@@ -124,6 +131,11 @@ var _tuning: Tuning
 var _defs: Array[EnemyDef]
 var _rng := RandomNumberGenerator.new()
 var _seed: int = 0
+## A hop down a ledge in progress: seconds into it (negative = none), from and to.
+var ledge_hop: float = -1.0
+var _hop_from: Vector2 = Vector2.ZERO
+var _hop_to: Vector2 = Vector2.ZERO
+var _ledge_push: float = 0.0
 ## Enemies and corpses of the area you left, so it is as you left it when you come back.
 var _stashed: Dictionary = {}
 var _pending_spawns: Array[float] = []
@@ -480,6 +492,7 @@ func go_to_exit() -> void:
 ## Leaves everything of the old area behind and makes [param area] current.
 func _reset_area(area: DungeonMap) -> void:
 	map = area
+	ledge_hop = -1.0
 	enemies.clear()
 	_pending_spawns.clear()
 	slashes.clear()
@@ -590,6 +603,9 @@ func update(dt: float) -> void:
 
 func _update_player(dt: float) -> void:
 	var p := player
+	if ledge_hop >= 0.0:
+		_update_ledge_hop(dt)
+		return
 	p.inv_mass = 1.0 / maxf(_tuning.player_mass, 0.1)
 	var desired := Vector2.ZERO
 	if has_move_target:
@@ -641,6 +657,7 @@ func _update_player(dt: float) -> void:
 		p.vy = 0.0
 	if map.is_exit(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
 		travel()
+	_check_ledge(dt, desired, r)
 	p.moving = Vector2(p.vx, p.vy).length() > 5.0
 	if p.dash_timer > 0.0 and p.dash_strike:
 		_dash_hits()
@@ -1249,6 +1266,90 @@ func _pick_def() -> EnemyDef:
 		if roll < 0:
 			return def
 	return _defs[_defs.size() - 1]
+
+
+## How high the hero is in a ledge hop (world px; 0 on the ground).
+func hop_height() -> float:
+	if ledge_hop < 0.0:
+		return 0.0
+	return sin(PI * clampf(ledge_hop / LEDGE_HOP_TIME, 0.0, 1.0)) * LEDGE_HOP_HEIGHT
+
+
+## Pushing against a small cliff from the high side (TUNE "Hop down small cliffs") jumps
+## you down to the lower ground past it. You can never climb back up that way: only stairs
+## go up, so the hop shows which side is high.
+func _check_ledge(dt: float, desired: Vector2, r: GridPhysics.MoveResult) -> void:
+	var d := ledge_drop(player.x, player.y, desired)
+	if not _tuning.ledge_hop or player.dash_timer > 0.0 or _hop_blocked() or (not r.hit_x and not r.hit_y) or d == Vector2.INF:
+		_ledge_push = 0.0
+		return
+	_ledge_push += dt
+	if _ledge_push < LEDGE_PUSH_TIME:
+		return
+	_ledge_push = 0.0
+	hop_to(d)
+
+
+## Starts a hop down a ledge to [param land] (world px).
+func hop_to(land: Vector2) -> void:
+	ledge_hop = 0.0
+	_hop_from = Vector2(player.x, player.y)
+	_hop_to = land
+	cancel_charge()
+	log_event("hero hopped down a ledge")
+
+
+## Busy with something that rules out a hop (charging, staggered).
+func _hop_blocked() -> bool:
+	return player.holding or player.stagger > 0.0
+
+
+## Where a hop from (x, y) steering [param desired] would land, or Vector2.INF if there is
+## no small drop that way: up to [constant LEDGE_MAX_SPAN] cliff cells, then open ground one
+## level below where you stand.
+func ledge_drop(x: float, y: float, desired: Vector2) -> Vector2:
+	if not map.outdoor or desired.length() < 1.0:
+		return Vector2.INF
+	var d := Vector2i(signi(roundi(desired.x)), 0) if absf(desired.x) > absf(desired.y) else Vector2i(0, signi(roundi(desired.y)))
+	var cell := Vector2i(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+	var here: int = map.tiers[cell.y * map.width + cell.x]
+	for k: int in range(1, LEDGE_MAX_SPAN + 2):
+		var at := cell + d * k
+		var g := map.ground_at(at.x, at.y)
+		if g == null:
+			return Vector2.INF
+		if g.walkable:
+			# Small cliffs only: one level down.
+			if k == 1 or map.tiers[at.y * map.width + at.x] != here - 1 or map.is_exit(at.x, at.y):
+				return Vector2.INF
+			var land := Vector2(x, y)
+			if d.x != 0:
+				land.x = (at.x + 0.5) * GridPhysics.TILE
+			else:
+				land.y = (at.y + 0.5) * GridPhysics.TILE
+			if GridPhysics.overlaps(map, land.x, land.y, player.radius, player.radius):
+				return Vector2.INF
+			return land
+		# Only rock you can jump over (not water).
+		if not g.blocks_shots:
+			return Vector2.INF
+	return Vector2.INF
+
+
+func _update_ledge_hop(dt: float) -> void:
+	var p := player
+	ledge_hop += dt
+	var t := clampf(ledge_hop / LEDGE_HOP_TIME, 0.0, 1.0)
+	var at := _hop_from.lerp(_hop_to, t)
+	p.x = at.x
+	p.y = at.y
+	p.vx = 0.0
+	p.vy = 0.0
+	p.invulnerable -= dt
+	p.cooldown -= dt
+	p.dash_cooldown -= dt
+	if t >= 1.0:
+		ledge_hop = -1.0
 
 
 ## Walking speed multiplier at (x, y) going [param dir]: the ground type's speed (TUNE

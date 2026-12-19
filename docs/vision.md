@@ -78,6 +78,11 @@ truth; propose changes via PR, don't silently diverge.
   per map into one image (`src/view/ground_baker.gd`) with ragged edges where ground types
   meet. Not built: rolling objects, water flowing at runtime, deep pits dropping to a lower
   level, interior ramps.
+- Height reads at a glance (David found cliffs a "brown barrier", Dec 19): each level up is
+  brighter (TUNE "Height: brighter per level up"), cliff faces are lit at the lip and dark at the
+  foot ("Height: cliffs lit on top, dark at the foot"), and higher ground casts a shadow down-right onto lower ground
+  ("Height: high ground casts shadows on low ground"). The hero hops down a one-level cliff when pushed against it from
+  above, never up (TUNE "Hop down small cliffs", David's idea).
 
 ## Controls (experimental, being tuned)
 

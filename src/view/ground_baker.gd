@@ -50,7 +50,7 @@ static func cell_hash(tx: int, ty: int) -> int:
 
 ## Brightness change of a ground cell (0 = none): higher levels lighter, and with
 ## [param slope_strength] > 0 slopes facing the sun brighter and facing away darker.
-static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float) -> float:
+static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float, level_step: float = 0.05) -> float:
 	var g := map.ground_at(tx, ty)
 	var tier := int(map.tiers[ty * map.width + tx])
 	if g != null and not g.walkable:
@@ -60,7 +60,7 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float)
 			if n != null and n.walkable:
 				tier = maxi(tier, map.tiers[(ty + d.y) * map.width + tx + d.x])
 	var level := float(mini(tier, 4))
-	var b := 0.05 * (level - 1.0)
+	var b := level_step * (level - 1.0)
 	if slope_strength > 0.0 and g != null and g.walkable and not g.wade:
 		# Uphill toward the sun means the slope faces it.
 		b += clampf(map.slope_at(tx, ty).dot(SUN) * slope_strength, -0.25, 0.25)
@@ -73,7 +73,10 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float)
 ## grassy banks (no rock: the ground above darkens down the slope like an earth bank).
 enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS }
 
-func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES) -> Image:
+## Height cues (TUNE): [param bevel] shades cliff rock from light at the top to dark at its
+## foot, so you see which way it drops; [param shadows] makes higher ground cast a shadow
+## down and right (away from the sun) onto lower ground.
+func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false) -> Image:
 	var w := map.width
 	var h := map.height
 	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
@@ -102,10 +105,17 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 	for ty: int in h:
 		for tx: int in w:
 			if _is_cliff(map, tx, ty):
+				if bevel:
+					_bevel(img, map, tx, ty)
 				_dress_cliff(img, map, tx, ty)
 			else:
 				_dress_stairs(img, map, tx, ty)
-	if cliff_shade:
+	if shadows:
+		for ty: int in h:
+			for tx: int in w:
+				if map.ground_at(tx, ty).walkable and not _is_cliff(map, tx, ty):
+					_cast_shadow(img, map, tx, ty)
+	elif cliff_shade:
 		var face := _def.role("face")
 		var door := _def.role("door")
 		for ty: int in h - 1:
@@ -274,11 +284,11 @@ func _cut_corner(img: Image, map: DungeonMap, cell: Vector2i, d: Vector2i) -> vo
 
 ## One brightness per cell, y down like [method bake], stored as value - 0.5 in red (so
 ## 0.5 is unchanged). [GroundLayer] blends it between cells and dithers it.
-static func shade_map(map: DungeonMap, slope_strength: float) -> Image:
+static func shade_map(map: DungeonMap, slope_strength: float, level_step: float = 0.05) -> Image:
 	var img := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
 	for ty: int in map.height:
 		for tx: int in map.width:
-			var b := 1.0 + brightness(map, tx, ty, slope_strength)
+			var b := 1.0 + brightness(map, tx, ty, slope_strength, level_step)
 			img.set_pixel(tx, map.height - 1 - ty, Color(clampf(b - 0.5, 0.0, 1.0), 0.0, 0.0, 1.0))
 	return img
 
@@ -309,6 +319,98 @@ func _fray(img: Image, map: DungeonMap, from: Vector2i, d: Vector2i, src: Image)
 			else:
 				local = Vector2i(k, j)
 			img.set_pixelv(corner + local, src.get_pixelv(local))
+
+
+## Rock is lit at the top of a drop and dark at its foot: a rim fades from the side
+## touching higher ground to the side dropping to lower ground; a face darkens downward.
+## Stepped bands, like the rest of the pixel art.
+func _bevel(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var corner := _corner(map, tx, ty)
+	var tier: int = map.tiers[ty * map.width + tx]
+	var face := map.ground[ty * map.width + tx] == _def.role("face")
+	var lows: Array[Vector2i] = []
+	var highs: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var nx := tx + d.x
+		var ny := ty + d.y
+		if nx < 0 or ny < 0 or nx >= map.width or ny >= map.height:
+			continue
+		if _is_low(map, nx, ny):
+			lows.append(d)
+		elif map.tiers[ny * map.width + nx] > tier:
+			highs.append(d)
+	if lows.is_empty() and not face:
+		return
+	for y: int in T:
+		for x: int in T:
+			var t := 0.0
+			if face:
+				t = float(y) / (T - 1)
+			else:
+				var dl := T
+				for d: Vector2i in lows:
+					dl = mini(dl, _edge_distance(d, x, y))
+				var dh := T
+				for d: Vector2i in highs:
+					dh = mini(dh, _edge_distance(d, x, y))
+				t = float(dh) / float(dh + dl) if not highs.is_empty() else 1.0 - float(dl) / T
+			var f := snappedf(lerpf(1.2, 0.62, t), 0.08)
+			var c := img.get_pixel(corner.x + x, corner.y + y)
+			img.set_pixel(corner.x + x, corner.y + y, Color(minf(1.0, c.r * f), minf(1.0, c.g * f), minf(1.0, c.b * f), c.a))
+
+
+## Pixels from local (x, y) (image y down) to the cell's side facing world direction [param d].
+func _edge_distance(d: Vector2i, x: int, y: int) -> int:
+	if d.x == 1:
+		return T - 1 - x
+	if d.x == -1:
+		return x
+	if d.y == 1:
+		return y
+	return T - 1 - y
+
+
+## Higher ground north or west of an open cell (a cliff, or a higher level) throws a
+## shadow onto it from that side, the sun being up and to the left.
+func _cast_shadow(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var corner := _corner(map, tx, ty)
+	var tier: int = map.tiers[ty * map.width + tx]
+	var from_north := _casts(map, tx, ty + 1, tier)
+	var from_west := _casts(map, tx - 1, ty, tier)
+	var from_corner := not from_north and not from_west and _casts(map, tx - 1, ty + 1, tier)
+	if not (from_north or from_west or from_corner):
+		return
+	const REACH := 6
+	for y: int in REACH:
+		for x: int in T:
+			var dist := T
+			if from_north:
+				dist = mini(dist, y)
+			if from_west:
+				dist = mini(dist, x)
+			if from_corner:
+				dist = mini(dist, maxi(x, y))
+			if dist >= REACH:
+				continue
+			var f := 0.55 + 0.07 * dist
+			var c := img.get_pixel(corner.x + x, corner.y + y)
+			img.set_pixel(corner.x + x, corner.y + y, Color(c.r * f, c.g * f, c.b * f, c.a))
+	if from_west:
+		for y: int in range(REACH, T):
+			for x: int in REACH:
+				var f := 0.55 + 0.07 * x
+				var c := img.get_pixel(corner.x + x, corner.y + y)
+				img.set_pixel(corner.x + x, corner.y + y, Color(c.r * f, c.g * f, c.b * f, c.a))
+
+
+func _casts(map: DungeonMap, tx: int, ty: int, tier: int) -> bool:
+	if tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
+		return false
+	# A cliff cell sits on the lower level of its drop: it rises from my level (casting
+	# onto me) unless it is below me.
+	if _is_cliff(map, tx, ty):
+		return map.tiers[ty * map.width + tx] >= tier
+	return map.tiers[ty * map.width + tx] > tier and map.ground_at(tx, ty).walkable
 
 
 ## A short shadow along a cell's top edge (the foot of a cliff face).

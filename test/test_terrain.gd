@@ -222,3 +222,43 @@ func test_only_slippery_ground_slides_you_downhill() -> void:
 		elif drift.length() > 0.0:
 			sliding += 1
 	check(sliding > 0, "mud on a slope slides you")
+
+
+## A cliff face with open ground one level up north of it and one level down south of it.
+func _find_ledge(m: DungeonMap) -> Vector2i:
+	for y: int in range(3, SIZE - 4):
+		for x: int in range(3, SIZE - 3):
+			var g := m.ground_at(x, y)
+			if g.id != "cliff_face":
+				continue
+			var up := m.ground_at(x, y + 1)
+			var down := m.ground_at(x, y - 1)
+			if up.walkable and down.walkable and not up.id.begins_with("ramp") and not down.id.begins_with("ramp") and m.tiers[(y + 1) * SIZE + x] == m.tiers[(y - 1) * SIZE + x] + 1:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+func test_hop_down_small_cliffs_but_never_up() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var ledge := _find_ledge(m)
+	check(ledge.x >= 0, "map has a one-level cliff face")
+	if ledge.x < 0:
+		return
+	var above := Vector2((ledge.x + 0.5) * GridPhysics.TILE, (ledge.y + 1.5) * GridPhysics.TILE)
+	var below := Vector2((ledge.x + 0.5) * GridPhysics.TILE, (ledge.y - 0.5) * GridPhysics.TILE)
+	check(world.ledge_drop(above.x, above.y, Vector2(0, -90)) != Vector2.INF, "can hop down from above")
+	eq(world.ledge_drop(below.x, below.y, Vector2(0, 90)), Vector2.INF, "can't hop up from below")
+	# Push against it from above until the hop lands below.
+	world.clear_enemies()
+	world.player.x = above.x
+	world.player.y = above.y
+	world.has_move_target = true
+	world.move_target = Vector2(above.x, above.y - 200.0)
+	var hopped := false
+	for _i: int in 90:
+		world.update(1.0 / 60.0)
+		hopped = hopped or world.hop_height() > 0.0
+	check(hopped, "the hero hopped")
+	check(world.player.y < (ledge.y) * GridPhysics.TILE, "landed below the cliff (y %f)" % world.player.y)
