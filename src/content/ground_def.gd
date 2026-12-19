@@ -1,0 +1,48 @@
+class_name GroundDef
+extends RefCounted
+## One outdoor ground type (a tile kind) defined as data (assets/content/terrain.json).
+## The rules read its attributes, so new tile behaviors are new attributes here, not code
+## spread around the world.
+
+var id: String = ""
+var display_name: String = ""
+## Sprite variants (paths under assets/); the view picks one per tile.
+var sprites: Array[String] = []
+## Bodies can stand on it. Tiles you can't walk on are solid to movement.
+var walkable: bool = true
+## Walking speed multiplier while standing on it.
+var speed: float = 1.0
+## Share of a body's height it covers (tall grass, shallow water), drawn over the feet.
+var hides: float = 0.0
+## Water you wade through (ripples instead of blades over the feet).
+var wade: bool = false
+## Arrows and slime balls stop at it. Only matters for tiles you can't walk on: deep water
+## lets shots fly over, rock stops them.
+var blocks_shots: bool = false
+## Edge blending: where two ground types meet, the higher layer frays over the lower one
+## (grass over dirt over sand over water). -1 = hard edge (rock, stairs, doors).
+var layer: int = -1
+
+
+## Returns all ground types, or an empty array if any entry is invalid (see
+## PixelAssets.last_error).
+static func parse_all(entries: Array) -> Array[GroundDef]:
+	var result: Array[GroundDef] = []
+	for item: Dictionary in entries:
+		var g := GroundDef.new()
+		g.id = str(item.get("id", ""))
+		g.display_name = str(item.get("name", g.id))
+		var paths: Array = item.get("sprites", [])
+		for p: Variant in paths:
+			g.sprites.append(str(p))
+		g.walkable = bool(item.get("walkable", true))
+		g.speed = float(item.get("speed", 1.0))
+		g.hides = float(item.get("hides", 0.0))
+		g.wade = bool(item.get("wade", false))
+		g.blocks_shots = bool(item.get("blocksShots", false))
+		g.layer = int(item.get("layer", -1))
+		if g.id == "" or g.sprites.is_empty() or g.speed <= 0.0 or g.hides < 0.0 or g.hides > 1.0:
+			PixelAssets.last_error = "Ground '%s' is invalid" % g.id
+			return []
+		result.append(g)
+	return result

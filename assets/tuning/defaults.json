@@ -75,5 +75,14 @@
   "staminaTiredDelay": 2.0,
   "staminaTiredSpeed": 0.6,
   "staminaTiredUntil": 1.0,
-  "staminaReleaseWhenEmpty": true
+  "staminaReleaseWhenEmpty": true,
+  "groundSpeeds": true,
+  "slopeSpeed": 1.0,
+  "slopePull": 30,
+  "slopeShading": true,
+  "slopeShadeStrength": 1.2,
+  "tallGrassHides": true,
+  "sunLight": true,
+  "sunWarmth": 0.3,
+  "sunShadows": true
 }

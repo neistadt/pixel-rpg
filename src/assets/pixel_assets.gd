@@ -110,6 +110,10 @@ static func parse_color(hex: String) -> Color:
 ## Builds a texture from a sprite. With [param silhouette], every opaque pixel is white
 ## (the "got hit" flash).
 static func make_texture(sprite: IndexedSprite, palette_override: Dictionary = {}, silhouette: bool = false) -> ImageTexture:
+	return ImageTexture.create_from_image(make_image(sprite, palette_override, silhouette))
+
+
+static func make_image(sprite: IndexedSprite, palette_override: Dictionary = {}, silhouette: bool = false) -> Image:
 	var palette: Dictionary = sprite.palette.duplicate()
 	palette.merge(palette_override, true)
 	var image := Image.create_empty(sprite.width, sprite.height, false, Image.FORMAT_RGBA8)
@@ -121,7 +125,7 @@ static func make_texture(sprite: IndexedSprite, palette_override: Dictionary = {
 			if palette.has(c):
 				var color: Color = palette[c]
 				image.set_pixel(x, y, Color.WHITE if silhouette else color)
-	return ImageTexture.create_from_image(image)
+	return image
 
 
 static func outline(sprite: IndexedSprite) -> Outline:

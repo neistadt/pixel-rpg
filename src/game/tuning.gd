@@ -21,6 +21,8 @@ const FIELDS: Array[String] = [
 	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty",
+	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
+	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows",
 ]
 
 var move_speed: float = 0.0
@@ -155,6 +157,25 @@ var stamina_tired_speed: float = 0.6
 var stamina_tired_until: float = 1.0
 ## Open question: running dry mid-charge releases the move reached so far (off = it fizzles).
 var stamina_release_when_empty: bool = true
+
+## Outdoors: each ground type's speed attribute changes walking speed (sand, tall grass,
+## shallow water are slower).
+var ground_speeds: bool = true
+## Hills: how much slower uphill and faster downhill (0 = flat feel).
+var slope_speed: float = 1.0
+## Hills pull bodies downhill this hard (world px/s per tier of slope per tile; 0 = off).
+var slope_pull: float = 30.0
+## Slopes are lit by the sun from the upper left: facing it brighter, facing away darker.
+var slope_shading: bool = true
+var slope_shade_strength: float = 1.2
+## Tall grass and shallow water cover the feet of whoever stands in them.
+var tall_grass_hides: bool = true
+## Outdoors is lit by the sun (off = the dungeon's dim lighting outdoors too).
+var sun_light: bool = true
+## 0 = neutral white daylight, 1 = warm late-afternoon light.
+var sun_warmth: float = 0.3
+## Outdoors, characters' shadows fall away from the sun (down and right).
+var sun_shadows: bool = true
 
 
 static func property_name(key: String) -> String:

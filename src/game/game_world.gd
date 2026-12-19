@@ -53,6 +53,14 @@ const HOP_HEIGHT := 8.0
 const HOP_SPEED := 90.0
 
 var map: DungeonMap
+## The two areas: the dungeon, and the outdoors its way-out door leads to (made the first
+## time you go out, by [member outdoor_maker]). [member map] is the one you are in.
+var dungeon: DungeonMap
+var outdoors: DungeonMap = null
+## Makes an outdoor area: func(seed: int, width: int, height: int) -> DungeonMap. The world
+## only plays the map it gets, so any generator (today [Terrain], later a whole-world
+## engine) can plug in here. Unset = no outdoors (the door does nothing).
+var outdoor_maker: Callable = Callable()
 var player: Actors.Player
 var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
@@ -93,18 +101,23 @@ var has_move_target: bool = false
 var _tuning: Tuning
 var _defs: Array[EnemyDef]
 var _rng := RandomNumberGenerator.new()
+var _seed: int = 0
+## Enemies and corpses of the area you left, so it is as you left it when you come back.
+var _stashed: Dictionary = {}
 var _pending_spawns: Array[float] = []
 var _attack_buffer: float = 0.0
 ## A swipe off the attack button while drawing a bow aims the shot that way.
 var _shot_aim: Vector2 = Vector2.ZERO
 
 
-func _init(dungeon: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_value: int) -> void:
+func _init(start_map: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_value: int) -> void:
 	Actors.Enemy.next_uid = 1
-	map = dungeon
+	map = start_map
+	dungeon = start_map
 	_tuning = tuning
 	_defs = defs
 	_rng.seed = seed_value
+	_seed = seed_value
 	player = Actors.Player.new(_cell_center(map.start_x), _cell_center(map.start_y))
 	camera = Vector2(player.x, player.y)
 	for _i: int in _tuning.enemy_count:
@@ -235,7 +248,7 @@ func _update_arrows(dt: float) -> void:
 			a.range_left -= step
 			var nx := a.x + a.dir.x * step
 			var ny := a.y + a.dir.y * step
-			if map.is_solid(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
+			if map.blocks_flight(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 				_end_arrow(a)
 				break
 			a.x = nx
@@ -335,8 +348,82 @@ func dash_aim(dir: Vector2) -> Vector2:
 	return best
 
 
-func regenerate(dungeon: DungeonMap) -> void:
-	map = dungeon
+func regenerate(new_dungeon: DungeonMap) -> void:
+	dungeon = new_dungeon
+	outdoors = null
+	_stashed.clear()
+	_reset_area(new_dungeon)
+	_respawn_player()
+	_populate()
+
+
+## A fresh outdoor map (TUNE "New map" while outdoors); you stay outdoors.
+func regenerate_outdoors(seed_value: int) -> void:
+	if not outdoor_maker.is_valid():
+		return
+	if outdoors != null:
+		_stashed.erase(outdoors)
+	outdoors = outdoor_maker.call(seed_value, dungeon.width, dungeon.height)
+	_reset_area(outdoors)
+	_respawn_player()
+	_populate()
+
+
+## Goes through the door to the other area: from the dungeon outdoors (making the outdoors
+## the first time) or back in. You come out just past the door on the other side. The area
+## you leave keeps its enemies and corpses for when you return.
+func travel() -> void:
+	var target := dungeon
+	if not map.outdoor:
+		if not outdoor_maker.is_valid():
+			return
+		if outdoors == null:
+			outdoors = outdoor_maker.call(_seed + 7919, dungeon.width, dungeon.height)
+		target = outdoors
+	for e: Actors.Enemy in enemies:
+		if e.attached():
+			_unstick(e)
+	var kept: Array[Actors.Enemy] = []
+	kept.assign(enemies)
+	var dead: Array[Actors.Corpse] = []
+	dead.assign(corpses)
+	_stashed[map] = [kept, dead]
+	_reset_area(target)
+	if _stashed.has(target):
+		var back: Array = _stashed[target]
+		enemies.assign(back[0])
+		corpses.assign(back[1])
+		_stashed.erase(target)
+	else:
+		_populate()
+	var p := player
+	p.x = target.arrival.x
+	p.y = target.arrival.y
+	p.vx = 0.0
+	p.vy = 0.0
+	camera = Vector2(p.x, p.y)
+	log_event("hero went " + ("outdoors" if target.outdoor else "back inside"))
+
+
+## Puts the hero next to the door to the other area (dev shortcut).
+func go_to_exit() -> void:
+	if map.exit_cells.is_empty():
+		return
+	var door: int = map.exit_cells[map.exit_cells.size() - 1]
+	var tx := door % map.width
+	var ty := door / map.width
+	# Inside the area, two cells past the door.
+	var dy := -2 if map.outdoor else 2
+	player.x = float(tx * GridPhysics.TILE)
+	player.y = _cell_center(ty + dy)
+	player.vx = 0.0
+	player.vy = 0.0
+	camera = Vector2(player.x, player.y)
+
+
+## Leaves everything of the old area behind and makes [param area] current.
+func _reset_area(area: DungeonMap) -> void:
+	map = area
 	enemies.clear()
 	_pending_spawns.clear()
 	slashes.clear()
@@ -350,7 +437,9 @@ func regenerate(dungeon: DungeonMap) -> void:
 	corpses.clear()
 	cancel_charge()
 	player.dash_timer = 0.0
-	_respawn_player()
+
+
+func _populate() -> void:
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
 	_spawn_boss()
@@ -455,6 +544,7 @@ func _update_player(dt: float) -> void:
 	speed_factor *= cling_slow_factor()
 	if stamina.tired:
 		speed_factor *= _tuning.stamina_tired_speed
+	speed_factor *= ground_speed(p.x, p.y, desired)
 	var current := Vector2(p.vx, p.vy)
 	var accel := _tuning.acceleration
 	var v: Vector2
@@ -475,13 +565,16 @@ func _update_player(dt: float) -> void:
 	p.stagger -= dt
 	p.vx = v.x
 	p.vy = v.y
-	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, p.vx * dt, p.vy * dt)
+	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
+	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt)
 	p.x = r.x
 	p.y = r.y
 	if r.hit_x:
 		p.vx = 0.0
 	if r.hit_y:
 		p.vy = 0.0
+	if map.is_exit(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
+		travel()
 	p.moving = Vector2(p.vx, p.vy).length() > 5.0
 	if p.dash_timer > 0.0 and p.dash_strike:
 		_dash_hits()
@@ -793,7 +886,12 @@ func _update_enemies(dt: float) -> void:
 			_update_shooter(e, dt)
 		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
 			_turn_toward_player(e, dt)
-		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, e.vx * dt, e.vy * dt)
+		# Ground and hills change how far it walks, not its velocity (so knockback doesn't
+		# shrink frame after frame); in the air nothing does.
+		var step := Vector2(e.vx, e.vy) * dt
+		if not e.airborne() and not e.attached():
+			step = step * ground_speed(e.x, e.y, step) + slope_drift(e.x, e.y) * dt
+		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, step.x, step.y)
 		e.x = r.x
 		e.y = r.y
 		if e.airborne() and e.leap_time >= e.def.leap.air_time:
@@ -1075,6 +1173,27 @@ func _pick_def() -> EnemyDef:
 		if roll < 0:
 			return def
 	return _defs[_defs.size() - 1]
+
+
+## Walking speed multiplier at (x, y) going [param dir]: the ground type's speed (TUNE
+## "Ground types change speed") times the hill (slower uphill, faster downhill).
+func ground_speed(x: float, y: float, dir: Vector2) -> float:
+	var tx := floori(x / GridPhysics.TILE)
+	var ty := floori(y / GridPhysics.TILE)
+	var f := 1.0
+	var g := map.ground_at(tx, ty)
+	if g != null and _tuning.ground_speeds:
+		f *= g.speed
+	if _tuning.slope_speed > 0.0:
+		f *= Terrain.slope_speed(dir, map.slope_at(tx, ty), _tuning.slope_speed)
+	return f
+
+
+## Hills pull bodies gently downhill (TUNE "Downhill pull"), world px/s.
+func slope_drift(x: float, y: float) -> Vector2:
+	if _tuning.slope_pull <= 0.0:
+		return Vector2.ZERO
+	return -map.slope_at(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE)) * _tuning.slope_pull
 
 
 func _cell_center(cell: int) -> float:
@@ -1504,7 +1623,7 @@ func _update_shots(dt: float) -> void:
 			b.range_left -= step
 			b.x += b.dir.x * step
 			b.y += b.dir.y * step
-			if map.is_solid(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
+			if map.blocks_flight(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
 				b.done = true
 				break
 			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:

@@ -123,6 +123,28 @@ func _build() -> void:
 	_toggle("Drop shadows under characters", "drop_shadows")
 	_toggle("Wall base shadows", "wall_shade")
 
+	_header("Outdoors")
+	_toggle("Sun light outdoors (off = dungeon dimming)", "sun_light")
+	_slider("Sun warmth", 0.0, 1.0, 0.1, "sun_warmth")
+	_toggle("Shadows fall away from the sun", "sun_shadows")
+	_toggle("Slope shading (sun from the upper left)", "slope_shading")
+	_slider("Slope shading strength", 0.0, 3.0, 0.1, "slope_shade_strength")
+	_slider("Hills: slower uphill, faster downhill (x)", 0.0, 3.0, 0.1, "slope_speed")
+	_slider("Hills pull downhill (rolling)", 0.0, 150.0, 5.0, "slope_pull")
+	_toggle("Ground types change speed (sand, tall grass, water)", "ground_speeds")
+	_toggle("Tall grass and shallow water hide feet", "tall_grass_hides")
+	var area_row := HBoxContainer.new()
+	area_row.add_theme_constant_override("separation", int(8 * _ui_scale))
+	area_row.add_child(_button("Go outdoors / back in", func() -> void:
+		_game.travel()
+		visible = false
+	))
+	area_row.add_child(_button("Go to the door", func() -> void:
+		_game.go_to_exit()
+		visible = false
+	))
+	_col.add_child(area_row)
+
 	_header("World")
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Show debug overlay", "show_debug_overlay")
