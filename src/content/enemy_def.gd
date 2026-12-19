@@ -154,6 +154,10 @@ var swarm: Swarm = null
 var boss: bool = false
 ## Sprite left on the floor where it died (a boss's corpse); empty for none.
 var corpse_path: String = ""
+## Drops (assets/content/pickups.json): each of [member drop_rolls] tries drops one pickup at
+## [member drop_chance] (before the hero's need and TUNE scale it). Bigger enemies roll more.
+var drop_chance: float = 0.0
+var drop_rolls: int = 1
 var fist: Fist = null
 var shooter: Shooter = null
 var burst: Burst = null
@@ -185,8 +189,13 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.scale = int(item.get("scale", 1))
 		e.boss = bool(item.get("boss", false))
 		e.corpse_path = str(item.get("corpse", ""))
+		var drops: Dictionary = item.get("drops", {})
+		e.drop_chance = float(drops.get("chance", 0.0))
+		e.drop_rolls = int(drops.get("rolls", 1))
 		_parse_traits(e, item)
 		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
+		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0:
+			valid = false
 		if e.behavior == Behavior.CHARGE and e.charge_speed <= 0.0:
 			valid = false
 		if e.leap != null and (e.leap.jump_range <= 0.0 or e.leap.air_time <= 0.0):

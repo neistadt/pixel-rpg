@@ -91,7 +91,24 @@ truth; propose changes via PR, don't silently diverge.
   elemental arrows bursts into the element's area attack where it lands. The bow sets arrow
   speed, momentum (knockback), range, aim cone and charge speed; the arrows
   (`assets/content/arrows.json`, the Quiver slot) carry element, burst radius, pierce and
-  damage. Arrows are infinite for now.
+  damage.
+- Weapon sets (Dec 19, David): the hero carries a melee set (sword, plus a shield when a hand
+  is free) and a ranged set (bow and the quiver's arrows), both picked on the gear screen. A
+  SWAP button above ATK (showing the other set's weapon; Q on a keyboard) switches between
+  them; attacks wait out TUNE "Weapon swap time" (0.25 s) and any charge is dropped.
+- Quiver: holds TUNE "Quiver size" arrows (20); every shot spends one, an empty bow can't draw
+  and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to melee, off).
+  It refills on respawn. Arrow types are still picked on the gear screen; switching types in
+  play comes later. Limited arrows are the ranged nerf: melee stays the main way to fight.
+- Drops (Dec 19, David): beaten enemies sometimes drop a heart (+1 HP) or an arrow bundle (+4),
+  rarely on purpose. Each enemy's `drops {chance, rolls}` in `assets/content/enemies.json` sets
+  its rate; big ones roll more than once (brute 3, boss 6). Nothing drops that the hero has no
+  room for, and the lower they are the likelier a drop and that kind (`src/game/loot.gd`; TUNE
+  "Drop rate" and "Drop need boost": 1 doubles the chance when nearly out). Pickups
+  (`assets/content/pickups.json`) pop out of the body in arcs, bounce to a stop, bob and glint,
+  are collected by walking over them (only with room for them), and blink then fade after TUNE
+  "Pickups fade after" (15 s). `scripts/balance.sh` simulates drop frequency per enemy and play
+  style (`tools/balance_drops.gd`).
 
 ## Shield and weight
 

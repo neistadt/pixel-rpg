@@ -70,6 +70,14 @@ func _build() -> void:
 	_toggle("Auto-aim at nearest enemy", "auto_aim")
 	_slider("Move speed while charging", 0.0, 1.0, 0.05, "charge_move_factor")
 
+	_header("Weapon sets and drops")
+	_slider("Quiver size (arrows)", 0.0, 60.0, 1.0, "quiver_size")
+	_slider("Weapon swap time (s)", 0.0, 1.0, 0.05, "weapon_swap_time")
+	_toggle("Empty quiver swaps to the melee set", "empty_quiver_swaps")
+	_slider("Drop rate (x every enemy's chance)", 0.0, 3.0, 0.1, "drop_rate_factor")
+	_slider("Drop need boost (1 = double when nearly out)", 0.0, 3.0, 0.25, "drop_need_boost")
+	_slider("Pickups fade after (s; 0 = never)", 0.0, 60.0, 5.0, "pickup_lifetime")
+
 	_header("Stamina")
 	_toggle("Stamina (blocks and charging spend it)", "stamina_enabled")
 	_slider("Shield block cost (of 100)", 0.0, 60.0, 5.0, "stamina_block_cost")

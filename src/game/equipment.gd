@@ -2,16 +2,36 @@ class_name Equipment
 extends RefCounted
 ## What the hero has in each slot, picked from the data's variants and tweakable for testing
 ## (the gear screen). Holds its own copies, so tweaks never change the loaded data.
+##
+## Two weapon sets: a melee set (a sword, plus a shield when it leaves a hand free) and a ranged
+## set (a bow and the quiver's arrows). One is in use; the SWAP button above ATK switches.
 
 ## Every slot, in the order the gear screen lists them. Armor slots are empty for now.
 const SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet", "Right hand", "Left hand", "Quiver"]
+const ARMOR_SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet"]
 const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
 
 var weapons: Array[WeaponDef] = []
 var shields: Array[ShieldDef] = []
 var arrows: Array[ArrowDef] = []
-var weapon_index: int = 0
+## Which of [member weapons] each set holds (-1: no ranged weapon in the data), and whether
+## the ranged set is the one in use.
+var melee_index: int = 0
+var ranged_index: int = -1
+var ranged_active: bool = false
+## The weapon in use. Setting it picks that weapon into its own set and makes the set active.
+var weapon_index: int:
+	get:
+		return ranged_index if ranged_active and ranged_index >= 0 else melee_index
+	set(value):
+		if value < 0 or value >= weapons.size():
+			return
+		ranged_active = weapons[value].ranged
+		if ranged_active:
+			ranged_index = value
+		else:
+			melee_index = value
 var shield_index: int = 0
 var arrow_index: int = 0
 var _weapon_data: Array[WeaponDef] = []
@@ -43,13 +63,51 @@ func reset() -> void:
 		arrows.append(a.duplicate_def())
 	if arrows.is_empty():
 		arrows.append(ArrowDef.basic())
-	weapon_index = 0
+	melee_index = _first(false)
+	ranged_index = _first(true)
+	ranged_active = false
 	shield_index = 0
 	arrow_index = 0
 
 
 func weapon() -> WeaponDef:
 	return weapons[weapon_index]
+
+
+func melee_weapon() -> WeaponDef:
+	return weapons[melee_index]
+
+
+## Null when the data has no ranged weapon.
+func ranged_weapon() -> WeaponDef:
+	return weapons[ranged_index] if ranged_index >= 0 else null
+
+
+## The weapon of the set not in use (shown on the SWAP button), or null if there is none.
+func other_weapon() -> WeaponDef:
+	if ranged_active:
+		return melee_weapon()
+	return ranged_weapon()
+
+
+func can_swap() -> bool:
+	return ranged_index >= 0 and melee_index != ranged_index
+
+
+## Switches to the other weapon set. False when there is no other set.
+func swap_set() -> bool:
+	if not can_swap():
+		return false
+	ranged_active = not ranged_active
+	return true
+
+
+## Index of the first melee or ranged weapon (melee falls back to the first weapon).
+func _first(ranged: bool) -> int:
+	for i: int in weapons.size():
+		if weapons[i].ranged == ranged:
+			return i
+	return -1 if ranged else 0
 
 
 func shield() -> ShieldDef:
@@ -65,6 +123,11 @@ func shield_free() -> bool:
 	return not weapon().two_handed
 
 
+## The melee set has a hand free for the shield (not with the longsword).
+func melee_shield_free() -> bool:
+	return not melee_weapon().two_handed
+
+
 ## What a slot holds, for the gear screen.
 func slot_item(slot: String) -> String:
 	match slot:
@@ -77,8 +140,32 @@ func slot_item(slot: String) -> String:
 	return "(empty)"
 
 
+## Switches the weapon in use to the next one of its kind (swords stay in the melee set).
 func cycle_weapon(step: int) -> void:
-	weapon_index = posmod(weapon_index + step, weapons.size())
+	if ranged_active and ranged_index >= 0:
+		cycle_ranged(step)
+	else:
+		cycle_melee(step)
+
+
+func cycle_melee(step: int) -> void:
+	melee_index = _cycle(melee_index, false, step)
+
+
+func cycle_ranged(step: int) -> void:
+	if ranged_index >= 0:
+		ranged_index = _cycle(ranged_index, true, step)
+
+
+func _cycle(from: int, ranged: bool, step: int) -> int:
+	var kind: Array[int] = []
+	for i: int in weapons.size():
+		if weapons[i].ranged == ranged:
+			kind.append(i)
+	var at := kind.find(from)
+	if kind.is_empty() or at < 0:
+		return from
+	return kind[posmod(at + step, kind.size())]
 
 
 func cycle_shield(step: int) -> void:
@@ -90,15 +177,16 @@ func cycle_arrows(step: int) -> void:
 
 
 ## The equipped weapon's tweakable properties, in the order the gear screen lists them.
-func weapon_props() -> Array[String]:
-	if weapon().ranged:
+func weapon_props(target: WeaponDef = null) -> Array[String]:
+	var w := target if target != null else weapon()
+	if w.ranged:
 		return ["arrow_speed", "momentum", "shot_range", "aim_cone", "charge_levels", "charge_time"]
 	return ["element", "aoe_radius", "reach", "charge_levels", "charge_time"]
 
 
 ## Steps a weapon property up (+1) or down (-1), within sensible limits.
-func adjust_weapon(prop: String, step: int) -> void:
-	var w := weapon()
+func adjust_weapon(prop: String, step: int, target: WeaponDef = null) -> void:
+	var w := target if target != null else weapon()
 	match prop:
 		"element":
 			w.element = _next_element(w.element, step)
@@ -143,8 +231,8 @@ func adjust_arrows(prop: String, step: int) -> void:
 			a.damage = clampi(a.damage + step, 1, 5)
 
 
-func describe_weapon(prop: String) -> String:
-	var w := weapon()
+func describe_weapon(prop: String, target: WeaponDef = null) -> String:
+	var w := target if target != null else weapon()
 	match prop:
 		"element":
 			return "Element: %s" % w.element.capitalize()
@@ -209,7 +297,9 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"weapon": weapon().id, "shield": shield().id, "arrows": quiver().id,
+	return {"weapon": weapon().id, "melee": melee_weapon().id,
+		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
+		"shield": shield().id, "arrows": quiver().id,
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
 
 
@@ -218,8 +308,13 @@ func apply_dict(d: Dictionary) -> void:
 	var tweaks: Dictionary = d.get("weapons", {})
 	for i: int in weapons.size():
 		var w := weapons[i]
+		# Saves from before weapon sets only name the weapon in use.
 		if w.id == str(d.get("weapon", "")):
 			weapon_index = i
+		if w.id == str(d.get("melee", "")) and not w.ranged:
+			melee_index = i
+		if w.id == str(d.get("ranged", "")) and w.ranged:
+			ranged_index = i
 		if tweaks.has(w.id):
 			var t: Dictionary = tweaks[w.id]
 			var element := str(t.get("element", w.element))
@@ -233,6 +328,8 @@ func apply_dict(d: Dictionary) -> void:
 			w.momentum = float(t.get("momentum", w.momentum))
 			w.shot_range = float(t.get("range", w.shot_range))
 			w.aim_cone = float(t.get("aimConeDegrees", w.aim_cone))
+	if d.has("rangedActive"):
+		ranged_active = bool(d["rangedActive"]) and ranged_index >= 0
 	var shield_tweaks: Dictionary = d.get("shields", {})
 	for i: int in shields.size():
 		var s := shields[i]

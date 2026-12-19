@@ -67,6 +67,7 @@ var _size: Vector2 = Vector2.ONE
 var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
+var _pickup_defs: Array[PickupDef] = []
 var _textures: Dictionary = {}
 var _hero: HeroSprites
 var _weapon: WeaponDef = WeaponDef.basic()
@@ -167,6 +168,11 @@ func _ready() -> void:
 	for i: int in _equipment.arrows.size():
 		if _equipment.arrows[i].id == arrow_override:
 			_equipment.arrow_index = i
+	_pickup_defs = PickupDef.parse_all(PixelAssets.read_text("res://assets/content/pickups.json"))
+	if _pickup_defs.is_empty():
+		push_error("Bad pickups: " + PixelAssets.last_error)
+	for pd: PickupDef in _pickup_defs:
+		_load_texture("pickup:" + pd.id, "res://assets/" + pd.sprite_path, {})
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
@@ -177,6 +183,7 @@ func _ready() -> void:
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	var seed_value := map_seed if map_seed != 0 else Time.get_ticks_usec()
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true), tuning(), _defs, seed_value)
+	_world.pickup_defs = _pickup_defs
 	apply_equipment(true)
 	_fx_rng.seed = seed_value
 	_shade = LightOverlay.new(false)
@@ -194,6 +201,21 @@ func _ready() -> void:
 
 func equipment() -> Equipment:
 	return _equipment
+
+
+func world() -> GameWorld:
+	return _world
+
+
+## Switches between the melee and ranged weapon sets (SWAP button, Q key, gear screen).
+func swap_sets() -> void:
+	if not _equipment.swap_set():
+		return
+	apply_equipment(true)
+	_world.start_swap()
+	_world.log_event("hero swaps to the %s" % _weapon.display_name)
+	if _settings.haptics:
+		Input.vibrate_handheld(15)
 
 
 ## Hands the equipped sword and shield to the game. Tweaks show up at once, since the world
@@ -219,6 +241,13 @@ func apply_equipment(reload_art: bool) -> void:
 	var shield := _world.shield
 	if shield.sprite_path != "":
 		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
+	# The SWAP button shows the other set's weapon.
+	var other := _equipment.other_weapon()
+	_textures.erase("swap_icon")
+	if other != null:
+		var icon := other.diagonal_sprite_path if other.diagonal_sprite_path != "" else other.sprite_path
+		if icon != "":
+			_load_texture("swap_icon", "res://assets/" + icon, other.palette_override)
 
 
 func _load_texture(key: String, path: String, palette_override: Dictionary) -> void:
@@ -380,6 +409,10 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen is open.
 	_world.paused = _panel.visible or _gear.visible or _log.expanded or _frozen
 	_world.update(dt)
+	if _world.swap_requested:
+		_world.swap_requested = false
+		if _equipment.ranged_active:
+			swap_sets()
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	if not _world.paused:
@@ -435,7 +468,7 @@ func _update_move_target() -> void:
 
 ## Multi-touch: a finger on the attack button attacks; the first finger anywhere else steers.
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
-## to charge), K dash-attacks and L dashes where you steer.
+## to charge), K dash-attacks, L dashes where you steer and Q swaps weapon sets.
 func _input(event: InputEvent) -> void:
 	if _panel.visible or _gear.visible or _log.expanded:
 		return
@@ -445,6 +478,9 @@ func _input(event: InputEvent) -> void:
 			if _tune_button.get_global_rect().has_point(touch.position) or _gear_button.get_global_rect().has_point(touch.position):
 				return
 			if _log.button.visible and _log.button.get_global_rect().has_point(touch.position):
+				return
+			if _equipment.can_swap() and _layout.hits_swap(touch.position) and not _layout.hits_button(touch.position):
+				swap_sets()
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
@@ -485,6 +521,8 @@ func _input(event: InputEvent) -> void:
 			_dash(_world.player.aim, true)
 		elif key.pressed and key.keycode == KEY_L:
 			_dash(_world.player.aim, false)
+		elif key.pressed and key.keycode == KEY_Q:
+			swap_sets()
 
 
 func _steer_down(index: int, at: Vector2) -> void:
@@ -540,12 +578,14 @@ func _draw_world() -> void:
 	_draw_blasts()
 	_draw_drop_shadows()
 	_draw_deaths(origin, s)
+	_draw_pickups()
 	_draw_entities(origin, s)
 	_draw_shots()
 	_draw_chunks()
 	_draw_arrows()
 	_draw_aim()
 	_draw_slashes()
+	_draw_gains()
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -1459,6 +1499,7 @@ func _draw_ui() -> void:
 	PixelText.draw(_hud, _font, label,
 		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
 		label_scale, label_color)
+	_draw_swap_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
 	if tuning().show_debug_overlay:
@@ -1559,6 +1600,17 @@ func _drive_smoke(dt: float) -> void:
 		apply_equipment(true)
 	if _smoke_frames == 370:
 		_world.aim_shot(Vector2.LEFT)
+	# Weapon set swaps both ways, an empty quiver, and a big drop popping out and collected.
+	if _smoke_frames == 400:
+		swap_sets()
+		swap_sets()
+		_world.arrows_left = 0
+		_world.press_attack()
+		_world.release_attack()
+		_world.player.hp = 2
+		var brute := _world.def_by_id("brute")
+		if brute != null:
+			_world.drop_loot(brute, Vector2(_world.player.x, _world.player.y))
 	if _smoke_frames == 480:
 		_select_weapon("longsword")
 		apply_equipment(true)
@@ -1632,6 +1684,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "tired":
 		_stage_tired()
+		return
+	if pose == "drops" or pose == "drops_landed":
+		_stage_drops(0.2 if pose == "drops" else 1.6)
 		return
 	if pose == "boss_death" or pose == "boss_melt" or pose == "boss_corpse":
 		_stage_boss_death({"boss_death": 0.3, "boss_melt": 0.8, "boss_corpse": 2.0}[pose])
@@ -1723,6 +1778,48 @@ func _stage_tired() -> void:
 		_world.stamina.pause = 0.0
 		_world.stamina.value = Stamina.MAX * 0.35
 		if _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+			shot_ready = true
+
+
+## Screenshots of drops: a brute just beaten (squashing) with three pickups popping out of it,
+## a heart and an arrow bundle already waiting on the floor, a "+4" from one just collected.
+## Hurt, with few arrows; with the bow equipped the quiver is empty and blinking.
+## [param after]: seconds after the kill (0.2 mid-air, 1.6 landed).
+func _stage_drops(after: float) -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = Vector2(0, -1)
+		p.hp = 2
+		_world.arrows_left = 0 if _weapon.ranged else 3
+		var slime := Actors.Enemy.new(_world.def_by_id("slime"), p.x + 22.0, p.y - 40.0)
+		slime.stun = 10.0
+		_world.enemies.append(slime)
+		var brute := _world.def_by_id("brute")
+		var at := Vector2(p.x - 30.0, p.y + 12.0)
+		_world.deaths.append(Actors.Death.new(at.x, at.y, brute, true))
+		var chance := brute.drop_chance
+		brute.drop_chance = 1.0
+		_world.drop_loot(brute, at)
+		brute.drop_chance = chance
+		for spot: Array in [[0, Vector2(-34.0, -30.0)], [1, Vector2(20.0, -22.0)]]:
+			var k := Actors.Pickup.new(_pickup_defs[int(spot[0])], p.x + (spot[1] as Vector2).x, p.y + (spot[1] as Vector2).y, Vector2.ZERO, 0.0, 0.0)
+			k.landed = true
+			k.age = 1.0
+			_world.pickups.append(k)
+		var gain := Actors.Gain.new(p.x, p.y + 10.0, "+4", false)
+		gain.age = 0.25
+		_world.gains.append(gain)
+		_smoke_pose_at = _smoke_time + after
+	elif _smoke_frames > 60 and not _frozen:
+		if _weapon.ranged:
+			_world.quiver_flash = 0.5
+		for g: Actors.Gain in _world.gains:
+			g.age = minf(g.age, 0.3)
+		if _smoke_time >= _smoke_pose_at:
+			_frozen = true
 			shot_ready = true
 
 
@@ -1896,8 +1993,14 @@ func _draw_vitals(u: float) -> void:
 	var ty := y + u
 	PixelText.draw(_hud, _font, label, Vector2(tx + u, ty + u), u, c_outline)
 	PixelText.draw(_hud, _font, label, Vector2(tx, ty), u, c_white)
-	if not tuning().stamina_enabled:
-		return
+	var below := y + hp_h + u * 3.0
+	if tuning().stamina_enabled:
+		_draw_stamina(x, below, w, u)
+		below += u * 7.0
+	_draw_quiver(x, below, u)
+
+
+func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
 	var st := _world.stamina
 	var st_fill := c_slime
 	if st.tired:
@@ -1906,7 +2009,99 @@ func _draw_vitals(u: float) -> void:
 			st_fill = c_shadow
 	# Empty and tired: the frame blinks orange too, so the bar never just looks blank.
 	var frame := c_orange if st.tired and st.fraction() <= 0.0 and int(_world.time * 6.0) % 2 == 0 else c_outline
-	_draw_meter(Rect2(x, y + hp_h + u * 3.0, w, u * 4.0), st.fraction(), st_fill, u, frame)
+	_draw_meter(Rect2(x, y, w, u * 4.0), st.fraction(), st_fill, u, frame)
+
+
+## Arrows left in the quiver, under the bars: a little arrow and the count. Blinks orange when
+## empty and you try to shoot.
+func _draw_quiver(x: float, y: float, u: float) -> void:
+	var left := _world.arrows_left
+	var color := c_white
+	if left <= 0:
+		color = c_orange if _world.quiver_flash <= 0.0 or int(_world.time * 10.0) % 2 == 0 else c_shadow
+	elif _world.quiver_flash > 0.0 and int(_world.time * 10.0) % 2 == 0:
+		color = c_orange
+	# The arrow, pointing right: fletching, shaft, head; outlined like the text.
+	var ay := y + u * 3.0
+	for pass_i: int in 2:
+		var o := Vector2(u, u) if pass_i == 0 else Vector2.ZERO
+		var shaft := c_outline if pass_i == 0 else c_orange
+		var tip := c_outline if pass_i == 0 else c_stone_light
+		var feather := c_outline if pass_i == 0 else c_white
+		_hud.draw_rect(Rect2(Vector2(x, ay - u) + o, Vector2(u, u)), feather)
+		_hud.draw_rect(Rect2(Vector2(x, ay + u) + o, Vector2(u, u)), feather)
+		_hud.draw_rect(Rect2(Vector2(x + u, ay) + o, Vector2(u * 7.0, u)), shaft)
+		_hud.draw_rect(Rect2(Vector2(x + u * 7.0, ay - u) + o, Vector2(u, u * 3.0)), tip)
+		_hud.draw_rect(Rect2(Vector2(x + u * 8.0, ay) + o, Vector2(u, u)), tip)
+	var label := "%d/%d" % [left, _world.quiver_size()]
+	var tx := x + u * 11.0
+	PixelText.draw(_hud, _font, label, Vector2(tx + u, y + u), u, c_outline)
+	PixelText.draw(_hud, _font, label, Vector2(tx, y), u, color)
+
+
+## The SWAP button above ATK, showing the other set's weapon. Dimmed while a swap or an
+## attack cooldown runs.
+func _draw_swap_button(u: float) -> void:
+	if not _equipment.can_swap() or not _textures.has("swap_icon"):
+		return
+	var at := Vector2(_layout.swap_x, _layout.swap_y)
+	var r := float(_layout.swap_radius)
+	_hud.draw_circle(at, r, Color(c_outline, 0.55))
+	var fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
+	_hud.draw_circle(at, r - u * 2.0, Color(fill, 0.7))
+	var tex: Texture2D = _textures["swap_icon"]
+	var k := maxf(1.0, floorf(r * 1.4 / maxf(tex.get_width(), tex.get_height())))
+	var size := Vector2(tex.get_width(), tex.get_height()) * k
+	_hud.draw_texture_rect(tex, Rect2((at - size / 2.0).floor(), size), false)
+	# Two little arrows round the rim say it switches.
+	var ring := r + u * 2.0
+	_hud.draw_arc(at, ring, PI * 1.1, PI * 1.6, 12, c_white, u)
+	_hud.draw_arc(at, ring, PI * 0.1, PI * 0.6, 12, c_white, u)
+	var a1 := at + Vector2.from_angle(PI * 1.6) * ring
+	var a2 := at + Vector2.from_angle(PI * 0.6) * ring
+	_hud.draw_rect(Rect2(a1 - Vector2(u, u * 1.5), Vector2(u * 2.0, u * 2.0)), c_white)
+	_hud.draw_rect(Rect2(a2 - Vector2(u, u * 0.5), Vector2(u * 2.0, u * 2.0)), c_white)
+
+
+## Hearts and arrow bundles on the floor (world space): a shadow under each, the pickup above
+## it at its height while it pops out and bounces, then bobbing gently and glinting. Blinks in
+## its last 3 seconds before fading.
+func _draw_pickups() -> void:
+	var life := tuning().pickup_lifetime
+	for k: Actors.Pickup in _world.pickups:
+		if life > 0.0 and k.age > life - 3.0 and int(k.age * 8.0) % 2 == 0:
+			continue
+		var key := "pickup:" + k.def.id
+		if not _textures.has(key):
+			continue
+		var tex: Texture2D = _textures[key]
+		var w := float(tex.get_width())
+		var h := float(tex.get_height())
+		var bob := 0.0
+		if k.landed:
+			bob = 1.0 if sin(k.age * 5.0) > 0.0 else 0.0
+		var lift := roundf(k.z + bob)
+		var ground := floorf(k.y)
+		var sw := maxf(3.0, w - 2.0 - floorf(k.z / 4.0))
+		draw_rect(Rect2(floorf(k.x - sw / 2.0), -(ground + 1.0), sw, 2.0), Color(c_outline, 0.5))
+		var left := floorf(k.x - w / 2.0)
+		var bottom := ground + 1.0 + lift
+		_draw_sprite(key, left + w / 2.0, bottom + h / 2.0, false, false, _world_origin, float(_scale), 1)
+		# A glint sweeps over it now and then once it has settled.
+		if k.landed and fmod(k.age, 1.6) < 0.12:
+			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
+
+
+## "+1" numbers floating up where something was picked up: red for health, gold for arrows.
+func _draw_gains() -> void:
+	for g: Actors.Gain in _world.gains:
+		var t := g.age / Actors.Gain.DURATION
+		var rise := roundf(10.0 * sqrt(t))
+		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
+		var color := c_shadow if g.heal else c_gold
+		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
+		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
+		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))
 
 
 ## An outlined bar filled to [param frac], with a lighter top edge on the fill.
@@ -2249,6 +2444,9 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (b.light * (1.0 - b.age / Actors.Blast.DURATION)), origin, s)
 	for sh: Actors.Shot in _world.shots:
 		_add_light(lights, Vector2(sh.x, sh.y), 16.0 + sh.size * 2.0, _element_light("slime") * 0.8, origin, s)
+	for k: Actors.Pickup in _world.pickups:
+		var glow := Color(0.5, 0.18, 0.2) if k.def.heal > 0 else Color(0.45, 0.38, 0.22)
+		_add_light(lights, Vector2(k.x, k.y + k.z + 3.0), 14.0, glow, origin, s)
 	for ar: Actors.Arrow in _world.arrows:
 		if ar.element != "none":
 			_add_light(lights, Vector2(ar.x, ar.y), 20.0, _element_light(ar.element) * 0.7, origin, s)

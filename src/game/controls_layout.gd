@@ -12,6 +12,10 @@ var height: int = 1
 var button_x: int = 0
 var button_y: int = 0
 var button_radius: int = 1
+## The weapon set SWAP button, a smaller circle just above the attack button.
+var swap_x: int = 0
+var swap_y: int = 0
+var swap_radius: int = 1
 var home_x: int = 0
 var home_y: int = 0
 ## The part of the screen clear of notches, rounded corners and system bars. Buttons and
@@ -27,6 +31,12 @@ func is_portrait() -> bool:
 func hits_button(p: Vector2) -> bool:
 	var r := button_radius * 1.3
 	return p.distance_squared_to(Vector2(button_x, button_y)) <= r * r
+
+
+## A touch on the SWAP button (a little generous too, but never reaching into ATK's area).
+func hits_swap(p: Vector2) -> bool:
+	var r := swap_radius * 1.25
+	return p.distance_squared_to(Vector2(swap_x, swap_y)) <= r * r
 
 
 func contains(p: Vector2) -> bool:
@@ -73,4 +83,7 @@ static func compute(w: int, h: int, side: int, safe_area: Rect2i = Rect2i()) -> 
 	else:
 		l.button_x = sx + inset
 		l.home_x = sx + sw - int(short_side * 0.3)
+	l.swap_radius = int(r * 0.6)
+	l.swap_x = l.button_x
+	l.swap_y = y - int(r * 2.15)
 	return l

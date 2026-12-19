@@ -90,6 +90,10 @@ Keep it current when something important changes.
 - Stamina (Dec 18): health bar with HP inside and a stamina bar under it; shield blocks and
   charging spend stamina, running dry makes the hero tired (sweat, panting, slow, shield
   down). `scripts/screenshot.sh ... --pose=tired --face=down|left|right|up` stages it.
+- Weapon sets and drops (Dec 19): melee and ranged weapon sets with a SWAP button above ATK,
+  a limited quiver, and rare need-based heart/arrow drops that pop out of beaten enemies.
+  `scripts/screenshot.sh ... --pose=drops|drops_landed [--weapon=bow]` stages them;
+  `scripts/balance.sh` prints the drop frequency simulation (first piece of issue #22).
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

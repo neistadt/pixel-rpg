@@ -22,7 +22,7 @@ func test_slots_show_what_is_held() -> void:
 func test_switching_wraps_around() -> void:
 	var eq_ := _equipment()
 	eq_.cycle_weapon(-1)
-	eq(eq_.weapon().id, "bow", "back from the first is the last")
+	eq(eq_.weapon().id, "longsword", "back from the first is the last sword (the bow is in the other set)")
 	eq_.cycle_weapon(1)
 	eq(eq_.weapon().id, "storm_sword", "and forward again")
 	eq_.cycle_shield(1)
@@ -96,7 +96,7 @@ func test_world_uses_the_equipped_shield() -> void:
 func test_two_handed_weapons_fill_both_hands() -> void:
 	var eq_ := _equipment()
 	check(eq_.shield_free(), "sword leaves the left hand free")
-	eq_.cycle_weapon(-1)
+	check(eq_.swap_set(), "swaps to the ranged set")
 	eq(eq_.weapon().id, "bow", "bow")
 	check(not eq_.shield_free(), "bow takes both hands")
 	check(eq_.slot_item("Right hand").contains("both hands"), "says so: " + eq_.slot_item("Right hand"))
@@ -122,9 +122,60 @@ func test_quiver_cycles_tweaks_and_saves() -> void:
 
 func test_bow_props_are_the_bows() -> void:
 	var eq_ := _equipment()
-	eq_.cycle_weapon(-1)
+	eq_.swap_set()
 	var props := eq_.weapon_props()
 	check(props.has("momentum") and props.has("arrow_speed"), "bow props")
 	check(not props.has("element"), "the arrows carry the element")
 	eq_.adjust_weapon("charge_levels", 1)
 	eq(eq_.weapon().levels(), 2, "bow tops out at 2")
+
+
+func test_two_weapon_sets_swap() -> void:
+	var eq_ := _equipment()
+	check(not eq_.ranged_active, "starts with the melee set")
+	eq(eq_.other_weapon().id, "bow", "SWAP shows the bow")
+	check(eq_.swap_set(), "swap")
+	eq(eq_.weapon().id, "bow", "ranged set in use")
+	eq(eq_.other_weapon().id, "storm_sword", "SWAP shows the sword")
+	eq_.swap_set()
+	eq(eq_.weapon().id, "storm_sword", "back to the same sword")
+
+
+func test_each_set_keeps_its_own_picks() -> void:
+	var eq_ := _equipment()
+	eq_.cycle_melee(1)
+	eq_.swap_set()
+	eq_.cycle_weapon(1)
+	eq(eq_.weapon().id, "bow", "the ranged set only cycles ranged weapons")
+	eq(eq_.melee_weapon().id, "flame_sword", "melee pick kept while ranged is in use")
+	eq_.adjust_weapon("aoe_radius", 1, eq_.melee_weapon())
+	near(eq_.melee_weapon().aoe_radius, 64.0, 0.001, "tweaks the melee set from the ranged one")
+	eq_.weapon_index = 4
+	eq(eq_.weapon().id, "longsword", "picking a sword makes the melee set active")
+	check(not eq_.ranged_active, "melee active")
+	check(not eq_.melee_shield_free(), "longsword takes the shield hand")
+
+
+func test_sets_are_saved() -> void:
+	var a := _equipment()
+	a.cycle_melee(2)
+	a.swap_set()
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(a.to_dict())))
+	eq(b.melee_weapon().id, "frost_sword", "melee pick")
+	check(b.ranged_active, "ranged set still in use")
+	eq(b.weapon().id, "bow", "bow")
+	var old := _equipment()
+	old.apply_dict({"weapon": "bow"})
+	check(old.ranged_active, "old saves holding the bow come back on the ranged set")
+	eq(old.melee_weapon().id, "storm_sword", "with the first sword in the melee set")
+
+
+func test_no_ranged_weapon_means_no_swap() -> void:
+	var swords := WeaponDef.parse_all(asset("content/weapons.json")).filter(func(w: WeaponDef) -> bool: return not w.ranged)
+	var only: Array[WeaponDef] = []
+	only.assign(swords)
+	var eq_ := Equipment.new(only, ShieldDef.parse_all(asset("content/shields.json")))
+	check(not eq_.can_swap(), "nothing to swap to")
+	check(not eq_.swap_set(), "swap refused")
+	check(eq_.other_weapon() == null, "no icon")
