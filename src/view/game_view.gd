@@ -102,6 +102,20 @@ var _visible_tiles: Rect2i = Rect2i()
 var _torches: Array[Vector2i] = []
 var _torches_for: DungeonMap = null
 var _torches_spacing: int = 0
+## Outdoor ground types (drawn by [GroundBaker]).
+var _terrain: TerrainDef = null
+## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
+## for blades and water drawn over feet.
+var _ground_colors: Dictionary = {}
+var _baker: GroundBaker = null
+var _ground: GroundLayer
+var _baked: ImageTexture = null
+var _baked_for: DungeonMap = null
+var _baked_key: String = ""
+## Dev screenshots: tuning values to use ("cliffStyle" -> "2"; numbers only), not saved.
+var tuning_overrides: Dictionary = {}
+## Dev screenshots: start outdoors.
+var start_outdoors: bool = false
 
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
@@ -140,6 +154,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
+	if not tuning_overrides.is_empty():
+		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
 	var sex := _settings.sex
 	var race := _settings.race
@@ -194,11 +210,19 @@ func _ready() -> void:
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
+	_load_terrain()
 	var seed_value := map_seed if map_seed != 0 else Time.get_ticks_usec()
-	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true), tuning(), _defs, seed_value)
+	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), tuning(), _defs, seed_value)
+	if _terrain != null:
+		var def := _terrain
+		_world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value)
 	_world.pickup_defs = _pickup_defs
+	if start_outdoors:
+		_world.travel()
 	apply_equipment(true)
 	_fx_rng.seed = seed_value
+	_ground = GroundLayer.new()
+	add_child(_ground)
 	_shade = LightOverlay.new(false)
 	add_child(_shade)
 	_glow = LightOverlay.new(true)
@@ -294,6 +318,23 @@ func _load_texture(key: String, path: String, palette_override: Dictionary) -> v
 	_textures[key] = PixelAssets.make_texture(sprite, palette_override)
 	_outlines[key] = PixelAssets.outline(sprite)
 	_white_textures[key] = PixelAssets.make_texture(sprite, palette_override, true)
+
+
+func _load_terrain() -> void:
+	_terrain = TerrainDef.parse(PixelAssets.read_text("res://assets/content/terrain.json"))
+	if _terrain == null:
+		push_error("Bad terrain: " + PixelAssets.last_error)
+		return
+	for i: int in _terrain.grounds.size():
+		var g := _terrain.grounds[i]
+		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + g.sprites[0]))
+		var colors: Array[Color] = []
+		if sprite != null:
+			var keys: Array = sprite.palette.keys()
+			keys.sort()
+			for key: String in keys:
+				colors.append(sprite.palette[key])
+		_ground_colors[i] = colors
 
 
 func _build_ui() -> void:
@@ -432,7 +473,24 @@ func clear_enemies() -> void:
 
 
 func new_map() -> void:
-	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec(), 0.35, true))
+	if _world.map.outdoor:
+		_world.regenerate_outdoors(Time.get_ticks_usec())
+	else:
+		_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec(), 0.35, true, true))
+
+
+## TUNE: goes through the door to the other area (outdoors, or back inside).
+func travel() -> void:
+	_world.travel()
+
+
+## TUNE: jumps to just inside the door to the other area.
+func go_to_exit() -> void:
+	_world.go_to_exit()
+
+
+func is_outdoors() -> bool:
+	return _world.map.outdoor
 
 
 func _process(delta: float) -> void:
@@ -588,9 +646,14 @@ func _dash(dir: Vector2, strike: bool) -> void:
 # ------------------------------------------------------------------ drawing
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
 	if _world == null:
+		draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
 		return
+	# Outdoors the ground layer draws behind this view; past the map's edge is more rock.
+	if not _world.map.outdoor:
+		draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
+		_ground.clear()
+		_baked_for = null
 	_draw_world()
 
 
@@ -634,7 +697,11 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	if _tile_kinds_for != map:
 		_tile_kinds = PackedByteArray()
 		_tile_kinds.resize(map.width * map.height)
+		# Outdoors every cell is drawn (nothing is void).
 		for i: int in map.width * map.height:
+			if map.outdoor:
+				_tile_kinds[i] = FLOOR
+				continue
 			var tx := i % map.width
 			var ty := i / map.width
 			if not map.is_solid(tx, ty):
@@ -652,6 +719,9 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	var y0 := maxi(0, floori((cam.y - half.y) / t) - 1)
 	var y1 := mini(map.height - 1, ceili((cam.y + half.y) / t) + 1)
 	_visible_tiles = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+	if map.outdoor:
+		_draw_ground(x0, x1, y0, y1)
+		return
 	var floor_tex: Texture2D = _textures["floor"]
 	var wall_tex: Texture2D = _textures["wall"]
 	var shade := tuning().wall_shade
@@ -666,6 +736,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 					_draw_wall_shade(tx, ty, t)
 			elif kind == WALL:
 				draw_texture_rect(wall_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
+	_draw_way_out(x0, x1, y0, y1)
 	_draw_torches(x0, x1, y0, y1)
 
 
@@ -684,12 +755,15 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_draw_clingers(true, origin, s)
 			_draw_player(origin, s)
 			_draw_clingers(false, origin, s)
+			_cover_player()
 			player_drawn = true
 		_draw_enemy(e, origin, s)
+		_cover_enemy(e)
 	if not player_drawn:
 		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
 		_draw_clingers(false, origin, s)
+		_cover_player()
 
 
 func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
@@ -1664,6 +1738,14 @@ func _drive_smoke(dt: float) -> void:
 		apply_equipment(true)
 	if _smoke_frames > 500 and _smoke_frames < 560 and _smoke_frames % 10 == 0:
 		_world.queue_attack()
+	# Out through the door, a walk in the hills, a new outdoor map and back inside.
+	if _smoke_frames == 565:
+		_world.go_to_exit()
+		travel()
+	if _smoke_frames == 575:
+		new_map()
+	if _smoke_frames == 590:
+		travel()
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
 
@@ -1734,6 +1816,12 @@ func _drive_pose() -> void:
 		return
 	if pose == "tired":
 		_stage_tired()
+		return
+	if pose == "hills":
+		_stage_hills()
+		return
+	if pose == "door":
+		_stage_door()
 		return
 	if pose.begins_with("swap_"):
 		# swap_flip_30 / swap_trade_50: that share of the swap animation.
@@ -2419,6 +2507,8 @@ func _draw_void(canvas: CanvasItem) -> void:
 
 
 func _torch_tiles() -> Array[Vector2i]:
+	if _world.map.outdoor:
+		return []
 	var spacing := tuning().torch_spacing
 	if _torches_for != _world.map or _torches_spacing != spacing:
 		_torches = Torches.place(_world.map, spacing)
@@ -2481,6 +2571,11 @@ func _draw_flame(base: Vector2, phase: float, arena: bool) -> void:
 func _draw_drop_shadow(x: float, feet: float, width: float) -> void:
 	var w := maxf(4.0, roundf(width))
 	var left := floorf(x - w / 2.0)
+	# In the sun (from the upper left) shadows fall down and to the right, a bit longer.
+	if _sunlit() and tuning().sun_shadows:
+		left += 2.0
+		feet -= 1.0
+		w += 2.0
 	var c := Color(c_outline, 0.45)
 	draw_rect(Rect2(left + 2.0, -(feet - 1.0), w - 4.0, 1.0), c)
 	draw_rect(Rect2(left, -(feet + 1.0), w, 2.0), c)
@@ -2545,6 +2640,17 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		return
 	var lights: Array[LightOverlay.Light] = []
 	var p := _world.player
+	if _sunlit():
+		if t.element_lights:
+			_add_element_lights(lights, origin, s)
+		var w := t.sun_warmth
+		var sun := Color(1.0, 1.0 - 0.07 * w, 1.0 - 0.2 * w)
+		_shade.set_lights(_size, origin, s, sun, 0.0, lights)
+		_glow.set_lights(_size, origin, s, sun, 0.0, lights)
+		return
+	for i: int in _world.map.exit_cells:
+		var at := Vector2((i % _world.map.width + 0.5) * GridPhysics.TILE, (i / _world.map.width) * GridPhysics.TILE)
+		_add_light(lights, at, 64.0, Color(0.9, 0.85, 0.6), origin, s)
 	if t.wall_torches:
 		for tile: Vector2i in _torch_tiles():
 			var f := Torches.flicker(_world.time, Torches.phase_of(tile))
@@ -2679,4 +2785,180 @@ func _stage_unstick() -> void:
 		_frozen = true
 		_smoke_pose_at = _smoke_time + 0.25
 	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## Outdoors under the sun (TUNE "Sun light"), rather than the dungeon's dim lighting.
+func _sunlit() -> bool:
+	return _world.map.outdoor and tuning().sun_light
+
+
+## Outdoor ground: the baked map (see [GroundBaker]) drawn by the ground layer behind
+## this view, shaded by hills; then glints on visible water.
+func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
+	var map := _world.map
+	var tune := tuning()
+	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
+	var paint := "%s:%d" % [tune.wall_shade, tune.cliff_style]
+	var key := "%f:%s" % [strength, paint]
+	if _baked_for != map or _baked_key != key:
+		if _baker == null:
+			_baker = GroundBaker.new(_terrain)
+		if _baked_for != map or not _baked_key.ends_with(paint):
+			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style))
+		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength))
+		var t := float(GridPhysics.TILE)
+		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
+		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
+		_ground.set_ground(_baked, shade, Rect2(0.0, -map.height * t, map.width * t, map.height * t), backdrop)
+		_baked_for = map
+		_baked_key = key
+	_ground.place(_world_origin, float(_scale), _size)
+	for ty: int in range(y0, y1 + 1):
+		for tx: int in range(x0, x1 + 1):
+			var g := map.ground_at(tx, ty)
+			if g.wade or (not g.walkable and not g.blocks_shots):
+				_draw_water_glint(tx, ty)
+
+
+## Water sparkles: a light dash that comes and goes in each cell, out of step.
+func _draw_water_glint(tx: int, ty: int) -> void:
+	var h := GroundBaker.cell_hash(tx, ty)
+	var phase := float(h % 97) * 0.37
+	if sin(_world.time * 1.7 + phase) < 0.55:
+		return
+	var x := tx * 16 + h % 12 + 2
+	var y := ty * 16 + (h / 16) % 13 + 2
+	draw_rect(Rect2(x, -(y + 1), 3.0, 1.0), Color(c_white, 0.55))
+
+
+## The dungeon's door outdoors: daylight floods the doorway in the bottom wall.
+func _draw_way_out(x0: int, x1: int, y0: int, y1: int) -> void:
+	var map := _world.map
+	var t := float(GridPhysics.TILE)
+	var day := Color.html("#ffe9a8")
+	for i: int in map.exit_cells:
+		var tx := i % map.width
+		var ty := i / map.width
+		if tx < x0 or tx > x1 or ty < y0 - 1 or ty > y1 + 1:
+			continue
+		# The opening in the wall below, then light spilling onto the floor above it.
+		draw_rect(Rect2(tx * t, -(ty * t), t, t), Color.html("#c9e8a0"))
+		draw_rect(Rect2(tx * t, -(ty * t) - 4.0, t, 4.0), Color.html("#7fc25a"))
+		for k: int in 4:
+			draw_rect(Rect2(tx * t, -(ty * t + (k + 1) * 6.0), t, 6.0), Color(day, 0.5 - 0.12 * k))
+
+
+## Tall grass or shallow water covers the hero's feet.
+func _cover_player() -> void:
+	var p := _world.player
+	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
+		return
+	_draw_cover(p.x, floorf(p.y - p.radius - 1.0), 12.0, 18.0)
+
+
+func _cover_enemy(e: Actors.Enemy) -> void:
+	if e.attached() or e.airborne() or e.hopping():
+		return
+	var key := "enemy:" + e.def.id
+	if e.shelled():
+		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	var shape := _enemy_shape(e, key)
+	if shape != null:
+		_draw_cover((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0, shape.y1 - shape.y0)
+
+
+## Draws the ground a body stands in over its lower part: blades of grass in front of the
+## feet, or water with a ripple line. How much is the ground's "hides" attribute.
+func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
+	if not tuning().tall_grass_hides or not _world.map.outdoor:
+		return
+	var map := _world.map
+	var tx := floori(x / GridPhysics.TILE)
+	var ty := floori((feet + 2.0) / GridPhysics.TILE)
+	var g := map.ground_at(tx, ty)
+	if g == null or g.hides <= 0.0:
+		return
+	var colors: Array[Color] = []
+	colors.assign(_ground_colors.get(map.ground[ty * map.width + tx], []))
+	if colors.size() < 3:
+		return
+	var cover := maxf(2.0, roundf(g.hides * body))
+	var left := floorf(x - width / 2.0) - 1.0
+	var w := int(roundf(width)) + 2
+	var bottom := floorf(feet) - 1.0
+	if g.wade:
+		draw_rect(Rect2(left, -(bottom + cover), w, cover), Color(colors[0], 0.75))
+		var ripple := int(_world.time * 6.0) % 3
+		for k: int in w:
+			if (k + ripple) % 3 != 0:
+				draw_rect(Rect2(left + k, -(bottom + cover + 1.0), 1.0, 1.0), Color(colors[2], 0.9))
+		return
+	for k: int in w:
+		var hgt := cover - float((k * 5 + int(x)) % 3)
+		var tip := colors[colors.size() - 1]
+		var blade := colors[1 + k % 2] if colors.size() > 3 else colors[1]
+		draw_rect(Rect2(left + k, -(bottom + hgt), 1.0, hgt - 1.0), blade)
+		draw_rect(Rect2(left + k, -(bottom + hgt), 1.0, 1.0), tip)
+
+
+## Screenshots outdoors: the hero in tall grass near stairs up a cliff, a slime wading in
+## shallow water and another in the grass. Needs --outdoors.
+func _stage_hills() -> void:
+	var map := _world.map
+	tuning().show_debug_overlay = false
+	if not map.outdoor:
+		return
+	for e: Actors.Enemy in _world.enemies:
+		e.stun = maxf(e.stun, 0.5)
+		e.state = Actors.Enemy.State.IDLE
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		var start := Vector2i(map.start_x, map.start_y)
+		var ramp := _nearest_ground(start, "ramp_ns")
+		var spot := _nearest_ground(ramp - Vector2i(0, 3), "tall_grass")
+		var p := _world.player
+		p.x = (spot.x + 0.5) * GridPhysics.TILE
+		p.y = (spot.y + 0.5) * GridPhysics.TILE
+		p.aim = Vector2(0, -1)
+		p.invulnerable = 0.0
+		var slime := _world.def_by_id("slime")
+		if slime != null:
+			var wet := _nearest_ground(spot, "shallow_water")
+			for at: Vector2i in [wet, _nearest_ground(spot + Vector2i(3, 1), "tall_grass")]:
+				var e := Actors.Enemy.new(slime, (at.x + 0.5) * GridPhysics.TILE, (at.y + 0.5) * GridPhysics.TILE)
+				e.stun = 1.0
+				_world.enemies.append(e)
+		_world.camera = Vector2(p.x, p.y)
+		_smoke_pose_at = _smoke_time + 0.4
+	elif _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## The reachable cell of ground [param id] nearest [param from] (or [param from] itself).
+func _nearest_ground(from: Vector2i, id: String) -> Vector2i:
+	var map := _world.map
+	var best := from
+	var best_d := INF
+	for i: int in map.floor_cells():
+		var at := Vector2i(i % map.width, i / map.width)
+		var d := Vector2(at - from).length()
+		if d < best_d and map.ground_at(at.x, at.y).id == id:
+			best = at
+			best_d = d
+	return best
+
+
+## Screenshots of the door between the areas: the hero just inside it (the dungeon's
+## daylit way out, or the cave mouth outdoors with --outdoors).
+func _stage_door() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		_world.go_to_exit()
+		_world.player.invulnerable = 0.0
+		_world.player.aim = Vector2(0, 1) if _world.map.outdoor else Vector2(0, -1)
+		_smoke_pose_at = _smoke_time + 0.5
+	elif _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
 		shot_ready = true

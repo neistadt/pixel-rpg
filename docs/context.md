@@ -94,6 +94,11 @@ Keep it current when something important changes.
   a limited quiver, and rare need-based heart/arrow drops that pop out of beaten enemies.
   `scripts/screenshot.sh ... --pose=drops|drops_landed [--weapon=bow]` stages them;
   `scripts/balance.sh` prints the drop frequency simulation (first piece of issue #22).
+- Outdoors (Dec 19): a door in the dungeon leads to a procedural outdoor area with hills
+  (tiers, cliffs, stairs), lakes in depressions, sand, dirt, pebbles, short and tall grass
+  and sun lighting. Tile types are data with attributes so they can drive behavior later;
+  the generator plugs into the world through one callable, ready for a bigger world engine.
+  `scripts/screenshot.sh ... --outdoors [--pose=hills|door]` stages it.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

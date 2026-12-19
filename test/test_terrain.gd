@@ -1,0 +1,224 @@
+extends TestCase
+## Outdoor ground types (assets/content/terrain.json), the outdoor generator
+## (src/game/terrain.gd) and travelling between the dungeon and the outdoors.
+
+const SIZE := 96
+
+
+func _def() -> TerrainDef:
+	return TerrainDef.parse(asset("content/terrain.json"))
+
+
+func _map(seed_value: int) -> DungeonMap:
+	return Terrain.generate(_def(), SIZE, SIZE, seed_value)
+
+
+## Cells reachable on foot (4-way through non-solid cells) from the map's start.
+func _reached(m: DungeonMap) -> PackedByteArray:
+	var seen := PackedByteArray()
+	seen.resize(m.width * m.height)
+	var queue: Array[int] = [m.start_y * m.width + m.start_x]
+	seen[queue[0]] = 1
+	while not queue.is_empty():
+		var c: int = queue.pop_back()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var x := c % m.width + d.x
+			var y := c / m.width + d.y
+			if not m.is_solid(x, y) and seen[y * m.width + x] == 0:
+				seen[y * m.width + x] = 1
+				queue.append(y * m.width + x)
+	return seen
+
+
+func _count(m: DungeonMap, id: String) -> int:
+	var n := 0
+	for i: int in m.width * m.height:
+		if m.grounds[m.ground[i]].id == id:
+			n += 1
+	return n
+
+
+func test_terrain_data_parses_with_every_role() -> void:
+	var def := _def()
+	check(def != null, "terrain.json parses: " + PixelAssets.last_error)
+	if def == null:
+		return
+	for r: String in TerrainDef.ROLES:
+		check(def.roles.has(r), "role %s" % r)
+	for id: String in ["grass", "short_grass", "tall_grass", "dirt", "sand", "pebbles", "shallow_water", "deep_water"]:
+		check(def.ground_index(id) >= 0, "ground %s" % id)
+	var tall := def.grounds[def.ground_index("tall_grass")]
+	check(tall.walkable and tall.hides > 0.0 and tall.speed < 1.0, "tall grass hides you and slows you")
+	var deep := def.grounds[def.ground_index("deep_water")]
+	check(not deep.walkable and not deep.blocks_shots, "deep water: can't walk in, shots fly over")
+	var shallow := def.grounds[def.ground_index("shallow_water")]
+	check(shallow.walkable and shallow.wade and shallow.hides > 0.0, "shallow water: wade in it")
+
+
+func test_bad_ground_data_is_rejected() -> void:
+	check(GroundDef.parse_all([{"id": "mud", "sprites": []}]).is_empty(), "a ground needs a sprite")
+	check(GroundDef.parse_all([{"id": "mud", "sprites": ["x.json"], "hides": 2.0}]).is_empty(), "hides is a share")
+
+
+func test_same_seed_same_outdoors() -> void:
+	var a := _map(11)
+	var b := _map(11)
+	check(a.ground == b.ground and a.tiers == b.tiers, "deterministic")
+	check(a.ground != _map(12).ground, "another seed, another map")
+
+
+func test_outdoors_has_every_kind_of_ground() -> void:
+	var m := _map(42)
+	for id: String in ["grass", "short_grass", "tall_grass", "mud", "sand", "shallow_water", "deep_water", "cliff_face", "cliff_top", "cave_door"]:
+		check(_count(m, id) > 0, "has %s" % id)
+	check(_count(m, "ramp_ns") + _count(m, "ramp_ew") > 0, "has stairs")
+	check(m.outdoor, "outdoor")
+
+
+func test_walkable_matches_ground_and_border_is_rock() -> void:
+	var m := _map(5)
+	for i: int in m.width * m.height:
+		var x := i % m.width
+		var y := i / m.width
+		check(m.is_solid(x, y) == not m.ground_at(x, y).walkable, "solid follows ground at %d,%d" % [x, y])
+	for i: int in SIZE:
+		check(m.is_solid(i, 0) and m.is_solid(i, SIZE - 1) and m.is_solid(0, i) and m.is_solid(SIZE - 1, i), "border %d" % i)
+
+
+func test_levels_only_meet_at_cliffs_or_stairs() -> void:
+	for seed_value: int in [3, 42, 77]:
+		var m := _map(seed_value)
+		var bad := 0
+		for y: int in range(1, SIZE - 1):
+			for x: int in range(1, SIZE - 1):
+				var i := y * SIZE + x
+				if m.is_solid(x, y) or m.ground_at(x, y).id.begins_with("ramp"):
+					continue
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var j := (y + d.y) * SIZE + x + d.x
+					if not m.is_solid(x + d.x, y + d.y) and not m.ground_at(x + d.x, y + d.y).id.begins_with("ramp") and m.tiers[i] != m.tiers[j]:
+						bad += 1
+		eq(bad, 0, "seed %d: open neighbors on different levels" % seed_value)
+
+
+func test_spawn_cells_are_reachable_from_the_cave_door() -> void:
+	for seed_value: int in [3, 42]:
+		var m := _map(seed_value)
+		var reached := _reached(m)
+		check(m.floor_cells().size() > SIZE * SIZE / 3, "most land is reachable (%d)" % m.floor_cells().size())
+		for i: int in m.floor_cells():
+			if reached[i] == 0:
+				failures.append("seed %d: spawn cell %d unreachable" % [seed_value, i])
+				break
+		for i: int in m.exit_cells:
+			check(reached[i] == 1, "the cave door is reachable")
+		var at := Vector2i(floori(m.arrival.x / GridPhysics.TILE), floori(m.arrival.y / GridPhysics.TILE))
+		check(not m.is_solid(at.x, at.y) and not m.is_exit(at.x, at.y), "arrive on open ground past the door")
+
+
+func test_slopes_and_shots() -> void:
+	var m := _map(42)
+	var steepest := 0.0
+	for y: int in range(2, SIZE - 2):
+		for x: int in range(2, SIZE - 2):
+			steepest = maxf(steepest, m.slope_at(x, y).length())
+	check(steepest > 0.05, "hills have slopes")
+	eq(DungeonMap.generate(32, 32, 1).slope_at(10, 10), Vector2.ZERO, "the dungeon is flat")
+	for i: int in m.width * m.height:
+		var g := m.grounds[m.ground[i]]
+		if g.id == "deep_water":
+			check(not m.blocks_flight(i % SIZE, i / SIZE), "shots fly over deep water")
+			break
+	check(m.blocks_flight(0, 0), "rock stops shots")
+
+
+func test_uphill_is_slower_than_downhill() -> void:
+	var up := Terrain.slope_speed(Vector2.RIGHT, Vector2(0.3, 0.0), 1.0)
+	var down := Terrain.slope_speed(Vector2.LEFT, Vector2(0.3, 0.0), 1.0)
+	check(up < 1.0 and down > 1.0, "up %f, down %f" % [up, down])
+	eq(Terrain.slope_speed(Vector2.ZERO, Vector2(0.3, 0.0), 1.0), 1.0, "standing still")
+	eq(Terrain.slope_speed(Vector2.RIGHT, Vector2(0.3, 0.0), 0.0), 1.0, "turned off")
+
+
+func test_dungeon_way_out_is_reachable() -> void:
+	var m := DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true)
+	var reached := _reached(m)
+	eq(m.exit_cells.size(), 2, "a two-wide door")
+	for i: int in m.exit_cells:
+		check(reached[i] == 1, "way out reachable from the start")
+	var at := Vector2i(floori(m.arrival.x / GridPhysics.TILE), floori(m.arrival.y / GridPhysics.TILE))
+	check(not m.is_solid(at.x, at.y) and not m.is_exit(at.x, at.y), "arrive in the corridor")
+
+
+func _world() -> GameWorld:
+	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
+	var t := defaults()
+	var world := GameWorld.new(DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true), t, defs, 9)
+	var def := _def()
+	world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value)
+	return world
+
+
+func test_walking_through_the_door_goes_outdoors_and_back() -> void:
+	var world := _world()
+	var inside := world.map
+	var first_enemy := world.enemies[0]
+	# Step down into the door.
+	world.go_to_exit()
+	world.has_move_target = true
+	world.move_target = Vector2(world.player.x, world.player.y - 200.0)
+	for _i: int in 120:
+		world.update(1.0 / 60.0)
+		if world.map.outdoor:
+			break
+	check(world.map.outdoor, "walked outdoors")
+	check(world.map == world.outdoors, "the outdoors is kept")
+	check(world.player.y < world.map.arrival.y + 1.0, "came out just past the cave door")
+	check(not world.enemies.has(first_enemy), "outdoor enemies are new")
+	world.has_move_target = false
+	world.travel()
+	check(world.map == inside, "back in the same dungeon")
+	check(world.enemies.has(first_enemy), "the dungeon's enemies waited")
+	world.travel()
+	check(world.map == world.outdoors and world.map.outdoor, "same outdoors again")
+
+
+func test_no_outdoors_without_a_maker() -> void:
+	var world := GameWorld.new(DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true), defaults(), [], 9)
+	world.travel()
+	check(not world.map.outdoor, "door does nothing")
+
+
+func test_ground_slows_the_hero() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var sand := Vector2.ZERO
+	for i: int in m.floor_cells():
+		if m.grounds[m.ground[i]].id == "sand":
+			sand = Vector2((i % m.width + 0.5) * GridPhysics.TILE, (i / m.width + 0.5) * GridPhysics.TILE)
+			break
+	var t := defaults()
+	t.slope_speed = 0.0
+	var flat := GameWorld.new(m, t, [], 1)
+	near(flat.ground_speed(sand.x, sand.y, Vector2.RIGHT), 0.85, 0.001, "sand speed from data")
+	t.ground_speeds = false
+	near(flat.ground_speed(sand.x, sand.y, Vector2.RIGHT), 1.0, 0.001, "toggle off")
+
+
+func test_only_slippery_ground_slides_you_downhill() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var sliding := 0
+	for i: int in m.floor_cells():
+		var at := Vector2((i % m.width + 0.5) * GridPhysics.TILE, (i / m.width + 0.5) * GridPhysics.TILE)
+		var g := m.grounds[m.ground[i]]
+		var drift := world.slope_drift(at.x, at.y)
+		if g.slide <= 0.0:
+			if drift != Vector2.ZERO:
+				failures.append("%s slid the hero" % g.id)
+				return
+		elif drift.length() > 0.0:
+			sliding += 1
+	check(sliding > 0, "mud on a slope slides you")

@@ -48,6 +48,37 @@ truth; propose changes via PR, don't silently diverge.
   optional edge smoothing; a slight whole-screen zoom for bosses.
 - Server renders PNG previews for moderation and thumbnails (later).
 
+## Outdoors and terrain (prototype, Dec 19)
+
+- The dungeon has a daylit door in its bottom wall; walking into it goes outdoors, and a cave
+  door in the cliff at the top of the outdoors leads back in. Each area keeps its enemies and
+  corpses while you are in the other one. TUNE "Outdoors" has "Go outdoors / back in" and
+  "Go to the door".
+- Ground types are data with attributes (`assets/content/terrain.json`, `GroundDef`):
+  walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
+  blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new
+  attributes. Built: grass, short grass, tall grass (hides feet, slower), mud (slower, slippery), dirt, sand
+  (slower), pebbles, shallow water (wade, hides, slow), deep water (can't enter, shots fly
+  over), cliff face, cliff top, stairs, cave door.
+- Generation is decoupled from the rules: `GameWorld.outdoor_maker` is any
+  `func(seed, w, h) -> DungeonMap`; today it is `Terrain.generate` (`src/game/terrain.gd`),
+  later a whole-world engine can replace it. The map carries ground per cell, a smooth
+  height field and height tiers.
+- `Terrain`: a noise height field snapped into tiers (3). Neighbors on one tier join by
+  slopes; a cell next to higher ground is cliff (a rock face when the higher ground is north,
+  else a rock rim). Depressions fill with water to their rim (priority flood) plus the lowest
+  lowland; water touching shore is shallow, the rest deep; sand rings it. Stairs are cut
+  through thin cliffs until every level is reachable from the cave door. Open land picks
+  its ground from noise patches listed in the data.
+- Hills: slower uphill and faster downhill (TUNE slider); most ground gives sure footing,
+  only slippery ground (mud, by its slide attribute; David, Dec 19) slides you downhill (TUNE
+  slider); each ground's speed applies (toggle). Outdoors is lit by the sun (warmth slider)
+  with shadows falling down-right; slopes are shaded smoothly with dithered pixel bands,
+  facing the upper left brighter (`src/view/ground_layer.gd`). The ground is painted once
+  per map into one image (`src/view/ground_baker.gd`) with ragged edges where ground types
+  meet. Not built: rolling objects, water flowing at runtime, deep pits dropping to a lower
+  level, interior ramps.
+
 ## Controls (experimental, being tuned)
 
 - The dungeon fills the screen; the camera follows the hero in every direction.

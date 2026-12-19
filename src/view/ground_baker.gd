@@ -1,0 +1,320 @@
+class_name GroundBaker
+extends RefCounted
+## Paints a whole outdoor map's ground into one image, once per map (and again when a
+## look setting changes), so a frame draws one texture instead of hundreds of tiles.
+## Each cell gets its ground sprite (a variant per cell), then edges fray: where two ground types
+## meet, the higher "layer" (data) spills a few ragged pixels over the lower one. Floors
+## at the foot of a cliff face get a short shadow. Hill shading is separate
+## ([method shade_map]), so changing it never repaints the ground.
+
+const T := 16
+const SUN := Vector2(-0.7071, 0.7071)
+
+var _def: TerrainDef
+## Ground index -> Array of variant Images.
+var _images: Array = []
+## Cliff looks made for a style, by kind.
+var _styled: Dictionary = {}
+## This bake's base image per cell (its sprite variant, or a styled cliff).
+var _base: Array[Image] = []
+## Edge color for cliffs: the cliff face sprite's darkest color.
+var _rock_dark: Color = Color.BLACK
+
+
+func _init(def: TerrainDef) -> void:
+	_def = def
+	for g: GroundDef in def.grounds:
+		var variants: Array[Image] = []
+		for path: String in g.sprites:
+			var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + path))
+			if sprite == null:
+				push_error("Bad ground sprite %s: %s" % [path, PixelAssets.last_error])
+				var blank := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
+				blank.fill(Color.MAGENTA)
+				variants.append(blank)
+			else:
+				variants.append(PixelAssets.make_image(sprite))
+		_images.append(variants)
+	var face := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + def.grounds[def.role("face")].sprites[0]))
+	if face != null:
+		var colors: Array = face.palette.values()
+		colors.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
+		_rock_dark = colors[0]
+
+
+## A stable per-cell number for picking sprite variants and effects.
+static func cell_hash(tx: int, ty: int) -> int:
+	var h := (tx * 73856093) ^ (ty * 19349663)
+	return absi(h) % 65536
+
+
+## Brightness change of a ground cell (0 = none): higher levels lighter, and with
+## [param slope_strength] > 0 slopes facing the sun brighter and facing away darker.
+static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float) -> float:
+	var g := map.ground_at(tx, ty)
+	var tier := int(map.tiers[ty * map.width + tx])
+	if g != null and not g.walkable:
+		# A rim is lit like the land above it; the border rock like the top level.
+		for d: Vector2i in Terrain.N8:
+			var n := map.ground_at(tx + d.x, ty + d.y)
+			if n != null and n.walkable:
+				tier = maxi(tier, map.tiers[(ty + d.y) * map.width + tx + d.x])
+	var level := float(mini(tier, 4))
+	var b := 0.05 * (level - 1.0)
+	if slope_strength > 0.0 and g != null and g.walkable and not g.wade:
+		# Uphill toward the sun means the slope faces it.
+		b += clampf(map.slope_at(tx, ty).dot(SUN) * slope_strength, -0.25, 0.25)
+	return b
+
+
+## The baked ground, y down (row 0 is the map's top, world y = height - 1).
+## Cliff looks to compare (TUNE "Cliff style"): the cliff sprites per tile; one seamless
+## rock (every cliff cell the same rock, rims a lighter top of it, so pieces join); or
+## grassy banks (no rock: the ground above darkens down the slope like an earth bank).
+enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS }
+
+func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES) -> Image:
+	var w := map.width
+	var h := map.height
+	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
+	_base.clear()
+	_base.resize(w * h)
+	for ty: int in h:
+		for tx: int in w:
+			_base[ty * w + tx] = _cell_image(map, tx, ty)
+	if style != CliffStyle.ROCK_TILES:
+		for ty: int in h:
+			for tx: int in w:
+				if _is_cliff(map, tx, ty) and ty >= Terrain.BORDER and ty < h - Terrain.BORDER and tx >= Terrain.BORDER and tx < w - Terrain.BORDER:
+					_base[ty * w + tx] = _styled_cliff(map, tx, ty, style)
+	for ty: int in h:
+		for tx: int in w:
+			img.blit_rect(_base[ty * w + tx], Rect2i(0, 0, T, T), _corner(map, tx, ty))
+	for ty: int in h:
+		for tx: int in w:
+			var a := map.ground_at(tx, ty)
+			if a.layer < 0:
+				continue
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var b := map.ground_at(tx + d.x, ty + d.y)
+				if b != null and b.layer >= 0 and b.layer < a.layer:
+					_fray(img, map, Vector2i(tx, ty), d, _base[ty * w + tx])
+	for ty: int in h:
+		for tx: int in w:
+			if _is_cliff(map, tx, ty):
+				_dress_cliff(img, map, tx, ty)
+			else:
+				_dress_stairs(img, map, tx, ty)
+	if cliff_shade:
+		var face := _def.role("face")
+		var door := _def.role("door")
+		for ty: int in h - 1:
+			for tx: int in w:
+				var above: int = map.ground[(ty + 1) * w + tx]
+				if map.ground_at(tx, ty).walkable and (above == face or above == door):
+					_shade_top(img, _corner(map, tx, ty))
+	_base.clear()
+	return img
+
+
+func _cell_image(map: DungeonMap, tx: int, ty: int) -> Image:
+	var variants: Array = _images[map.ground[ty * map.width + tx]]
+	return variants[cell_hash(tx, ty) % variants.size()]
+
+
+## A cliff cell's look in the seamless-rock or grassy-bank style (see [enum CliffStyle]).
+func _styled_cliff(map: DungeonMap, tx: int, ty: int, style: int) -> Image:
+	var face := map.ground[ty * map.width + tx] == _def.role("face")
+	var key := ""
+	var src: Image
+	if style == CliffStyle.SEAMLESS_ROCK:
+		var rock: Array = _images[_def.role("face")]
+		src = rock[0]
+		key = "rock:%s" % face
+	else:
+		var high := _high_neighbor(map, tx, ty)
+		src = _cell_image(map, high.x, high.y) if high.x >= 0 else _cell_image(map, tx, ty)
+		key = "bank:%d:%s" % [src.get_instance_id(), face]
+	if not _styled.has(key):
+		var out := src.duplicate() as Image
+		for y: int in T:
+			for x: int in T:
+				var c := out.get_pixel(x, y)
+				var f := 1.0
+				if style == CliffStyle.SEAMLESS_ROCK:
+					f = 1.0 if face else 1.2
+				elif face:
+					# An earth bank: darker toward its foot, with vertical runnels.
+					f = 0.72 - 0.18 * y / T
+					if (x * 7 + y / 4) % 5 == 0:
+						f *= 0.8
+				else:
+					f = 0.82
+				out.set_pixel(x, y, Color(minf(1.0, c.r * f), minf(1.0, c.g * f), minf(1.0, c.b * f), c.a))
+		_styled[key] = out
+	return _styled[key]
+
+
+## The open, higher neighbor a cliff cell belongs to (highest level among its 8
+## neighbors), or (-1, -1).
+func _high_neighbor(map: DungeonMap, tx: int, ty: int) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_tier: int = map.tiers[ty * map.width + tx]
+	for d: Vector2i in Terrain.N8:
+		var at := Vector2i(tx + d.x, ty + d.y)
+		var g := map.ground_at(at.x, at.y)
+		if g == null or not g.walkable or g.wade or g.layer < 0:
+			continue
+		var t: int = map.tiers[at.y * map.width + at.x]
+		if t > best_tier:
+			best_tier = t
+			best = at
+	return best
+
+
+func _is_cliff(map: DungeonMap, tx: int, ty: int) -> bool:
+	if tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
+		return false
+	var gi: int = map.ground[ty * map.width + tx]
+	return gi == _def.role("face") or gi == _def.role("top")
+
+
+## Lower open ground (or water) next to a cliff, where the cliff shows an edge.
+func _is_low(map: DungeonMap, tx: int, ty: int) -> bool:
+	var g := map.ground_at(tx, ty)
+	if g == null or _is_cliff(map, tx, ty):
+		return false
+	var gi: int = map.ground[ty * map.width + tx]
+	return gi != _def.role("rampNS") and gi != _def.role("rampEW") and gi != _def.role("door")
+
+
+## Ties a cliff cell into the land: on each side that touches higher ground, that ground
+## hangs over the rock in a ragged lip with a dark line under it; on each side that drops
+## to lower ground, the rock ends in a dark edge and the lower ground creeps up over it.
+## Outer corners toward lower ground are cut on a diagonal (showing that ground), so ridges
+## run smooth instead of in square steps.
+func _dress_cliff(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var corner := _corner(map, tx, ty)
+	var hsh := cell_hash(tx, ty)
+	var tier: int = map.tiers[ty * map.width + tx]
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var nx := tx + d.x
+		var ny := ty + d.y
+		var n := map.ground_at(nx, ny)
+		if n == null:
+			continue
+		var side: Image = _base[ny * map.width + nx]
+		if n.walkable and n.layer >= 0 and map.tiers[ny * map.width + nx] > tier:
+			_edge(img, corner, d, hsh, side, 2, _rock_dark)
+		elif _is_low(map, nx, ny):
+			_edge(img, corner, d, hsh + 7, side, 0, _rock_dark)
+	for dx: int in [-1, 1]:
+		for dy: int in [-1, 1]:
+			if _is_low(map, tx + dx, ty) and _is_low(map, tx, ty + dy) and _is_low(map, tx + dx, ty + dy):
+				_cut_corner(img, map, Vector2i(tx, ty), Vector2i(dx, dy))
+
+
+## Stairs get a low rock wall on each side that isn't more stairs, so a two-wide flight
+## reads as one.
+func _dress_stairs(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var gi: int = map.ground[ty * map.width + tx]
+	var sides: Array[Vector2i] = []
+	if gi == _def.role("rampNS"):
+		sides = [Vector2i(1, 0), Vector2i(-1, 0)]
+	elif gi == _def.role("rampEW"):
+		sides = [Vector2i(0, 1), Vector2i(0, -1)]
+	for d: Vector2i in sides:
+		var n := Vector2i(tx + d.x, ty + d.y)
+		if n.x >= 0 and n.y >= 0 and n.x < map.width and n.y < map.height and map.ground[n.y * map.width + n.x] == gi:
+			continue
+		var corner := _corner(map, tx, ty)
+		for k: int in T:
+			img.set_pixelv(corner + _edge_pixel(d, k, 0), _rock_dark)
+			var c := img.get_pixelv(corner + _edge_pixel(d, k, 1))
+			img.set_pixelv(corner + _edge_pixel(d, k, 1), c.darkened(0.35))
+
+
+## Along the side of a cliff cell facing world direction [param d]: the neighbor's ground
+## ([param side]) spills [param base] + 0..2 ragged pixels over the rock, then a line of
+## [param line] color.
+func _edge(img: Image, corner: Vector2i, d: Vector2i, hsh: int, side: Image, base: int, line: Color) -> void:
+	for k: int in T:
+		var depth := base + ((hsh >> (k % 11)) & 1) + (1 if (k * 5 + hsh) % 7 == 0 else 0)
+		for j: int in depth:
+			var local := _edge_pixel(d, k, j)
+			img.set_pixelv(corner + local, side.get_pixelv(local))
+		img.set_pixelv(corner + _edge_pixel(d, k, depth), line)
+
+
+## Pixel [param j] in from the side facing world direction [param d], [param k] along it.
+func _edge_pixel(d: Vector2i, k: int, j: int) -> Vector2i:
+	if d.x == 1:
+		return Vector2i(T - 1 - j, k)
+	if d.x == -1:
+		return Vector2i(j, k)
+	if d.y == 1:
+		return Vector2i(k, j)
+	return Vector2i(k, T - 1 - j)
+
+
+## Cuts the corner of a cliff cell toward world direction [param d] (diagonal) on a slant,
+## filling it with the lower ground next to it and edging the cut in dark rock.
+func _cut_corner(img: Image, map: DungeonMap, cell: Vector2i, d: Vector2i) -> void:
+	const CUT := 7
+	var corner := _corner(map, cell.x, cell.y)
+	var fill: Image = _base[cell.y * map.width + cell.x + d.x]
+	for a: int in CUT + 1:
+		for b: int in CUT + 1 - a:
+			# a across from the corner's side, b up/down from its other side (image y down).
+			var x := T - 1 - a if d.x == 1 else a
+			var y := b if d.y == 1 else T - 1 - b
+			var edge := a + b >= CUT - 1
+			img.set_pixel(corner.x + x, corner.y + y, _rock_dark if edge else fill.get_pixel(x, y))
+
+
+## One brightness per cell, y down like [method bake], stored as value - 0.5 in red (so
+## 0.5 is unchanged). [GroundLayer] blends it between cells and dithers it.
+static func shade_map(map: DungeonMap, slope_strength: float) -> Image:
+	var img := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
+	for ty: int in map.height:
+		for tx: int in map.width:
+			var b := 1.0 + brightness(map, tx, ty, slope_strength)
+			img.set_pixel(tx, map.height - 1 - ty, Color(clampf(b - 0.5, 0.0, 1.0), 0.0, 0.0, 1.0))
+	return img
+
+
+## Top-left pixel of a cell in the baked image.
+func _corner(map: DungeonMap, tx: int, ty: int) -> Vector2i:
+	return Vector2i(tx * T, (map.height - 1 - ty) * T)
+
+
+## Spills cell [param from]'s ground a ragged 1 to 3 pixels into its neighbor at
+## [param d] (world y up), continuing its pattern so it reads as the same ground.
+func _fray(img: Image, map: DungeonMap, from: Vector2i, d: Vector2i, src: Image) -> void:
+	var corner := _corner(map, from.x + d.x, from.y + d.y)
+	var hsh := cell_hash(from.x * 3 + d.x, from.y * 3 + d.y)
+	for k: int in T:
+		var depth := 1 + ((hsh >> (k % 13)) & 1) + (1 if (k * 7 + hsh) % 5 == 0 else 0)
+		# Fewer pixels near the corners, so frays don't form hard squares.
+		if k == 0 or k == T - 1:
+			depth -= 1
+		for j: int in depth:
+			var local := Vector2i.ZERO
+			if d.x == 1:
+				local = Vector2i(j, k)
+			elif d.x == -1:
+				local = Vector2i(T - 1 - j, k)
+			elif d.y == 1:
+				local = Vector2i(k, T - 1 - j)
+			else:
+				local = Vector2i(k, j)
+			img.set_pixelv(corner + local, src.get_pixelv(local))
+
+
+## A short shadow along a cell's top edge (the foot of a cliff face).
+func _shade_top(img: Image, corner: Vector2i) -> void:
+	var dark: Array[float] = [0.6, 0.75, 0.88]
+	for j: int in dark.size():
+		for x: int in T:
+			var c := img.get_pixel(corner.x + x, corner.y + j)
+			img.set_pixel(corner.x + x, corner.y + j, Color(c.r * dark[j], c.g * dark[j], c.b * dark[j], c.a))

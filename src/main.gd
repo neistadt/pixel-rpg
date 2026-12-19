@@ -3,7 +3,7 @@ extends Node
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
 ## [--tune] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
-## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] saves the screen after a couple of
+## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -52,8 +52,12 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.open_log = arg.trim_prefix("--log=")
 		elif arg.begins_with("--pose="):
 			game.pose = arg.trim_prefix("--pose=")
+		elif arg.begins_with("--set="):
+			var kv := arg.trim_prefix("--set=").split("=")
+			game.tuning_overrides[kv[0]] = kv[1].to_float()
 		elif arg.begins_with("--ui-scale="):
 			game.ui_scale_override = arg.trim_prefix("--ui-scale=").to_float()
+	game.start_outdoors = args.has("--outdoors")
 	game.open_tune = args.has("--tune")
 	game.open_gear = args.has("--gear")
 	_swap(game)

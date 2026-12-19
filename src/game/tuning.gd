@@ -23,6 +23,8 @@ const FIELDS: Array[String] = [
 	"staminaReleaseWhenEmpty",
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
+	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
+	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 ]
 
 var move_speed: float = 0.0
@@ -174,6 +176,28 @@ var punch_damage: float = 0.34
 ## Open question: on a swap the ATK and SWAP buttons spin around each other and trade places
 ## (off = both flip over like coins).
 var swap_trade_places: bool = true
+
+## Outdoors: each ground type's speed attribute changes walking speed (sand, tall grass,
+## shallow water are slower).
+var ground_speeds: bool = true
+## Hills: how much slower uphill and faster downhill (0 = flat feel).
+var slope_speed: float = 1.0
+## On slippery ground (mud) hills pull bodies downhill this hard (world px/s per tier of
+## slope per tile, times the ground's slide; 0 = off). Other ground has sure footing.
+var slope_pull: float = 120.0
+## Slopes are lit by the sun from the upper left: facing it brighter, facing away darker.
+var slope_shading: bool = true
+var slope_shade_strength: float = 1.2
+## Tall grass and shallow water cover the feet of whoever stands in them.
+var tall_grass_hides: bool = true
+## Outdoors is lit by the sun (off = the dungeon's dim lighting outdoors too).
+var sun_light: bool = true
+## 0 = neutral white daylight, 1 = warm late-afternoon light.
+var sun_warmth: float = 0.3
+## Outdoors, characters' shadows fall away from the sun (down and right).
+var sun_shadows: bool = true
+## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks.
+var cliff_style: int = 0
 
 
 static func property_name(key: String) -> String:

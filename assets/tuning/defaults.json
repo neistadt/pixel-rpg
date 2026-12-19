@@ -83,5 +83,15 @@
   "dropNeedBoost": 1.0,
   "pickupLifetime": 15,
   "punchDamage": 0.34,
-  "swapTradePlaces": true
+  "swapTradePlaces": true,
+  "groundSpeeds": true,
+  "slopeSpeed": 1.0,
+  "slopePull": 120,
+  "slopeShading": true,
+  "slopeShadeStrength": 1.2,
+  "tallGrassHides": true,
+  "sunLight": true,
+  "sunWarmth": 0.3,
+  "sunShadows": true,
+  "cliffStyle": 0
 }

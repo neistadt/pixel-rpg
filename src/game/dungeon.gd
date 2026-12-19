@@ -11,6 +11,21 @@ var start_y: int
 var boss_room: Rect2i = Rect2i()
 var door_cells: PackedInt32Array = PackedInt32Array()
 var door_locked: bool = false
+## Doors to the other area (the dungeon's way outdoors, the outdoors' cave back in): walking
+## into one of these cells travels. [member arrival] is where you appear coming through it
+## from the other side (world px).
+var exit_cells: PackedInt32Array = PackedInt32Array()
+var arrival: Vector2 = Vector2.ZERO
+## Outdoor maps (see [Terrain]) carry ground types per cell and a height field; the
+## dungeon has none of these.
+var outdoor: bool = false
+var grounds: Array[GroundDef] = []
+## Index into [member grounds] per cell.
+var ground: PackedByteArray = PackedByteArray()
+## Height level per cell (0 = lowest); cliffs separate levels and ramps join them.
+var tiers: PackedByteArray = PackedByteArray()
+## Smooth height per cell, in tiers, for slopes within a level.
+var heights: PackedFloat32Array = PackedFloat32Array()
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
@@ -29,6 +44,42 @@ func is_solid(tx: int, ty: int) -> bool:
 		return true
 	var i := ty * width + tx
 	return _solid[i] == 1 or (door_locked and door_cells.has(i))
+
+
+## The ground type at a cell, or null (indoors, or off the map).
+func ground_at(tx: int, ty: int) -> GroundDef:
+	if ground.is_empty() or tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return null
+	return grounds[ground[ty * width + tx]]
+
+
+## Arrows and shots stop here: solid cells, except ground that lets them fly over (water).
+func blocks_flight(tx: int, ty: int) -> bool:
+	if not is_solid(tx, ty):
+		return false
+	var g := ground_at(tx, ty)
+	return g == null or g.blocks_shots
+
+
+func is_exit(tx: int, ty: int) -> bool:
+	if tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return false
+	return exit_cells.has(ty * width + tx)
+
+
+## How the smooth height rises at a cell (tiers per tile, x right and y up), or zero
+## indoors. Uphill is along the vector.
+func slope_at(tx: int, ty: int) -> Vector2:
+	if heights.is_empty() or tx < 1 or ty < 1 or tx >= width - 1 or ty >= height - 1:
+		return Vector2.ZERO
+	var i := ty * width + tx
+	return Vector2(heights[i + 1] - heights[i - 1], heights[i + width] - heights[i - width]) * 0.5
+
+
+## Replaces the cells enemies may spawn on (outdoors: only the ones you can reach).
+func set_floor_cells(cells: PackedInt32Array) -> void:
+	_floor_cells = cells
+	_floor_cached = true
 
 
 func has_boss_room() -> bool:
@@ -62,7 +113,9 @@ func touches_floor(tx: int, ty: int) -> bool:
 ## Everything carved touches the walker's path, so the floor is always connected.
 ## With [param boss_arena] it also builds the boss room: a walled arena (see
 ## [method _add_boss_room]) at the far end, reached through one door.
-static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.35, boss_arena: bool = false) -> DungeonMap:
+## With [param way_out] a corridor runs from the cave down to a door to the outdoors in
+## the bottom wall (see [method _add_way_out]).
+static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.35, boss_arena: bool = false, way_out: bool = false) -> DungeonMap:
 	var solid := PackedByteArray()
 	solid.resize(w * h)
 	solid.fill(1)
@@ -109,6 +162,8 @@ static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.
 	var map := DungeonMap.new(w, h, solid, w / 2, h / 2)
 	if boss_arena:
 		map._add_boss_room()
+	if way_out:
+		map._add_way_out()
 	return map
 
 
@@ -144,6 +199,30 @@ func _add_boss_room() -> void:
 		if reached:
 			break
 		ty -= 1
+	_floor_cached = false
+	_floor_cells = PackedInt32Array()
+
+
+## A two-wide corridor from the bottom wall straight up into the cave, at least
+## [constant WAY_OUT_MIN] cells long. Its bottom cells are the door outdoors.
+const WAY_OUT_MIN := 5
+
+
+func _add_way_out() -> void:
+	var cx := width / 2
+	var ty := 1
+	while ty < height - 1:
+		var reached := false
+		for dx: int in [-1, 0]:
+			var i := ty * width + cx + dx
+			reached = reached or _solid[i] == 0
+			_solid[i] = 0
+		if reached and ty >= WAY_OUT_MIN:
+			break
+		ty += 1
+	for dx: int in [-1, 0]:
+		exit_cells.append(width + cx + dx)
+	arrival = Vector2(cx * GridPhysics.TILE, 3.5 * GridPhysics.TILE)
 	_floor_cached = false
 	_floor_cells = PackedInt32Array()
 

@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "notes": "Outdoor ground types and the outdoor map generator. Each ground type is a tile with its own attributes, read by the rules (walkable, speed, hides, wade, blocksShots); add new attributes here as behaviors grow. sprites: variants picked per tile. speed: walking speed multiplier on it. hides: share of a body's height it covers (tall grass, shallow water). wade: water you walk in. slide: how much hills pull you downhill on it (0 = sure footing, the default; 1 = full TUNE pull, mud). layer: edge blending, a higher layer frays over a lower neighbor (-1 or missing = hard edge). blocksShots: arrows and slime balls stop at it (only matters for tiles you can't walk on). generator.roles name the ground used for each job; generator.patches pick ground for open land, first match wins, by a named noise channel being above or below a value (-1..1).",
+  "ground": [
+    {"id": "grass", "layer": 5, "name": "Grass", "sprites": ["sprites/ground/grass_a.json", "sprites/ground/grass_b.json"]},
+    {"id": "short_grass", "layer": 4, "name": "Short grass", "sprites": ["sprites/ground/short_grass_a.json", "sprites/ground/short_grass_b.json"]},
+    {"id": "tall_grass", "layer": 6, "name": "Tall grass", "sprites": ["sprites/ground/tall_grass_a.json", "sprites/ground/tall_grass_b.json"], "speed": 0.85, "hides": 0.4},
+    {"id": "mud", "layer": 3, "name": "Mud", "sprites": ["sprites/ground/mud_a.json", "sprites/ground/mud_b.json"], "speed": 0.8, "slide": 1.0},
+    {"id": "dirt", "layer": 3, "name": "Dirt", "sprites": ["sprites/ground/dirt_a.json", "sprites/ground/dirt_b.json"]},
+    {"id": "sand", "layer": 2, "name": "Sand", "sprites": ["sprites/ground/sand_a.json", "sprites/ground/sand_b.json"], "speed": 0.85},
+    {"id": "pebbles", "layer": 3, "name": "Pebbles", "sprites": ["sprites/ground/pebbles_a.json", "sprites/ground/pebbles_b.json"], "speed": 0.95},
+    {"id": "shallow_water", "layer": 1, "name": "Shallow water", "sprites": ["sprites/ground/shallow_water_a.json", "sprites/ground/shallow_water_b.json"], "speed": 0.65, "hides": 0.35, "wade": true},
+    {"id": "deep_water", "layer": 0, "name": "Deep water", "sprites": ["sprites/ground/deep_water_a.json", "sprites/ground/deep_water_b.json"], "walkable": false},
+    {"id": "cliff_face", "name": "Cliff face", "sprites": ["sprites/ground/cliff_face_a.json", "sprites/ground/cliff_face_b.json"], "walkable": false, "blocksShots": true},
+    {"id": "cliff_top", "name": "Cliff top", "sprites": ["sprites/ground/cliff_top_a.json", "sprites/ground/cliff_top_b.json"], "walkable": false, "blocksShots": true},
+    {"id": "ramp_ns", "name": "Stairs", "sprites": ["sprites/ground/ramp_ns.json"], "speed": 0.9},
+    {"id": "ramp_ew", "name": "Stairs", "sprites": ["sprites/ground/ramp_ew.json"], "speed": 0.9},
+    {"id": "cave_door", "name": "Cave door", "sprites": ["sprites/ground/cave_door.json"]}
+  ],
+  "generator": {
+    "tiers": 3,
+    "heightFrequency": 0.02,
+    "octaves": 3,
+    "smoothPasses": 2,
+    "lakeDepth": 0.12,
+    "lowlandWater": 0.07,
+    "beachWidth": 2,
+    "patchFrequency": 0.06,
+    "roles": {
+      "land": "grass",
+      "beach": "sand",
+      "shallow": "shallow_water",
+      "deep": "deep_water",
+      "face": "cliff_face",
+      "top": "cliff_top",
+      "rampNS": "ramp_ns",
+      "rampEW": "ramp_ew",
+      "door": "cave_door"
+    },
+    "patches": [
+      {"ground": "mud", "noise": "wet", "above": 0.6},
+      {"ground": "tall_grass", "noise": "lush", "above": 0.4},
+      {"ground": "short_grass", "noise": "lush", "above": 0.08},
+      {"ground": "dirt", "noise": "soil", "above": 0.42},
+      {"ground": "pebbles", "noise": "soil", "below": -0.45},
+      {"ground": "short_grass", "noise": "lush", "below": -0.4}
+    ]
+  }
+}
