@@ -22,7 +22,7 @@ const FIELDS: Array[String] = [
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty",
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
-	"pickupLifetime", "punchDamage",
+	"pickupLifetime", "punchDamage", "swapTradePlaces",
 ]
 
 var move_speed: float = 0.0
@@ -171,6 +171,9 @@ var drop_need_boost: float = 1.0
 var pickup_lifetime: float = 15.0
 ## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).
 var punch_damage: float = 0.34
+## Open question: on a swap the ATK and SWAP buttons spin around each other and trade places
+## (off = both flip over like coins).
+var swap_trade_places: bool = false
 
 
 static func property_name(key: String) -> String:

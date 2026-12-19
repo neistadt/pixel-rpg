@@ -68,6 +68,11 @@ var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
 var _pickup_defs: Array[PickupDef] = []
+## The SWAP animation: seconds since the last swap, and the button icons from before it.
+const SWAP_ANIM_TIME := 0.35
+var _swap_anim: float = SWAP_ANIM_TIME
+var _swap_old_atk: Texture2D = null
+var _swap_old_swap: Texture2D = null
 var _textures: Dictionary = {}
 var _hero: HeroSprites
 var _weapon: WeaponDef = WeaponDef.basic()
@@ -217,8 +222,12 @@ func world() -> GameWorld:
 
 ## Switches between the melee and ranged weapon sets (SWAP button, Q key, gear screen).
 func swap_sets() -> void:
-	if not _equipment.swap_set():
+	if not _equipment.can_swap():
 		return
+	_swap_old_atk = _textures.get("atk_icon", null)
+	_swap_old_swap = _textures.get("swap_icon", null)
+	_equipment.swap_set()
+	_swap_anim = 0.0
 	apply_equipment(true)
 	_world.start_swap()
 	_world.log_event("hero swaps to the %s" % _weapon.display_name)
@@ -255,15 +264,26 @@ func apply_equipment(reload_art: bool) -> void:
 	var shield := _world.shield
 	if shield.sprite_path != "":
 		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
-	# The SWAP button shows the other set's weapon.
-	var other := _equipment.other_weapon()
-	_textures.erase("swap_icon")
-	if other != null:
-		var icon := other.icon_path
-		if icon == "":
-			icon = other.diagonal_sprite_path if other.diagonal_sprite_path != "" else other.sprite_path
-		if icon != "":
-			_load_texture("swap_icon", "res://assets/" + icon, other.palette_override)
+	# ATK shows the weapon in use, SWAP the other set's.
+	_load_icon("atk_icon", _weapon)
+	_load_icon("swap_icon", _equipment.other_weapon())
+
+
+## A weapon's button icon (its icon sprite, else its diagonal or upright sprite). Fists take
+## the hero's own skin colors.
+func _load_icon(key: String, w: WeaponDef) -> void:
+	_textures.erase(key)
+	if w == null:
+		return
+	var icon := w.icon_path
+	if icon == "":
+		icon = w.diagonal_sprite_path if w.diagonal_sprite_path != "" else w.sprite_path
+	if icon == "":
+		return
+	var palette := w.palette_override
+	if w.unarmed and _hero != null:
+		palette = {"3": _hero.skin_light, "2": _hero.skin_shade}
+	_load_texture(key, "res://assets/" + icon, palette)
 
 
 func _load_texture(key: String, path: String, palette_override: Dictionary) -> void:
@@ -417,6 +437,7 @@ func new_map() -> void:
 
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
+	_swap_anim = minf(SWAP_ANIM_TIME, _swap_anim + dt)
 	_scale = _pixel_scale()
 	if smoke:
 		_drive_smoke(dt)
@@ -1496,13 +1517,19 @@ func _draw_ui() -> void:
 	var u := float(maxi(2, int(minf(_size.x, _size.y)) / 180))
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
-	_hud.draw_circle(bpos, r, Color(c_outline, 0.55))
 	var fill := c_shadow
 	if _button_index >= 0:
 		fill = c_gold
 	elif _world.player.cooldown > 0.0:
 		fill = c_shadow_dim
-	_hud.draw_circle(bpos, r - u * 2.0, Color(fill, 0.7))
+	var spos := Vector2(_layout.swap_x, _layout.swap_y)
+	var sr := float(_layout.swap_radius)
+	var swap_fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
+	if _swap_anim < SWAP_ANIM_TIME:
+		_draw_swap_anim(bpos, r, fill, spos, sr, swap_fill, u)
+		_draw_vitals(u)
+		_draw_boss_bar(u)
+		return
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
@@ -1512,12 +1539,8 @@ func _draw_ui() -> void:
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
-	var label_scale := maxf(2.0, floorf(r / 10.0))
-	var label := "ATK"
-	var label_color := c_outline if _button_index >= 0 else c_white
-	PixelText.draw(_hud, _font, label,
-		Vector2(bpos.x - PixelText.width(_font, label) * label_scale / 2.0, bpos.y - _font.height * label_scale / 2.0),
-		label_scale, label_color)
+	# The weapon in use, or "ATK" if it has no icon.
+	_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
@@ -1711,6 +1734,19 @@ func _drive_pose() -> void:
 		return
 	if pose == "tired":
 		_stage_tired()
+		return
+	if pose.begins_with("swap_"):
+		# swap_flip_30 / swap_trade_50: that share of the swap animation.
+		var parts := pose.split("_")
+		tuning().show_debug_overlay = false
+		tuning().swap_trade_places = parts[1] == "trade"
+		if _smoke_frames == 60:
+			swap_sets()
+		elif _smoke_frames > 60:
+			_swap_anim = SWAP_ANIM_TIME * int(parts[2]) / 100.0
+			if _smoke_frames == 66:
+				_frozen = true
+				shot_ready = true
 		return
 	if pose == "drops" or pose == "drops_landed":
 		_stage_drops(0.2 if pose == "drops" else 1.6)
@@ -2078,16 +2114,62 @@ func _draw_swap_button(u: float) -> void:
 		return
 	var at := Vector2(_layout.swap_x, _layout.swap_y)
 	var r := float(_layout.swap_radius)
-	_hud.draw_circle(at, r, Color(c_outline, 0.55))
 	var fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
-	_hud.draw_circle(at, r - u * 2.0, Color(fill, 0.7))
-	var tex: Texture2D = _textures["swap_icon"]
-	var k := maxf(1.0, floorf(r * 1.6 / maxf(tex.get_width(), tex.get_height())))
-	var size := Vector2(tex.get_width(), tex.get_height()) * k
-	_hud.draw_texture_rect(tex, Rect2((at - size / 2.0).floor(), size), false)
-	# Two bold arrows chasing each other round the rim say it switches.
+	_draw_face(at, r, fill, _textures["swap_icon"], 1.6, 1.0, u)
+	_draw_swap_arrows(at, r, 0.0, u)
+
+
+## A round button: dark rim, [param fill], and an icon [param share] of its radius wide.
+## [param squash] narrows it sideways (1 = round), for the flip animation.
+func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float, squash: float, u: float) -> void:
+	_hud.draw_set_transform(at, 0.0, Vector2(maxf(0.04, squash), 1.0))
+	_hud.draw_circle(Vector2.ZERO, r, Color(c_outline, 0.55))
+	_hud.draw_circle(Vector2.ZERO, r - u * 2.0, Color(fill, 0.7))
+	if tex != null:
+		var k := maxf(1.0, floorf(r * share / maxf(tex.get_width(), tex.get_height())))
+		var size := Vector2(tex.get_width(), tex.get_height()) * k
+		_hud.draw_texture_rect(tex, Rect2((-size / 2.0).floor(), size), false)
+	else:
+		var label_scale := maxf(2.0, floorf(r / 10.0))
+		var label := "ATK"
+		PixelText.draw(_hud, _font, label,
+			Vector2(-PixelText.width(_font, label) * label_scale / 2.0, -_font.height * label_scale / 2.0),
+			label_scale, c_outline if _button_index >= 0 else c_white)
+	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Swapping sets: either both buttons flip over like coins, showing the new weapon on their
+## back, or (TUNE) the two buttons spin around each other and trade places. The swap arrows
+## turn meanwhile.
+func _draw_swap_anim(bpos: Vector2, r: float, fill: Color, spos: Vector2, sr: float, swap_fill: Color, u: float) -> void:
+	var t := clampf(_swap_anim / SWAP_ANIM_TIME, 0.0, 1.0)
+	var ease := t * t * (3.0 - 2.0 * t)
+	if tuning().swap_trade_places:
+		var mid := (bpos + spos) / 2.0
+		var turn := PI * ease
+		# The old ATK face shrinks on its way up, the old SWAP face grows on its way down.
+		# A narrow oval path, so the one passing on the outside stays on screen.
+		var squeeze := Vector2(0.45, 1.0)
+		var up := mid + (bpos - mid).rotated(turn) * squeeze
+		var down := mid + (spos - mid).rotated(turn) * squeeze
+		_draw_face(down, lerpf(sr, r, ease), swap_fill.lerp(fill, ease), _swap_old_swap, lerpf(1.6, 1.3, ease), 1.0, u)
+		_draw_face(up, lerpf(r, sr, ease), fill.lerp(swap_fill, ease), _swap_old_atk, lerpf(1.3, 1.6, ease), 1.0, u)
+		return
+	var squash := absf(cos(PI * ease))
+	var back := ease >= 0.5
+	var atk_tex: Texture2D = _textures.get("atk_icon", null) if back else _swap_old_atk
+	var swap_tex: Texture2D = _textures.get("swap_icon", null) if back else _swap_old_swap
+	_draw_face(bpos, r, fill, atk_tex, 1.3, squash, u)
+	if _equipment.can_swap():
+		_draw_face(spos, sr, swap_fill, swap_tex, 1.6, squash, u)
+		_draw_swap_arrows(spos, sr, PI * ease, u)
+
+
+## Two bold arrows chasing each other round the SWAP button's rim, turned by [param spin].
+func _draw_swap_arrows(at: Vector2, r: float, spin: float, u: float) -> void:
 	var ring := r + u * 3.5
-	for start: float in [PI * 0.95, -PI * 0.05]:
+	for start0: float in [PI * 0.95, -PI * 0.05]:
+		var start := start0 + spin
 		var end := start + PI * 0.62
 		_hud.draw_arc(at, ring, start, end, 16, c_outline, u * 4.5)
 		_hud.draw_arc(at, ring, start, end, 16, c_white, u * 2.5)
@@ -2103,7 +2185,7 @@ func _draw_swap_button(u: float) -> void:
 
 ## Bare hands: a fist shoots out toward the target and back, with two short speed lines.
 func _draw_punches() -> void:
-	var skin := c_gold
+	var skin := _hero.skin_light if _hero != null else c_gold
 	for sl: Actors.Slash in _world.slashes:
 		var t := sl.age / sl.duration
 		var out := sin(PI * minf(1.0, t * 1.3)) * sl.attack_range * 0.85

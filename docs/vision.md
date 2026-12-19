@@ -114,6 +114,10 @@ truth; propose changes via PR, don't silently diverge.
   and does TUNE "Punch damage" (0.34 of a hit; fractions add up per enemy). The SWAP button
   shows only when the ranged set has a bow, and shows a fist when the melee set is empty. No
   arrows equipped: the bow can't shoot and the quiver reads NONE.
+- The ATK button shows the weapon in use (fists in the hero's skin colors). A swap animates
+  (0.35 s): both buttons flip over like coins to show the new weapons, or, with TUNE "Swap
+  animation: buttons trade places", ATK and SWAP spin around each other and trade places.
+  `--pose=swap_flip_40|swap_trade_50` (share of the animation) stages it.
 
 ## Shield and weight
 
