@@ -145,6 +145,12 @@ truth; propose changes via PR, don't silently diverge.
   and does TUNE "Punch damage" (0.34 of a hit; fractions add up per enemy). The SWAP button
   shows only when the ranged set has a bow, and shows a fist when the melee set is empty. No
   arrows equipped: the bow can't shoot and the quiver reads NONE.
+  The arms are their own pieces (`arms` in `assets/characters/parts.json`: each arm's pixels
+  and shoulder per direction). A punch lifts the punching arm out of the body sprite (the gap
+  gets an outline) and draws it reaching from the shoulder to the target and back: a short
+  sleeve, the bare forearm and a fist in the hero's skin colors, with speed lines; behind the
+  body when punching up the screen. Facing down or up it uses the arm on the target's side.
+  `--pose=punch_45 --face=right` stages it.
 - The ATK button shows the weapon in use (fists in the hero's skin colors). A swap animates
   (0.35 s): ATK and SWAP spin around each other and trade places (David's pick, Dec 19); TUNE
   "Swap animation: buttons trade places" off makes both flip over like coins instead.

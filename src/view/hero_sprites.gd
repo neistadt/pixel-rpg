@@ -13,6 +13,11 @@ var height: int = 0
 ## The hero's skin ramp (light, shade), for anything drawn as their bare hands.
 var skin_light: Color = Color.html("#ffcd75")
 var skin_shade: Color = Color.html("#ef7d57")
+## The sleeve and outline colors, for an arm drawn on its own (a punch).
+var sleeve: Color = Color.html("#3b5dc9")
+var outline: Color = Color.html("#1a1c2c")
+## Direction -> arm name -> [PaperDoll.Arm] (see parts.json "arms").
+var arms: Dictionary = {}
 ## "down:0" -> ImageTexture.
 var _textures: Dictionary = {}
 var _white: Dictionary = {}
@@ -57,8 +62,24 @@ func _init(hero_look: PaperDoll.Look) -> void:
 			var key := "%s:%d" % [direction, frame]
 			_textures[key] = PixelAssets.make_texture(sprite)
 			_white[key] = PixelAssets.make_texture(sprite, {}, true)
+			# The same frame with each arm lifted out, for when that arm moves on its own.
+			var by_name: Dictionary = part_set.arms.get(direction, {})
+			for arm_name: String in by_name.keys():
+				var arm: PaperDoll.Arm = by_name[arm_name]
+				var rest := PaperDoll.without(sprite, arm.rect)
+				_textures[key + ":-" + arm_name] = PixelAssets.make_texture(rest)
+				_white[key + ":-" + arm_name] = PixelAssets.make_texture(rest, {}, true)
+			if sprite.palette.has("p"):
+				sleeve = sprite.palette["p"]
+			if sprite.palette.has("o"):
+				outline = sprite.palette["o"]
+	arms = part_set.arms
 
 
-func texture(direction: String, frame: int, white: bool = false) -> Texture2D:
+## [param without_arm]: the frame with that arm lifted out ("" = whole).
+func texture(direction: String, frame: int, white: bool = false, without_arm: String = "") -> Texture2D:
 	var source: Dictionary = _white if white else _textures
-	return source.get("%s:%d" % [direction, frame], null)
+	var key := "%s:%d" % [direction, frame]
+	if without_arm != "" and source.has(key + ":-" + without_arm):
+		key += ":-" + without_arm
+	return source.get(key, null)
