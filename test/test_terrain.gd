@@ -69,7 +69,7 @@ func test_same_seed_same_outdoors() -> void:
 
 func test_outdoors_has_every_kind_of_ground() -> void:
 	var m := _map(42)
-	for id: String in ["grass", "short_grass", "tall_grass", "sand", "shallow_water", "deep_water", "cliff_face", "cliff_top", "cave_door"]:
+	for id: String in ["grass", "short_grass", "tall_grass", "mud", "sand", "shallow_water", "deep_water", "cliff_face", "cliff_top", "cave_door"]:
 		check(_count(m, id) > 0, "has %s" % id)
 	check(_count(m, "ramp_ns") + _count(m, "ramp_ew") > 0, "has stairs")
 	check(m.outdoor, "outdoor")
@@ -204,3 +204,21 @@ func test_ground_slows_the_hero() -> void:
 	near(flat.ground_speed(sand.x, sand.y, Vector2.RIGHT), 0.85, 0.001, "sand speed from data")
 	t.ground_speeds = false
 	near(flat.ground_speed(sand.x, sand.y, Vector2.RIGHT), 1.0, 0.001, "toggle off")
+
+
+func test_only_slippery_ground_slides_you_downhill() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var sliding := 0
+	for i: int in m.floor_cells():
+		var at := Vector2((i % m.width + 0.5) * GridPhysics.TILE, (i / m.width + 0.5) * GridPhysics.TILE)
+		var g := m.grounds[m.ground[i]]
+		var drift := world.slope_drift(at.x, at.y)
+		if g.slide <= 0.0:
+			if drift != Vector2.ZERO:
+				failures.append("%s slid the hero" % g.id)
+				return
+		elif drift.length() > 0.0:
+			sliding += 1
+	check(sliding > 0, "mud on a slope slides you")

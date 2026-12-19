@@ -182,8 +182,9 @@ var swap_trade_places: bool = true
 var ground_speeds: bool = true
 ## Hills: how much slower uphill and faster downhill (0 = flat feel).
 var slope_speed: float = 1.0
-## Hills pull bodies downhill this hard (world px/s per tier of slope per tile; 0 = off).
-var slope_pull: float = 30.0
+## On slippery ground (mud) hills pull bodies downhill this hard (world px/s per tier of
+## slope per tile, times the ground's slide; 0 = off). Other ground has sure footing.
+var slope_pull: float = 120.0
 ## Slopes are lit by the sun from the upper left: facing it brighter, facing away darker.
 var slope_shading: bool = true
 var slope_shade_strength: float = 1.2

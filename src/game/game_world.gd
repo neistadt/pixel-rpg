@@ -1265,11 +1265,15 @@ func ground_speed(x: float, y: float, dir: Vector2) -> float:
 	return f
 
 
-## Hills pull bodies gently downhill (TUNE "Downhill pull"), world px/s.
+## Slippery ground (its "slide" attribute, e.g. mud) pulls bodies downhill by TUNE "Hills
+## pull downhill"; most ground gives sure footing. World px/s.
 func slope_drift(x: float, y: float) -> Vector2:
-	if _tuning.slope_pull <= 0.0:
+	var tx := floori(x / GridPhysics.TILE)
+	var ty := floori(y / GridPhysics.TILE)
+	var g := map.ground_at(tx, ty)
+	if g == null or g.slide <= 0.0 or _tuning.slope_pull <= 0.0:
 		return Vector2.ZERO
-	return -map.slope_at(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE)) * _tuning.slope_pull
+	return -map.slope_at(tx, ty) * _tuning.slope_pull * g.slide
 
 
 func _cell_center(cell: int) -> float:

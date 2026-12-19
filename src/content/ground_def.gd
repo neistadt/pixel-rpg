@@ -16,6 +16,9 @@ var speed: float = 1.0
 var hides: float = 0.0
 ## Water you wade through (ripples instead of blades over the feet).
 var wade: bool = false
+## How much hills pull you downhill on it: 0 = sure footing (most ground), 1 = the full
+## TUNE "Hills pull downhill" (mud).
+var slide: float = 0.0
 ## Arrows and slime balls stop at it. Only matters for tiles you can't walk on: deep water
 ## lets shots fly over, rock stops them.
 var blocks_shots: bool = false
@@ -39,6 +42,7 @@ static func parse_all(entries: Array) -> Array[GroundDef]:
 		g.speed = float(item.get("speed", 1.0))
 		g.hides = float(item.get("hides", 0.0))
 		g.wade = bool(item.get("wade", false))
+		g.slide = float(item.get("slide", 0.0))
 		g.blocks_shots = bool(item.get("blocksShots", false))
 		g.layer = int(item.get("layer", -1))
 		if g.id == "" or g.sprites.is_empty() or g.speed <= 0.0 or g.hides < 0.0 or g.hides > 1.0:

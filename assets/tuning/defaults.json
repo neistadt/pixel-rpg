@@ -86,7 +86,7 @@
   "swapTradePlaces": true,
   "groundSpeeds": true,
   "slopeSpeed": 1.0,
-  "slopePull": 30,
+  "slopePull": 120,
   "slopeShading": true,
   "slopeShadeStrength": 1.2,
   "tallGrassHides": true,

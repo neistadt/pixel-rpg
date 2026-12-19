@@ -55,9 +55,9 @@ truth; propose changes via PR, don't silently diverge.
   corpses while you are in the other one. TUNE "Outdoors" has "Go outdoors / back in" and
   "Go to the door".
 - Ground types are data with attributes (`assets/content/terrain.json`, `GroundDef`):
-  walkable, speed, hides (share of a body it covers), wade, blocksShots, layer (edge
-  blending). Rules read the attributes, never ground ids, so new tile behaviors are new
-  attributes. Built: grass, short grass, tall grass (hides feet, slower), dirt, sand
+  walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
+  blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new
+  attributes. Built: grass, short grass, tall grass (hides feet, slower), mud (slower, slippery), dirt, sand
   (slower), pebbles, shallow water (wade, hides, slow), deep water (can't enter, shots fly
   over), cliff face, cliff top, stairs, cave door.
 - Generation is decoupled from the rules: `GameWorld.outdoor_maker` is any
@@ -70,8 +70,9 @@ truth; propose changes via PR, don't silently diverge.
   lowland; water touching shore is shallow, the rest deep; sand rings it. Stairs are cut
   through thin cliffs until every level is reachable from the cave door. Open land picks
   its ground from noise patches listed in the data.
-- Hills: slower uphill and faster downhill, and a gentle downhill pull on everyone (TUNE
-  sliders); each ground's speed applies (toggle). Outdoors is lit by the sun (warmth slider)
+- Hills: slower uphill and faster downhill (TUNE slider); most ground gives sure footing,
+  only slippery ground (mud, by its slide attribute; David, Dec 19) slides you downhill (TUNE
+  slider); each ground's speed applies (toggle). Outdoors is lit by the sun (warmth slider)
   with shadows falling down-right; slopes are shaded smoothly with dithered pixel bands,
   facing the upper left brighter (`src/view/ground_layer.gd`). The ground is painted once
   per map into one image (`src/view/ground_baker.gd`) with ragged edges where ground types
