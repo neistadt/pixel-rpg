@@ -89,6 +89,8 @@ func bake(map: DungeonMap, cliff_shade: bool) -> Image:
 		for tx: int in w:
 			if _is_cliff(map, tx, ty):
 				_dress_cliff(img, map, tx, ty)
+			else:
+				_dress_stairs(img, map, tx, ty)
 	if cliff_shade:
 		var face := _def.role("face")
 		var door := _def.role("door")
@@ -146,6 +148,26 @@ func _dress_cliff(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 		for dy: int in [-1, 1]:
 			if _is_low(map, tx + dx, ty) and _is_low(map, tx, ty + dy) and _is_low(map, tx + dx, ty + dy):
 				_cut_corner(img, map, Vector2i(tx, ty), Vector2i(dx, dy))
+
+
+## Stairs get a low rock wall on each side that isn't more stairs, so a two-wide flight
+## reads as one.
+func _dress_stairs(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var gi: int = map.ground[ty * map.width + tx]
+	var sides: Array[Vector2i] = []
+	if gi == _def.role("rampNS"):
+		sides = [Vector2i(1, 0), Vector2i(-1, 0)]
+	elif gi == _def.role("rampEW"):
+		sides = [Vector2i(0, 1), Vector2i(0, -1)]
+	for d: Vector2i in sides:
+		var n := Vector2i(tx + d.x, ty + d.y)
+		if n.x >= 0 and n.y >= 0 and n.x < map.width and n.y < map.height and map.ground[n.y * map.width + n.x] == gi:
+			continue
+		var corner := _corner(map, tx, ty)
+		for k: int in T:
+			img.set_pixelv(corner + _edge_pixel(d, k, 0), _rock_dark)
+			var c := img.get_pixelv(corner + _edge_pixel(d, k, 1))
+			img.set_pixelv(corner + _edge_pixel(d, k, 1), c.darkened(0.35))
 
 
 ## Along the side of a cliff cell facing world direction [param d]: the neighbor's ground
