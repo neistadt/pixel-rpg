@@ -3122,6 +3122,8 @@ func _update_ground() -> void:
 		_chunks = GroundChunks.new(_terrain)
 	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
 	var shade_key := "%f:%f:%s" % [strength, tune.level_brightness, tune.hill_pieces]
+	# Back from the dungeon (which cleared the ground layer): show the kept chunks again.
+	var reshow := _shade_for != map
 	if _shade_for != map or _shade_key != shade_key:
 		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness, tune.hill_pieces))
 		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
@@ -3138,7 +3140,7 @@ func _update_ground() -> void:
 	var x1 := ceili((_cam_base.x + half.x) / t) + 1
 	var y1 := ceili((_cam_base.y + half.y) / t) + 1
 	var view := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1).intersection(Rect2i(0, 0, map.width, map.height))
-	if _chunks.update(map, str(look), look, view):
+	if _chunks.update(map, str(look), look, view) or reshow:
 		_ground.set_chunks(_chunks.textures)
 
 
