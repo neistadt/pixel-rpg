@@ -4,15 +4,12 @@ extends Node2D
 ## What is in sight is traced per screen pixel on the GPU: a ray from the hero's exact
 ## position to the pixel, stepped cell by cell through a small texture of the cells that
 ## block sight. So shadows are smooth lines from the hero, not whole tiles (David, Dec 20),
-## with an optional soft penumbra. Places seen before (one value per cell from [Sight],
-## fading in) show dim, blended smoothly between cells.
+## with an optional soft penumbra. Places seen before show dim: what is in sight is added
+## a little each frame into a memory image (4 pixels per tile), so newly seen ground fades
+## in smoothly along the shadow lines instead of tile by tile.
 
-const SHADER := """
-shader_type canvas_item;
-render_mode unshaded;
-
+const COMMON := """
 uniform sampler2D block : filter_nearest;
-uniform sampler2D memory : filter_linear;
 uniform vec2 cells = vec2(1.0);
 uniform vec2 eye = vec2(0.0);
 uniform float reach = 14.0;
@@ -87,8 +84,7 @@ float sight_at(vec2 p) {
 	return seen * (1.0 - smoothstep(reach - 2.0, reach, dist));
 }
 
-void fragment() {
-	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
+float visibility(vec2 p) {
 	ivec2 c = ivec2(floor(p));
 	float seen = 0.0;
 	if (blocked(c)) {
@@ -118,27 +114,57 @@ void fragment() {
 	} else {
 		seen = sight_at(p);
 	}
-	float b = max(seen, texture(memory, UV).r);
+	return seen;
+}
+"""
+
+const SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform sampler2D memory : filter_linear;
+// How bright remembered places show (0 = forget them).
+uniform float memory_level = 0.35;
+%s
+
+void fragment() {
+	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
+	float b = max(visibility(p), texture(memory, UV).r * memory_level);
 	COLOR = vec4(dark, 1.0 - b);
 }
 """
 
+## Adds what is in sight now to the memory image a little each frame (additive, saturating
+## at 1), so newly seen places fade in smoothly, at a few pixels per tile, not tile by tile.
+const MEMORY_SHADER := """
+shader_type canvas_item;
+render_mode unshaded, blend_add;
+
+uniform float rate = 0.1;
+%s
+
+void fragment() {
+	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
+	COLOR = vec4(vec3(visibility(p) * rate), 1.0);
+}
+"""
+
+## Remembered places, sampled MEMORY_RES pixels per tile.
+const MEMORY_RES := 4
+
 var _material: ShaderMaterial
-var _image: Image = null
-var _texture: ImageTexture = null
+var _mem_material: ShaderMaterial
 ## The cells that block sight, as last built (rebuilt when the map, eye level, cliff rule
 ## or boss door changes).
 var _block_image: Image = null
 var _block_texture: ImageTexture = null
 var _block_key: String = ""
-## Remembered brightness per cell, and the cells still fading toward their target.
-var _value: PackedFloat32Array = PackedFloat32Array()
-var _active: Dictionary = {}
 var _map: DungeonMap = null
 var _origin: Vector2 = Vector2.ZERO
 var _scale: float = 1.0
 var _shown: bool = false
-var _memory: float = -1.0
+var _eye: Vector2 = Vector2.ZERO
+var _reach: float = 0.0
 
 
 ## The shadows are traced into this small offscreen image, one pixel per art pixel on
@@ -152,15 +178,29 @@ class Mask:
 		layer._draw_mask(self)
 
 
+## Adds what is in sight to the remembered-places image, which is never cleared while the
+## map stays the same, so it builds up smoothly (only the area around the hero is drawn).
+class Memory:
+	extends Node2D
+	var layer: SightLayer
+
+	func _draw() -> void:
+		layer._draw_memory(self)
+
+
 var _vp: SubViewport
 var _mask: Mask
+var _mem_vp: SubViewport
+var _mem: Memory
 var _screen: Vector2 = Vector2.ONE
+## Where the traced image is drawn: up to one art pixel up and left of the screen corner.
+var _offset: Vector2 = Vector2.ZERO
 
 
 func _init() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var shader := Shader.new()
-	shader.code = SHADER
+	shader.code = SHADER % COMMON
 	_material = ShaderMaterial.new()
 	_material.shader = shader
 	_vp = SubViewport.new()
@@ -174,11 +214,28 @@ func _init() -> void:
 	_mask.material = _material
 	_mask.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_vp.add_child(_mask)
+	var mem_shader := Shader.new()
+	mem_shader.code = MEMORY_SHADER % COMMON
+	_mem_material = ShaderMaterial.new()
+	_mem_material.shader = mem_shader
+	_mem_vp = SubViewport.new()
+	_mem_vp.transparent_bg = true
+	_mem_vp.disable_3d = true
+	_mem_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+	_mem_vp.size = Vector2i(4, 4)
+	add_child(_mem_vp)
+	_mem = Memory.new()
+	_mem.layer = self
+	_mem.material = _mem_material
+	_mem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mem_vp.add_child(_mem)
+	_material.set_shader_parameter("memory", _mem_vp.get_texture())
 
 
 ## Brings the layer up to date with [param sight] after [param dt] seconds.
 ## [param eye]: the hero's exact position in tiles (y up). [param fade]: seconds for a
-## remembered place to fade in; [param memory]: brightness of places seen before (0 = forget
+## newly seen place to fade in; [param memory]: brightness of places seen before (0 = forget
 ## them).
 func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float, memory: float, soft: bool, dark: Color) -> void:
 	# No field of view: nothing to darken.
@@ -187,22 +244,21 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		_map = null
 		queue_redraw()
 		_mask.queue_redraw()
+		_mem.queue_redraw()
 		return
 	var w := map.width
 	var h := map.height
 	if map != _map:
 		_map = map
-		_image = Image.create_empty(w, h, false, Image.FORMAT_L8)
-		_value = PackedFloat32Array()
-		_value.resize(w * h)
-		_active.clear()
-		_texture = ImageTexture.create_from_image(_image)
-		_material.set_shader_parameter("memory", _texture)
-		_material.set_shader_parameter("cells", Vector2(w, h))
 		_block_image = Image.create_empty(w, h, false, Image.FORMAT_L8)
 		_block_texture = ImageTexture.create_from_image(_block_image)
-		_material.set_shader_parameter("block", _block_texture)
 		_block_key = ""
+		for mat: ShaderMaterial in [_material, _mem_material]:
+			mat.set_shader_parameter("cells", Vector2(w, h))
+			mat.set_shader_parameter("block", _block_texture)
+		# A fresh, empty memory for the new map.
+		_mem_vp.size = Vector2i(w, h) * MEMORY_RES
+		_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	var block_key := "%d,%d,%s" % [sight.eye, sight.cliff_levels, map.door_locked]
 	if block_key != _block_key:
 		_block_key = block_key
@@ -215,41 +271,18 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 					bytes[row + tx] = 255
 		_block_image.set_data(w, h, false, Image.FORMAT_L8, bytes)
 		_block_texture.update(_block_image)
-	_material.set_shader_parameter("eye", eye)
-	_material.set_shader_parameter("reach", float(sight.radius) + 0.5)
-	_material.set_shader_parameter("soft", soft)
+	_eye = eye
+	_reach = float(sight.radius) + 0.5
+	for mat: ShaderMaterial in [_material, _mem_material]:
+		mat.set_shader_parameter("eye", eye)
+		mat.set_shader_parameter("reach", _reach)
+		mat.set_shader_parameter("soft", soft)
+		mat.set_shader_parameter("open", sight.open)
 	_material.set_shader_parameter("dark", Vector3(dark.r, dark.g, dark.b))
-	if memory != _memory:
-		_memory = memory
-		wake_all()
-	_material.set_shader_parameter("open", sight.open)
-	# Only cells seen for the first time change their remembered brightness.
-	for i: int in sight.take_newly_seen():
-		_active[i] = true
-	var step := 1.0 if fade <= 0.0 else dt / fade
-	if _active.is_empty():
-		queue_redraw()
-		return
-	var done: Array[int] = []
-	for key: int in _active.keys():
-		var i: int = key
-		var target := memory if sight.seen[i] == 1 else 0.0
-		var v := move_toward(_value[i], target, step)
-		_value[i] = v
-		_image.set_pixel(i % w, h - 1 - i / w, Color(v, v, v))
-		if v == target:
-			done.append(i)
-	for i: int in done:
-		_active.erase(i)
-	_texture.update(_image)
+	_material.set_shader_parameter("memory_level", memory)
+	_mem_material.set_shader_parameter("rate", 1.0 if fade <= 0.0 else minf(1.0, dt / fade))
+	_mem.queue_redraw()
 	queue_redraw()
-
-
-## A changed memory setting re-targets every cell seen so far.
-func wake_all() -> void:
-	if _map != null:
-		for i: int in _map.width * _map.height:
-			_active[i] = true
 
 
 func place(origin: Vector2, pixel_scale: float, screen: Vector2) -> void:
@@ -260,19 +293,44 @@ func place(origin: Vector2, pixel_scale: float, screen: Vector2) -> void:
 	if _vp.size != size:
 		_vp.size = size
 	# Art pixels: the world's origin divided by the scale lands the map where it is on screen.
-	_mask.position = origin / pixel_scale
+	# Snapped to whole pixels, so each traced pixel is exactly one art pixel of the world and
+	# the leftover fraction moves the whole image instead. Otherwise, as the camera glides,
+	# the traced pixels straddle tile edges differently each frame and the light flickers in
+	# thin lines between tiles (David, Dec 20).
+	var at := origin / pixel_scale
+	var whole := at.floor() + Vector2.ONE
+	_mask.position = whole
+	_offset = (at - whole) * pixel_scale
 	_mask.queue_redraw()
 	queue_redraw()
 
 
 func _draw_mask(canvas: CanvasItem) -> void:
-	if not _shown or _texture == null:
+	if not _shown or _block_texture == null:
 		return
 	var t := float(GridPhysics.TILE)
-	canvas.draw_texture_rect(_texture, Rect2(0.0, -_map.height * t, _map.width * t, _map.height * t), false)
+	canvas.draw_texture_rect(_block_texture, Rect2(0.0, -_map.height * t, _map.width * t, _map.height * t), false)
+
+
+func _draw_memory(canvas: CanvasItem) -> void:
+	if not _shown or _block_texture == null:
+		return
+	# Only the cells in reach can change: draw just that part of the map.
+	var w := _map.width
+	var h := _map.height
+	var r := ceili(_reach) + 1
+	var x0 := clampi(floori(_eye.x) - r, 0, w)
+	var x1 := clampi(floori(_eye.x) + r + 1, 0, w)
+	var y0 := clampi(floori(_eye.y) - r, 0, h)
+	var y1 := clampi(floori(_eye.y) + r + 1, 0, h)
+	if x1 <= x0 or y1 <= y0:
+		return
+	var m := float(MEMORY_RES)
+	var src := Rect2(x0, h - y1, x1 - x0, y1 - y0)
+	canvas.draw_texture_rect_region(_block_texture, Rect2(src.position * m, src.size * m), src)
 
 
 func _draw() -> void:
-	if not _shown or _texture == null:
+	if not _shown or _block_texture == null:
 		return
-	draw_texture_rect(_vp.get_texture(), Rect2(Vector2.ZERO, Vector2(_vp.size) * _scale), false)
+	draw_texture_rect(_vp.get_texture(), Rect2(_offset, Vector2(_vp.size) * _scale), false)

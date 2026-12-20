@@ -29,8 +29,6 @@ var _candidates: PackedInt32Array = PackedInt32Array()
 var _saw_wall: bool = false
 ## True when nothing within range blocks sight (open country): everything in range is seen.
 var open: bool = true
-## Cells seen for the first time since the last [method take_newly_seen].
-var _new: PackedInt32Array = PackedInt32Array()
 ## Per cell of the current map: 1 if it stops arrows (a wall or rock), and the highest
 ## level around it (outdoors), so [method blocks_at] is quick on big maps.
 var _flight: PackedByteArray = PackedByteArray()
@@ -51,7 +49,6 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 	if map != _map:
 		seen = PackedByteArray()
 		seen.resize(n)
-		_new = PackedInt32Array()
 		_prepare(map)
 	_map = map
 	from = cell
@@ -132,16 +129,7 @@ func _prepare(map: DungeonMap) -> void:
 
 func _see(i: int) -> void:
 	visible[i] = 1
-	if seen[i] == 0:
-		seen[i] = 1
-		_new.append(i)
-
-
-## The cells seen for the first time since the last call (the view fades them in).
-func take_newly_seen() -> PackedInt32Array:
-	var out := _new
-	_new = PackedInt32Array()
-	return out
+	seen[i] = 1
 
 
 ## True if the cell is in sight (off the map = no).
