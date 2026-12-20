@@ -20,7 +20,7 @@ const CLEARING := 4
 const CLEARING_FADE := 4
 
 ## Raised patches (hill pieces) smaller than this many cells are flattened.
-const MIN_RISE := 8
+const MIN_RISE := 40
 const N8: Array[Vector2i] = [
 	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
 	Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
@@ -399,7 +399,7 @@ static func _half_steps(def: TerrainDef, heights: PackedFloat32Array, tiers: Pac
 		if _hill_ground(def, ground[i]) and not _near(i, w, clearing, CLEARING + 1):
 			open[i] = 1
 			rise[i] = 1 if heights[i] - tiers[i] >= 0.5 else 0
-	for _p: int in def.smooth_passes + 1:
+	for _p: int in def.smooth_passes + 3:
 		var next := rise.duplicate()
 		for ty: int in h:
 			for tx: int in w:

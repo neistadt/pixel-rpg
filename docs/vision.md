@@ -95,8 +95,9 @@ truth; propose changes via PR, don't silently diverge.
   didn't read, so within each level land is flat or raised a half step (`Terrain._half_steps`,
   map `rise`), with a one-cell bank between (map `banks`, `DungeonMap.bank_slope`). Only banks
   slow you uphill or slide you on mud. Banks are drawn as connected pieces like cliffs
-  (`CliffTiles.make_bank`): one clear tone by which way they face, a light crest, a dark
-  toe and hatch lines running downhill; raised land is half a level brighter. Dust puffs
+  (`CliffTiles.make_bank`): shading only, one tone by which way they face (David found
+  crest/toe/hatch lines too busy); raised patches are big (40+ cells) and half a level
+  brighter. Dust puffs
   when you climb a bank, mud streaks while sliding. Off = the old smooth hills.
 
 ## Controls (experimental, being tuned)

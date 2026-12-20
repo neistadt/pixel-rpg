@@ -125,10 +125,10 @@ static func make_piece(sides: Array[int], overhangs: Array[int], ramp: Array[Col
 
 ## A bank piece (hills in half steps): a light and shade overlay for a bank cell's own
 ## ground. [param sides]: [enum Side] per neighbor, HIGH_GROUND for the raised land it climbs
-## to, LOW for the land at its foot. The whole piece takes one clear tone by which way it
-## faces (sunlit up and left, shaded down and right), with hatch lines running downhill,
-## a bright crest line along the raised land and a dark toe line at its foot. The lines
-## fall on a fixed 4-pixel grid and the edges come from distances, so pieces join.
+## to, LOW for the land at its foot. Shading only, no lines (David found lines confusing):
+## one tone by which way the bank faces (sunlit up and left, shaded down and right),
+## fading toward the raised land, so the bank reads as a soft slope. Pieces join like
+## cliff pieces.
 static func make_bank(sides: Array[int]) -> Image:
 	var out := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
 	# Downhill, image y down: away from the raised neighbors.
@@ -141,7 +141,7 @@ static func make_bank(sides: Array[int]) -> Image:
 		return out
 	down = down.normalized()
 	var facing := -(down.x + down.y) * 0.7071
-	var tone := 0.12 if facing > 0.35 else (-0.2 if facing < -0.35 else -0.05)
+	var tone := 0.14 if facing > 0.35 else (-0.22 if facing < -0.35 else -0.08)
 	for y: int in T:
 		for x: int in T:
 			var p := Vector2(x + 0.5, y + 0.5)
@@ -154,23 +154,8 @@ static func make_bank(sides: Array[int]) -> Image:
 				elif sides[i] == Side.LOW:
 					foot = minf(foot, v.length())
 			var t := dh / (dh + foot)
-			# Lighter at the crest, darker toward the foot, in clear steps.
-			var value := tone + snappedf(lerpf(0.1, -0.14, t), 0.08)
-			var hatch := 0
-			if absf(down.y) > 2.0 * absf(down.x):
-				hatch = x
-			elif absf(down.x) > 2.0 * absf(down.y):
-				hatch = y
-			elif down.x * down.y > 0.0:
-				hatch = x - y + T
-			else:
-				hatch = x + y
-			if dh < 1.0:
-				value = maxf(value, 0.0) + 0.22
-			elif foot < 1.0:
-				value = minf(value, 0.0) - 0.3
-			elif hatch % 4 == 1 and t > 0.3 and t < 0.75:
-				value -= 0.16
+			# Strongest mid-slope, fading out at the crest and the foot, in clear steps.
+			var value := snappedf(tone * (1.0 - absf(t - 0.55) * 1.6), 0.06)
 			if value > 0.0:
 				out.set_pixel(x, y, Color(1.0, 1.0, 0.85, value))
 			elif value < 0.0:
