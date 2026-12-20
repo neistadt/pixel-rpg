@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch",
+	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
 ]
 
 var move_speed: float = 0.0
@@ -53,6 +53,10 @@ var big_text: bool = true
 ## Big moments (top charged attack, boss death) zoom the view in by this many whole pixel
 ## steps for a moment, keeping the pixel art crisp (0 = off).
 var zoom_punch: int = 1
+## Going through a doorway the eyes adjust: outdoors starts washed out bright, inside starts
+## nearly black, then each settles over [member eye_adapt_time] seconds.
+var eye_adaptation: bool = true
+var eye_adapt_time: float = 1.6
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

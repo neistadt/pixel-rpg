@@ -122,6 +122,9 @@ var _terrain: TerrainDef = null
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
 var _chunks: GroundChunks = null
+var _eye_wash: EyeWash
+## The area the eyes last adjusted to.
+var _eyes_map: DungeonMap = null
 ## Builds the outdoors in the background (see [method _prepare_outdoors]).
 var _outdoor_builder: BackgroundMaker = null
 var _outdoors_ahead: bool = false
@@ -256,6 +259,8 @@ func _ready() -> void:
 	add_child(_sight)
 	_void_mask = VoidMask.new(self)
 	add_child(_void_mask)
+	_eye_wash = EyeWash.new()
+	add_child(_eye_wash)
 	_cinematic = Cinematic.new(PixelAssets.read_text("res://assets/ui/moments.json"), _font, c_outline)
 	add_child(_cinematic)
 	_hud = Hud.new(self)
@@ -505,6 +510,16 @@ func _update_cinematic(dt: float) -> void:
 	_sfx.duck(_cinematic.amount() if _cinematic.letterboxed() else 0.0)
 
 
+## Through a doorway the eyes adjust: glare stepping outdoors, dark stepping inside.
+func _update_eyes(dt: float) -> void:
+	var map := _world.map
+	if _eyes_map != null and map != _eyes_map and tuning().eye_adaptation:
+		_eye_wash.eyes.start(map.outdoor and _sunlit(), tuning().eye_adapt_time)
+	_eyes_map = map
+	_eye_wash.screen = _size
+	_eye_wash.advance(dt)
+
+
 ## Applies Settings "Sound effects" and "Effects volume".
 func apply_sound_settings() -> void:
 	_sfx.set_volume(_settings.sound, _settings.sfx_volume)
@@ -652,6 +667,7 @@ func _process(delta: float) -> void:
 			Input.vibrate_handheld(20 + 10 * level)
 	_sfx.play_all(_world.sounds)
 	_update_cinematic(dt)
+	_update_eyes(dt)
 	_last_level = level
 	queue_redraw()
 	_hud.queue_redraw()
