@@ -12,6 +12,8 @@ const LEAP_HEIGHT := 18.0
 const RADII: Array[float] = [0.55, 0.8, 1.0]
 const FLOOR := 1
 const WALL := 2
+## Solid rock around the dungeon on a one-world map: drawn as ground (the mountain).
+const MOUNTAIN := 3
 
 ## Plays itself with scripted input (CI smoke test).
 var smoke: bool = false
@@ -122,12 +124,19 @@ var _terrain: TerrainDef = null
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
 var _chunks: GroundChunks = null
-var _eye_wash: EyeWash
-## The area the eyes last adjusted to.
+## The eyes adjusting between daylight and the dark (see [EyeAdaptation]).
+var _eyes := EyeAdaptation.new()
+var _zones: Array[ImageTexture] = []
+var _surface: DungeonMap = null
+var _surface_of: DungeonMap = null
+var _zones_for: DungeonMap = null
+## The map the eyes last adjusted on.
 var _eyes_map: DungeonMap = null
-## Builds the outdoors in the background (see [method _prepare_outdoors]).
+## Builds the whole world in the background (see [method _start_world]).
 var _outdoor_builder: BackgroundMaker = null
-var _outdoors_ahead: bool = false
+## The dungeon as generated and where the world's parts go (null: no outdoors).
+var _source: DungeonMap = null
+var _world_layout: Overworld.Layout = null
 var _ground: GroundLayer
 var _shade_for: DungeonMap = null
 var _shade_key: String = ""
@@ -235,18 +244,11 @@ func _ready() -> void:
 	_load_terrain()
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
 	_remember_seed(seed_value)
-	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), tuning(), _defs, seed_value)
-	if _terrain != null:
-		var def := _terrain
-		_outdoor_builder = BackgroundMaker.new(func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value))
-		var builder := _outdoor_builder
-		_world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return builder.take(seed_value, w, h)
-		_world.outdoor_size = Vector2i(tuning().outdoor_size, tuning().outdoor_size)
-		if not start_outdoors:
-			_prepare_outdoors()
+	_world = GameWorld.new(_make_world(seed_value), tuning(), _defs, seed_value)
+	_start_world()
 	_world.pickup_defs = _pickup_defs
 	if start_outdoors:
-		_world.travel()
+		travel()
 	apply_equipment(true)
 	_fx_rng.seed = seed_value
 	_ground = GroundLayer.new()
@@ -259,8 +261,6 @@ func _ready() -> void:
 	add_child(_sight)
 	_void_mask = VoidMask.new(self)
 	add_child(_void_mask)
-	_eye_wash = EyeWash.new()
-	add_child(_eye_wash)
 	_cinematic = Cinematic.new(PixelAssets.read_text("res://assets/ui/moments.json"), _font, c_outline)
 	add_child(_cinematic)
 	_hud = Hud.new(self)
@@ -510,14 +510,18 @@ func _update_cinematic(dt: float) -> void:
 	_sfx.duck(_cinematic.amount() if _cinematic.letterboxed() else 0.0)
 
 
-## Through a doorway the eyes adjust: glare stepping outdoors, dark stepping inside.
+## The eyes adjust to where you are: stepping out the outdoors glares, then settles; stepping
+## in the dungeon starts dark.
 func _update_eyes(dt: float) -> void:
 	var map := _world.map
-	if _eyes_map != null and map != _eyes_map and tuning().eye_adaptation:
-		_eye_wash.eyes.start(map.outdoor and _sunlit(), tuning().eye_adapt_time)
+	var outside := is_outdoors()
+	var t := tuning()
+	# A new world, or the effect off: the eyes are already used to where you are.
+	if _eyes_map == null or (map != _eyes_map and not map.has_zones()) or not t.eye_adaptation:
+		_eyes.settle(outside)
+	else:
+		_eyes.advance(outside, dt, t.eye_adapt_time)
 	_eyes_map = map
-	_eye_wash.screen = _size
-	_eye_wash.advance(dt)
 
 
 ## Applies Settings "Sound effects" and "Effects volume".
@@ -553,43 +557,54 @@ func clear_enemies() -> void:
 ## TUNE "New map": a whole new world (dungeon and outdoors from one new seed). If you are
 ## outdoors you stay outdoors, in the new outdoors.
 func new_map() -> void:
-	var was_outdoors := _world.map.outdoor
+	var was_outdoors := is_outdoors()
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
-	_world.outdoor_size = Vector2i(tuning().outdoor_size, tuning().outdoor_size)
-	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), seed_value)
+	_world.regenerate(_make_world(seed_value), seed_value)
+	_start_world()
 	if was_outdoors:
-		_world.travel()
-	else:
-		_prepare_outdoors()
+		travel()
 
 
-## Starts building this world's outdoors in the background while you are in the dungeon,
-## then bakes the ground around its door ahead too, so going out doesn't wait.
-func _prepare_outdoors() -> void:
-	if _outdoor_builder == null:
+## A new world from [param seed_value]: returns the map to start on, the dungeon at its
+## place in the world (see [Overworld]), and gets the whole world ready to build.
+func _make_world(seed_value: int) -> DungeonMap:
+	var src := DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true)
+	_source = src
+	if _terrain == null:
+		_world_layout = null
+		return src
+	var l := Overworld.layout(Vector2i(src.width, src.height), Vector2i(tuning().outdoor_size, tuning().outdoor_size))
+	_world_layout = l
+	if _outdoor_builder != null:
+		_outdoor_builder.finish()
+	var def := _terrain
+	_outdoor_builder = BackgroundMaker.new(func(s: int, w: int, h: int) -> DungeonMap: return Overworld.merge(src, Terrain.generate(def, w, h, s), l))
+	return Overworld.placeholder(src, l)
+
+
+## Builds the whole world (the outdoors joined to the dungeon) in the background while you
+## play in the dungeon; [method _join_when_ready] switches to it.
+func _start_world() -> void:
+	if _world_layout == null:
 		return
+	_world.outdoor_size = Vector2i(tuning().outdoor_size, tuning().outdoor_size)
+	_world.set_dungeon(_source, _world_layout.dungeon_at)
 	var size := _world.outdoor_dims()
 	_outdoor_builder.start(_world.outdoor_seed(), size.x, size.y)
-	_outdoors_ahead = false
 
 
-## Once the background outdoors is built, queues the chunks around its door for baking.
-func _prefetch_outdoors() -> void:
-	if _outdoors_ahead or _outdoor_builder == null or _world.outdoors != null or _terrain == null:
+func _join_when_ready() -> void:
+	if _world_layout != null and not _world.joined() and _outdoor_builder.ready_map() != null:
+		_join_now()
+
+
+## Joins the outdoors in now (waits for the background build if it isn't done).
+func _join_now() -> void:
+	if _world_layout == null or _world.joined():
 		return
-	var m := _outdoor_builder.ready_map()
-	if m == null:
-		return
-	_outdoors_ahead = true
-	if _chunks == null:
-		_chunks = GroundChunks.new(_terrain)
-	var tune := tuning()
-	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
-	var at := Vector2i(floori(m.arrival.x / GridPhysics.TILE), floori(m.arrival.y / GridPhysics.TILE))
-	var half := Vector2i(ceili(_size.x / _scale / GridPhysics.TILE / 2.0) + 2, ceili(_size.y / _scale / GridPhysics.TILE / 2.0) + 2)
-	var view := Rect2i(at - half, half * 2).intersection(Rect2i(0, 0, m.width, m.height))
-	_chunks.prefetch(m, str(look), look, GroundChunks.needed(view, GroundChunks.SIZE, Vector2i(m.width, m.height), 0))
+	var size := _world.outdoor_dims()
+	_world.join(_outdoor_builder.take(_world.outdoor_seed(), size.x, size.y), _world_layout.dungeon_at)
 
 
 func _exit_tree() -> void:
@@ -620,6 +635,7 @@ func _remember_seed(seed_value: int) -> void:
 
 ## TUNE: goes through the door to the other area (outdoors, or back inside).
 func travel() -> void:
+	_join_now()
 	_world.travel()
 
 
@@ -629,7 +645,7 @@ func go_to_exit() -> void:
 
 
 func is_outdoors() -> bool:
-	return _world.map.outdoor
+	return _world.hero_zone() == DungeonMap.ZONE_OUTDOORS
 
 
 func _process(delta: float) -> void:
@@ -650,11 +666,11 @@ func _process(delta: float) -> void:
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	_update_ground()
-	_prefetch_outdoors()
+	_join_when_ready()
 	_world.update_sight()
 	var tune := tuning()
 	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
-	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline)
+	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)
@@ -698,7 +714,7 @@ func _update_hill_fx(dt: float) -> void:
 	_hill_fx = kept
 	_hill_fx_timer -= dt
 	var p := _world.player
-	if not _world.map.outdoor or not p.moving or _hill_fx_timer > 0.0:
+	if not is_outdoors() or not p.moving or _hill_fx_timer > 0.0:
 		return
 	var tx := floori(p.x / GridPhysics.TILE)
 	var ty := floori(p.y / GridPhysics.TILE)
@@ -900,8 +916,10 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 		_tile_kinds = PackedByteArray()
 		_tile_kinds.resize(map.width * map.height)
 		# Outdoors every cell is drawn (nothing is void).
+		# On one world map only the dungeon's cells are tiles; the rest (and the mountain
+		# rock around the dungeon) is ground.
 		for i: int in map.width * map.height:
-			if map.outdoor:
+			if map.outdoor and (not map.has_zones() or map.zone[i] == DungeonMap.ZONE_OUTDOORS):
 				_tile_kinds[i] = FLOOR
 				continue
 			var tx := i % map.width
@@ -911,7 +929,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 			elif map.touches_floor(tx, ty):
 				_tile_kinds[i] = WALL
 			else:
-				_tile_kinds[i] = 0
+				_tile_kinds[i] = MOUNTAIN if map.has_zones() else 0
 		_tile_kinds_for = map
 	var t := float(GridPhysics.TILE)
 	# Covers the screen even when the view center sits off the screen's middle.
@@ -923,13 +941,24 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	_visible_tiles = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
 	if map.outdoor:
 		_draw_ground(x0, x1, y0, y1)
-		return
+		if not map.has_zones():
+			return
+		# Tiles only where the dungeon is.
+		var d := Rect2i(_world.dungeon_at, Vector2i(_world.dungeon.width, _world.dungeon.height))
+		x0 = maxi(x0, d.position.x)
+		x1 = mini(x1, d.end.x - 1)
+		y0 = maxi(y0, d.position.y)
+		y1 = mini(y1, d.end.y - 1)
 	var floor_tex: Texture2D = _textures["floor"]
 	var wall_tex: Texture2D = _textures["wall"]
 	var shade := tuning().wall_shade
+	# From outside the mountain covers the dungeon (see [member DungeonMap.roof]).
+	var outside := is_outdoors()
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			var kind: int = _tile_kinds[ty * map.width + tx]
+			if map.has_zones() and (map.zone[ty * map.width + tx] == DungeonMap.ZONE_OUTDOORS or (outside and map.roof[ty * map.width + tx] == 1)):
+				continue
 			if kind == FLOOR:
 				# The boss arena's floor is tinted so you know where you are.
 				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
@@ -960,7 +989,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_cover_player()
 			player_drawn = true
 		# Out of sight (field of view): hidden.
-		if _world.in_sight(e.x, e.y):
+		if _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
 			_cover_enemy(e)
 	if not player_drawn:
@@ -1868,6 +1897,8 @@ func _draw_debug_overlay() -> void:
 		for edge: float in [base - half, base + half]:
 			draw_line(pos, Vector2(p.x + cos(edge) * 14.0, -(p.y + sin(edge) * 14.0)), c_gold, -1.0)
 	for e: Actors.Enemy in _world.enemies:
+		if not _visible_at(e.x, e.y):
+			continue
 		draw_arc(Vector2(e.x, -e.y), e.radius, 0.0, TAU, 16, c_muted, -1.0)
 
 
@@ -2843,12 +2874,34 @@ func _draw_void(canvas: CanvasItem) -> void:
 				run_start = -1
 
 
+## True if the hero can see world point (x, y): in sight and not under the mountain.
+func _visible_at(x: float, y: float) -> bool:
+	return _world.in_sight(x, y) and not _under_roof(x, y)
+
+
+## True if world point (x, y) is covered by the mountain from where the hero stands.
+func _under_roof(x: float, y: float) -> bool:
+	var map := _world.map
+	if not map.has_zones() or not is_outdoors():
+		return false
+	var tx := floori(x / GridPhysics.TILE)
+	var ty := floori(y / GridPhysics.TILE)
+	return tx >= 0 and ty >= 0 and tx < map.width and ty < map.height and map.roof[ty * map.width + tx] == 1
+
+
 func _torch_tiles() -> Array[Vector2i]:
-	if _world.map.outdoor:
+	if _world.map.outdoor and not _world.map.has_zones():
 		return []
 	var spacing := tuning().torch_spacing
 	if _torches_for != _world.map or _torches_spacing != spacing:
 		_torches = Torches.place(_world.map, spacing)
+		# One world map: only the dungeon's walls carry torches.
+		if _world.map.has_zones():
+			var inside: Array[Vector2i] = []
+			for tile: Vector2i in _torches:
+				if _world.map.zone_at(tile.x, tile.y) == DungeonMap.ZONE_DUNGEON:
+					inside.append(tile)
+			_torches = inside
 		_torches_for = _world.map
 		_torches_spacing = spacing
 	return _torches
@@ -2926,7 +2979,7 @@ func _draw_drop_shadows() -> void:
 	var p := _world.player
 	_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
-		if e.airborne() or e.hopping() or not _world.in_sight(e.x, e.y):
+		if e.airborne() or e.hopping() or not _visible_at(e.x, e.y):
 			continue
 		var key := "enemy:" + e.def.id
 		if e.shelled():
@@ -2977,7 +3030,11 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		return
 	var lights: Array[LightOverlay.Light] = []
 	var p := _world.player
-	if _sunlit():
+	var zoned := _world.map.has_zones()
+	if not zoned:
+		_shade.set_zones(null, Vector2.ONE, Color.WHITE, 1.0, 1.0)
+		_glow.set_zones(null, Vector2.ONE, Color.WHITE, 1.0, 1.0)
+	if _sunlit() and not zoned:
 		if t.element_lights:
 			_add_element_lights(lights, origin, s)
 		var w := t.sun_warmth
@@ -2993,7 +3050,7 @@ func _update_lights(origin: Vector2, s: float) -> void:
 			var f := Torches.flicker(_world.time, Torches.phase_of(tile))
 			var warm := Color(0.45, 1.0, 0.5) if _torch_in_arena(tile) else Color(1.05, 0.7, 0.35)
 			_add_light(lights, _torch_flame(tile) - Vector2(0.0, 10.0), t.torch_radius * (0.9 + 0.1 * f), warm * f, origin, s)
-	if t.hero_light:
+	if t.hero_light and not is_outdoors():
 		_add_light(lights, Vector2(p.x, p.y), t.hero_light_radius, Color(0.55, 0.5, 0.42), origin, s)
 	if t.element_lights:
 		_add_element_lights(lights, origin, s)
@@ -3007,8 +3064,43 @@ func _update_lights(origin: Vector2, s: float) -> void:
 	# Unlit places go a little cool, so warm torchlight stands out.
 	var ambient := Color(a * (1.0 - 0.15 * d), a * (1.0 - 0.08 * d), minf(1.0, a * (1.0 + 0.2 * d)))
 	var bands := 6.0 if t.light_bands else 0.0
+	if zoned:
+		# One world map: the outdoors in sunlight, the dungeon dim, each as bright as the eyes
+		# (used to where the hero is) see it.
+		var w := t.sun_warmth
+		var sun := Color(1.0, 1.0 - 0.07 * w, 1.0 - 0.2 * w) if t.sun_light else ambient
+		var out_gain := _eyes.outdoor_gain() if t.sun_light else 1.0
+		var in_gain := _eyes.indoor_gain() if t.sun_light else 1.0
+		var zones := _zone_texture(is_outdoors())
+		var cells := Vector2(_world.map.width, _world.map.height)
+		_shade.set_zones(zones, cells, sun, out_gain, in_gain)
+		_glow.set_zones(zones, cells, sun, out_gain, in_gain)
 	_shade.set_lights(_size, origin, s, ambient, bands, lights)
 	_glow.set_lights(_size, origin, s, ambient, bands, lights)
+
+
+## The dungeon's cells (white) on a one-world map, for the lighting (see [LightOverlay]).
+## Seen from [param outside] only the cave mouth is dungeon; the rest is mountain in the sun.
+func _zone_texture(outside: bool) -> ImageTexture:
+	var map := _world.map
+	if _zones_for != map:
+		_zones_for = map
+		_zones = []
+		for from_outside: bool in [false, true]:
+			var bytes := PackedByteArray()
+			bytes.resize(map.width * map.height)
+			for ty: int in map.height:
+				var row := (map.height - 1 - ty) * map.width
+				for tx: int in map.width:
+					var i := ty * map.width + tx
+					if map.zone[i] != DungeonMap.ZONE_DUNGEON:
+						continue
+					# The rock around the dungeon is the mountain outside, in the sun.
+					if (from_outside and map.roof[i] == 1) or (not map.touches_floor(tx, ty)):
+						continue
+					bytes[row + tx] = 255
+			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
+	return _zones[1 if outside else 0]
 
 
 func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: float) -> void:
@@ -3128,7 +3220,7 @@ func _stage_unstick() -> void:
 ## Keeps the outdoor ground's chunks around the camera baked (see [GroundChunks]) and its
 ## hill shading current. Runs before drawing, so new chunks show the same frame.
 func _update_ground() -> void:
-	var map := _world.map
+	var map := _ground_map()
 	if not map.outdoor or _terrain == null:
 		if _chunks != null:
 			_chunks.pump()
@@ -3156,13 +3248,26 @@ func _update_ground() -> void:
 	var x1 := ceili((_cam_base.x + half.x) / t) + 1
 	var y1 := ceili((_cam_base.y + half.y) / t) + 1
 	var view := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1).intersection(Rect2i(0, 0, map.width, map.height))
-	if _chunks.update(map, str(look), look, view) or reshow:
+	# In the dungeon the ground only shows through the doorway: bake it without waiting.
+	if _chunks.update(map, str(look), look, view, is_outdoors()) or reshow:
 		_ground.set_chunks(_chunks.textures)
+
+
+## The map the ground is drawn from: on one world map, the mountain covers the dungeon
+## (see [method Overworld.surface]).
+func _ground_map() -> DungeonMap:
+	var map := _world.map
+	if not map.has_zones():
+		return map
+	if _surface_of != map:
+		_surface_of = map
+		_surface = Overworld.surface(map)
+	return _surface
 
 
 ## Outdoors under the sun (TUNE "Sun light"), rather than the dungeon's dim lighting.
 func _sunlit() -> bool:
-	return _world.map.outdoor and tuning().sun_light
+	return is_outdoors() and tuning().sun_light
 
 
 ## Outdoor ground: the baked chunks ([method _update_ground]) drawn by the ground layer
@@ -3230,7 +3335,7 @@ func _cover_enemy(e: Actors.Enemy) -> void:
 ## Draws the ground a body stands in over its lower part: blades of grass in front of the
 ## feet, or water with a ripple line. How much is the ground's "hides" attribute.
 func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
-	if not tuning().tall_grass_hides or not _world.map.outdoor:
+	if not tuning().tall_grass_hides or _world.map.tiers.is_empty():
 		return
 	var map := _world.map
 	var tx := floori(x / GridPhysics.TILE)

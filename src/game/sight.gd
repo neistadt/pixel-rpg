@@ -25,6 +25,9 @@ var eye: int = 0
 var _map: DungeonMap = null
 var _eye: int = -1
 var _levels: int = -1
+## The eye is outdoors on a one-world map: the mountain covers the dungeon, so its walls
+## inside don't cast shadows over the mountain (see [member DungeonMap.roof]).
+var _outside: bool = false
 var _candidates: PackedInt32Array = PackedInt32Array()
 var _saw_wall: bool = false
 ## True when nothing within range blocks sight (open country): everything in range is seen.
@@ -45,6 +48,7 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 		return
 	_eye = eye_tier
 	_levels = cliff_levels
+	_outside = map.has_zones() and map.zone_at(cell.x, cell.y) == DungeonMap.ZONE_OUTDOORS
 	var n := map.width * map.height
 	if map != _map:
 		seen = PackedByteArray()
@@ -93,6 +97,9 @@ func blocks_at(tx: int, ty: int) -> bool:
 		return _map.door_locked and _map.door_cells.has(i)
 	if _top.is_empty():
 		return true
+	# Inside the mountain only the dungeon's walls block; the rock behind them is mountain.
+	if _map.has_zones() and _map.zone[i] != DungeonMap.ZONE_OUTDOORS:
+		return _top[i] == 254 and not (_outside and _map.roof[i] == 1)
 	# The rock rim around the outdoors is the edge of the world: nothing to hide behind it.
 	if int(_map.tiers[i]) == Terrain.HIGH:
 		return false
@@ -114,7 +121,9 @@ func _prepare(map: DungeonMap) -> void:
 			# Without the boss door: blocks_at checks it, since it opens and closes.
 			var g := map.ground_at(tx, ty)
 			_flight[i] = 1 if map._solid[i] == 1 and (g == null or g.blocks_shots) else 0
-			if outdoor and _flight[i] == 1:
+			if outdoor and _flight[i] == 1 and map.has_zones() and map.zone[i] != DungeonMap.ZONE_OUTDOORS:
+				_top[i] = 254 if map.touches_floor(tx, ty) else 0
+			elif outdoor and _flight[i] == 1:
 				var top := int(map.tiers[i])
 				for dy: int in range(-1, 2):
 					for dx: int in range(-1, 2):
@@ -125,6 +134,17 @@ func _prepare(map: DungeonMap) -> void:
 							if t != Terrain.HIGH:
 								top = maxi(top, t)
 				_top[i] = mini(top, 254)
+
+
+## Moves to [param map], a bigger version of the current one (the outdoors joined in, see
+## [method GameWorld.join]) with the same cells where they overlap: what was seen stays seen.
+func switch_map(map: DungeonMap) -> void:
+	if _map == null or map.width != _map.width or map.height != _map.height:
+		reset()
+		return
+	_map = map
+	_prepare(map)
+	from = Vector2i(-1, -1)
 
 
 func _see(i: int) -> void:
@@ -162,6 +182,8 @@ static func blocks(map: DungeonMap, tx: int, ty: int, eye_at: int, levels: int =
 		return false
 	if map.tiers.is_empty() or tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
 		return true
+	if map.zone_at(tx, ty) != DungeonMap.ZONE_OUTDOORS:
+		return map.touches_floor(tx, ty)
 	var own := int(map.tiers[ty * map.width + tx])
 	if own == Terrain.HIGH:
 		return false

@@ -1,38 +1,38 @@
 extends TestCase
-## Eyes adjusting at a doorway: glare stepping outdoors, dark stepping inside.
+## Eyes adjusting between the bright outdoors and the dark dungeon.
 
 
-func test_glare_holds_then_settles_to_nothing() -> void:
+func test_stepping_out_glares_then_settles() -> void:
 	var eyes := EyeAdaptation.new()
-	eq(eyes.amount(), 0.0, "before any doorway")
-	eyes.start(true, 1.0)
-	check(eyes.active() and eyes.to_bright, "glare starts")
-	eq(eyes.amount(), 1.0, "full at first")
-	eyes.advance(EyeAdaptation.HOLD)
-	eq(eyes.amount(), 1.0, "holds")
-	var last := 1.0
-	for i: int in 9:
-		eyes.advance(0.1)
-		check(eyes.amount() < last, "keeps easing off (step %d)" % i)
-		last = eyes.amount()
-	eyes.advance(0.2)
-	check(not eyes.active(), "done")
-	eq(eyes.amount(), 0.0, "gone")
+	eyes.settle(false)
+	eq(eyes.indoor_gain(), 1.0, "the dungeon looks normal inside")
+	check(eyes.outdoor_gain() > 2.0, "the outdoors glares from inside")
+	var last := eyes.outdoor_gain()
+	for i: int in 10:
+		eyes.advance(true, 0.1, 1.6)
+		check(eyes.outdoor_gain() < last, "glare eases (step %d)" % i)
+		last = eyes.outdoor_gain()
+	for i: int in 40:
+		eyes.advance(true, 0.1, 1.6)
+	eq(eyes.outdoor_gain(), 1.0, "settled outside")
+	check(eyes.indoor_gain() < 0.5, "now the dungeon looks dark")
 
 
-func test_going_inside_adjusts_to_the_dark() -> void:
+func test_stepping_in_starts_dark() -> void:
 	var eyes := EyeAdaptation.new()
-	eyes.start(false, 2.0)
-	check(not eyes.to_bright, "dark")
-	eyes.advance(EyeAdaptation.HOLD + 1.0)
-	near(eyes.amount(), 0.25, 0.001, "halfway")
+	eyes.settle(true)
+	eyes.advance(false, 0.05, 1.6)
+	check(eyes.indoor_gain() < 0.5, "dark at first")
+	for i: int in 60:
+		eyes.advance(false, 0.1, 1.6)
+	eq(eyes.indoor_gain(), 1.0, "eyes adjusted")
 
 
-func test_zero_time_turns_it_off() -> void:
+func test_zero_time_adjusts_at_once() -> void:
 	var eyes := EyeAdaptation.new()
-	eyes.start(true, 0.0)
-	check(not eyes.active(), "off")
-	eq(eyes.amount(), 0.0, "nothing")
+	eyes.settle(true)
+	eyes.advance(false, 0.016, 0.0)
+	eq(eyes.level, 0.0, "at once")
 
 
 func test_defaults_turn_it_on() -> void:

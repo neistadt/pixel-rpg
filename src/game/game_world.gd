@@ -60,10 +60,11 @@ const PUNCH_ARC := 90.0
 const OUTDOOR_SEED_OFFSET := 7919
 
 var map: DungeonMap
-## The two areas: the dungeon, and the outdoors its way-out door leads to (made the first
-## time you go out, by [member outdoor_maker]). [member map] is the one you are in.
+## The dungeon as generated, and where its cell (0, 0) is on [member map] (one world map
+## holds every zone, see [Overworld]). Until the outdoors is joined in (see [method join])
+## [member map] is the dungeon alone (or a [method Overworld.placeholder]).
 var dungeon: DungeonMap
-var outdoors: DungeonMap = null
+var dungeon_at: Vector2i = Vector2i.ZERO
 ## Makes an outdoor area: func(seed: int, width: int, height: int) -> DungeonMap. The world
 ## only plays the map it gets, so any generator (today [Terrain], later a whole-world
 ## engine) can plug in here. Unset = no outdoors (the door does nothing).
@@ -142,9 +143,11 @@ var ledge_hop: float = -1.0
 var _hop_from: Vector2 = Vector2.ZERO
 var _hop_to: Vector2 = Vector2.ZERO
 var _ledge_push: float = 0.0
-## Enemies and corpses of the area you left, so it is as you left it when you come back.
-var _stashed: Dictionary = {}
+## Respawn countdowns, and the zone each one fills.
 var _pending_spawns: Array[float] = []
+var _pending_zones: Array[int] = []
+## The zone the hero was last in (a new one cues its title).
+var _zone: int = -1
 var _attack_buffer: float = 0.0
 ## A swipe off the attack button while drawing a bow aims the shot that way.
 var _shot_aim: Vector2 = Vector2.ZERO
@@ -161,10 +164,9 @@ func _init(start_map: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_va
 	player = Actors.Player.new(_cell_center(map.start_x), _cell_center(map.start_y))
 	camera = Vector2(player.x, player.y)
 	arrows_left = quiver_size()
-	for _i: int in _tuning.enemy_count:
-		_spawn_enemy()
-	_spawn_boss()
-	cue("area:outdoors" if map.outdoor else "area:dungeon")
+	_populate()
+	_zone = hero_zone()
+	cue(_zone_cue(_zone))
 
 
 ## The feel values in use (TUNE), for the rule pieces split out of this class.
@@ -476,7 +478,26 @@ func update_sight() -> void:
 		var top := Vector2i(floori(_hop_from.x / GridPhysics.TILE), floori(_hop_from.y / GridPhysics.TILE))
 		if top.x >= 0 and top.y >= 0 and top.x < map.width and top.y < map.height:
 			eye = int(map.tiers[top.y * map.width + top.x])
-	sight.look(map, cell, _tuning.sight_range_outdoors if map.outdoor else _tuning.sight_range, not _tuning.field_of_view or (map.outdoor and not _tuning.sight_outdoors), eye)
+	var outside := hero_zone() == DungeonMap.ZONE_OUTDOORS
+	sight.look(map, cell, _tuning.sight_range_outdoors if outside else _tuning.sight_range, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
+
+
+## The zone the hero stands in.
+func hero_zone() -> int:
+	return map.zone_at(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+
+
+func _zone_cue(z: int) -> String:
+	return "area:outdoors" if z == DungeonMap.ZONE_OUTDOORS else "area:dungeon"
+
+
+## Walking into another zone cues its title (and the view's eyes adjust).
+func _update_zone() -> void:
+	var z := hero_zone()
+	if z != _zone:
+		_zone = z
+		log_event("hero went " + ("outdoors" if z == DungeonMap.ZONE_OUTDOORS else "inside"))
+		cue(_zone_cue(z))
 
 
 ## True if the hero can see world point [param x], [param y] (always, with field of view off).
@@ -484,19 +505,66 @@ func in_sight(x: float, y: float) -> bool:
 	return sight.sees(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
 
 
-## Starts a new world from [param seed_value]: [param new_dungeon] (made from that seed) and,
-## once you go out, outdoors made from it too. You start back in the dungeon.
-func regenerate(new_dungeon: DungeonMap, seed_value: int) -> void:
+## Starts a new world from [param seed_value] on [param start_map]: the dungeon made from
+## that seed (or a placeholder holding it, see [method set_dungeon]); the outdoors joins
+## in later. You start back in the dungeon.
+func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_seed = seed_value
 	_rng.seed = seed_value
-	dungeon = new_dungeon
-	outdoors = null
-	_stashed.clear()
+	dungeon = start_map
+	dungeon_at = Vector2i.ZERO
 	_boss_introduced.clear()
-	_reset_area(new_dungeon)
+	_reset_area(start_map)
 	_respawn_player()
 	_populate()
-	cue("area:dungeon")
+	_zone = hero_zone()
+	cue(_zone_cue(_zone))
+
+
+## [member map] holds [param generated] with its cell (0, 0) at [param at] (a
+## [method Overworld.placeholder]).
+func set_dungeon(generated: DungeonMap, at: Vector2i) -> void:
+	dungeon = generated
+	dungeon_at = at
+
+
+## True once the outdoors is part of the map.
+func joined() -> bool:
+	return map.has_zones()
+
+
+## Switches to the whole world [param world] (see [method Overworld.merge]), whose dungeon
+## sits at [param at]. Everything already in the dungeon stays where it is (moved along if
+## the dungeon moved), and the outdoors gets its own enemies.
+func join(world: DungeonMap, at: Vector2i) -> void:
+	var shift := Vector2(at - dungeon_at) * GridPhysics.TILE
+	dungeon_at = at
+	if shift != Vector2.ZERO:
+		for e: Actors.Enemy in enemies:
+			e.x += shift.x
+			e.y += shift.y
+			e.home += shift
+		for c: Actors.Corpse in corpses:
+			c.x += shift.x
+			c.y += shift.y
+		for k: Actors.Pickup in pickups:
+			k.x += shift.x
+			k.y += shift.y
+		player.x += shift.x
+		player.y += shift.y
+		camera += shift
+		arrows.clear()
+		shots.clear()
+		slashes.clear()
+		waves.clear()
+		blasts.clear()
+		ledge_hop = -1.0
+	world.door_locked = map.door_locked
+	map = world
+	sight.switch_map(world)
+	for _i: int in _tuning.enemy_count:
+		_spawn_enemy(DungeonMap.ZONE_OUTDOORS)
+	_zone = hero_zone()
 
 
 ## Which seed a new game starts from: a forced one (dev screenshots), else the last world
@@ -518,64 +586,55 @@ func outdoor_dims() -> Vector2i:
 	return outdoor_size if outdoor_size.x > 0 else Vector2i(dungeon.width, dungeon.height)
 
 
+## Where the dungeon and the outdoors go in this world (see [Overworld]).
+func world_layout() -> Overworld.Layout:
+	return Overworld.layout(Vector2i(dungeon.width, dungeon.height), outdoor_dims())
+
+
 ## The seed the current world (dungeon and outdoors) was made from.
 func world_seed() -> int:
 	return _seed
 
 
-## Goes through the door to the other area: from the dungeon outdoors (making the outdoors
-## the first time) or back in. You come out just past the door on the other side. The area
-## you leave keeps its enemies, corpses and drops for when you return.
+## Dev shortcut (and the old dungeon's door): joins the outdoors in now if it isn't yet
+## (made by [member outdoor_maker]), then puts the hero just through the doorway, outdoors
+## from inside or inside from outdoors.
 func travel() -> void:
-	var target := dungeon
-	if not map.outdoor:
+	if not joined():
 		if not outdoor_maker.is_valid():
 			return
-		if outdoors == null:
-			var size := outdoor_dims()
-			outdoors = outdoor_maker.call(outdoor_seed(), size.x, size.y)
-		target = outdoors
-	for e: Actors.Enemy in enemies:
-		if e.attached():
-			Clingers.unstick(self, e)
-	var kept: Array[Actors.Enemy] = []
-	kept.assign(enemies)
-	var dead: Array[Actors.Corpse] = []
-	dead.assign(corpses)
-	var dropped: Array[Actors.Pickup] = []
-	dropped.assign(pickups)
-	_stashed[map] = [kept, dead, dropped]
-	_reset_area(target)
-	if _stashed.has(target):
-		var back: Array = _stashed[target]
-		enemies.assign(back[0])
-		corpses.assign(back[1])
-		pickups.assign(back[2])
-		_stashed.erase(target)
-	else:
-		_populate()
+		var size := outdoor_dims()
+		var l := world_layout()
+		join(Overworld.merge(dungeon, outdoor_maker.call(outdoor_seed(), size.x, size.y), l), l.dungeon_at)
+	cancel_charge()
 	var p := player
-	p.x = target.arrival.x
-	p.y = target.arrival.y
+	var to := map.inside_arrival if hero_zone() == DungeonMap.ZONE_OUTDOORS else map.arrival
+	p.x = to.x
+	p.y = to.y
 	p.vx = 0.0
 	p.vy = 0.0
+	p.dash_timer = 0.0
 	camera = Vector2(p.x, p.y)
-	log_event("hero went " + ("outdoors" if target.outdoor else "back inside"))
 	sound("door")
-	cue("area:outdoors" if target.outdoor else "area:dungeon")
 
 
 ## Puts the hero next to the door to the other area (dev shortcut).
 func go_to_exit() -> void:
-	if map.exit_cells.is_empty():
+	var outside := hero_zone() == DungeonMap.ZONE_OUTDOORS
+	var to := Vector2.INF
+	if joined():
+		# Two cells this side of the doorway.
+		to = map.arrival if outside else map.inside_arrival
+	elif not map.exit_cells.is_empty():
+		var door: int = map.exit_cells[map.exit_cells.size() - 1]
+		to = Vector2(float(door % map.width * GridPhysics.TILE), _cell_center(door / map.width + 2))
+	elif not outside and dungeon_at != Vector2i.ZERO:
+		# Placeholder: the top of the way out.
+		to = dungeon.arrival + Vector2(dungeon_at) * GridPhysics.TILE
+	if to == Vector2.INF:
 		return
-	var door: int = map.exit_cells[map.exit_cells.size() - 1]
-	var tx := door % map.width
-	var ty := door / map.width
-	# Inside the area, two cells past the door.
-	var dy := -2 if map.outdoor else 2
-	player.x = float(tx * GridPhysics.TILE)
-	player.y = _cell_center(ty + dy)
+	player.x = to.x
+	player.y = to.y
 	player.vx = 0.0
 	player.vy = 0.0
 	camera = Vector2(player.x, player.y)
@@ -588,6 +647,7 @@ func _reset_area(area: DungeonMap) -> void:
 	ledge_hop = -1.0
 	enemies.clear()
 	_pending_spawns.clear()
+	_pending_zones.clear()
 	slashes.clear()
 	waves.clear()
 	arrows.clear()
@@ -604,8 +664,9 @@ func _reset_area(area: DungeonMap) -> void:
 
 
 func _populate() -> void:
-	for _i: int in _tuning.enemy_count:
-		_spawn_enemy()
+	for z: int in map.zones():
+		for _i: int in _tuning.enemy_count:
+			_spawn_enemy(z)
 	_spawn_boss()
 
 
@@ -651,6 +712,7 @@ func update(dt: float) -> void:
 	dt *= scale
 	time += dt
 	_attack_buffer -= dt
+	_update_zone()
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
@@ -1035,8 +1097,21 @@ func _nearest_enemy(max_dist: float) -> Actors.Enemy:
 	return best if best_d <= max_dist else null
 
 
+## Enemies farther than this from the hero (px) wait where they are: on one big world map
+## only the ones near you need to move (and the dungeon's don't stir while you're out).
+const WAKE_DIST := 40.0 * GridPhysics.TILE
+
+
+func awake(e: Actors.Enemy) -> bool:
+	return Vector2(e.x - player.x, e.y - player.y).length_squared() < WAKE_DIST * WAKE_DIST
+
+
 func _update_enemies(dt: float) -> void:
 	for e: Actors.Enemy in enemies:
+		if not awake(e):
+			e.vx = 0.0
+			e.vy = 0.0
+			continue
 		e.flash -= dt
 		e.element_timer -= dt
 		e.guard_flash -= dt
@@ -1264,7 +1339,7 @@ func _handle_enemy_contacts() -> void:
 	var count := enemies.size()
 	for i: int in count:
 		var a := enemies[i]
-		if a.held or a.airborne() or a.attached() or a.hopping():
+		if a.held or a.airborne() or a.attached() or a.hopping() or not awake(a):
 			continue
 		for k: int in range(i + 1, count):
 			var b := enemies[k]
@@ -1325,26 +1400,38 @@ func _respawn_player() -> void:
 
 func _handle_spawns(dt: float) -> void:
 	var waiting: Array[float] = []
-	var ready := 0
-	for t: float in _pending_spawns:
-		var left := t - dt
+	var zones: Array[int] = []
+	var ready: Array[int] = []
+	for k: int in _pending_spawns.size():
+		var left := _pending_spawns[k] - dt
 		if left <= 0.0:
-			ready += 1
+			ready.append(_pending_zones[k])
 		else:
 			waiting.append(left)
+			zones.append(_pending_zones[k])
 	_pending_spawns = waiting
-	for _i: int in ready:
-		if enemies.size() < _tuning.enemy_count:
-			_spawn_enemy()
-	var deficit := _tuning.enemy_count - enemies.size() - _pending_spawns.size()
-	for _i: int in maxi(0, deficit):
-		_pending_spawns.append(RESPAWN_DELAY)
+	_pending_zones = zones
+	# Each zone keeps its own enemy count.
+	var alive: Dictionary = {}
+	for e: Actors.Enemy in enemies:
+		var z := map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
+		alive[z] = int(alive.get(z, 0)) + 1
+	for z: int in ready:
+		if int(alive.get(z, 0)) < _tuning.enemy_count:
+			_spawn_enemy(z)
+			alive[z] = int(alive.get(z, 0)) + 1
+	for z: int in map.zones():
+		var deficit := _tuning.enemy_count - int(alive.get(z, 0)) - _pending_zones.count(z)
+		for _i: int in maxi(0, deficit):
+			_pending_spawns.append(RESPAWN_DELAY)
+			_pending_zones.append(z)
 
 
-func _spawn_enemy() -> void:
+## Spawns one enemy on zone [param z]'s floor (-1: anywhere).
+func _spawn_enemy(z: int = -1) -> void:
 	if _defs.is_empty():
 		return
-	var cells := map.floor_cells()
+	var cells := map.floor_cells() if z < 0 else map.zone_floor(z)
 	if cells.is_empty():
 		return
 	var def := _pick_def()
@@ -1418,7 +1505,7 @@ func _hop_blocked() -> bool:
 ## no small drop that way: up to [constant LEDGE_MAX_SPAN] cliff cells, then open ground one
 ## level below where you stand.
 func ledge_drop(x: float, y: float, desired: Vector2) -> Vector2:
-	if not map.outdoor or desired.length() < 1.0:
+	if map.tiers.is_empty() or desired.length() < 1.0 or map.zone_at(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE)) != DungeonMap.ZONE_OUTDOORS:
 		return Vector2.INF
 	var d := Vector2i(signi(roundi(desired.x)), 0) if absf(desired.x) > absf(desired.y) else Vector2i(0, signi(roundi(desired.y)))
 	var cell := Vector2i(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
@@ -1531,6 +1618,7 @@ func spawn_near_player(def: EnemyDef) -> Actors.Enemy:
 func clear_enemies() -> void:
 	enemies.clear()
 	_pending_spawns.clear()
+	_pending_zones.clear()
 
 
 ## Hurts the player unless they are dashing or still invulnerable. True if that killed them
