@@ -2898,13 +2898,13 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
 	var tune := tuning()
 	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var paint := "%s:%d:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows]
+	var paint := "%s:%d:%s:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges]
 	var key := "%f:%f:%s" % [strength, tune.level_brightness, paint]
 	if _baked_for != map or _baked_key != key:
 		if _baker == null:
 			_baker = GroundBaker.new(_terrain)
 		if _baked_for != map or not _baked_key.ends_with(paint):
-			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows))
+			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges))
 		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness))
 		var t := float(GridPhysics.TILE)
 		var rock: Array = _ground_colors.get(_terrain.role("top"), [])

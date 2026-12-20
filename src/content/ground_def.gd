@@ -25,6 +25,9 @@ var blocks_shots: bool = false
 ## Edge blending: where two ground types meet, the higher layer frays over the lower one
 ## (grass over dirt over sand over water). -1 = hard edge (rock, stairs, doors).
 var layer: int = -1
+## Pixels this ground overhangs a neighbor on a lower layer, or a cliff lip below it, as
+## a thin ragged layer (grass a little; 0 = ends cleanly at the cell edge, like dirt).
+var overhang: int = 0
 
 
 ## Returns all ground types, or an empty array if any entry is invalid (see
@@ -45,7 +48,8 @@ static func parse_all(entries: Array) -> Array[GroundDef]:
 		g.slide = float(item.get("slide", 0.0))
 		g.blocks_shots = bool(item.get("blocksShots", false))
 		g.layer = int(item.get("layer", -1))
-		if g.id == "" or g.sprites.is_empty() or g.speed <= 0.0 or g.hides < 0.0 or g.hides > 1.0:
+		g.overhang = int(item.get("overhang", 0))
+		if g.id == "" or g.sprites.is_empty() or g.speed <= 0.0 or g.hides < 0.0 or g.hides > 1.0 or g.overhang < 0 or g.overhang > 8:
 			PixelAssets.last_error = "Ground '%s' is invalid" % g.id
 			return []
 		result.append(g)
