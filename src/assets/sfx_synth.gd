@@ -1,0 +1,94 @@
+class_name SfxSynth
+extends RefCounted
+## Makes retro sound effects from a few numbers (assets/audio/sfx.json), sfxr-style: one
+## oscillator with a pitch slide, an optional pitch jump, vibrato, some noise, and a
+## volume envelope. No audio files: every sound is built at startup.
+##
+## Keys (all optional except freq): wave ("square", "triangle", "saw", "sine", "noise"),
+## freq and freqEnd (Hz, slides between them), duty (square width, 0-1), attack, sustain
+## and decay (s), volume (0-1), vibrato (depth as a fraction of the pitch) and vibratoRate
+## (Hz), noise (0-1, mixed in), step and stepAt (multiply the pitch by step after stepAt s).
+
+const MIX_RATE := 22050
+
+
+## The sound's samples, -1..1. [param seed_value] makes the noise repeatable.
+static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
+	var wave := str(p.get("wave", "square"))
+	var f0 := float(p.get("freq", 440.0))
+	var f1 := float(p.get("freqEnd", f0))
+	var duty := float(p.get("duty", 0.5))
+	var attack := float(p.get("attack", 0.0))
+	var sustain := float(p.get("sustain", 0.05))
+	var decay := float(p.get("decay", 0.1))
+	var volume := float(p.get("volume", 0.5))
+	var vib := float(p.get("vibrato", 0.0))
+	var vib_rate := float(p.get("vibratoRate", 0.0))
+	var noise_mix := float(p.get("noise", 0.0))
+	var step := float(p.get("step", 1.0))
+	var step_at := float(p.get("stepAt", -1.0))
+	var length := attack + sustain + decay
+	var n := maxi(1, roundi(length * MIX_RATE))
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var phase := 0.0
+	var held := rng.randf_range(-1.0, 1.0)
+	for i: int in n:
+		var t := float(i) / MIX_RATE
+		var k := t / length
+		# Exponential slide sounds even to the ear (an octave per equal stretch of time).
+		var f := f0 * pow(f1 / f0, k) if f0 > 0.0 and f1 > 0.0 else lerpf(f0, f1, k)
+		if step_at >= 0.0 and t >= step_at:
+			f *= step
+		if vib > 0.0:
+			f *= 1.0 + vib * sin(TAU * vib_rate * t)
+		var before := phase
+		phase = fposmod(phase + f / MIX_RATE, 1.0)
+		if phase < before:
+			held = rng.randf_range(-1.0, 1.0)
+		var v := _osc(wave, phase, duty, held)
+		if noise_mix > 0.0:
+			v = lerpf(v, rng.randf_range(-1.0, 1.0), noise_mix)
+		out[i] = v * volume * _envelope(t, attack, sustain, decay)
+	return out
+
+
+## The sound as a stream Godot can play (16-bit mono).
+static func stream(p: Dictionary, seed_value: int = 1) -> AudioStreamWAV:
+	var s := samples(p, seed_value)
+	var data := PackedByteArray()
+	data.resize(s.size() * 2)
+	for i: int in s.size():
+		data.encode_s16(i * 2, clampi(roundi(s[i] * 32767.0), -32768, 32767))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = MIX_RATE
+	w.stereo = false
+	w.data = data
+	return w
+
+
+static func _osc(wave: String, phase: float, duty: float, held: float) -> float:
+	match wave:
+		"triangle":
+			return 1.0 - 4.0 * absf(phase - 0.5)
+		"saw":
+			return 2.0 * phase - 1.0
+		"sine":
+			return sin(TAU * phase)
+		"noise":
+			# Sample-and-hold noise: a new random level every cycle, so pitch still matters.
+			return held
+	return 1.0 if phase < duty else -1.0
+
+
+static func _envelope(t: float, attack: float, sustain: float, decay: float) -> float:
+	if t < attack:
+		return t / attack
+	if t < attack + sustain:
+		return 1.0
+	if decay <= 0.0:
+		return 0.0
+	return clampf(1.0 - (t - attack - sustain) / decay, 0.0, 1.0)

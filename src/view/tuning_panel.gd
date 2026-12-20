@@ -315,6 +315,21 @@ func _tab_settings() -> void:
 			settings.haptics = on
 			settings.save()
 	))
+	_col.add_child(TouchControls.TuneToggle.new("Sound effects", settings.sound, _ui_scale,
+		func(on: bool) -> void:
+			settings.sound = on
+			settings.save()
+			_game.apply_sound_settings()
+	))
+	var volume_title := "Effects volume"
+	_col.add_child(TouchControls.TuneSlider.new(0.0, 1.0, 0.05, settings.sfx_volume, _ui_scale,
+		func(v: float) -> String:
+			settings.sfx_volume = v
+			settings.save()
+			_game.apply_sound_settings()
+			_game.play_sound("pickup")
+			return "%s: %s" % [volume_title, _format(v, 0.05)],
+		"%s: %s" % [volume_title, _format(settings.sfx_volume, 0.05)]))
 	var margin_title := "Screen edge margin (curved corners)"
 	_col.add_child(TouchControls.TuneSlider.new(0.0, 0.1, 0.01, settings.edge_margin, _ui_scale,
 		func(v: float) -> String:

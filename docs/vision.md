@@ -275,6 +275,10 @@ truth; propose changes via PR, don't silently diverge.
 - `GameWorld` holds the world state and coordinates the rules; rule areas are being moved
   out into their own classes of static functions that take the world (`Drops`, `Clingers`;
   issue #57), one area per PR with no gameplay change.
+- Sound (issue #54): retro effects are synthesized at startup by `SfxSynth` from a few
+  numbers per sound in `assets/audio/sfx.json` (no audio files). Rules call
+  `GameWorld.sound(id)`; `SoundFx` (view) plays the queue each frame on an "Effects" bus
+  (a "Music" bus exists for later). TUNE Settings: sound on/off and effects volume.
 - Game rules advance in fixed steps (`FixedStep`, 120 per second by default, TUNE Movement)
   so the game plays the same on 30-120 Hz screens and seed replays match; the view still
   draws every frame. Tests step the world directly with a fixed dt.

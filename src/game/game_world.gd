@@ -117,6 +117,9 @@ var paused: bool = false
 ## Debug event log (damage, deaths, clinger grip), oldest first, as "<seconds> <text>".
 ## Shown by the debug overlay; see [method log_event].
 var events: Array[String] = []
+## Sounds the rules asked for since the view last played them (ids in
+## assets/audio/sfx.json). The view empties it every frame.
+var sounds: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
 var move_target: Vector2 = Vector2.ZERO
@@ -163,6 +166,14 @@ func tuning() -> Tuning:
 ## The world's random numbers (seeded), for the rule pieces split out of this class.
 func rng() -> RandomNumberGenerator:
 	return _rng
+
+
+## Asks the view to play sound [param id] (assets/audio/sfx.json). Keeps the newest 32 only,
+## so a world nobody listens to (tests) doesn't pile them up.
+func sound(id: String) -> void:
+	sounds.append(id)
+	if sounds.size() > 32:
+		sounds.pop_front()
 
 
 ## Adds a line to the debug event log, stamped with the world time. Keeps the newest
@@ -257,6 +268,7 @@ func _shoot(level: int) -> void:
 		_out_of_arrows()
 		return
 	arrows_left -= 1
+	sound("shoot")
 	var dir := shot_dir()
 	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed, weapon.shot_range)
 	a.damage = quiver.damage
@@ -293,6 +305,7 @@ func _out_of_arrows() -> void:
 	player.holding = false
 	if quiver_flash <= 0.0:
 		log_event("quiver empty" if arrows_equipped else "no arrows equipped")
+		sound("empty")
 	quiver_flash = 0.6
 	if _tuning.empty_quiver_swaps:
 		swap_requested = true
@@ -393,6 +406,7 @@ func dash(dir: Vector2, strike: bool) -> bool:
 	p.dash_cooldown = _tuning.dash_time + _tuning.dash_cooldown
 	p.dash_strike = strike
 	p.stagger = 0.0
+	sound("dash")
 	if absf(d.x) > 0.1:
 		p.facing_left = d.x < 0.0
 	return true
@@ -511,6 +525,7 @@ func travel() -> void:
 	p.vy = 0.0
 	camera = Vector2(p.x, p.y)
 	log_event("hero went " + ("outdoors" if target.outdoor else "back inside"))
+	sound("door")
 
 
 ## Puts the hero next to the door to the other area (dev shortcut).
@@ -587,6 +602,7 @@ func shield_hit(what: String) -> void:
 	player.shield_flash = 0.15
 	log_event("shield blocks %s" % what)
 	if fresh:
+		sound("block")
 		spend_stamina(_tuning.stamina_block_cost, "block")
 
 
@@ -728,6 +744,7 @@ func _attack() -> void:
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
+	sound("swing")
 	var move := weapon.swing
 	if _strike(dir, _tuning.attack_arc_degrees, range_px * move.reach, move.damage, move.knockback):
 		_impact(1.0)
@@ -740,10 +757,12 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	p.cooldown = _tuning.attack_cooldown
 	var dir := _attack_dir()
 	var reach := _tuning.attack_range * weapon.reach * move.reach
+	sound("swingBig")
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
 		var damage := move.damage if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_DAMAGE
 		var push := move.knockback if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_KNOCKBACK
 		waves.append(Actors.Wave.new(p.x, p.y, weapon.aoe_radius, damage, push, weapon.element))
+		sound("wave")
 		shake = maxf(shake, _tuning.screen_shake * 2.0)
 		if move.kind == WeaponDef.Kind.SHOCKWAVE:
 			return
@@ -800,11 +819,13 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		return
 	if _armor_blocks(e, away):
 		_guard(e, away, knock)
+		sound("clank")
 		log_event("%s %s blocked by armor" % [source, e.tag()])
 		return
 	if e.shelled():
 		var shell_before := e.shell_hp
 		_hit_shell(e, damage)
+		sound("clank")
 		log_event("%s %s shell -%d, %d->%d" % [source, e.tag(), damage, shell_before, maxi(e.shell_hp, 0)])
 		return
 	# A clinger on the hero: its grip takes the hit first (an area attack).
@@ -821,6 +842,7 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 	e.hp -= damage
 	e.flash = 0.12
 	log_event("%s %s -%d, hp %d->%d" % [source, e.tag(), damage, hp_before, maxi(e.hp, 0)])
+	sound("hit")
 	if not e.def.immovable:
 		var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
 		# Frozen enemies barely slide.
@@ -1074,6 +1096,7 @@ func _update_enemies(dt: float) -> void:
 				bursting.append(e)
 		else:
 			deaths.append(Actors.Death.new(e.x, e.y, e.def, e.facing_left))
+			sound("death")
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
 	enemies = alive
@@ -1476,6 +1499,7 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 	var hp_before := p.hp
 	p.hp -= damage
 	log_event("%s hero -%d, hp %d->%d" % [source, damage, hp_before, maxi(p.hp, 0)])
+	sound("hurt")
 	p.invulnerable = INVULN_TIME
 	shake = maxf(shake, 3.0)
 	if p.hp <= 0:
@@ -1620,6 +1644,7 @@ func _burst(e: Actors.Enemy) -> void:
 	var at := Vector2(e.x, e.y)
 	blasts.append(Actors.Blast.new(at.x, at.y, ex.blast_radius))
 	log_event("%s bursts" % e.tag())
+	sound("boom")
 	drop_loot(e.def, at)
 	shake = maxf(shake, _tuning.screen_shake * 2.5)
 	hitstop = maxf(hitstop, _tuning.hitstop)
@@ -1936,6 +1961,7 @@ func _minion_cap(e: Actors.Enemy) -> int:
 ## The boss died: the room freezes and its death ceremony starts (see [Actors.BossFall]).
 func _start_boss_fall(e: Actors.Enemy) -> void:
 	boss_fall = Actors.BossFall.new(e, _tuning.boss_death_time)
+	sound("bossFall")
 	log_event("%s falls" % e.tag())
 	shots.clear()
 	hitstop = maxf(hitstop, 0.25)
@@ -2072,6 +2098,7 @@ func _punch() -> void:
 	var dir := _attack_dir()
 	var reach := _tuning.attack_range * weapon.reach
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, PUNCH_ARC, reach))
+	sound("swing")
 	var landed := false
 	for e: Actors.Enemy in enemies:
 		var to := Vector2(e.x - p.x, e.y - p.y)

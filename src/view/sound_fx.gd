@@ -1,0 +1,78 @@
+class_name SoundFx
+extends Node
+## Plays the game's sound effects (made by [SfxSynth] from assets/audio/sfx.json) on the
+## "Effects" bus. A few players per sound, so quick repeats overlap instead of cutting off,
+## a slight random pitch so repeats don't sound mechanical, and at most one start of the
+## same sound per frame so a crowd of hits doesn't get loud.
+
+const EFFECTS_BUS := "Effects"
+const MUSIC_BUS := "Music"
+const VOICES := 3
+## Random pitch, +/- this fraction.
+const PITCH_SPREAD := 0.06
+
+var _players: Dictionary = {}
+var _next: Dictionary = {}
+var _played: Dictionary = {}
+
+
+func _init(sfx_json: String) -> void:
+	name = "SoundFx"
+	ensure_buses()
+	var defs: Dictionary = PixelAssets.parse_json(sfx_json)
+	var seed_value := 1
+	for id: String in defs:
+		var params: Dictionary = defs[id]
+		var stream := SfxSynth.stream(params, seed_value)
+		seed_value += 1
+		var voices: Array[AudioStreamPlayer] = []
+		for _i: int in VOICES:
+			var player := AudioStreamPlayer.new()
+			player.stream = stream
+			player.bus = EFFECTS_BUS
+			add_child(player)
+			voices.append(player)
+		_players[id] = voices
+		_next[id] = 0
+
+
+## Makes the Music and Effects buses (under Master) if they don't exist yet.
+static func ensure_buses() -> void:
+	for bus: String in [MUSIC_BUS, EFFECTS_BUS]:
+		if AudioServer.get_bus_index(bus) < 0:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
+
+
+## Sound on or off, and the effects volume (0-1).
+func set_volume(on: bool, volume: float) -> void:
+	var i := AudioServer.get_bus_index(EFFECTS_BUS)
+	AudioServer.set_bus_mute(i, not on or volume <= 0.0)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, 0.0001)))
+
+
+## True if [param id] is a known sound.
+func has_sound(id: String) -> bool:
+	return _players.has(id)
+
+
+## Plays every sound in [param ids] (unknown ids are skipped), then forgets them.
+func play_all(ids: Array[String]) -> void:
+	_played.clear()
+	for id: String in ids:
+		play(id)
+	ids.clear()
+
+
+func play(id: String) -> void:
+	if not _players.has(id) or _played.has(id):
+		return
+	_played[id] = true
+	var voices: Array[AudioStreamPlayer] = _players[id]
+	var k: int = _next[id]
+	_next[id] = (k + 1) % voices.size()
+	var player := voices[k]
+	player.pitch_scale = 1.0 + randf_range(-PITCH_SPREAD, PITCH_SPREAD)
+	player.play()

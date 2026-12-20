@@ -60,6 +60,7 @@ var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Colo
 
 var _store: Stores.TuningStore
 var _settings: Stores.Settings
+var _sfx: SoundFx
 var _world: GameWorld
 var _layout: ControlsLayout = ControlsLayout.compute(1, 1, ControlsLayout.Side.RIGHT)
 var _scale: int = 2
@@ -166,6 +167,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
+	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json"))
+	add_child(_sfx)
+	apply_sound_settings()
 	if not tuning_overrides.is_empty():
 		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
@@ -472,6 +476,16 @@ func _pixel_scale() -> int:
 	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
 
 
+## Applies Settings "Sound effects" and "Effects volume".
+func apply_sound_settings() -> void:
+	_sfx.set_volume(_settings.sound, _settings.sfx_volume)
+
+
+## Plays a sound effect now (for the view's own sounds; rules use [method GameWorld.sound]).
+func play_sound(id: String) -> void:
+	_sfx.play(id)
+
+
 func enemy_defs() -> Array[EnemyDef]:
 	return _defs
 
@@ -601,10 +615,13 @@ func _process(delta: float) -> void:
 	if not _world.paused:
 		_update_trail(dt)
 		_update_hill_fx(dt)
-	# A buzz at each charge level, so you can feel it without looking.
+	# A buzz and a chime at each charge level, so you can feel it without looking.
 	var level := _world.charge_level()
-	if level > _last_level and _settings.haptics:
-		Input.vibrate_handheld(20 + 10 * level)
+	if level > _last_level:
+		_world.sound("charge")
+		if _settings.haptics:
+			Input.vibrate_handheld(20 + 10 * level)
+	_sfx.play_all(_world.sounds)
 	_last_level = level
 	queue_redraw()
 	_hud.queue_redraw()
