@@ -26,6 +26,7 @@ const FIELDS: Array[String] = [
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
+	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 ]
 
 var move_speed: float = 0.0
@@ -214,6 +215,24 @@ var layered_edges: bool = true
 ## Hills as pieces (David, Dec 20): land rises in half steps with a visible bank between,
 ## and only banks slow you uphill or slide you on mud. Off = smooth hills everywhere.
 var hill_pieces: bool = true
+## Field of view (David, Dec 20): walls (and cliffs, from below) hide what is behind them, so
+## you can't see far around corners. Out of sight is dark and its enemies are hidden.
+var field_of_view: bool = true
+## How far the hero sees, in tiles.
+var sight_range: int = 14
+## Outdoors in daylight you see farther.
+var sight_range_outdoors: int = 30
+## Field of view outdoors too (cliffs hide what's behind them from below).
+var sight_outdoors: bool = true
+## Places seen before stay visible but dim (off = out of sight is fully dark).
+var remember_seen: bool = true
+## How bright remembered places are (0 = black, 1 = as bright as in sight).
+var seen_brightness: float = 0.35
+## Seconds for cells to fade in or out as they come into or leave sight (0 = instant).
+var sight_fade: float = 0.2
+## Smooth sight edges (blended between cells, cut into dithered pixel bands) instead of
+## whole hard-edged tiles.
+var soft_sight: bool = true
 
 
 static func property_name(key: String) -> String:
