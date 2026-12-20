@@ -16,6 +16,8 @@ uniform float reach = 14.0;
 uniform bool soft = true;
 // Nothing in range blocks sight (open country): skip tracing rays.
 uniform bool open = false;
+// Seen from outside, the mountain over the dungeon (block texel 200) is simply in view.
+uniform bool roofs = false;
 // Out of sight takes the dungeon's void color, so unseen rock and the void match.
 uniform vec3 dark = vec3(0.0);
 
@@ -87,6 +89,12 @@ float sight_at(vec2 p) {
 float visibility(vec2 p) {
 	ivec2 c = ivec2(floor(p));
 	float seen = 0.0;
+	if (roofs) {
+		float k = texelFetch(block, ivec2(c.x, int(cells.y) - 1 - c.y), 0).r;
+		if (k > 0.6 && k < 0.9) {
+			return 1.0;
+		}
+	}
 	if (blocked(c)) {
 		// A wall is lit as far as its open face toward the eye is: each pixel takes the light
 		// of the open ground just in front of the face, level with it. (Not a point inside the
@@ -239,7 +247,9 @@ func _init() -> void:
 ## [param eye]: the hero's exact position in tiles (y up). [param fade]: seconds for a
 ## newly seen place to fade in; [param memory]: brightness of places seen before (0 = forget
 ## them).
-func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float, memory: float, soft: bool, dark: Color) -> void:
+## [param outside]: the hero is outdoors, so the mountain covers the dungeon (see
+## [member DungeonMap.roof]).
+func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float, memory: float, soft: bool, dark: Color, outside: bool = false) -> void:
 	# No field of view: nothing to darken.
 	_shown = sight.radius >= 0
 	if not _shown:
@@ -250,7 +260,13 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		return
 	var w := map.width
 	var h := map.height
-	if map != _map:
+	# The outdoors joining the dungeon (same size, see [method GameWorld.join]) keeps what
+	# was seen; any other new map starts over.
+	var joining := _map != null and map != _map and map.has_zones() and not _map.has_zones() and map.width == w and _map.width == w and map.height == h and _map.height == h
+	if joining:
+		_map = map
+		_block_key = ""
+	elif map != _map:
 		_map = map
 		_block_image = Image.create_empty(w, h, false, Image.FORMAT_L8)
 		_block_texture = ImageTexture.create_from_image(_block_image)
@@ -261,7 +277,8 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		# A fresh, empty memory for the new map.
 		_mem_vp.size = Vector2i(w, h) * MEMORY_RES
 		_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
-	var block_key := "%d,%d,%s" % [sight.eye, sight.cliff_levels, map.door_locked]
+	var roofs := outside and map.has_zones()
+	var block_key := "%d,%d,%s,%s" % [sight.eye, sight.cliff_levels, map.door_locked, roofs]
 	if block_key != _block_key:
 		_block_key = block_key
 		var bytes := PackedByteArray()
@@ -269,7 +286,9 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		for ty: int in h:
 			var row := (h - 1 - ty) * w
 			for tx: int in w:
-				if sight.blocks_at(tx, ty):
+				if roofs and map.roof[ty * w + tx] == 1:
+					bytes[row + tx] = 200
+				elif sight.blocks_at(tx, ty):
 					bytes[row + tx] = 255
 		_block_image.set_data(w, h, false, Image.FORMAT_L8, bytes)
 		_block_texture.update(_block_image)
@@ -281,6 +300,8 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		mat.set_shader_parameter("soft", soft)
 		mat.set_shader_parameter("open", sight.open)
 	_material.set_shader_parameter("dark", Vector3(dark.r, dark.g, dark.b))
+	# Only the picture shows the mountain; what is remembered stays what was really seen.
+	_material.set_shader_parameter("roofs", roofs)
 	_material.set_shader_parameter("memory_level", memory)
 	_mem_material.set_shader_parameter("rate", 1.0 if fade <= 0.0 else minf(1.0, dt / fade))
 	_mem.queue_redraw()

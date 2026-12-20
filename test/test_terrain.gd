@@ -169,26 +169,105 @@ func _world(t: Tuning = null) -> GameWorld:
 
 func test_walking_through_the_door_goes_outdoors_and_back() -> void:
 	var world := _world()
-	var inside := world.map
 	var first_enemy := world.enemies[0]
-	# Step down into the door.
+	var corpse_count := world.corpses.size()
+	# Step down into the door: the outdoors joins the dungeon in one map.
 	world.go_to_exit()
 	world.has_move_target = true
 	world.move_target = Vector2(world.player.x, world.player.y - 200.0)
 	for _i: int in 120:
 		world.update(1.0 / 60.0)
-		if world.map.outdoor:
+		if world.joined():
 			break
-	check(world.map.outdoor, "walked outdoors")
-	check(world.map == world.outdoors, "the outdoors is kept")
+	check(world.joined(), "the outdoors joined in")
+	check(world.hero_zone() == DungeonMap.ZONE_OUTDOORS, "walked outdoors")
 	check(world.player.y < world.map.arrival.y + 1.0, "came out just past the cave door")
-	check(not world.enemies.has(first_enemy), "outdoor enemies are new")
+	check(world.enemies.has(first_enemy), "the dungeon's enemies are still there")
+	eq(world.map.zone_at(floori(first_enemy.x / GridPhysics.TILE), floori(first_enemy.y / GridPhysics.TILE)), DungeonMap.ZONE_DUNGEON, "still inside")
+	check(world.map.zone_floor(DungeonMap.ZONE_OUTDOORS).size() > 0, "outdoor floor")
+	var outside := 0
+	for e: Actors.Enemy in world.enemies:
+		if world.map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE)) == DungeonMap.ZONE_OUTDOORS:
+			outside += 1
+	check(outside > 0, "the outdoors has its own enemies")
+	eq(world.corpses.size(), corpse_count, "nothing reset")
+	var map := world.map
 	world.has_move_target = false
 	world.travel()
-	check(world.map == inside, "back in the same dungeon")
-	check(world.enemies.has(first_enemy), "the dungeon's enemies waited")
+	check(world.map == map, "same map inside")
+	eq(world.hero_zone(), DungeonMap.ZONE_DUNGEON, "back inside")
+
+
+func test_the_way_out_walks_straight_into_the_outdoors() -> void:
+	var world := _world()
 	world.travel()
-	check(world.map == world.outdoors and world.map.outdoor, "same outdoors again")
+	world.clear_enemies()
+	var m := world.map
+	# From the dungeon's start to the outdoors' arrival on foot, through the cave mouth.
+	var start := Vector2i(m.start_x, m.start_y)
+	var goal := Vector2i(floori(m.arrival.x / GridPhysics.TILE), floori(m.arrival.y / GridPhysics.TILE))
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	while not queue.is_empty() and not seen.has(goal):
+		var c: Vector2i = queue.pop_front()
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not seen.has(n) and not m.is_solid(n.x, n.y):
+				seen[n] = true
+				queue.append(n)
+	check(seen.has(goal), "walkable from the dungeon to the outdoors")
+	eq(m.zone_at(start.x, start.y), DungeonMap.ZONE_DUNGEON, "start inside")
+	eq(m.zone_at(goal.x, goal.y), DungeonMap.ZONE_OUTDOORS, "arrival outside")
+
+
+func test_placeholder_matches_the_joined_world() -> void:
+	var def := _def()
+	var d := DungeonMap.generate(SIZE, SIZE, 5, 0.35, true, true)
+	var l := Overworld.layout(Vector2i(SIZE, SIZE), Vector2i(160, 128))
+	var early := Overworld.placeholder(d, l)
+	var full := Overworld.merge(d, Terrain.generate(def, 160, 128, 6), l)
+	eq(Vector2i(early.width, early.height), Vector2i(full.width, full.height), "same size")
+	eq(Vector2i(early.start_x, early.start_y), Vector2i(full.start_x, full.start_y), "same start")
+	eq(early.boss_room, full.boss_room, "same boss room")
+	for i: int in early.floor_cells():
+		if full.is_solid(i % full.width, i / full.width) or full.zone[i] != DungeonMap.ZONE_DUNGEON:
+			failures.append("dungeon floor %d differs" % i)
+			return
+	eq(full.zone_floor(DungeonMap.ZONE_DUNGEON).size(), early.floor_cells().size(), "same dungeon floor")
+
+
+func test_the_mountain_covers_the_dungeon_from_outside() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	# A roofed dungeon wall: casts no shadow seen from outside, blocks from inside.
+	var wall := -1
+	for i: int in m.width * m.height:
+		if m.roof[i] == 1 and m._solid[i] == 1 and m.touches_floor(i % m.width, i / m.width):
+			wall = i
+			break
+	check(wall >= 0, "found a dungeon wall")
+	world.update_sight()
+	eq(world.hero_zone(), DungeonMap.ZONE_OUTDOORS, "outside")
+	check(not world.sight.blocks_at(wall % m.width, wall / m.width), "no shadow from outside")
+	world.travel()
+	world.update_sight()
+	check(world.sight.blocks_at(wall % m.width, wall / m.width), "a wall from inside")
+	var mouth := 0
+	for i: int in m.width * m.height:
+		if m.zone[i] == DungeonMap.ZONE_DUNGEON and m.roof[i] == 0:
+			mouth += 1
+	check(mouth > 0 and mouth <= 2 * (Overworld.MOUTH + 1), "only the cave mouth shows (%d cells)" % mouth)
+
+
+func test_dungeon_walls_hide_from_the_outdoors() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var wall := Vector2i(m.start_x, m.start_y)
+	while not m.is_solid(wall.x, wall.y):
+		wall.x += 1
+	check(Sight.blocks(m, wall.x, wall.y, 0, 3), "a dungeon wall blocks sight")
 
 
 func test_no_outdoors_without_a_maker() -> void:

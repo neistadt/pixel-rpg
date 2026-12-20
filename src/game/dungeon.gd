@@ -32,6 +32,19 @@ var rise: PackedByteArray = PackedByteArray()
 var banks: PackedByteArray = PackedByteArray()
 ## How steep a bank is for walking and sliding (tiers per tile).
 const BANK_SLOPE := 0.4
+## Zones: parts of one world map with their own look, light and sight range (see
+## [Overworld]). Later villages, castles and houses get their own.
+const ZONE_OUTDOORS := 0
+const ZONE_DUNGEON := 1
+## Zone per cell (one world map holding several). Empty: the whole map is one zone, the
+## dungeon, or the outdoors when it has ground types ([member tiers]).
+var zone: PackedByteArray = PackedByteArray()
+## Where you appear inside the dungeon coming in from outdoors (world px, dev shortcut).
+var inside_arrival: Vector2 = Vector2.ZERO
+var _zone_floor: Dictionary = {}
+## One world map: 1 on the dungeon's cells that the mountain covers when seen from outside
+## (all but the floor just inside the cave mouth).
+var roof: PackedByteArray = PackedByteArray()
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
@@ -50,6 +63,38 @@ func is_solid(tx: int, ty: int) -> bool:
 		return true
 	var i := ty * width + tx
 	return _solid[i] == 1 or (door_locked and door_cells.has(i))
+
+
+## The zone of a cell (off the map: the nearest edge's).
+func zone_at(tx: int, ty: int) -> int:
+	if zone.is_empty():
+		return ZONE_DUNGEON if tiers.is_empty() else ZONE_OUTDOORS
+	return zone[clampi(ty, 0, height - 1) * width + clampi(tx, 0, width - 1)]
+
+
+## True when the map holds more than one zone.
+func has_zones() -> bool:
+	return not zone.is_empty()
+
+
+## The floor cells (see [method floor_cells]) of one zone.
+func zone_floor(z: int) -> PackedInt32Array:
+	if zone.is_empty():
+		return floor_cells() if z == zone_at(0, 0) else PackedInt32Array()
+	if not _zone_floor.has(z):
+		var cells := PackedInt32Array()
+		for i: int in floor_cells():
+			if zone[i] == z:
+				cells.append(i)
+		_zone_floor[z] = cells
+	return _zone_floor[z]
+
+
+## The zones on this map.
+func zones() -> Array[int]:
+	if zone.is_empty():
+		return [zone_at(0, 0)]
+	return [ZONE_OUTDOORS, ZONE_DUNGEON]
 
 
 ## The ground type at a cell, or null (indoors, or off the map).
@@ -105,6 +150,7 @@ func bank_slope(tx: int, ty: int) -> Vector2:
 func set_floor_cells(cells: PackedInt32Array) -> void:
 	_floor_cells = cells
 	_floor_cached = true
+	_zone_floor.clear()
 
 
 func has_boss_room() -> bool:

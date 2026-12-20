@@ -20,15 +20,16 @@ func test_outdoors_and_new_maps_follow_the_world_seed() -> void:
 	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
 	var world := GameWorld.new(DungeonMap.generate(48, 48, 11, 0.35, true, true), defaults(), defs, 11)
 	var asked: Array[int] = []
+	var def := TerrainDef.parse(asset("content/terrain.json"))
 	world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap:
 		asked.append(seed_value)
-		return DungeonMap.generate(w, h, seed_value)
+		return Terrain.generate(def, w, h, seed_value)
 	eq(world.world_seed(), 11, "world seed")
 	world.travel()
 	eq(asked[0], 11 + GameWorld.OUTDOOR_SEED_OFFSET, "outdoors made from the world seed")
 	world.regenerate(DungeonMap.generate(48, 48, 23, 0.35, true, true), 23)
 	eq(world.world_seed(), 23, "new map takes its seed")
-	check(not world.map.outdoor, "new world starts in the dungeon")
+	check(not world.joined(), "new world starts with the dungeon alone")
 	world.travel()
 	eq(asked[1], 23 + GameWorld.OUTDOOR_SEED_OFFSET, "new outdoors from the new seed")
 

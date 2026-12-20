@@ -61,8 +61,9 @@ static func region(map: DungeonMap, chunk: Vector2i) -> Rect2i:
 ## Keeps the chunks around [param view] (cells, y up) baked for [param map] with the bake
 ## settings [param look] ([cliff_shade, style, bevel, shadows, layered, pieces]);
 ## [param key] names those settings, and a new key or map starts over. Returns true if the
-## set of textures changed.
-func update(map: DungeonMap, key: String, look: Array, view: Rect2i) -> bool:
+## set of textures changed. With [param now] false the chunks under the view are baked in
+## the background too (they show up a moment later).
+func update(map: DungeonMap, key: String, look: Array, view: Rect2i, now: bool = true) -> bool:
 	var changed := false
 	if map != _map or key != _key:
 		_map = map
@@ -76,10 +77,11 @@ func update(map: DungeonMap, key: String, look: Array, view: Rect2i) -> bool:
 		changed = true
 	_collect()
 	var size := Vector2i(map.width, map.height)
-	for chunk: Vector2i in needed(view, SIZE, size, 0):
-		if not textures.has(chunk):
-			textures[chunk] = ImageTexture.create_from_image(_bake(_baker, map, chunk, look))
-			changed = true
+	if now:
+		for chunk: Vector2i in needed(view, SIZE, size, 0):
+			if not textures.has(chunk):
+				textures[chunk] = ImageTexture.create_from_image(_bake(_baker, map, chunk, look))
+				changed = true
 	var keep: Dictionary = {}
 	for chunk: Vector2i in needed(view, SIZE, size, 2):
 		keep[chunk] = true

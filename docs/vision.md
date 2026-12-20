@@ -50,10 +50,19 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Outdoors and terrain (prototype, Dec 19)
 
-- The dungeon has a daylit door in its bottom wall; walking into it goes outdoors, and a cave
-  door in the cliff at the top of the outdoors leads back in. Each area keeps its enemies and
-  corpses while you are in the other one. TUNE "Outdoors" has "Go outdoors / back in" and
-  "Go to the door".
+- One world map (Dec 20, `Overworld`): the dungeon sits inside a mountain along the
+  outdoors' north edge; its way-out corridor runs straight into the outdoors' cave mouth, so
+  you walk between them with no swap or loading. Each cell has a zone (`DungeonMap.zone`:
+  outdoors, dungeon; later villages, castles, houses) that sets sight range, the area title
+  and the light. A new world starts on `Overworld.placeholder` (the dungeon alone, already at
+  its world position) while `Overworld.merge` builds the whole map in the background;
+  `GameWorld.join` then switches maps without anything moving. Each zone keeps its own enemy
+  count; enemies more than 40 tiles away wait (`GameWorld.WAKE_DIST`).
+- From outside the mountain covers the dungeon (`DungeonMap.roof`) except the cave mouth's
+  first cells, seen dark. Light is per pixel and per zone (`LightOverlay` zone map) with
+  eye adaptation (`EyeAdaptation`): from inside the outdoors glares washed-out bright, from
+  outside the dungeon looks nearly black; stepping through, the eyes settle over TUNE Juice
+  "Eyes adjust time". TUNE "Outdoors" has "Go outdoors / back in" and "Go to the door".
 - Ground types are data with attributes (`assets/content/terrain.json`, `GroundDef`):
   walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
   blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new

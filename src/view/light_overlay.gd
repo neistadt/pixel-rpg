@@ -19,6 +19,15 @@ uniform vec2 origin = vec2(0.0);
 uniform float pixel = 1.0;
 uniform float bands = 0.0;
 uniform bool glow = false;
+// One world map: which places are the dungeon (1) or the outdoors (0), one texel per cell,
+// smoothed so the light changes gradually across a doorway. Outdoors takes [outdoor] light
+// instead of [ambient]; the gains are the eyes adjusting (see EyeAdaptation).
+uniform bool zones = false;
+uniform sampler2D zone_map : filter_linear;
+uniform vec2 cells = vec2(1.0);
+uniform vec3 outdoor = vec3(1.0);
+uniform float outdoor_gain = 1.0;
+uniform float indoor_gain = 1.0;
 
 varying vec2 pos;
 
@@ -47,7 +56,14 @@ void fragment() {
 	if (bands > 0.0) {
 		lit = floor(lit * bands + bayer(cell)) / bands;
 	}
-	vec3 sum = ambient + lit;
+	vec3 base = ambient;
+	if (zones) {
+		vec2 world = vec2(p.x - origin.x, origin.y - p.y) / pixel / 16.0;
+		float inside = texture(zone_map, vec2(world.x / cells.x, 1.0 - world.y / cells.y)).r;
+		base = mix(outdoor * outdoor_gain, ambient * indoor_gain, inside);
+		lit *= mix(outdoor_gain, indoor_gain, inside);
+	}
+	vec3 sum = base + lit;
 	if (glow) {
 		COLOR = vec4(max(sum - vec3(1.0), vec3(0.0)) * 0.5, 1.0);
 	} else {
@@ -103,6 +119,19 @@ func set_lights(size: Vector2, origin: Vector2, pixel: float, ambient: Color, ba
 	_material.set_shader_parameter("pixel", pixel)
 	_material.set_shader_parameter("bands", bands)
 	queue_redraw()
+
+
+## One world map: [param zone_map] marks the dungeon's cells (white) on a map of
+## [param map_cells]; outdoor places take [param sun] light. [param zone_map] null = off.
+func set_zones(zone_map: Texture2D, map_cells: Vector2, sun: Color, outdoor_gain: float, indoor_gain: float) -> void:
+	_material.set_shader_parameter("zones", zone_map != null)
+	if zone_map == null:
+		return
+	_material.set_shader_parameter("zone_map", zone_map)
+	_material.set_shader_parameter("cells", map_cells)
+	_material.set_shader_parameter("outdoor", Vector3(sun.r, sun.g, sun.b))
+	_material.set_shader_parameter("outdoor_gain", outdoor_gain)
+	_material.set_shader_parameter("indoor_gain", indoor_gain)
 
 
 func _draw() -> void:

@@ -1,0 +1,191 @@
+class_name Overworld
+extends RefCounted
+## One world map holding every zone, so walking between them needs no loading and no swap
+## (David, Dec 20). Today: the outdoors, with the dungeon set into a mountain along its
+## north edge. The dungeon's way-out corridor runs straight down into the outdoors' cave
+## mouth. Later zones (villages, castles, houses) are stamped in the same way.
+##
+## A new world starts on [method placeholder] (the dungeon alone, already at its place in
+## the world, everything else solid rock) while [method merge] builds the full map in the
+## background; the world then switches maps without anything moving.
+
+
+## How many cells of the way in show through the cave mouth from outside.
+const MOUTH := 2
+
+
+## Where the parts go in the world, in cells (y up).
+class Layout:
+	extends RefCounted
+	var size: Vector2i
+	## Cell (0, 0) of the dungeon and of the outdoors in the world.
+	var dungeon_at: Vector2i
+	var outdoors_at: Vector2i
+	## The outdoors' cave mouth row (in world cells): the dungeon's row 0 sits on it.
+	var door_row: int
+
+
+## The world layout for a dungeon and outdoors of these sizes. The outdoors' cave mouth is
+## at its top middle ([Terrain]); the dungeon's way out at its bottom middle.
+static func layout(dungeon_size: Vector2i, outdoor_size: Vector2i) -> Layout:
+	var l := Layout.new()
+	var door_x := outdoor_size.x / 2
+	var door_y := outdoor_size.y - 1 - Terrain.BORDER
+	var ox := maxi(0, dungeon_size.x / 2 - door_x)
+	l.outdoors_at = Vector2i(ox, 0)
+	l.dungeon_at = Vector2i(ox + door_x - dungeon_size.x / 2, door_y)
+	l.door_row = door_y
+	l.size = Vector2i(maxi(ox + outdoor_size.x, l.dungeon_at.x + dungeon_size.x), door_y + dungeon_size.y)
+	return l
+
+
+## The world while its outdoors is still being made: the dungeon at its place, the rest
+## solid. The way out ends at a wall until [method merge]'s map replaces this one.
+static func placeholder(dungeon: DungeonMap, l: Layout) -> DungeonMap:
+	var w := l.size.x
+	var solid := PackedByteArray()
+	solid.resize(w * l.size.y)
+	solid.fill(1)
+	_stamp(dungeon, l, solid)
+	var at := l.dungeon_at
+	var map := DungeonMap.new(w, l.size.y, solid, dungeon.start_x + at.x, dungeon.start_y + at.y)
+	_carry(dungeon, l, map)
+	return map
+
+
+## The whole world: [param outdoors] (from [Terrain]) with [param dungeon] set into rock
+## above its cave mouth.
+static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> DungeonMap:
+	var w := l.size.x
+	var h := l.size.y
+	var n := w * h
+	var solid := PackedByteArray()
+	solid.resize(n)
+	solid.fill(1)
+	# Mountain rock wherever neither part reaches: the outdoors' own rim rock.
+	var rock := outdoors.ground[0]
+	var ground := PackedByteArray()
+	ground.resize(n)
+	ground.fill(rock)
+	var tiers := PackedByteArray()
+	tiers.resize(n)
+	tiers.fill(Terrain.HIGH)
+	var heights := PackedFloat32Array()
+	heights.resize(n)
+	var rise := PackedByteArray()
+	rise.resize(n)
+	var banks := PackedByteArray()
+	banks.resize(n)
+	var zone := PackedByteArray()
+	zone.resize(n)
+	zone.fill(DungeonMap.ZONE_OUTDOORS)
+	# The outdoors up to its cave mouth (its rim rock above the mouth gives way to the
+	# mountain the dungeon is in).
+	var ow := outdoors.width
+	var oa := l.outdoors_at
+	for ty: int in range(0, l.door_row + 1):
+		for tx: int in ow:
+			var j := ty * ow + tx
+			var i := (ty + oa.y) * w + tx + oa.x
+			solid[i] = outdoors._solid[j]
+			ground[i] = outdoors.ground[j]
+			tiers[i] = outdoors.tiers[j]
+			heights[i] = outdoors.heights[j]
+			rise[i] = outdoors.rise[j]
+			banks[i] = outdoors.banks[j]
+	# The dungeon: its floor is level with the cave mouth, its rock is the mountain's.
+	var mouth := l.door_row * ow + ow / 2
+	var floor_ground := outdoors.ground[mouth]
+	var floor_tier := outdoors.tiers[mouth]
+	var floor_height := outdoors.heights[mouth]
+	var dw := dungeon.width
+	var da := l.dungeon_at
+	for ty: int in range(1, dungeon.height):
+		for tx: int in dw:
+			var i := (ty + da.y) * w + tx + da.x
+			zone[i] = DungeonMap.ZONE_DUNGEON
+			if dungeon._solid[ty * dw + tx] == 0:
+				solid[i] = 0
+				ground[i] = floor_ground
+				tiers[i] = floor_tier
+				heights[i] = floor_height
+			else:
+				solid[i] = 1
+				ground[i] = rock
+				tiers[i] = Terrain.HIGH
+	# From outside the mountain covers the dungeon, but for the first few cells of the way
+	# in, seen dark through the cave mouth.
+	var roof := PackedByteArray()
+	roof.resize(n)
+	var door_x := oa.x + ow / 2
+	for i: int in n:
+		if zone[i] != DungeonMap.ZONE_DUNGEON:
+			continue
+		var open_mouth := solid[i] == 0 and i / w <= l.door_row + MOUTH and absi(i % w - door_x) <= 2
+		roof[i] = 0 if open_mouth else 1
+	var map := DungeonMap.new(w, h, solid, dungeon.start_x + da.x, dungeon.start_y + da.y)
+	map.roof = roof
+	map.outdoor = true
+	map.grounds = outdoors.grounds
+	map.ground = ground
+	map.tiers = tiers
+	map.heights = heights
+	map.rise = rise
+	map.banks = banks
+	map.zone = zone
+	map.arrival = outdoors.arrival + Vector2(oa) * GridPhysics.TILE
+	_carry(dungeon, l, map)
+	# Enemies spawn on the outdoors' reachable cells and on the dungeon's floor.
+	var cells := PackedInt32Array()
+	for j: int in outdoors.floor_cells():
+		var ty := j / ow
+		if ty <= l.door_row:
+			cells.append((ty + oa.y) * w + j % ow + oa.x)
+	for j: int in dungeon.floor_cells():
+		var ty := j / dw
+		if ty >= 1:
+			cells.append((ty + da.y) * w + j % dw + da.x)
+	map.set_floor_cells(cells)
+	return map
+
+
+## How [param world] looks from above, for drawing its ground: the mountain's rock over
+## every roofed dungeon cell (see [member DungeonMap.roof]), the cave mouth left open.
+static func surface(world: DungeonMap) -> DungeonMap:
+	var n := world.width * world.height
+	var solid := world._solid.duplicate()
+	var ground := world.ground.duplicate()
+	var tiers := world.tiers.duplicate()
+	var rock := world.ground[0]
+	for i: int in n:
+		if world.roof[i] == 1:
+			solid[i] = 1
+			ground[i] = rock
+			tiers[i] = Terrain.HIGH
+	var m := DungeonMap.new(world.width, world.height, solid, world.start_x, world.start_y)
+	m.outdoor = true
+	m.grounds = world.grounds
+	m.ground = ground
+	m.tiers = tiers
+	m.heights = world.heights
+	m.rise = world.rise
+	m.banks = world.banks
+	return m
+
+
+## The dungeon's open cells (from its row 1 up) into [param solid].
+static func _stamp(dungeon: DungeonMap, l: Layout, solid: PackedByteArray) -> void:
+	var w := l.size.x
+	for ty: int in range(1, dungeon.height):
+		for tx: int in dungeon.width:
+			solid[(ty + l.dungeon_at.y) * w + tx + l.dungeon_at.x] = dungeon._solid[ty * dungeon.width + tx]
+
+
+## The dungeon's boss room, its door and the way in, moved to the world's cells.
+static func _carry(dungeon: DungeonMap, l: Layout, map: DungeonMap) -> void:
+	var at := l.dungeon_at
+	if dungeon.has_boss_room():
+		map.boss_room = Rect2i(dungeon.boss_room.position + at, dungeon.boss_room.size)
+	for i: int in dungeon.door_cells:
+		map.door_cells.append((i / dungeon.width + at.y) * map.width + i % dungeon.width + at.x)
+	map.inside_arrival = dungeon.arrival + Vector2(at) * GridPhysics.TILE
