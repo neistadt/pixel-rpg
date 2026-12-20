@@ -103,7 +103,7 @@ Keep it current when something important changes.
   the generator plugs into the world through one callable, ready for a bigger world engine.
   `scripts/screenshot.sh ... --outdoors [--pose=hills|door|ledge]` stages it. Height cues and
   ledge hops followed in a second PR after David's playtest. Connected cliff pieces and layered ground
-  edges followed (Dec 20).
+  edges followed (Dec 20). Then half-step hill pieces with banks (Dec 20).
 - World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
   the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.

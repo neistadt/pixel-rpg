@@ -25,7 +25,7 @@ const FIELDS: Array[String] = [
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
-	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges",
+	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 ]
 
@@ -212,6 +212,9 @@ var ledge_hop: bool = true
 ## Where ground types meet, the higher one overhangs as a thin layer by its "overhang"
 ## (grass a little, dirt not at all) instead of fraying.
 var layered_edges: bool = true
+## Hills as pieces (David, Dec 20): land rises in half steps with a visible bank between,
+## and only banks slow you uphill or slide you on mud. Off = smooth hills everywhere.
+var hill_pieces: bool = true
 ## Field of view (David, Dec 20): walls (and cliffs, from below) hide what is behind them, so
 ## you can't see far around corners. Out of sight is dark and its enemies are hidden.
 var field_of_view: bool = true

@@ -24,6 +24,7 @@ var _rock_ramp: Array[Color] = []
 ## Connected cliff pieces and ground edges already worked out, by neighbor arrangement.
 var _pieces: Dictionary = {}
 var _edges: Dictionary = {}
+var _banks: Dictionary = {}
 
 
 func _init(def: TerrainDef) -> void:
@@ -57,7 +58,9 @@ static func cell_hash(tx: int, ty: int) -> int:
 
 ## Brightness change of a ground cell (0 = none): higher levels lighter, and with
 ## [param slope_strength] > 0 slopes facing the sun brighter and facing away darker.
-static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float, level_step: float = 0.05) -> float:
+## With [param pieces] (hills in half steps) raised land is half a level brighter and banks
+## a quarter, and smooth slopes aren't shaded (banks are, per pixel, in [method bake]).
+static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float, level_step: float = 0.05, pieces: bool = false) -> float:
 	var g := map.ground_at(tx, ty)
 	var tier := int(map.tiers[ty * map.width + tx])
 	if g != null and not g.walkable:
@@ -68,7 +71,10 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float,
 				tier = maxi(tier, map.tiers[(ty + d.y) * map.width + tx + d.x])
 	var level := float(mini(tier, 4))
 	var b := level_step * (level - 1.0)
-	if slope_strength > 0.0 and g != null and g.walkable and not g.wade:
+	if pieces and not map.rise.is_empty():
+		var i := ty * map.width + tx
+		b += level_step * (0.5 * map.rise[i] + 0.25 * map.banks[i])
+	elif slope_strength > 0.0 and g != null and g.walkable and not g.wade:
 		# Uphill toward the sun means the slope faces it.
 		b += clampf(map.slope_at(tx, ty).dot(SUN) * slope_strength, -0.25, 0.25)
 	return b
@@ -87,7 +93,8 @@ enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS, CONNECTED }
 ## down and right (away from the sun) onto lower ground. [param layered]: ground edges
 ## overhang as a thin layer by each ground's "overhang" ([method CliffTiles.make_edge])
 ## instead of fraying.
-func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false) -> Image:
+## [param pieces]: draw hill banks ([method CliffTiles.make_bank]).
+func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false, pieces: bool = false) -> Image:
 	var w := map.width
 	var h := map.height
 	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
@@ -118,6 +125,11 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 					var b := map.ground_at(tx + d.x, ty + d.y)
 					if b != null and b.layer >= 0 and b.layer < a.layer:
 						_fray(img, map, Vector2i(tx, ty), d, _base[ty * w + tx])
+	if pieces and not map.banks.is_empty():
+		for ty: int in h:
+			for tx: int in w:
+				if map.banks[ty * w + tx] == 1:
+					_bank(img, map, tx, ty)
 	for ty: int in h:
 		for tx: int in w:
 			if style == CliffStyle.CONNECTED and _is_inner(map, tx, ty) and _is_cliff(map, tx, ty):
@@ -190,6 +202,29 @@ func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool
 		var d: Vector2i = Terrain.N8[i]
 		img.blit_rect_mask(_base[(ty + d.y) * map.width + tx + d.x], piece.masks[i], rect, corner)
 	img.blend_rect(piece.rock, rect, corner)
+
+
+## Shades a bank cell as one piece of a connected bank (see [method CliffTiles.make_bank]).
+func _bank(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var tier: int = map.tiers[ty * map.width + tx]
+	var sides: Array[int] = []
+	var key := ""
+	for d: Vector2i in Terrain.N8:
+		var nx := tx + d.x
+		var ny := ty + d.y
+		var side := CliffTiles.Side.SAME
+		if nx >= 0 and ny >= 0 and nx < map.width and ny < map.height:
+			var j := ny * map.width + nx
+			var g := map.grounds[map.ground[j]]
+			if map.rise[j] == 1 and map.tiers[j] == tier:
+				side = CliffTiles.Side.HIGH_GROUND
+			elif map.banks[j] == 0 and not _is_cliff(map, nx, ny) and g.layer >= 0:
+				side = CliffTiles.Side.LOW
+		sides.append(side)
+		key += str(side)
+	if not _banks.has(key):
+		_banks[key] = CliffTiles.make_bank(sides)
+	img.blend_rect(_banks[key], Rect2i(0, 0, T, T), _corner(map, tx, ty))
 
 
 ## Lays the edges of higher-layer neighbors over a ground cell (see [CliffTiles]).
@@ -404,11 +439,11 @@ func _cut_corner(img: Image, map: DungeonMap, cell: Vector2i, d: Vector2i) -> vo
 
 ## One brightness per cell, y down like [method bake], stored as value - 0.5 in red (so
 ## 0.5 is unchanged). [GroundLayer] blends it between cells and dithers it.
-static func shade_map(map: DungeonMap, slope_strength: float, level_step: float = 0.05) -> Image:
+static func shade_map(map: DungeonMap, slope_strength: float, level_step: float = 0.05, pieces: bool = false) -> Image:
 	var img := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
 	for ty: int in map.height:
 		for tx: int in map.width:
-			var b := 1.0 + brightness(map, tx, ty, slope_strength, level_step)
+			var b := 1.0 + brightness(map, tx, ty, slope_strength, level_step, pieces)
 			img.set_pixel(tx, map.height - 1 - ty, Color(clampf(b - 0.5, 0.0, 1.0), 0.0, 0.0, 1.0))
 	return img
 

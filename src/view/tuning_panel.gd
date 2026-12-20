@@ -246,6 +246,7 @@ func _tab_outdoors() -> void:
 	_toggle("Hop down small cliffs (push against them from above)", "ledge_hop")
 	_toggle("Slope shading (sun from the upper left)", "slope_shading")
 	_slider("Slope shading strength", 0.0, 3.0, 0.1, "slope_shade_strength")
+	_toggle("Hills: half-step pieces (off = smooth hills)", "hill_pieces")
 	_slider("Hills: slower uphill, faster downhill (x)", 0.0, 3.0, 0.1, "slope_speed")
 	_slider("Mud slides you downhill (other ground: sure footing)", 0.0, 300.0, 10.0, "slope_pull")
 	_toggle("Ground types change speed (sand, tall grass, water)", "ground_speeds")
