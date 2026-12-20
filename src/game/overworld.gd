@@ -21,7 +21,8 @@ class Layout:
 	## Cell (0, 0) of the dungeon and of the outdoors in the world.
 	var dungeon_at: Vector2i
 	var outdoors_at: Vector2i
-	## The outdoors' cave mouth row (in world cells): the dungeon's row 0 sits on it.
+	## The outdoors' cave mouth row (in world cells): the dungeon's bottom wall (its row 0)
+	## sits just past it, opened only where its way-out corridor meets the mouth.
 	var door_row: int
 
 
@@ -33,9 +34,9 @@ static func layout(dungeon_size: Vector2i, outdoor_size: Vector2i) -> Layout:
 	var door_y := outdoor_size.y - 1 - Terrain.BORDER
 	var ox := maxi(0, dungeon_size.x / 2 - door_x)
 	l.outdoors_at = Vector2i(ox, 0)
-	l.dungeon_at = Vector2i(ox + door_x - dungeon_size.x / 2, door_y)
+	l.dungeon_at = Vector2i(ox + door_x - dungeon_size.x / 2, door_y + 1)
 	l.door_row = door_y
-	l.size = Vector2i(maxi(ox + outdoor_size.x, l.dungeon_at.x + dungeon_size.x), door_y + dungeon_size.y)
+	l.size = Vector2i(maxi(ox + outdoor_size.x, l.dungeon_at.x + dungeon_size.x), door_y + 1 + dungeon_size.y)
 	return l
 
 
@@ -100,7 +101,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	var floor_height := outdoors.heights[mouth]
 	var dw := dungeon.width
 	var da := l.dungeon_at
-	for ty: int in range(1, dungeon.height):
+	for ty: int in dungeon.height:
 		for tx: int in dw:
 			var i := (ty + da.y) * w + tx + da.x
 			zone[i] = DungeonMap.ZONE_DUNGEON
@@ -113,6 +114,13 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 				solid[i] = 1
 				ground[i] = rock
 				tiers[i] = Terrain.HIGH
+	# The way-out corridor runs on through the bottom wall into the cave mouth.
+	for x: int in _way_out(dungeon, l):
+		var i := da.y * w + x
+		solid[i] = 0
+		ground[i] = floor_ground
+		tiers[i] = floor_tier
+		heights[i] = floor_height
 	# From outside the mountain covers the dungeon, but for the first few cells of the way
 	# in, seen dark through the cave mouth.
 	var roof := PackedByteArray()
@@ -142,9 +150,9 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 		if ty <= l.door_row:
 			cells.append((ty + oa.y) * w + j % ow + oa.x)
 	for j: int in dungeon.floor_cells():
-		var ty := j / dw
-		if ty >= 1:
-			cells.append((ty + da.y) * w + j % dw + da.x)
+		cells.append((j / dw + da.y) * w + j % dw + da.x)
+	for x: int in _way_out(dungeon, l):
+		cells.append(da.y * w + x)
 	map.set_floor_cells(cells)
 	return map
 
@@ -173,10 +181,16 @@ static func surface(world: DungeonMap) -> DungeonMap:
 	return m
 
 
-## The dungeon's open cells (from its row 1 up) into [param solid].
+## The world columns where the dungeon's way-out corridor crosses its bottom wall.
+static func _way_out(dungeon: DungeonMap, l: Layout) -> PackedInt32Array:
+	var cx := l.dungeon_at.x + dungeon.width / 2
+	return PackedInt32Array([cx - 1, cx])
+
+
+## The dungeon's cells into [param solid] (its bottom wall stays closed until [method merge]).
 static func _stamp(dungeon: DungeonMap, l: Layout, solid: PackedByteArray) -> void:
 	var w := l.size.x
-	for ty: int in range(1, dungeon.height):
+	for ty: int in dungeon.height:
 		for tx: int in dungeon.width:
 			solid[(ty + l.dungeon_at.y) * w + tx + l.dungeon_at.x] = dungeon._solid[ty * dungeon.width + tx]
 

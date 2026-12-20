@@ -2907,6 +2907,11 @@ func _torch_tiles() -> Array[Vector2i]:
 	return _torches
 
 
+## True if the torch on [param tile] is inside the mountain, seen from outside.
+func _torch_hidden(tile: Vector2i) -> bool:
+	return _under_roof((tile.x + 0.5) * GridPhysics.TILE, (tile.y + 0.5) * GridPhysics.TILE)
+
+
 ## Where a torch's flame sits (world px, y up): just above its cup.
 func _torch_flame(tile: Vector2i) -> Vector2:
 	var t := float(GridPhysics.TILE)
@@ -2926,7 +2931,7 @@ func _draw_torches(x0: int, x1: int, y0: int, y1: int) -> void:
 	var tex: Texture2D = _textures["torch"]
 	var t := float(GridPhysics.TILE)
 	for tile: Vector2i in _torch_tiles():
-		if tile.x < x0 or tile.x > x1 or tile.y < y0 or tile.y > y1:
+		if tile.x < x0 or tile.x > x1 or tile.y < y0 or tile.y > y1 or _torch_hidden(tile):
 			continue
 		var bottom := tile.y * t + 3.0
 		draw_texture_rect(tex, Rect2(tile.x * t + 5.0, -(bottom + 8.0), 7.0, 8.0), false)
@@ -3047,6 +3052,8 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		_add_light(lights, at, 64.0, Color(0.9, 0.85, 0.6), origin, s)
 	if t.wall_torches:
 		for tile: Vector2i in _torch_tiles():
+			if _torch_hidden(tile):
+				continue
 			var f := Torches.flicker(_world.time, Torches.phase_of(tile))
 			var warm := Color(0.45, 1.0, 0.5) if _torch_in_arena(tile) else Color(1.05, 0.7, 0.35)
 			_add_light(lights, _torch_flame(tile) - Vector2(0.0, 10.0), t.torch_radius * (0.9 + 0.1 * f), warm * f, origin, s)
