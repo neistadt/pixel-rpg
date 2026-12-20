@@ -69,6 +69,10 @@ class Settings:
 	var edge_margin: float = 0.03
 	## The TUNE panel tab last opened (its title).
 	var tune_tab: String = ""
+	## The seed of the last world played (0 = none yet), and whether the title starts that
+	## world again (REPLAY) instead of a new one.
+	var world_seed: int = 0
+	var same_world: bool = false
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
@@ -80,11 +84,13 @@ class Settings:
 			look_seed = int(d.get("lookSeed", 1))
 			edge_margin = float(d.get("edgeMargin", 0.03))
 			tune_tab = str(d.get("tuneTab", ""))
+			world_seed = int(d.get("worldSeed", 0))
+			same_world = bool(d.get("sameWorld", false))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world}))
 		f.close()

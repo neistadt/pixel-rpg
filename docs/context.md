@@ -104,6 +104,9 @@ Keep it current when something important changes.
   `scripts/screenshot.sh ... --outdoors [--pose=hills|door|ledge]` stages it. Height cues and
   ledge hops followed in a second PR after David's playtest. Connected cliff pieces and layered ground
   edges followed (Dec 20).
+- World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
+  the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
+  David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.
@@ -146,3 +149,9 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Play Console registration ($25) and internal testing track, when ready.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
+- Big seamless world (planned Dec 20, in this order): field of view (walls block sight), map
+  chunks streamed around the hero (outdoors ~192x192 first), enemy respawn only after going
+  very far (bosses never), then the dungeon inside the same world with eye adaptation at
+  doorways. Generation: a coarse large-world layer once per new game (saved), detail per chunk
+  on the fly from it; save only changes. Continue/saving comes with chunks. Later wish:
+  pseudo-cinematic effects (zoom, letterbox, big location/event text).

@@ -213,7 +213,8 @@ func _ready() -> void:
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	_load_terrain()
-	var seed_value := map_seed if map_seed != 0 else Time.get_ticks_usec()
+	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
+	_remember_seed(seed_value)
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), tuning(), _defs, seed_value)
 	if _terrain != null:
 		var def := _terrain
@@ -474,11 +475,34 @@ func clear_enemies() -> void:
 	_world.clear_enemies()
 
 
+## TUNE "New map": a whole new world (dungeon and outdoors from one new seed). If you are
+## outdoors you stay outdoors, in the new outdoors.
 func new_map() -> void:
-	if _world.map.outdoor:
-		_world.regenerate_outdoors(Time.get_ticks_usec())
-	else:
-		_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, Time.get_ticks_usec(), 0.35, true, true))
+	var was_outdoors := _world.map.outdoor
+	var seed_value := fresh_seed()
+	_remember_seed(seed_value)
+	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), seed_value)
+	if was_outdoors:
+		_world.travel()
+
+
+## The seed the current world was made from (TUNE World tab shows and copies it).
+func world_seed() -> int:
+	return _world.world_seed()
+
+
+## A new world seed, short enough to read out or type (1 to 999999).
+static func fresh_seed() -> int:
+	return randi_range(1, 999_999)
+
+
+## Saves the seed as the last world played, for the title's REPLAY and COPY (not in
+## dev screenshots or the CI smoke run, which shouldn't touch the saved settings).
+func _remember_seed(seed_value: int) -> void:
+	if smoke or map_seed != 0:
+		return
+	_settings.world_seed = seed_value
+	_settings.save()
 
 
 ## TUNE: goes through the door to the other area (outdoors, or back inside).
