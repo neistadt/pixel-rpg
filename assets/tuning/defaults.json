@@ -98,5 +98,6 @@
   "cliffBevel": true,
   "cliffShadows": true,
   "layeredEdges": true,
+  "hillPieces": true,
   "ledgeHop": true
 }

@@ -19,6 +19,8 @@ const MAX_RAMP := 3
 const CLEARING := 4
 const CLEARING_FADE := 4
 
+## Raised patches (hill pieces) smaller than this many cells are flattened.
+const MIN_RISE := 8
 const N8: Array[Vector2i] = [
 	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0),
 	Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
@@ -139,6 +141,7 @@ static func generate(def: TerrainDef, w: int, h: int, seed_value: int) -> Dungeo
 		solid[i] = 0 if def.grounds[ground[i]].walkable else 1
 	var start := Vector2i(door_x, door_y - 3)
 	var reached := _cut_ramps(def, ground, solid, cliff, water, w, h, start, rng)
+	var rise := _half_steps(def, heights, tiers, ground, w, h, clearing)
 
 	var map := DungeonMap.new(w, h, solid, start.x, start.y)
 	map.outdoor = true
@@ -146,6 +149,8 @@ static func generate(def: TerrainDef, w: int, h: int, seed_value: int) -> Dungeo
 	map.ground = ground
 	map.tiers = tiers
 	map.heights = heights
+	map.rise = rise
+	map.banks = _banks(def, rise, tiers, ground, w, h)
 	map.exit_cells = exits
 	map.arrival = Vector2(door_x * GridPhysics.TILE, (start.y + 0.5) * GridPhysics.TILE)
 	var spawnable := PackedInt32Array()
@@ -378,6 +383,86 @@ static func _reach(solid: PackedByteArray, w: int, h: int, start: Vector2i) -> P
 				reached[j] = 1
 				queue.append(j)
 	return reached
+
+
+## Hill pieces (TUNE "Hills: half-step pieces", David, Dec 20): within each level, open land
+## whose smooth height is in the level's upper half is raised by a half step (1), the rest
+## is not (0). Smoothed like the levels, so raised land comes in readable patches; the
+## clearing at the cave door stays flat.
+static func _half_steps(def: TerrainDef, heights: PackedFloat32Array, tiers: PackedByteArray, ground: PackedByteArray, w: int, h: int, clearing: Vector2) -> PackedByteArray:
+	var n := w * h
+	var rise := PackedByteArray()
+	rise.resize(n)
+	var open := PackedByteArray()
+	open.resize(n)
+	for i: int in n:
+		if _hill_ground(def, ground[i]) and not _near(i, w, clearing, CLEARING + 1):
+			open[i] = 1
+			rise[i] = 1 if heights[i] - tiers[i] >= 0.5 else 0
+	for _p: int in def.smooth_passes + 1:
+		var next := rise.duplicate()
+		for ty: int in h:
+			for tx: int in w:
+				var i := ty * w + tx
+				if open[i] == 0:
+					continue
+				var up := 0
+				var count := 0
+				for d: Vector2i in N8:
+					var j := _index(tx + d.x, ty + d.y, w, h)
+					if j >= 0 and open[j] == 1 and tiers[j] == tiers[i]:
+						count += 1
+						up += rise[j]
+				if count > 0 and up * 2 > count:
+					next[i] = 1
+				elif count > 0 and up * 2 < count:
+					next[i] = 0
+		rise = next
+	# Tiny raised specks read as noise: flatten patches smaller than a few cells.
+	var seen := PackedByteArray()
+	seen.resize(n)
+	for i: int in n:
+		if rise[i] == 0 or seen[i] == 1:
+			continue
+		var patch: Array[int] = [i]
+		seen[i] = 1
+		var k := 0
+		while k < patch.size():
+			var c := patch[k]
+			k += 1
+			for d: Vector2i in N4:
+				var j := _index(c % w + d.x, c / w + d.y, w, h)
+				if j >= 0 and rise[j] == 1 and seen[j] == 0 and tiers[j] == tiers[i]:
+					seen[j] = 1
+					patch.append(j)
+		if patch.size() < MIN_RISE:
+			for c: int in patch:
+				rise[c] = 0
+	return rise
+
+
+## Banks: unraised open land next to raised land on the same level, where the ground
+## slopes up a half step (1 = a bank).
+static func _banks(def: TerrainDef, rise: PackedByteArray, tiers: PackedByteArray, ground: PackedByteArray, w: int, h: int) -> PackedByteArray:
+	var banks := PackedByteArray()
+	banks.resize(w * h)
+	for ty: int in h:
+		for tx: int in w:
+			var i := ty * w + tx
+			if rise[i] == 1 or not _hill_ground(def, ground[i]):
+				continue
+			for d: Vector2i in N8:
+				var j := _index(tx + d.x, ty + d.y, w, h)
+				if j >= 0 and rise[j] == 1 and tiers[j] == tiers[i]:
+					banks[i] = 1
+					break
+	return banks
+
+
+## Land that can rise a half step: walkable, not water, stairs or the door.
+static func _hill_ground(def: TerrainDef, gi: int) -> bool:
+	var g := def.grounds[gi]
+	return g.walkable and not g.wade and g.layer >= 0
 
 
 static func _index(tx: int, ty: int, w: int, h: int) -> int:

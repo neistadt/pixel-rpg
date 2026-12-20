@@ -83,6 +83,10 @@ var _equipment: Equipment
 var _fx_rng := RandomNumberGenerator.new()
 ## Recent dash positions (x, y, age) for afterimages.
 var _trail: Array[Vector3] = []
+## Hill cues (x, y, age, kind): dust kicked up climbing a bank (0), mud streaks while
+## sliding (1). World px, seconds.
+var _hill_fx: Array[Vector4] = []
+var _hill_fx_timer: float = 0.0
 var _last_level: int = 0
 var _white_textures: Dictionary = {}
 ## Sprite key -> PixelAssets.Outline, so status effects fit each enemy's shape.
@@ -538,6 +542,7 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)
+		_update_hill_fx(dt)
 	# A buzz at each charge level, so you can feel it without looking.
 	var level := _world.charge_level()
 	if level > _last_level and _settings.haptics:
@@ -546,6 +551,43 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_hud.queue_redraw()
 	_void_mask.queue_redraw()
+
+
+const HILL_FX_LIFE := 0.4
+
+
+## Outdoors: puffs of dust when the hero climbs a bank, streaks of mud while sliding.
+func _update_hill_fx(dt: float) -> void:
+	var kept: Array[Vector4] = []
+	for f: Vector4 in _hill_fx:
+		if f.z + dt < HILL_FX_LIFE:
+			kept.append(Vector4(f.x, f.y, f.z + dt, f.w))
+	_hill_fx = kept
+	_hill_fx_timer -= dt
+	var p := _world.player
+	if not _world.map.outdoor or not p.moving or _hill_fx_timer > 0.0:
+		return
+	var tx := floori(p.x / GridPhysics.TILE)
+	var ty := floori(p.y / GridPhysics.TILE)
+	var feet := Vector2(p.x + randf_range(-3.0, 3.0), p.y - p.radius + randf_range(0.0, 2.0))
+	if _world.slope_drift(p.x, p.y) != Vector2.ZERO:
+		_hill_fx.append(Vector4(feet.x, feet.y, 0.0, 1.0))
+		_hill_fx_timer = 0.08
+	elif Vector2(p.vx, p.vy).dot(_world.hill_slope(tx, ty)) > 0.0:
+		_hill_fx.append(Vector4(feet.x, feet.y, 0.0, 0.0))
+		_hill_fx_timer = 0.12
+
+
+func _draw_hill_fx() -> void:
+	for f: Vector4 in _hill_fx:
+		var k := f.z / HILL_FX_LIFE
+		if f.w == 0.0:
+			# Dust: a pale puff that rises, grows and fades.
+			var size := 1.0 + floorf(k * 2.0)
+			draw_rect(Rect2(floorf(f.x - size / 2.0), -(floorf(f.y + k * 4.0) + size), size, size), Color(0.93, 0.86, 0.7, 0.8 * (1.0 - k)))
+		else:
+			# Mud: a dark smear left behind.
+			draw_rect(Rect2(floorf(f.x) - 1.0, -(floorf(f.y) + 1.0), 3.0, 1.0), Color(0.24, 0.17, 0.1, 0.7 * (1.0 - k)))
 
 
 func _update_trail(dt: float) -> void:
@@ -2922,14 +2964,14 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
 	var tune := tuning()
 	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var paint := "%s:%d:%s:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges]
+	var paint := "%s:%d:%s:%s:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
 	var key := "%f:%f:%s" % [strength, tune.level_brightness, paint]
 	if _baked_for != map or _baked_key != key:
 		if _baker == null:
 			_baker = GroundBaker.new(_terrain)
 		if _baked_for != map or not _baked_key.ends_with(paint):
-			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges))
-		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness))
+			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces))
+		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness, tune.hill_pieces))
 		var t := float(GridPhysics.TILE)
 		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
 		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
@@ -2942,6 +2984,7 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 			var g := map.ground_at(tx, ty)
 			if g.wade or (not g.walkable and not g.blocks_shots):
 				_draw_water_glint(tx, ty)
+	_draw_hill_fx()
 
 
 ## Water sparkles: a light dash that comes and goes in each cell, out of step.

@@ -123,6 +123,61 @@ static func make_piece(sides: Array[int], overhangs: Array[int], ramp: Array[Col
 	return piece
 
 
+## A bank piece (hills in half steps): a light and shade overlay for a bank cell's own
+## ground. [param sides]: [enum Side] per neighbor, HIGH_GROUND for the raised land it climbs
+## to, LOW for the land at its foot. The whole piece takes one clear tone by which way it
+## faces (sunlit up and left, shaded down and right), with hatch lines running downhill,
+## a bright crest line along the raised land and a dark toe line at its foot. The lines
+## fall on a fixed 4-pixel grid and the edges come from distances, so pieces join.
+static func make_bank(sides: Array[int]) -> Image:
+	var out := Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
+	# Downhill, image y down: away from the raised neighbors.
+	var down := Vector2.ZERO
+	for i: int in 8:
+		if sides[i] == Side.HIGH_GROUND:
+			var d: Vector2i = Terrain.N8[i]
+			down -= Vector2(d.x, -d.y) * (1.0 if d.x == 0 or d.y == 0 else 0.7)
+	if down.length_squared() < 0.0001:
+		return out
+	down = down.normalized()
+	var facing := -(down.x + down.y) * 0.7071
+	var tone := 0.12 if facing > 0.35 else (-0.2 if facing < -0.35 else -0.05)
+	for y: int in T:
+		for x: int in T:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var dh := INF
+			var foot := float(T)
+			for i: int in 8:
+				var v := from_neighbor(p, i)
+				if sides[i] == Side.HIGH_GROUND:
+					dh = minf(dh, v.length())
+				elif sides[i] == Side.LOW:
+					foot = minf(foot, v.length())
+			var t := dh / (dh + foot)
+			# Lighter at the crest, darker toward the foot, in clear steps.
+			var value := tone + snappedf(lerpf(0.1, -0.14, t), 0.08)
+			var hatch := 0
+			if absf(down.y) > 2.0 * absf(down.x):
+				hatch = x
+			elif absf(down.x) > 2.0 * absf(down.y):
+				hatch = y
+			elif down.x * down.y > 0.0:
+				hatch = x - y + T
+			else:
+				hatch = x + y
+			if dh < 1.0:
+				value = maxf(value, 0.0) + 0.22
+			elif foot < 1.0:
+				value = minf(value, 0.0) - 0.3
+			elif hatch % 4 == 1 and t > 0.3 and t < 0.75:
+				value -= 0.16
+			if value > 0.0:
+				out.set_pixel(x, y, Color(1.0, 1.0, 0.85, value))
+			elif value < 0.0:
+				out.set_pixel(x, y, Color(0.0, 0.02, 0.0, -value))
+	return out
+
+
 ## A ground cell's edge overlay. [param layers]/[param overhangs]: each neighbor's ground
 ## layer and overhang (layer -1 = not ground); [param mine]: this cell's layer.
 static func make_edge(layers: Array[int], overhangs: Array[int], mine: int, variant: int) -> Edge:
