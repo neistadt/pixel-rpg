@@ -272,6 +272,9 @@ truth; propose changes via PR, don't silently diverge.
 - `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
+- Game rules advance in fixed steps (`FixedStep`, 120 per second by default, TUNE Movement)
+  so the game plays the same on 30-120 Hz screens and seed replays match; the view still
+  draws every frame. Tests step the world directly with a fixed dt.
 - Debug event log: rules call `GameWorld.log_event(text)` for combat events (hits and damage
   on enemies and the hero with the attacker, shield and armor blocks, status ticks, bursts,
   deaths, clinger grip). Enemies are named by `Enemy.tag()` ("slime#4", a serial per world).

@@ -109,5 +109,7 @@
   "rememberSeen": true,
   "seenBrightness": 0.35,
   "sightFade": 0.2,
-  "softSight": true
+  "softSight": true,
+  "fixedStep": true,
+  "stepRate": 120
 }
