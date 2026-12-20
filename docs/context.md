@@ -107,10 +107,11 @@ Keep it current when something important changes.
 - World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
   the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
-- Field of view (Dec 20, first step of the big-world plan): `Sight` (symmetric shadowcasting)
-  hides what walls block; out of sight is the void color, places seen before stay dim, enemies
-  out of sight aren't drawn (`SightLayer`). Outdoors cliffs block only from
-  below; mid-hop you look from the ledge. Sight is all around the hero, never a cone. TUNE Lighting has the toggles.
+- Field of view (Dec 20, first step of the big-world plan): `Sight` (shadowcasting plus a
+  straight-line check) decides cells in sight and remembered; `SightLayer` traces shadows per
+  screen pixel on the GPU from the hero's exact position (smooth, not tiles; David), walls
+  light whole, remembered places dim, enemies out of sight hidden. Sight is all around the
+  hero. Outdoors only cliffs 3+ levels above the eye block (normal hills never). TUNE Lighting has the toggles.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

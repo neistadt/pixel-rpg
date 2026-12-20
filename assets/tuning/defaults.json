@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "defaultsVersion": 2,
-  "moveSpeed": 90,
+  "defaultsVersion": 3,
+  "moveSpeed": 120,
   "acceleration": 900,
   "deadZone": 6,
   "fullSpeedDistance": 40,
@@ -103,6 +103,7 @@
   "sightRange": 14,
   "sightRangeOutdoors": 30,
   "sightOutdoors": true,
+  "sightCliffLevels": 3,
   "rememberSeen": true,
   "seenBrightness": 0.35,
   "sightFade": 0.2,

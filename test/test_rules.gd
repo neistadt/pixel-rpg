@@ -8,7 +8,7 @@ extends TestCase
 func test_defaults_have_every_field() -> void:
 	var d := PixelAssets.parse_json(asset("tuning/defaults.json"))
 	eq(Tuning.missing_fields(d).size(), 0, "missing fields: %s" % str(Tuning.missing_fields(d)))
-	eq(Tuning.defaults_version(d), 2, "defaults version")
+	eq(Tuning.defaults_version(d), 3, "defaults version")
 
 
 func test_saved_overrides_keep_defaults_for_missing_fields() -> void:
