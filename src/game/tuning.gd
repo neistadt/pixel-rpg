@@ -27,6 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
+	"fixedStep", "stepRate",
 ]
 
 var move_speed: float = 0.0
@@ -34,6 +35,11 @@ var acceleration: float = 0.0
 var dead_zone: float = 0.0
 var full_speed_distance: float = 0.0
 var proportional_speed: bool = false
+## The game rules advance in fixed steps of 1/[member step_rate] s, so the game plays the
+## same at any frame rate (30, 60, 90 or 120 Hz screens). Off = one step per drawn frame.
+var fixed_step: bool = true
+## Rule steps per second when [member fixed_step] is on.
+var step_rate: int = 120
 var attack_cooldown: float = 0.0
 var attack_range: float = 0.0
 var attack_arc_degrees: float = 0.0

@@ -146,6 +146,8 @@ func _tab_movement() -> void:
 	_slider("Dead zone", 0.0, 32.0, 1.0, "dead_zone")
 	_slider("Full-speed distance", 8.0, 120.0, 4.0, "full_speed_distance")
 	_toggle("Speed scales with finger distance", "proportional_speed")
+	_toggle("Fixed game steps (same feel at any frame rate)", "fixed_step")
+	_slider("Game steps per second (fixed steps on)", 60.0, 240.0, 30.0, "step_rate")
 
 
 func _tab_combat() -> void:

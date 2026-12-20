@@ -83,6 +83,8 @@ var _equipment: Equipment
 var _fx_rng := RandomNumberGenerator.new()
 ## Recent dash positions (x, y, age) for afterimages.
 var _trail: Array[Vector3] = []
+## Splits frame time into fixed rule steps (see [method _step_world]).
+var _stepper := FixedStep.new()
 ## Hill cues (x, y, age, kind): dust kicked up climbing a bank (0), mud streaks while
 ## sliding (1). World px, seconds.
 var _hill_fx: Array[Vector4] = []
@@ -582,7 +584,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen is open.
 	_world.paused = _panel.visible or _gear.visible or _log.expanded or _frozen
-	_world.update(dt)
+	_step_world(dt)
 	if _world.swap_requested:
 		_world.swap_requested = false
 		if _equipment.ranged_active:
@@ -607,6 +609,18 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	_hud.queue_redraw()
 	_void_mask.queue_redraw()
+
+
+## Runs the game rules for a frame: in fixed steps (TUNE, on by default) or one step of the
+## frame's length.
+func _step_world(dt: float) -> void:
+	var tune := tuning()
+	if not tune.fixed_step or _world.paused:
+		_stepper.reset()
+		_world.update(dt)
+		return
+	for _i: int in _stepper.steps_for(dt, tune.step_rate):
+		_world.update(_stepper.step)
 
 
 const HILL_FX_LIFE := 0.4
