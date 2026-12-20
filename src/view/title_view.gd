@@ -2,7 +2,8 @@ class_name TitleView
 extends Node2D
 ## Title screen drawn from pixel data: the rolled hero, title, blinking prompt, a dev update
 ## button and the build number/time. Pick MALE/FEMALE and a race, REROLL the rolled
-## features, and tap anywhere else to start.
+## features, and tap anywhere else to start. Once a world was played: NEW WORLD or REPLAY
+## (the last seed again), and COPY puts that seed on the clipboard for bug reports.
 
 signal start_requested
 
@@ -38,6 +39,9 @@ var _choice_rects: Dictionary = {}
 ## Only real taps count, so the system's edge swipes (home, app switcher, back) don't start
 ## the game or press buttons when they lift.
 var _taps := TouchControls.TapFilter.new(16.0)
+## NEW WORLD / REPLAY choices, and until when (msec) COPY shows it copied.
+var _worlds: Dictionary = {}
+var _copied_until: int = 0
 ## Hero frame size in art pixels (from assets/characters/parts.json).
 var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
@@ -53,6 +57,11 @@ func _ready() -> void:
 		if not _creation.races.has(_settings.race):
 			_settings.race = str(_creation.races.keys()[0])
 	_rebuild_hero()
+	for id: String in ["new", "same"]:
+		var c := PaperDoll.Choice.new()
+		c.id = id
+		c.label = "NEW WORLD" if id == "new" else "REPLAY"
+		_worlds[id] = c
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0))
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
@@ -178,7 +187,8 @@ func _draw() -> void:
 	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
 	var row_h := glyph_h * small + 2.0 * pad_y
-	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + 3.0 * (row_h + 2.0 * small)
+	var rows := 5.0 if _settings.world_seed > 0 else 3.0
+	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small)
 	var y := maxf(0.0, floorf((footer_top - stack) / 2.0))
 
 	_draw_hero_preview(y, big)
@@ -197,6 +207,18 @@ func _draw() -> void:
 		var reroll := Rect2(floorf((size.x - reroll_w) / 2.0), y, reroll_w, row_h)
 		_draw_box(reroll, "REROLL", small, false)
 		_choice_rects["reroll"] = reroll
+		y += row_h + 2.0 * small
+	if _settings.world_seed > 0:
+		y = _draw_choice_row(y, small, "world", _worlds, "same" if _settings.same_world else "new")
+		var copy_label := "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY"
+		var seed_label := "SEED %d" % _settings.world_seed
+		var seed_w := PixelText.width(_font, seed_label) * small
+		var copy_w := (PixelText.width(_font, "COPIED") + 8.0) * small
+		var seed_x := floorf((size.x - seed_w - 4.0 * small - copy_w) / 2.0)
+		PixelText.draw(self, _font, seed_label, Vector2(seed_x, y + 3.0 * small), small, c_white)
+		var copy := Rect2(seed_x + seed_w + 4.0 * small, y, copy_w, row_h)
+		_draw_box(copy, copy_label, small, false)
+		_choice_rects["copy"] = copy
 		y += row_h + 2.0 * small
 	y += 2.0 * big
 
@@ -233,6 +255,14 @@ func _rebuild_hero() -> void:
 
 
 func _choose(key: String) -> void:
+	if key == "copy":
+		DisplayServer.clipboard_set(str(_settings.world_seed))
+		_copied_until = Time.get_ticks_msec() + 1500
+		return
+	if key.begins_with("world:"):
+		_settings.same_world = key == "world:same"
+		_settings.save()
+		return
 	if key == "reroll":
 		_settings.look_seed = randi()
 	elif key.begins_with("sex:"):

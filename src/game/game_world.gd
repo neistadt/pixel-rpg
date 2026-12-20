@@ -67,6 +67,8 @@ const PICKUP_REACH := 6.0
 const PICKUP_DELAY := 0.3
 ## How wide a punch reaches, degrees.
 const PUNCH_ARC := 90.0
+## The outdoors is made from the world seed plus this, so one seed reproduces both areas.
+const OUTDOOR_SEED_OFFSET := 7919
 
 var map: DungeonMap
 ## The two areas: the dungeon, and the outdoors its way-out door leads to (made the first
@@ -413,7 +415,11 @@ func dash_aim(dir: Vector2) -> Vector2:
 	return best
 
 
-func regenerate(new_dungeon: DungeonMap) -> void:
+## Starts a new world from [param seed_value]: [param new_dungeon] (made from that seed) and,
+## once you go out, outdoors made from it too. You start back in the dungeon.
+func regenerate(new_dungeon: DungeonMap, seed_value: int) -> void:
+	_seed = seed_value
+	_rng.seed = seed_value
 	dungeon = new_dungeon
 	outdoors = null
 	_stashed.clear()
@@ -422,16 +428,19 @@ func regenerate(new_dungeon: DungeonMap) -> void:
 	_populate()
 
 
-## A fresh outdoor map (TUNE "New map" while outdoors); you stay outdoors.
-func regenerate_outdoors(seed_value: int) -> void:
-	if not outdoor_maker.is_valid():
-		return
-	if outdoors != null:
-		_stashed.erase(outdoors)
-	outdoors = outdoor_maker.call(seed_value, dungeon.width, dungeon.height)
-	_reset_area(outdoors)
-	_respawn_player()
-	_populate()
+## Which seed a new game starts from: a forced one (dev screenshots), else the last world
+## again when the title says REPLAY and there is one, else [param fresh].
+static func start_seed(forced: int, same_world: bool, last: int, fresh: int) -> int:
+	if forced != 0:
+		return forced
+	if same_world and last > 0:
+		return last
+	return fresh
+
+
+## The seed the current world (dungeon and outdoors) was made from.
+func world_seed() -> int:
+	return _seed
 
 
 ## Goes through the door to the other area: from the dungeon outdoors (making the outdoors
@@ -443,7 +452,7 @@ func travel() -> void:
 		if not outdoor_maker.is_valid():
 			return
 		if outdoors == null:
-			outdoors = outdoor_maker.call(_seed + 7919, dungeon.width, dungeon.height)
+			outdoors = outdoor_maker.call(_seed + OUTDOOR_SEED_OFFSET, dungeon.width, dungeon.height)
 		target = outdoors
 	for e: Actors.Enemy in enemies:
 		if e.attached():

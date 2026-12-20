@@ -65,7 +65,10 @@ func _init(game: GameView, ui_scale: float) -> void:
 	# Always reachable, whichever tab is open and however far it is scrolled.
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", int(8 * ui_scale))
-	buttons.add_child(_button("New map", func() -> void: _game.new_map()))
+	buttons.add_child(_button("New map", func() -> void:
+		_game.new_map()
+		_show_tab(_tab)
+	))
 	buttons.add_child(_button("Reset tuning", func() -> void:
 		_game.tuning_store().reset()
 		_show_tab(_tab)
@@ -253,6 +256,7 @@ func _tab_outdoors() -> void:
 
 
 func _tab_world() -> void:
+	_seed_button()
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Show debug overlay", "show_debug_overlay")
 
@@ -355,6 +359,19 @@ func _button(title: String, action: Callable) -> Control:
 	# Long titles wrap instead of pushing the panel wider than a portrait screen.
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return TouchControls.TapArea.new(b, _ui_scale, action)
+
+
+## Shows the world seed; a tap copies it, to paste into a bug report.
+func _seed_button() -> void:
+	var seed_text := str(_game.world_seed())
+	var b := Button.new()
+	b.text = "World seed %s (tap to copy)" % seed_text
+	b.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_col.add_child(TouchControls.TapArea.new(b, _ui_scale, func() -> void:
+		DisplayServer.clipboard_set(seed_text)
+		b.text = "World seed %s copied" % seed_text
+	))
 
 
 func _format(value: float, step: float) -> String:
