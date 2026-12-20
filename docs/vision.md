@@ -282,7 +282,8 @@ truth; propose changes via PR, don't silently diverge.
 - Big moments (issue #54): rules call `GameWorld.cue(id)` ("area:dungeon", "area:outdoors",
   "boss:<id>" once per map on entering the boss room); `Cinematic` (view) stages them from
   `assets/ui/moments.json`: letterbox bars (boss) and large pixel text, with effects dipped
-  under the bars. TUNE Juice toggles each part. Screenshot poses: moment_boss, moment_area.
+  under the bars. A boss intro also fills the boss's health bar under its name (with a
+  rising sound) and flies it up to its HUD place as the name wipes away. TUNE Juice toggles each part. Screenshot poses: moment_boss, moment_area.
 - Game rules advance in fixed steps (`FixedStep`, 120 per second by default, TUNE Movement)
   so the game plays the same on 30-120 Hz screens and seed replays match; the view still
   draws every frame. Tests step the world directly with a fixed dt.

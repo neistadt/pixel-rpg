@@ -10,12 +10,20 @@ const FADE_OUT := 0.6
 const BAR := 0.11
 ## Letters as wide as this share of the screen at most.
 const TEXT_WIDTH := 0.8
+## Font pixels between the big letters.
+const GAP := 2
+## A boss intro's health bar fills up over this many seconds once the title is in.
+const BAR_FILL_TIME := 1.1
 
 var text: String = ""
 var letterbox: bool = false
 var hold: float = 0.0
 ## Seconds since the moment started (negative = nothing showing).
 var age: float = -1.0
+## A boss intro (its health bar fills up under the title, then moves to the HUD).
+var boss: bool = false
+## Screen y just below the big letters, for the boss bar (set while drawing).
+var title_bottom: float = 0.0
 ## Set by the view each frame: screen size, the game's pixel size (letters stay on its grid)
 ## and the TUNE toggles.
 var screen := Vector2.ZERO
@@ -42,6 +50,7 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	var m: Dictionary = _moments[key]
 	text = str(m.get("text", "")).replace("{name}", boss_name)
 	letterbox = bool(m.get("letterbox", false))
+	boss = key == "boss"
 	hold = float(m.get("hold", 1.5))
 	age = 0.0
 	return true
@@ -62,6 +71,23 @@ func duration() -> float:
 
 func showing() -> bool:
 	return age >= 0.0
+
+
+## How full a boss intro's health bar is, 0-1: empty until the title is in, then filling.
+func bar_fill() -> float:
+	if not boss or not showing():
+		return 1.0
+	if age < FADE_IN:
+		return 0.0
+	return ease(minf(1.0, (age - FADE_IN) / BAR_FILL_TIME), 0.6)
+
+
+## How far a boss intro's health bar has moved from under the title to its place in the HUD,
+## 0-1 (it moves while the title wipes away).
+func bar_move() -> float:
+	if not showing() or age < FADE_IN + hold:
+		return 0.0 if showing() else 1.0
+	return smoothstep(0.0, 1.0, (age - FADE_IN - hold) / FADE_OUT)
 
 
 ## How far in the bars and letters are, 0-1: eased in, held, eased out.
@@ -91,10 +117,25 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, size.y - h, size.x, h), Color.BLACK)
 	if not show_text or text.is_empty():
 		return
-	var w := PixelText.width(_font, text)
-	var scale := float(maxi(1, mini(unit * 2, floori(size.x * TEXT_WIDTH / w))))
+	# Bold: each letter drawn twice, half a font pixel apart (strokes thicken, the holes in
+	# letters stay open), spaced wider, inside a thick dark outline with a drop shadow.
+	var w := PixelText.width(_font, text, GAP) + 1
+	var scale := float(maxi(2, mini(unit * 2, floori(size.x * TEXT_WIDTH / (w + 2)))))
+	scale = floorf(scale / 2.0) * 2.0
 	var at := Vector2(roundf((size.x - w * scale) / 2.0), roundf(size.y * 0.3 - _font.height * scale / 2.0))
-	var shadow := Color(_outline, k)
-	for o: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1)]:
-		PixelText.draw(self, _font, text, at + o * scale * 0.5, scale, shadow)
-	PixelText.draw(self, _font, text, at, scale, Color(1.0, 0.93, 0.75, k))
+	title_bottom = at.y + (_font.height + 2) * scale
+	# Wiped in from the left, and wiped away to the right as the bars slide out.
+	var left := at.x - scale
+	var span := (w + 2) * scale
+	var from_x := left
+	var to_x := left + span
+	if age < FADE_IN:
+		to_x = left + span * k
+	elif age >= FADE_IN + hold:
+		from_x = left + span * (1.0 - k)
+	for oy: float in [-1.0, 0.0, 1.0, 2.0]:
+		for ox: float in [-1.0, 0.0, 1.0, 1.5]:
+			var shade := _outline if oy < 2.0 else Color(_outline, 0.6)
+			PixelText.draw(self, _font, text, at + Vector2(ox, oy) * scale, scale, shade, from_x, to_x, GAP)
+	for ox: float in [0.0, 0.5]:
+		PixelText.draw(self, _font, text, at + Vector2(ox, 0.0) * scale, scale, Color(1.0, 0.95, 0.8), from_x, to_x, GAP)

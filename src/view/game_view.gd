@@ -491,7 +491,10 @@ func _update_cinematic(dt: float) -> void:
 	_cinematic.unit = _scale
 	_cinematic.show_bars = tune.letterbox
 	_cinematic.show_text = tune.big_text
+	var was_filling := _cinematic.bar_fill() > 0.0
 	_cinematic.advance(dt)
+	if _cinematic.boss and _cinematic.showing() and not was_filling and _cinematic.bar_fill() > 0.0 and tune.big_text:
+		_sfx.play("bossBar")
 	_sfx.duck(_cinematic.amount() if _cinematic.letterboxed() else 0.0)
 
 
@@ -2069,8 +2072,8 @@ func _drive_pose() -> void:
 	if pose == "unstick":
 		_stage_unstick()
 		return
-	if pose == "moment_boss" or pose == "moment_area":
-		_stage_moment(pose == "moment_boss")
+	if pose.begins_with("moment_"):
+		_stage_moment(pose.begins_with("moment_boss"), pose.ends_with("_out"))
 		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
@@ -2624,36 +2627,54 @@ func _draw_boss_bar(u: float) -> void:
 			boss = e
 	if boss == null:
 		return
+	var intro := _cinematic.boss and _cinematic.showing() and tuning().big_text
 	var near := Vector2(boss.x - _world.player.x, boss.y - _world.player.y).length() < 200.0
-	if not near and not _world.map.door_locked:
+	if not near and not _world.map.door_locked and not intro:
 		return
 	var w := float(_safe.size.x) * 0.7
 	var h := u * 3.0
 	var x := float(_safe.position.x) + (_safe.size.x - w) / 2.0
 	# Below the HP text and the TUNE and GEAR buttons.
 	var y := float(_safe.position.y) + u * 34.0
-	var name := boss.def.display_name.to_upper()
-	PixelText.draw(_hud, _font, name, Vector2(x + w / 2.0 - PixelText.width(_font, name) * u / 2.0, y - u * 10.0), u, c_white)
+	var fill := 1.0
+	if intro:
+		# The boss intro: the bar starts big under the title, fills up, then flies up to its
+		# place here as the title wipes away.
+		var big := Rect2(_size.x * 0.15, _cinematic.title_bottom + u * 4.0, _size.x * 0.7, u * 5.0)
+		var k := _cinematic.bar_move()
+		var r := Rect2(big.position.lerp(Vector2(x, y), k), big.size.lerp(Vector2(w, h), k))
+		x = roundf(r.position.x)
+		y = roundf(r.position.y)
+		w = roundf(r.size.x)
+		h = roundf(r.size.y)
+		fill = _cinematic.bar_fill()
+	else:
+		var name := boss.def.display_name.to_upper()
+		PixelText.draw(_hud, _font, name, Vector2(x + w / 2.0 - PixelText.width(_font, name) * u / 2.0, y - u * 10.0), u, c_white)
 	_hud.draw_rect(Rect2(x - u, y - u, w + u * 2.0, h + u * 2.0), c_outline)
+	# The empty part shows, so the bar can be seen filling up.
+	_hud.draw_rect(Rect2(x, y, w, h), c_outline.lightened(0.18))
 	var total := float(boss.def.hp + (boss.def.shell.hp if boss.def.shell != null else 0))
-	var core_w := w * maxf(0.0, boss.hp) / total
+	var core_w := w * maxf(0.0, boss.hp) / total * fill
 	_hud.draw_rect(Rect2(x, y, core_w, h), c_slime)
 	if boss.shelled():
-		_hud.draw_rect(Rect2(x + core_w, y, w * boss.shell_hp / total, h), c_stone_light)
+		_hud.draw_rect(Rect2(x + core_w, y, w * boss.shell_hp / total * fill, h), c_stone_light)
 
 
 ## Screenshots of the boss fight: inside the arena with the door locked behind, the Stone
 ## Slime cracked and punching, or (bare) shooting with minions bursting out.
 ## Screenshots: a big moment held fully in (boss intro over the boss pose, or the outdoors
-## title).
-func _stage_moment(boss: bool) -> void:
+## title), or halfway through wiping away ([param leaving]).
+func _stage_moment(boss: bool, leaving: bool) -> void:
 	if boss:
 		_stage_boss(false)
 	if _smoke_frames >= 60:
 		var def := _world.boss_def()
 		if not _cinematic.showing():
 			_cinematic.start("boss:" + def.id if boss else "area:outdoors", def.display_name)
-		_cinematic.age = Cinematic.FADE_IN + 0.1
+		_cinematic.age = Cinematic.FADE_IN + Cinematic.BAR_FILL_TIME * 0.6
+		if leaving:
+			_cinematic.age = Cinematic.FADE_IN + _cinematic.hold + Cinematic.FADE_OUT * 0.5
 
 
 func _stage_boss(bare: bool) -> void:
