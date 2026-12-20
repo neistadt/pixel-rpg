@@ -272,6 +272,9 @@ truth; propose changes via PR, don't silently diverge.
 - `src/game`: pure rules (RefCounted, no nodes), unit tested. `src/view`: drawing, input,
   tuning panel, title screen. `src/update`: dev updater. `assets/`: JSON art, content,
   tuning. `test/`: headless test runner and tests.
+- `GameWorld` holds the world state and coordinates the rules; rule areas are being moved
+  out into their own classes of static functions that take the world (`Drops`, `Clingers`;
+  issue #57), one area per PR with no gameplay change.
 - Game rules advance in fixed steps (`FixedStep`, 120 per second by default, TUNE Movement)
   so the game plays the same on 30-120 Hz screens and seed replays match; the view still
   draws every frame. Tests step the world directly with a fixed dt.

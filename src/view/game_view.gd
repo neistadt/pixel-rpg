@@ -3011,7 +3011,7 @@ func _stage_unstick() -> void:
 		for h: Vector3 in hops:
 			var e := Actors.Enemy.new(pip, p.x + h.x, p.y + h.y)
 			e.cling_state = Actors.Enemy.ClingState.HOP
-			e.hop_height = sin(PI * h.z) * GameWorld.HOP_HEIGHT
+			e.hop_height = sin(PI * h.z) * Clingers.HOP_HEIGHT
 			e.facing_left = h.x < 0.0
 			_world.enemies.append(e)
 		var pops: Array[Vector3] = [Vector3(34, 14, 0.06), Vector3(-34, 10, 0.16), Vector3(28, -24, 0.26), Vector3(-30, -22, 0.36)]
