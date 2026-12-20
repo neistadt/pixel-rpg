@@ -80,6 +80,8 @@ var outdoors: DungeonMap = null
 ## engine) can plug in here. Unset = no outdoors (the door does nothing).
 var outdoor_maker: Callable = Callable()
 var player: Actors.Player
+## What the hero sees (field of view) and has seen in this area.
+var sight: Sight = Sight.new()
 var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
 var waves: Array[Actors.Wave] = []
@@ -415,6 +417,17 @@ func dash_aim(dir: Vector2) -> Vector2:
 	return best
 
 
+## Recomputes what the hero sees, when they moved to another cell or TUNE changed.
+func update_sight() -> void:
+	var cell := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+	sight.look(map, cell, _tuning.sight_range_outdoors if map.outdoor else _tuning.sight_range, not _tuning.field_of_view or (map.outdoor and not _tuning.sight_outdoors))
+
+
+## True if the hero can see world point [param x], [param y] (always, with field of view off).
+func in_sight(x: float, y: float) -> bool:
+	return sight.sees(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+
+
 ## Starts a new world from [param seed_value]: [param new_dungeon] (made from that seed) and,
 ## once you go out, outdoors made from it too. You start back in the dungeon.
 func regenerate(new_dungeon: DungeonMap, seed_value: int) -> void:
@@ -501,6 +514,7 @@ func go_to_exit() -> void:
 ## Leaves everything of the old area behind and makes [param area] current.
 func _reset_area(area: DungeonMap) -> void:
 	map = area
+	sight.reset()
 	ledge_hop = -1.0
 	enemies.clear()
 	_pending_spawns.clear()
@@ -563,6 +577,7 @@ func update(dt: float) -> void:
 		return
 	time += dt
 	_attack_buffer -= dt
+	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
 		s.age += dt
