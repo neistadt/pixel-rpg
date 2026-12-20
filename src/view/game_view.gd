@@ -798,6 +798,9 @@ func _draw_player_body(origin: Vector2, s: float) -> void:
 	if _weapon.ranged:
 		_draw_archer(p, origin, s)
 		return
+	if _weapon.unarmed:
+		_draw_boxer(p, origin, s)
+		return
 	var sword := _sword_pose()
 	var sword_dir := Vector2(sword.z, sword.w)
 	# Each hand is in front of the body or behind it depending on the way the hero faces;
@@ -985,9 +988,9 @@ func _draw_aim() -> void:
 
 
 ## The paper-doll hero, facing where the player steers, feet at the body's bottom edge.
-func _draw_hero(p: Actors.Player, at: Vector2, origin: Vector2, s: float, white: bool, tint: Color) -> void:
+func _draw_hero(p: Actors.Player, at: Vector2, origin: Vector2, s: float, white: bool, tint: Color, without_arm: String = "") -> void:
 	var direction := PaperDoll.direction_for(p.aim)
-	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time), white)
+	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time), white, without_arm)
 	if tex == null:
 		return
 	var w := float(tex.get_width())
@@ -1001,6 +1004,73 @@ func _draw_hero(p: Actors.Player, at: Vector2, origin: Vector2, s: float, white:
 		draw_set_transform(origin, 0.0, Vector2(s, s))
 	else:
 		draw_texture_rect(tex, rect, false, tint)
+
+
+## Bare hands. While a punch is out, the punching arm is lifted out of the body sprite and
+## drawn on its own, reaching from its shoulder toward the target and back: a sleeve with a
+## fist at the end, behind the body when punching up the screen.
+func _draw_boxer(p: Actors.Player, origin: Vector2, s: float) -> void:
+	var at := Vector2(p.x, p.y - _pant())
+	var punch: Actors.Slash = _world.slashes[_world.slashes.size() - 1] if not _world.slashes.is_empty() else null
+	var direction := PaperDoll.direction_for(p.aim)
+	var arms: Dictionary = _hero.arms.get(direction, {})
+	if punch == null or arms.is_empty():
+		_draw_hero(p, at, origin, s, false, Color.WHITE)
+		_draw_tired(p)
+		return
+	# The arm on the side the punch goes (the right hand when straight ahead).
+	var arm_name := "near"
+	if direction == "down":
+		arm_name = "left" if punch.dir.x > 0.3 else "right"
+	elif direction == "up":
+		arm_name = "left" if punch.dir.x < -0.3 else "right"
+	var arm: PaperDoll.Arm = arms.get(arm_name, null)
+	if arm == null:
+		_draw_hero(p, at, origin, s, false, Color.WHITE)
+		_draw_tired(p)
+		return
+	var dir := Vector2(punch.dir.x, -punch.dir.y)
+	var behind := dir.y < -0.5
+	if behind:
+		_draw_punch_arm(p, at, arm, dir, punch)
+	_draw_hero(p, at, origin, s, false, Color.WHITE, arm_name)
+	if not behind:
+		_draw_punch_arm(p, at, arm, dir, punch)
+	_draw_tired(p)
+
+
+## One arm punching along [param dir] (draw space, y down), out and back over the punch.
+func _draw_punch_arm(p: Actors.Player, at: Vector2, arm: PaperDoll.Arm, dir: Vector2, punch: Actors.Slash) -> void:
+	var w := float(_hero.width)
+	var h := float(_hero.height)
+	var top_left := Vector2(floorf(at.x - w / 2.0), -(floorf(at.y - p.radius - 1.0) + h))
+	var sx := float(arm.shoulder.x)
+	if PaperDoll.faces_left(p.aim):
+		sx = w - 1.0 - sx
+	var shoulder := top_left + Vector2(sx, float(arm.shoulder.y))
+	var t := clampf(punch.age / punch.duration, 0.0, 1.0)
+	var out := sin(PI * minf(1.0, t * 1.4))
+	var rest := shoulder + Vector2(0.0, 5.0)
+	var fist := rest.lerp(shoulder + dir * 11.0, out).round()
+	var steps := maxi(1, ceili(shoulder.distance_to(fist)))
+	for pass_i: int in 2:
+		for i: int in steps + 1:
+			var pt := shoulder.lerp(fist, float(i) / steps).floor()
+			if pass_i == 0:
+				draw_rect(Rect2(pt - Vector2(1.0, 1.0), Vector2(4.0, 4.0)), _hero.outline)
+			else:
+				# A short sleeve, then the bare forearm.
+				draw_rect(Rect2(pt, Vector2(2.0, 2.0)), _hero.sleeve if i * 10 < steps * 4 else _hero.skin_light)
+	draw_rect(Rect2(fist - Vector2(2.0, 2.0), Vector2(5.0, 5.0)), _hero.outline)
+	draw_rect(Rect2(fist - Vector2(1.0, 1.0), Vector2(3.0, 3.0)), _hero.skin_light)
+	draw_rect(Rect2(fist + Vector2(-1.0, 1.0), Vector2(3.0, 1.0)), _hero.skin_shade)
+	# Speed lines trailing the fist while it is fast.
+	if out > 0.3 and t < 0.5:
+		var side := Vector2(-dir.y, dir.x)
+		for k: int in [-1, 1]:
+			var a := (fist - dir * 4.0 + side * 2.5 * k).floor()
+			for j: int in 3:
+				draw_rect(Rect2(a - dir * j, Vector2.ONE), Color(c_white, 0.6))
 
 
 ## Where the sword is (grip x, y) and where it points (z, w), world space: sweeping through
@@ -1467,8 +1537,8 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 
 ## The swing: chunky pixels along the arc the sword has swept so far, fading out.
 func _draw_slashes() -> void:
+	# Bare hands: the punch is the arm itself (see _draw_punch_arm).
 	if _weapon.unarmed:
-		_draw_punches()
 		return
 	for sl: Actors.Slash in _world.slashes:
 		var t := sl.age / sl.duration
@@ -1849,6 +1919,9 @@ func _drive_pose() -> void:
 				_frozen = true
 				shot_ready = true
 		return
+	if pose.begins_with("punch"):
+		_stage_punch()
+		return
 	if pose == "drops" or pose == "drops_landed":
 		_stage_drops(0.2 if pose == "drops" else 1.6)
 		return
@@ -1985,6 +2058,32 @@ func _stage_drops(after: float) -> void:
 		if _smoke_time >= _smoke_pose_at:
 			_frozen = true
 			shot_ready = true
+
+
+## Screenshots of a punch: bare hands, facing --face, a slime there, the fist partway out
+## (--pose=punch_40: 40% into the punch).
+func _stage_punch() -> void:
+	var p := _world.player
+	tuning().show_debug_overlay = false
+	var faces: Dictionary = {"down": Vector2(0, -1), "up": Vector2(0, 1), "left": Vector2.LEFT, "right": Vector2.RIGHT}
+	var face: Vector2 = faces.get(face_override, Vector2(0, -1))
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		p.aim = face
+		var e := Actors.Enemy.new(_world.def_by_id("slime"), p.x + face.x * 18.0, p.y + face.y * 18.0)
+		e.stun = 10.0
+		_world.enemies.append(e)
+		_world.queue_attack()
+	elif _smoke_frames > 60 and not _frozen:
+		p.aim = face
+		var share := int(pose.trim_prefix("punch_")) / 100.0 if pose.begins_with("punch_") else 0.4
+		if not _world.slashes.is_empty():
+			var sl := _world.slashes[_world.slashes.size() - 1]
+			if sl.age >= sl.duration * share:
+				sl.age = sl.duration * share
+				_frozen = true
+				shot_ready = true
 
 
 ## Screenshots of the enemy traits: an armored grunt sparking off a hit, a hopper mid-jump
@@ -2282,21 +2381,6 @@ func _draw_swap_arrows(at: Vector2, r: float, spin: float, u: float) -> void:
 		var outline := PackedVector2Array([base + tip_dir * u * 6.5, base + side * u * 6.0 - tip_dir * u, base - side * u * 6.0 - tip_dir * u])
 		_hud.draw_colored_polygon(outline, c_outline)
 		_hud.draw_colored_polygon(head, c_white)
-
-
-## Bare hands: a fist shoots out toward the target and back, with two short speed lines.
-func _draw_punches() -> void:
-	var skin := _hero.skin_light if _hero != null else c_gold
-	for sl: Actors.Slash in _world.slashes:
-		var t := sl.age / sl.duration
-		var out := sin(PI * minf(1.0, t * 1.3)) * sl.attack_range * 0.85
-		var at := (Vector2(sl.x, sl.y + 6.0) + sl.dir * (6.0 + out)).floor()
-		draw_rect(Rect2(at.x - 2.0, -(at.y + 2.0), 4.0, 4.0), c_outline)
-		draw_rect(Rect2(at.x - 1.0, -(at.y + 1.0), 2.0, 2.0), skin)
-		var side := Vector2(-sl.dir.y, sl.dir.x)
-		for k: int in [-1, 1]:
-			var a := at - sl.dir * 4.0 + side * 2.0 * k
-			_pixel_line(a, a - sl.dir * 3.0, Color(c_white, 0.7 * (1.0 - t)))
 
 
 ## Hearts and arrow bundles on the floor (world space): a shadow under each, the pickup above

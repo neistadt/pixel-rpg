@@ -3,6 +3,12 @@
  "notes": "Paper-doll parts. Every part fits the 24x24 hero frame; feet on the bottom rows. Directions: down, up, side (faces right, mirrored for left). Frames: 0 idle, 1-2 walk; a part with one frame uses it for all. Letters are color-ramp slots from ramps.json, '.' is transparent.",
  "width": 24,
  "height": 24,
+ "arms": {
+   "notes": "Arms as their own pieces: rect [x, y, w, h] is the arm's pixels in the frame (lifted out of the body when that arm moves on its own, as in a punch), shoulder [x, y] where a punch reaches out from (from the side: the front of the chest). Down and up have both arms (right = the hero's right hand); side has the near arm.",
+   "down": {"right": {"rect": [2, 16, 3, 6], "shoulder": [3, 16]}, "left": {"rect": [19, 16, 3, 6], "shoulder": [20, 16]}},
+   "up": {"right": {"rect": [19, 16, 3, 6], "shoulder": [20, 16]}, "left": {"rect": [2, 16, 3, 6], "shoulder": [3, 16]}},
+   "side": {"near": {"rect": [6, 16, 3, 5], "shoulder": [12, 17]}}
+ },
  "parts": {
   "body": {
    "directions": {

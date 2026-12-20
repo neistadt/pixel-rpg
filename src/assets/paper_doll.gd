@@ -20,6 +20,15 @@ class PartSet:
 	var height: int = 0
 	## Part id -> direction -> Array of PackedStringArray frames (1 or FRAME_COUNT).
 	var parts: Dictionary = {}
+	## Direction -> arm name ("right", "left", "near") -> [Arm].
+	var arms: Dictionary = {}
+
+
+## An arm as its own piece of the frame: its pixels and the shoulder it hangs from.
+class Arm:
+	extends RefCounted
+	var rect: Rect2i = Rect2i()
+	var shoulder: Vector2i = Vector2i.ZERO
 
 
 class Ramps:
@@ -67,6 +76,22 @@ static func parse_parts(text: String) -> PartSet:
 				frames.append(rows)
 			by_direction[direction] = frames
 		part_set.parts[id] = by_direction
+	var arms: Dictionary = d.get("arms", {})
+	for direction: String in DIRECTIONS:
+		var by_name: Dictionary = {}
+		var entries: Dictionary = arms.get(direction, {})
+		for arm_name: String in entries.keys():
+			var a: Dictionary = entries[arm_name]
+			var r: Array = a.get("rect", [])
+			var sh: Array = a.get("shoulder", [])
+			if r.size() != 4 or sh.size() != 2:
+				last_error = "Arm %s %s needs rect [x, y, w, h] and shoulder [x, y]" % [direction, arm_name]
+				return null
+			var arm := Arm.new()
+			arm.rect = Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))
+			arm.shoulder = Vector2i(int(sh[0]), int(sh[1]))
+			by_name[arm_name] = arm
+		part_set.arms[direction] = by_name
 	return part_set
 
 
@@ -222,6 +247,37 @@ static func compose(part_set: PartSet, ramps: Ramps, look: Look, direction: Stri
 	sprite.palette = palette
 	sprite.pixels = PackedStringArray(rows)
 	return sprite
+
+
+## [param sprite] with the pixels in [param rect] lifted out (an arm drawn on its own). Where
+## that leaves the rest of the figure without an edge, the freed pixel becomes outline ('o').
+static func without(sprite: PixelAssets.IndexedSprite, rect: Rect2i) -> PixelAssets.IndexedSprite:
+	var rows: PackedStringArray = sprite.pixels.duplicate()
+	for y: int in range(rect.position.y, rect.end.y):
+		var row: String = rows[y]
+		for x: int in range(rect.position.x, rect.end.x):
+			row[x] = "."
+		rows[y] = row
+	var out: PackedStringArray = rows.duplicate()
+	for y: int in range(rect.position.y, rect.end.y):
+		var row: String = out[y]
+		for x: int in range(rect.position.x, rect.end.x):
+			for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+				var nx := x + n.x
+				var ny := y + n.y
+				if nx < 0 or ny < 0 or nx >= sprite.width or ny >= sprite.height or rect.has_point(Vector2i(nx, ny)):
+					continue
+				var c: String = rows[ny][nx]
+				if c != "." and c != "o":
+					row[x] = "o"
+					break
+		out[y] = row
+	var result := PixelAssets.IndexedSprite.new()
+	result.width = sprite.width
+	result.height = sprite.height
+	result.palette = sprite.palette
+	result.pixels = out
+	return result
 
 
 ## Which way a character faces for a steering/aim vector (y up). Side art faces right;

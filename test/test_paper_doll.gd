@@ -112,3 +112,25 @@ func test_every_pool_entry_is_a_real_part_or_ramp() -> void:
 			var options: Dictionary = ramps.groups.get(group, {})
 			for id: String in choice.ramps[group]:
 				check(options.has(id), "%s: %s ramp %s" % [choice.id, group, id])
+
+
+func test_arms_are_their_own_pieces() -> void:
+	var parts := PaperDoll.parse_parts(asset("characters/parts.json"))
+	check(parts != null, "parts parse (%s)" % PaperDoll.last_error)
+	var down: Dictionary = parts.arms["down"]
+	check(down.has("right") and down.has("left"), "both arms facing down")
+	check((parts.arms["side"] as Dictionary).has("near"), "the near arm from the side")
+	var arm: PaperDoll.Arm = down["right"]
+	check(arm.rect.has_point(arm.shoulder), "the shoulder is on the arm")
+	check(arm.rect.size.x > 0 and arm.rect.end.y <= parts.height, "inside the frame")
+
+
+func test_lifting_an_arm_out_keeps_an_outline() -> void:
+	var sprite := PixelAssets.IndexedSprite.new()
+	sprite.width = 4
+	sprite.height = 1
+	sprite.palette = {"a": Color.WHITE, "o": Color.BLACK}
+	sprite.pixels = PackedStringArray(["oaaa"])
+	var rest := PaperDoll.without(sprite, Rect2i(0, 0, 2, 1))
+	eq(rest.pixels[0], ".oaa", "the arm is gone and the body gets an edge where it touched")
+	eq(sprite.pixels[0], "oaaa", "original untouched")
