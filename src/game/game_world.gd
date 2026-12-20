@@ -79,6 +79,8 @@ var outdoors: DungeonMap = null
 ## only plays the map it gets, so any generator (today [Terrain], later a whole-world
 ## engine) can plug in here. Unset = no outdoors (the door does nothing).
 var outdoor_maker: Callable = Callable()
+## How big the outdoors is, in cells (zero = the dungeon's size).
+var outdoor_size: Vector2i = Vector2i.ZERO
 var player: Actors.Player
 ## What the hero sees (field of view) and has seen in this area.
 var sight: Sight = Sight.new()
@@ -458,6 +460,15 @@ static func start_seed(forced: int, same_world: bool, last: int, fresh: int) -> 
 	return fresh
 
 
+## The seed the outdoors is made from, and its size in cells.
+func outdoor_seed() -> int:
+	return _seed + OUTDOOR_SEED_OFFSET
+
+
+func outdoor_dims() -> Vector2i:
+	return outdoor_size if outdoor_size.x > 0 else Vector2i(dungeon.width, dungeon.height)
+
+
 ## The seed the current world (dungeon and outdoors) was made from.
 func world_seed() -> int:
 	return _seed
@@ -472,7 +483,8 @@ func travel() -> void:
 		if not outdoor_maker.is_valid():
 			return
 		if outdoors == null:
-			outdoors = outdoor_maker.call(_seed + OUTDOOR_SEED_OFFSET, dungeon.width, dungeon.height)
+			var size := outdoor_dims()
+			outdoors = outdoor_maker.call(outdoor_seed(), size.x, size.y)
 		target = outdoors
 	for e: Actors.Enemy in enemies:
 		if e.attached():

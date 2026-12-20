@@ -1,7 +1,7 @@
 class_name GroundBaker
 extends RefCounted
-## Paints a whole outdoor map's ground into one image, once per map (and again when a
-## look setting changes), so a frame draws one texture instead of hundreds of tiles.
+## Paints an outdoor map's ground into images, a chunk at a time ([method bake_region]),
+## so a frame draws a few textures instead of hundreds of tiles.
 ## Each cell gets its ground sprite (a variant per cell), then edges fray: where two ground types
 ## meet, the higher "layer" (data) spills a few ragged pixels over the lower one. Floors
 ## at the foot of a cliff face get a short shadow. Hill shading is separate
@@ -25,6 +25,11 @@ var _rock_ramp: Array[Color] = []
 var _pieces: Dictionary = {}
 var _edges: Dictionary = {}
 var _banks: Dictionary = {}
+## Where the image being baked starts (pixels from the map's top-left), for region bakes.
+var _off: Vector2i = Vector2i.ZERO
+
+## Cells painted around a region so spills from outside it match (see [method bake_region]).
+const APRON := 2
 
 
 func _init(def: TerrainDef) -> void:
@@ -95,29 +100,45 @@ enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS, CONNECTED }
 ## instead of fraying.
 ## [param pieces]: draw hill banks ([method CliffTiles.make_bank]).
 func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false, pieces: bool = false) -> Image:
+	return bake_region(map, Rect2i(0, 0, map.width, map.height), cliff_shade, style, bevel, shadows, layered, pieces)
+
+
+## Bakes only the cells in [param region] (x right, y up), for one chunk of a big map. It
+## paints a few cells around it too, so edges spilling in from neighbors match the chunk
+## next door exactly, then cuts the region out (row 0 = the region's top).
+func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false, pieces: bool = false) -> Image:
 	var w := map.width
 	var h := map.height
-	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
+	var full := Rect2i(0, 0, w, h)
+	# Cells painted (their spill reaches one cell out) and cells whose base image is known.
+	var work := region.grow(APRON).intersection(full)
+	var known := region.grow(APRON + 1).intersection(full)
+	var x0 := work.position.x
+	var x1 := work.end.x
+	var y0 := work.position.y
+	var y1 := work.end.y
+	_off = Vector2i(known.position.x * T, (h - known.end.y) * T)
+	var img := Image.create_empty(known.size.x * T, known.size.y * T, false, Image.FORMAT_RGBA8)
 	_base.clear()
 	_base.resize(w * h)
-	for ty: int in h:
-		for tx: int in w:
+	for ty: int in range(known.position.y, known.end.y):
+		for tx: int in range(known.position.x, known.end.x):
 			_base[ty * w + tx] = _cell_image(map, tx, ty)
 	if style != CliffStyle.ROCK_TILES and style != CliffStyle.CONNECTED:
-		for ty: int in h:
-			for tx: int in w:
+		for ty: int in range(known.position.y, known.end.y):
+			for tx: int in range(known.position.x, known.end.x):
 				if _is_cliff(map, tx, ty) and ty >= Terrain.BORDER and ty < h - Terrain.BORDER and tx >= Terrain.BORDER and tx < w - Terrain.BORDER:
 					_base[ty * w + tx] = _styled_cliff(map, tx, ty, style)
-	for ty: int in h:
-		for tx: int in w:
+	for ty: int in range(known.position.y, known.end.y):
+		for tx: int in range(known.position.x, known.end.x):
 			img.blit_rect(_base[ty * w + tx], Rect2i(0, 0, T, T), _corner(map, tx, ty))
 	if layered:
-		for ty: int in h:
-			for tx: int in w:
+		for ty: int in range(y0, y1):
+			for tx: int in range(x0, x1):
 				_layer_edge(img, map, tx, ty)
 	else:
-		for ty: int in h:
-			for tx: int in w:
+		for ty: int in range(y0, y1):
+			for tx: int in range(x0, x1):
 				var a := map.ground_at(tx, ty)
 				if a.layer < 0:
 					continue
@@ -126,12 +147,12 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 					if b != null and b.layer >= 0 and b.layer < a.layer:
 						_fray(img, map, Vector2i(tx, ty), d, _base[ty * w + tx])
 	if pieces and not map.banks.is_empty():
-		for ty: int in h:
-			for tx: int in w:
+		for ty: int in range(y0, y1):
+			for tx: int in range(x0, x1):
 				if map.banks[ty * w + tx] == 1:
 					_bank(img, map, tx, ty)
-	for ty: int in h:
-		for tx: int in w:
+	for ty: int in range(y0, y1):
+		for tx: int in range(x0, x1):
 			if style == CliffStyle.CONNECTED and _is_inner(map, tx, ty) and _is_cliff(map, tx, ty):
 				_connected_cliff(img, map, tx, ty, bevel)
 			elif _is_cliff(map, tx, ty):
@@ -141,20 +162,24 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 			else:
 				_dress_stairs(img, map, tx, ty)
 	if shadows:
-		for ty: int in h:
-			for tx: int in w:
+		for ty: int in range(y0, y1):
+			for tx: int in range(x0, x1):
 				if map.ground_at(tx, ty).walkable and not _is_cliff(map, tx, ty):
 					_cast_shadow(img, map, tx, ty)
 	elif cliff_shade:
 		var face := _def.role("face")
 		var door := _def.role("door")
-		for ty: int in h - 1:
-			for tx: int in w:
+		for ty: int in range(y0, mini(y1, h - 1)):
+			for tx: int in range(x0, x1):
 				var above: int = map.ground[(ty + 1) * w + tx]
 				if map.ground_at(tx, ty).walkable and (above == face or above == door):
 					_shade_top(img, _corner(map, tx, ty))
 	_base.clear()
-	return img
+	_off = Vector2i.ZERO
+	if known == region:
+		return img
+	var cut := Rect2i((region.position.x - known.position.x) * T, (known.end.y - region.end.y) * T, region.size.x * T, region.size.y * T)
+	return img.get_region(cut)
 
 
 func _is_inner(map: DungeonMap, tx: int, ty: int) -> bool:
@@ -450,7 +475,7 @@ static func shade_map(map: DungeonMap, slope_strength: float, level_step: float 
 
 ## Top-left pixel of a cell in the baked image.
 func _corner(map: DungeonMap, tx: int, ty: int) -> Vector2i:
-	return Vector2i(tx * T, (map.height - 1 - ty) * T)
+	return Vector2i(tx * T, (map.height - 1 - ty) * T) - _off
 
 
 ## Spills cell [param from]'s ground a ragged 1 to 3 pixels into its neighbor at

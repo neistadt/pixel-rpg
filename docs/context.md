@@ -108,10 +108,12 @@ Keep it current when something important changes.
   the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
 - Field of view (Dec 20, first step of the big-world plan): `Sight` (shadowcasting plus a
-  straight-line check) decides cells in sight and remembered; `SightLayer` traces shadows per
-  screen pixel on the GPU from the hero's exact position (smooth, not tiles; David), walls
-  light whole, remembered places dim, enemies out of sight hidden. Sight is all around the
-  hero. Outdoors only cliffs 3+ levels above the eye block (normal hills never). TUNE Lighting has the toggles.
+  straight-line check) decides cells in sight and remembered; `SightLayer` traces shadows on
+  the GPU from the hero's exact position into a small offscreen image (one pixel per art
+  pixel, upscaled smoothly: phones were stuttering at full resolution), walls light smoothly
+  along their open face, remembered places dim, enemies out of sight hidden. Open country
+  (nothing in range blocks) skips tracing. Sight is all around the hero. Outdoors only cliffs
+  3+ levels above the eye block (normal hills never). TUNE Lighting has the toggles.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.
@@ -154,6 +156,11 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Play Console registration ($25) and internal testing track, when ready.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
+- Chunks (Dec 20): outdoor ground is baked in 32x32-cell chunks near the camera
+  (`GroundChunks`, background thread for the ring around the view, far ones dropped); the
+  outdoors is 192x192 (TUNE Outdoors "Outdoor size") and is built in the background while you
+  are in the dungeon (`BackgroundMaker`), with the ground around its door baked ahead.
+  Generation itself is still one whole map; per-chunk generation is the next step.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (outdoors ~192x192 first), enemy respawn only after going
   very far (bosses never), then the dungeon inside the same world with eye adaptation at

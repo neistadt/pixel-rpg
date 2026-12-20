@@ -236,6 +236,7 @@ func _tab_lighting() -> void:
 
 
 func _tab_outdoors() -> void:
+	_slider("Outdoor size (tiles, takes effect on New map)", 64.0, 320.0, 32.0, "outdoor_size")
 	_toggle("Sun light outdoors (off = dungeon dimming)", "sun_light")
 	_slider("Sun warmth", 0.0, 1.0, 0.1, "sun_warmth")
 	_toggle("Shadows fall away from the sun", "sun_shadows")

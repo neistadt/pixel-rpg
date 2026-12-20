@@ -105,6 +105,7 @@
   "sightRangeOutdoors": 30,
   "sightOutdoors": true,
   "sightCliffLevels": 3,
+  "outdoorSize": 192,
   "rememberSeen": true,
   "seenBrightness": 0.35,
   "sightFade": 0.2,
