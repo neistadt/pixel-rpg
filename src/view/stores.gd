@@ -59,6 +59,9 @@ class Settings:
 	## Which side the attack button is on (ControlsLayout.Side).
 	var attack_side: int = ControlsLayout.Side.RIGHT
 	var haptics: bool = true
+	## Sound effects on, and their volume (0-1).
+	var sound: bool = true
+	var sfx_volume: float = 0.8
 	## The hero picked on the title screen: sex and race ids from
 	## assets/characters/creation.json, and the seed that rolled the rest of the look.
 	var sex: String = "male"
@@ -79,6 +82,8 @@ class Settings:
 			var d: Dictionary = PixelAssets.parse_json(FileAccess.get_file_as_string(PATH))
 			attack_side = ControlsLayout.Side.LEFT if str(d.get("attackSide", "RIGHT")) == "LEFT" else ControlsLayout.Side.RIGHT
 			haptics = bool(d.get("haptics", true))
+			sound = bool(d.get("sound", true))
+			sfx_volume = float(d.get("sfxVolume", 0.8))
 			sex = str(d.get("sex", "male"))
 			race = str(d.get("race", "human"))
 			look_seed = int(d.get("lookSeed", 1))
@@ -92,5 +97,5 @@ class Settings:
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world}))
 		f.close()

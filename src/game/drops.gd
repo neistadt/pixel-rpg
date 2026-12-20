@@ -78,6 +78,7 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 		return false
 	p.hp += heal
 	w.arrows_left += more
+	w.sound("pickup")
 	if heal > 0:
 		w.log_event("hero picks up %s, hp %d->%d" % [k.def.id, p.hp - heal, p.hp])
 		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % heal, true))
