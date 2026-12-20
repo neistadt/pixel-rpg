@@ -89,22 +89,24 @@ float visibility(vec2 p) {
 	float seen = 0.0;
 	if (blocked(c)) {
 		// A wall is lit as far as its open face toward the eye is: each pixel takes the light
-		// of the face point level with it. The light slides smoothly along the wall (no
+		// of the open ground just in front of the face, level with it. (Not a point inside the
+		// wall: a ray almost parallel to the wall would clip the wall tile below and leave a
+		// dark line along each tile edge.) The light slides smoothly along the wall (no
 		// whole tiles popping in) and never breaks into slivers at a glancing angle.
 		vec2 tc = vec2(c);
 		bool faced = false;
 		if (eye.x < tc.x && !blocked(c + ivec2(-1, 0))) {
-			seen = max(seen, sight_at(vec2(tc.x + 0.001, p.y)));
+			seen = max(seen, sight_at(vec2(tc.x - 0.001, p.y)));
 			faced = true;
 		} else if (eye.x > tc.x + 1.0 && !blocked(c + ivec2(1, 0))) {
-			seen = max(seen, sight_at(vec2(tc.x + 0.999, p.y)));
+			seen = max(seen, sight_at(vec2(tc.x + 1.001, p.y)));
 			faced = true;
 		}
 		if (eye.y < tc.y && !blocked(c + ivec2(0, -1))) {
-			seen = max(seen, sight_at(vec2(p.x, tc.y + 0.001)));
+			seen = max(seen, sight_at(vec2(p.x, tc.y - 0.001)));
 			faced = true;
 		} else if (eye.y > tc.y + 1.0 && !blocked(c + ivec2(0, 1))) {
-			seen = max(seen, sight_at(vec2(p.x, tc.y + 0.999)));
+			seen = max(seen, sight_at(vec2(p.x, tc.y + 1.001)));
 			faced = true;
 		}
 		if (!faced) {
