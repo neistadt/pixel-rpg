@@ -26,7 +26,7 @@ const FIELDS: Array[String] = [
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
-	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "rememberSeen", "seenBrightness", "sightFade", "softSight",
+	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 ]
 
 var move_speed: float = 0.0
@@ -227,6 +227,9 @@ var sight_outdoors: bool = true
 ## Outdoors a cliff hides what's behind it only when its top is this many levels above
 ## your eye (David, Dec 20: normal hills shouldn't hide anything).
 var sight_cliff_levels: int = 3
+## The outdoors is this many cells wide and tall (a new world or "New map" picks it up).
+## Drawn in chunks, so it can be much bigger than the dungeon.
+var outdoor_size: int = 192
 ## Places seen before stay visible but dim (off = out of sight is fully dark).
 var remember_seen: bool = true
 ## How bright remembered places are (0 = black, 1 = as bright as in sight).

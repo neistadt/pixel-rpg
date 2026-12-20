@@ -305,22 +305,32 @@ static func _distance_to_water(water: PackedByteArray, cliff: PackedByteArray, t
 ## best from above. Returns which cells are reachable.
 static func _cut_ramps(def: TerrainDef, ground: PackedByteArray, solid: PackedByteArray, cliff: PackedByteArray, water: PackedByteArray, w: int, h: int, start: Vector2i, rng: RandomNumberGenerator) -> PackedByteArray:
 	var reached := _reach(solid, w, h, start)
+	# A ramp starts on a cliff cell: only those are worth checking (same order as a full
+	# scan, so a seed makes the same map).
+	var cliffs := PackedInt32Array()
+	for ty: int in range(BORDER, h - BORDER):
+		for tx: int in range(BORDER, w - BORDER):
+			if cliff[ty * w + tx] == 1:
+				cliffs.append(ty * w + tx)
 	for _round: int in 128:
 		var vertical: Array[Vector3i] = []
 		var sideways: Array[Vector3i] = []
-		for ty: int in range(BORDER, h - BORDER):
-			for tx: int in range(BORDER, w - BORDER):
-				for vert: bool in [true, false]:
-					var d := Vector2i(0, 1) if vert else Vector2i(1, 0)
-					var lane := Vector2i(1, 0) if vert else Vector2i(0, 1)
-					var length := _ramp_span(cliff, solid, water, reached, w, h, Vector2i(tx, ty), d)
-					if length == 0 or _ramp_span(cliff, solid, water, reached, w, h, Vector2i(tx, ty) + lane, d) != length:
-						continue
-					var c := Vector3i(tx, ty, length)
-					if vert:
-						vertical.append(c)
-					else:
-						sideways.append(c)
+		for i: int in cliffs:
+			if cliff[i] == 0:
+				continue
+			var tx := i % w
+			var ty := i / w
+			for vert: bool in [true, false]:
+				var d := Vector2i(0, 1) if vert else Vector2i(1, 0)
+				var lane := Vector2i(1, 0) if vert else Vector2i(0, 1)
+				var length := _ramp_span(cliff, solid, water, reached, w, h, Vector2i(tx, ty), d)
+				if length == 0 or _ramp_span(cliff, solid, water, reached, w, h, Vector2i(tx, ty) + lane, d) != length:
+					continue
+				var c := Vector3i(tx, ty, length)
+				if vert:
+					vertical.append(c)
+				else:
+					sideways.append(c)
 		var vert_pick := not vertical.is_empty()
 		var options := vertical if vert_pick else sideways
 		if options.is_empty():
@@ -328,6 +338,7 @@ static func _cut_ramps(def: TerrainDef, ground: PackedByteArray, solid: PackedBy
 		var c: Vector3i = options[rng.randi_range(0, options.size() - 1)]
 		var d := Vector2i(0, 1) if vert_pick else Vector2i(1, 0)
 		var lane := Vector2i(1, 0) if vert_pick else Vector2i(0, 1)
+		var cut := PackedInt32Array()
 		for side: int in 2:
 			for k: int in c.z:
 				var at := Vector2i(c.x, c.y) + lane * side + d * k
@@ -335,8 +346,30 @@ static func _cut_ramps(def: TerrainDef, ground: PackedByteArray, solid: PackedBy
 				ground[i] = def.role("rampNS") if vert_pick else def.role("rampEW")
 				cliff[i] = 0
 				solid[i] = 0
-		reached = _reach(solid, w, h, start)
+				cut.append(i)
+		_extend_reach(solid, reached, w, h, cut)
 	return reached
+
+
+## Grows [param reached] after the cells [param opened] stopped being solid: floods on from
+## those that touch reached ground (the same result as flooding again from the start).
+static func _extend_reach(solid: PackedByteArray, reached: PackedByteArray, w: int, h: int, opened: PackedInt32Array) -> void:
+	var queue := PackedInt32Array()
+	for i: int in opened:
+		for d: Vector2i in N4:
+			var j := _index(i % w + d.x, i / w + d.y, w, h)
+			if j >= 0 and reached[j] == 1 and reached[i] == 0:
+				reached[i] = 1
+				queue.append(i)
+	var k := 0
+	while k < queue.size():
+		var i: int = queue[k]
+		k += 1
+		for d: Vector2i in N4:
+			var j := _index(i % w + d.x, i / w + d.y, w, h)
+			if j >= 0 and reached[j] == 0 and solid[j] == 0:
+				reached[j] = 1
+				queue.append(j)
 
 
 ## A cliff run starting at [param at] going along [param d]: land before it, at most

@@ -115,11 +115,13 @@ var _terrain: TerrainDef = null
 ## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
-var _baker: GroundBaker = null
+var _chunks: GroundChunks = null
+## Builds the outdoors in the background (see [method _prepare_outdoors]).
+var _outdoor_builder: BackgroundMaker = null
+var _outdoors_ahead: bool = false
 var _ground: GroundLayer
-var _baked: ImageTexture = null
-var _baked_for: DungeonMap = null
-var _baked_key: String = ""
+var _shade_for: DungeonMap = null
+var _shade_key: String = ""
 ## Dev screenshots: tuning values to use ("cliffStyle" -> "2"; numbers only), not saved.
 var tuning_overrides: Dictionary = {}
 ## Dev screenshots: start outdoors.
@@ -224,7 +226,12 @@ func _ready() -> void:
 	_world = GameWorld.new(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), tuning(), _defs, seed_value)
 	if _terrain != null:
 		var def := _terrain
-		_world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value)
+		_outdoor_builder = BackgroundMaker.new(func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value))
+		var builder := _outdoor_builder
+		_world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return builder.take(seed_value, w, h)
+		_world.outdoor_size = Vector2i(tuning().outdoor_size, tuning().outdoor_size)
+		if not start_outdoors:
+			_prepare_outdoors()
 	_world.pickup_defs = _pickup_defs
 	if start_outdoors:
 		_world.travel()
@@ -489,9 +496,47 @@ func new_map() -> void:
 	var was_outdoors := _world.map.outdoor
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
+	_world.outdoor_size = Vector2i(tuning().outdoor_size, tuning().outdoor_size)
 	_world.regenerate(DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true), seed_value)
 	if was_outdoors:
 		_world.travel()
+	else:
+		_prepare_outdoors()
+
+
+## Starts building this world's outdoors in the background while you are in the dungeon,
+## then bakes the ground around its door ahead too, so going out doesn't wait.
+func _prepare_outdoors() -> void:
+	if _outdoor_builder == null:
+		return
+	var size := _world.outdoor_dims()
+	_outdoor_builder.start(_world.outdoor_seed(), size.x, size.y)
+	_outdoors_ahead = false
+
+
+## Once the background outdoors is built, queues the chunks around its door for baking.
+func _prefetch_outdoors() -> void:
+	if _outdoors_ahead or _outdoor_builder == null or _world.outdoors != null or _terrain == null:
+		return
+	var m := _outdoor_builder.ready_map()
+	if m == null:
+		return
+	_outdoors_ahead = true
+	if _chunks == null:
+		_chunks = GroundChunks.new(_terrain)
+	var tune := tuning()
+	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
+	var at := Vector2i(floori(m.arrival.x / GridPhysics.TILE), floori(m.arrival.y / GridPhysics.TILE))
+	var half := Vector2i(ceili(_size.x / _scale / GridPhysics.TILE / 2.0) + 2, ceili(_size.y / _scale / GridPhysics.TILE / 2.0) + 2)
+	var view := Rect2i(at - half, half * 2).intersection(Rect2i(0, 0, m.width, m.height))
+	_chunks.prefetch(m, str(look), look, GroundChunks.needed(view, GroundChunks.SIZE, Vector2i(m.width, m.height), 0))
+
+
+func _exit_tree() -> void:
+	if _outdoor_builder != null:
+		_outdoor_builder.finish()
+	if _chunks != null:
+		_chunks.finish()
 
 
 ## The seed the current world was made from (TUNE World tab shows and copies it).
@@ -543,6 +588,9 @@ func _process(delta: float) -> void:
 		if _equipment.ranged_active:
 			swap_sets()
 	_log.refresh(_world.events, tuning().show_debug_overlay)
+	_update_camera_base()
+	_update_ground()
+	_prefetch_outdoors()
 	_world.update_sight()
 	var tune := tuning()
 	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
@@ -729,7 +777,7 @@ func _draw() -> void:
 	if not _world.map.outdoor:
 		draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
 		_ground.clear()
-		_baked_for = null
+		_shade_for = null
 	_draw_world()
 
 
@@ -766,7 +814,7 @@ func _draw_world() -> void:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_update_lights(origin, s)
-	_sight.place(origin, s)
+	_sight.place(origin, s, _size)
 
 
 func _draw_tiles(cam: Vector2, s: float) -> void:
@@ -2964,31 +3012,48 @@ func _stage_unstick() -> void:
 		shot_ready = true
 
 
+## Keeps the outdoor ground's chunks around the camera baked (see [GroundChunks]) and its
+## hill shading current. Runs before drawing, so new chunks show the same frame.
+func _update_ground() -> void:
+	var map := _world.map
+	if not map.outdoor or _terrain == null:
+		if _chunks != null:
+			_chunks.pump()
+		return
+	var tune := tuning()
+	if _chunks == null:
+		_chunks = GroundChunks.new(_terrain)
+	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
+	var shade_key := "%f:%f:%s" % [strength, tune.level_brightness, tune.hill_pieces]
+	if _shade_for != map or _shade_key != shade_key:
+		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness, tune.hill_pieces))
+		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
+		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
+		_ground.set_shade(shade, Vector2i(map.width, map.height), backdrop)
+		_shade_for = map
+		_shade_key = shade_key
+	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
+	var t := float(GridPhysics.TILE)
+	var s := float(_scale)
+	var half := (_size / 2.0 + (_view_center() - _size / 2.0).abs()) / s
+	var x0 := floori((_cam_base.x - half.x) / t) - 1
+	var y0 := floori((_cam_base.y - half.y) / t) - 1
+	var x1 := ceili((_cam_base.x + half.x) / t) + 1
+	var y1 := ceili((_cam_base.y + half.y) / t) + 1
+	var view := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1).intersection(Rect2i(0, 0, map.width, map.height))
+	if _chunks.update(map, str(look), look, view):
+		_ground.set_chunks(_chunks.textures)
+
+
 ## Outdoors under the sun (TUNE "Sun light"), rather than the dungeon's dim lighting.
 func _sunlit() -> bool:
 	return _world.map.outdoor and tuning().sun_light
 
 
-## Outdoor ground: the baked map (see [GroundBaker]) drawn by the ground layer behind
-## this view, shaded by hills; then glints on visible water.
+## Outdoor ground: the baked chunks ([method _update_ground]) drawn by the ground layer
+## behind this view, shaded by hills; then glints on visible water.
 func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
-	var tune := tuning()
-	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var paint := "%s:%d:%s:%s:%s:%s" % [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
-	var key := "%f:%f:%s" % [strength, tune.level_brightness, paint]
-	if _baked_for != map or _baked_key != key:
-		if _baker == null:
-			_baker = GroundBaker.new(_terrain)
-		if _baked_for != map or not _baked_key.ends_with(paint):
-			_baked = ImageTexture.create_from_image(_baker.bake(map, tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces))
-		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness, tune.hill_pieces))
-		var t := float(GridPhysics.TILE)
-		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
-		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
-		_ground.set_ground(_baked, shade, Rect2(0.0, -map.height * t, map.width * t, map.height * t), backdrop)
-		_baked_for = map
-		_baked_key = key
 	_ground.place(_world_origin, float(_scale), _size)
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):

@@ -17,6 +17,8 @@ uniform vec2 cells = vec2(1.0);
 uniform vec2 eye = vec2(0.0);
 uniform float reach = 14.0;
 uniform bool soft = true;
+// Nothing in range blocks sight (open country): skip tracing rays.
+uniform bool open = false;
 // Out of sight takes the dungeon's void color, so unseen rock and the void match.
 uniform vec3 dark = vec3(0.0);
 
@@ -65,26 +67,56 @@ float clear_path(vec2 e, vec2 p) {
 	return 1.0;
 }
 
-void fragment() {
-	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
-	// A wall is seen whole once its side facing the eye is: aim at its nearest point, so
-	// walls seen at a glancing angle don't break into sawtooth slivers.
-	vec2 tc = floor(p);
-	if (blocked(ivec2(tc))) {
-		p = clamp(eye, tc + 0.02, tc + 0.98);
-	}
+// How much of point p is in sight: 1 in the clear, 0 in shadow (soft edges, range fade).
+float sight_at(vec2 p) {
 	vec2 to = p - eye;
 	float dist = length(to);
+	if (dist >= reach) {
+		return 0.0;
+	}
+	float seen;
+	if (open) {
+		seen = 1.0;
+	} else if (soft) {
+		// Three eyes across a small disk: shadow edges get a soft penumbra.
+		vec2 side = dist > 0.001 ? vec2(-to.y, to.x) / dist * 0.3 : vec2(0.0);
+		seen = (clear_path(eye, p) * 2.0 + clear_path(eye + side, p) + clear_path(eye - side, p)) / 4.0;
+	} else {
+		seen = clear_path(eye, p);
+	}
+	return seen * (1.0 - smoothstep(reach - 2.0, reach, dist));
+}
+
+void fragment() {
+	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
+	ivec2 c = ivec2(floor(p));
 	float seen = 0.0;
-	if (dist < reach) {
-		if (soft) {
-			// Three eyes across a small disk: shadow edges get a soft penumbra.
-			vec2 side = dist > 0.001 ? vec2(-to.y, to.x) / dist * 0.3 : vec2(0.0);
-			seen = (clear_path(eye, p) * 2.0 + clear_path(eye + side, p) + clear_path(eye - side, p)) / 4.0;
-		} else {
-			seen = clear_path(eye, p);
+	if (blocked(c)) {
+		// A wall is lit as far as its open face toward the eye is: each pixel takes the light
+		// of the face point level with it. The light slides smoothly along the wall (no
+		// whole tiles popping in) and never breaks into slivers at a glancing angle.
+		vec2 tc = vec2(c);
+		bool faced = false;
+		if (eye.x < tc.x && !blocked(c + ivec2(-1, 0))) {
+			seen = max(seen, sight_at(vec2(tc.x + 0.001, p.y)));
+			faced = true;
+		} else if (eye.x > tc.x + 1.0 && !blocked(c + ivec2(1, 0))) {
+			seen = max(seen, sight_at(vec2(tc.x + 0.999, p.y)));
+			faced = true;
 		}
-		seen *= 1.0 - smoothstep(reach - 2.0, reach, dist);
+		if (eye.y < tc.y && !blocked(c + ivec2(0, -1))) {
+			seen = max(seen, sight_at(vec2(p.x, tc.y + 0.001)));
+			faced = true;
+		} else if (eye.y > tc.y + 1.0 && !blocked(c + ivec2(0, 1))) {
+			seen = max(seen, sight_at(vec2(p.x, tc.y + 0.999)));
+			faced = true;
+		}
+		if (!faced) {
+			// Only a corner shows: light it by its nearest point.
+			seen = sight_at(clamp(eye, tc + 0.001, tc + 0.999));
+		}
+	} else {
+		seen = sight_at(p);
 	}
 	float b = max(seen, texture(memory, UV).r);
 	COLOR = vec4(dark, 1.0 - b);
@@ -103,21 +135,45 @@ var _block_key: String = ""
 var _value: PackedFloat32Array = PackedFloat32Array()
 var _active: Dictionary = {}
 var _map: DungeonMap = null
-var _from: Vector2i = Vector2i(-1, -1)
-var _radius: int = -1
 var _origin: Vector2 = Vector2.ZERO
 var _scale: float = 1.0
 var _shown: bool = false
 var _memory: float = -1.0
 
 
+## The shadows are traced into this small offscreen image, one pixel per art pixel on
+## screen, then drawn scaled up with smoothing: phones trace ~36 times fewer pixels than
+## at full screen resolution, and the edges come out soft.
+class Mask:
+	extends Node2D
+	var layer: SightLayer
+
+	func _draw() -> void:
+		layer._draw_mask(self)
+
+
+var _vp: SubViewport
+var _mask: Mask
+var _screen: Vector2 = Vector2.ONE
+
+
 func _init() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var shader := Shader.new()
 	shader.code = SHADER
 	_material = ShaderMaterial.new()
 	_material.shader = shader
-	material = _material
+	_vp = SubViewport.new()
+	_vp.transparent_bg = true
+	_vp.disable_3d = true
+	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.size = Vector2i(4, 4)
+	add_child(_vp)
+	_mask = Mask.new()
+	_mask.layer = self
+	_mask.material = _material
+	_mask.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_vp.add_child(_mask)
 
 
 ## Brings the layer up to date with [param sight] after [param dt] seconds.
@@ -130,6 +186,7 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 	if not _shown:
 		_map = null
 		queue_redraw()
+		_mask.queue_redraw()
 		return
 	var w := map.width
 	var h := map.height
@@ -139,7 +196,6 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		_value = PackedFloat32Array()
 		_value.resize(w * h)
 		_active.clear()
-		_from = Vector2i(-1, -1)
 		_texture = ImageTexture.create_from_image(_image)
 		_material.set_shader_parameter("memory", _texture)
 		_material.set_shader_parameter("cells", Vector2(w, h))
@@ -150,10 +206,14 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 	var block_key := "%d,%d,%s" % [sight.eye, sight.cliff_levels, map.door_locked]
 	if block_key != _block_key:
 		_block_key = block_key
+		var bytes := PackedByteArray()
+		bytes.resize(w * h)
 		for ty: int in h:
+			var row := (h - 1 - ty) * w
 			for tx: int in w:
-				var b := Sight.blocks(map, tx, ty, sight.eye, sight.cliff_levels)
-				_block_image.set_pixel(tx, h - 1 - ty, Color.WHITE if b else Color.BLACK)
+				if sight.blocks_at(tx, ty):
+					bytes[row + tx] = 255
+		_block_image.set_data(w, h, false, Image.FORMAT_L8, bytes)
 		_block_texture.update(_block_image)
 	_material.set_shader_parameter("eye", eye)
 	_material.set_shader_parameter("reach", float(sight.radius) + 0.5)
@@ -162,13 +222,14 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 	if memory != _memory:
 		_memory = memory
 		wake_all()
-	if sight.from != _from or sight.radius != _radius:
-		# Every cell whose target may have changed: around where you looked from before and now.
-		_wake_square(_from, _radius)
-		_wake_square(sight.from, sight.radius)
-		_from = sight.from
-		_radius = sight.radius
+	_material.set_shader_parameter("open", sight.open)
+	# Only cells seen for the first time change their remembered brightness.
+	for i: int in sight.take_newly_seen():
+		_active[i] = true
 	var step := 1.0 if fade <= 0.0 else dt / fade
+	if _active.is_empty():
+		queue_redraw()
+		return
 	var done: Array[int] = []
 	for key: int in _active.keys():
 		var i: int = key
@@ -191,23 +252,27 @@ func wake_all() -> void:
 			_active[i] = true
 
 
-func place(origin: Vector2, pixel_scale: float) -> void:
+func place(origin: Vector2, pixel_scale: float, screen: Vector2) -> void:
 	_origin = origin
 	_scale = pixel_scale
+	_screen = screen
+	var size := Vector2i(ceili(screen.x / pixel_scale) + 2, ceili(screen.y / pixel_scale) + 2)
+	if _vp.size != size:
+		_vp.size = size
+	# Art pixels: the world's origin divided by the scale lands the map where it is on screen.
+	_mask.position = origin / pixel_scale
+	_mask.queue_redraw()
+	queue_redraw()
 
 
-func _wake_square(center: Vector2i, r: int) -> void:
-	if r < 0 or center.x < 0:
+func _draw_mask(canvas: CanvasItem) -> void:
+	if not _shown or _texture == null:
 		return
-	var w := _map.width
-	for ty: int in range(maxi(0, center.y - r - 1), mini(_map.height, center.y + r + 2)):
-		for tx: int in range(maxi(0, center.x - r - 1), mini(w, center.x + r + 2)):
-			_active[ty * w + tx] = true
+	var t := float(GridPhysics.TILE)
+	canvas.draw_texture_rect(_texture, Rect2(0.0, -_map.height * t, _map.width * t, _map.height * t), false)
 
 
 func _draw() -> void:
 	if not _shown or _texture == null:
 		return
-	var t := float(GridPhysics.TILE)
-	draw_set_transform(_origin, 0.0, Vector2(_scale, _scale))
-	draw_texture_rect(_texture, Rect2(0.0, -_map.height * t, _map.width * t, _map.height * t), false)
+	draw_texture_rect(_vp.get_texture(), Rect2(Vector2.ZERO, Vector2(_vp.size) * _scale), false)
