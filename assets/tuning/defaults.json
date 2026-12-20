@@ -93,9 +93,10 @@
   "sunLight": true,
   "sunWarmth": 0.3,
   "sunShadows": true,
-  "cliffStyle": 0,
+  "cliffStyle": 3,
   "levelBrightness": 0.2,
   "cliffBevel": true,
   "cliffShadows": true,
+  "layeredEdges": true,
   "ledgeHop": true
 }

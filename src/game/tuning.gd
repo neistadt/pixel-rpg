@@ -25,7 +25,7 @@ const FIELDS: Array[String] = [
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
-	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop",
+	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges",
 ]
 
 var move_speed: float = 0.0
@@ -197,8 +197,9 @@ var sun_light: bool = true
 var sun_warmth: float = 0.3
 ## Outdoors, characters' shadows fall away from the sun (down and right).
 var sun_shadows: bool = true
-## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks.
-var cliff_style: int = 0
+## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks,
+## 3 connected pieces (David, Dec 20).
+var cliff_style: int = 3
 ## Height cues: each level up is this much brighter (lower land darker).
 var level_brightness: float = 0.2
 ## Cliff rock is lit at the top and dark at its foot, showing which way it drops.
@@ -207,6 +208,9 @@ var cliff_bevel: bool = true
 var cliff_shadows: bool = true
 ## Pushing against a small cliff from above hops you down it (never up).
 var ledge_hop: bool = true
+## Where ground types meet, the higher one overhangs as a thin layer by its "overhang"
+## (grass a little, dirt not at all) instead of fraying.
+var layered_edges: bool = true
 
 
 static func property_name(key: String) -> String:

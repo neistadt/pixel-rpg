@@ -83,6 +83,14 @@ truth; propose changes via PR, don't silently diverge.
   foot ("Height: cliffs lit on top, dark at the foot"), and higher ground casts a shadow down-right onto lower ground
   ("Height: high ground casts shadows on low ground"). The hero hops down a one-level cliff when pushed against it from
   above, never up (TUNE "Hop down small cliffs", David's idea).
+- Connected cliffs (David, Dec 20; TUNE "Cliff style" 3, the default): each cliff cell is one
+  piece picked by its 8 neighbors (straight drop, outer corner, inner corner and their
+  mirrors), drawn from the distance to the higher and lower ground around it so pieces
+  join with no seam (`src/view/cliff_tiles.gd`). A drop south shows a full wall, east or west
+  a narrower strip, north only a rim. No grass tufts on the rock: ground edges are a thin
+  layer on top, by each ground's `overhang` (data: grass overhangs a few pixels with a soft
+  shadow, dirt and pebbles just end; TUNE "Layered ground edges"). Diagonal ridges still
+  step cell by cell.
 
 ## Controls (experimental, being tuned)
 

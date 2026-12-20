@@ -58,6 +58,13 @@ func test_terrain_data_parses_with_every_role() -> void:
 func test_bad_ground_data_is_rejected() -> void:
 	check(GroundDef.parse_all([{"id": "mud", "sprites": []}]).is_empty(), "a ground needs a sprite")
 	check(GroundDef.parse_all([{"id": "mud", "sprites": ["x.json"], "hides": 2.0}]).is_empty(), "hides is a share")
+	check(GroundDef.parse_all([{"id": "mud", "sprites": ["x.json"], "overhang": -1}]).is_empty(), "overhang is pixels")
+	var grounds := _def().grounds
+	var by_id: Dictionary = {}
+	for g: GroundDef in grounds:
+		by_id[g.id] = g
+	check((by_id["grass"] as GroundDef).overhang > 0, "grass overhangs its edges")
+	check((by_id["dirt"] as GroundDef).overhang == 0, "dirt just ends")
 
 
 func test_same_seed_same_outdoors() -> void:

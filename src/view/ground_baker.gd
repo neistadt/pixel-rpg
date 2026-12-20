@@ -19,6 +19,11 @@ var _styled: Dictionary = {}
 var _base: Array[Image] = []
 ## Edge color for cliffs: the cliff face sprite's darkest color.
 var _rock_dark: Color = Color.BLACK
+## The cliff face sprite's colors, dark to light (connected cliffs paint with them).
+var _rock_ramp: Array[Color] = []
+## Connected cliff pieces and ground edges already worked out, by neighbor arrangement.
+var _pieces: Dictionary = {}
+var _edges: Dictionary = {}
 
 
 func _init(def: TerrainDef) -> void:
@@ -40,6 +45,8 @@ func _init(def: TerrainDef) -> void:
 		var colors: Array = face.palette.values()
 		colors.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
 		_rock_dark = colors[0]
+		for c: Color in colors:
+			_rock_ramp.append(c)
 
 
 ## A stable per-cell number for picking sprite variants and effects.
@@ -71,12 +78,16 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float,
 ## Cliff looks to compare (TUNE "Cliff style"): the cliff sprites per tile; one seamless
 ## rock (every cliff cell the same rock, rims a lighter top of it, so pieces join); or
 ## grassy banks (no rock: the ground above darkens down the slope like an earth bank).
-enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS }
+## Connected (David, Dec 20): one rock piece per cell chosen by its neighbors, so cliffs
+## join with no seams ([CliffTiles]).
+enum CliffStyle { ROCK_TILES, SEAMLESS_ROCK, GRASSY_BANKS, CONNECTED }
 
 ## Height cues (TUNE): [param bevel] shades cliff rock from light at the top to dark at its
 ## foot, so you see which way it drops; [param shadows] makes higher ground cast a shadow
-## down and right (away from the sun) onto lower ground.
-func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false) -> Image:
+## down and right (away from the sun) onto lower ground. [param layered]: ground edges
+## overhang as a thin layer by each ground's "overhang" ([method CliffTiles.make_edge])
+## instead of fraying.
+func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false) -> Image:
 	var w := map.width
 	var h := map.height
 	var img := Image.create_empty(w * T, h * T, false, Image.FORMAT_RGBA8)
@@ -85,7 +96,7 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 	for ty: int in h:
 		for tx: int in w:
 			_base[ty * w + tx] = _cell_image(map, tx, ty)
-	if style != CliffStyle.ROCK_TILES:
+	if style != CliffStyle.ROCK_TILES and style != CliffStyle.CONNECTED:
 		for ty: int in h:
 			for tx: int in w:
 				if _is_cliff(map, tx, ty) and ty >= Terrain.BORDER and ty < h - Terrain.BORDER and tx >= Terrain.BORDER and tx < w - Terrain.BORDER:
@@ -93,18 +104,25 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 	for ty: int in h:
 		for tx: int in w:
 			img.blit_rect(_base[ty * w + tx], Rect2i(0, 0, T, T), _corner(map, tx, ty))
+	if layered:
+		for ty: int in h:
+			for tx: int in w:
+				_layer_edge(img, map, tx, ty)
+	else:
+		for ty: int in h:
+			for tx: int in w:
+				var a := map.ground_at(tx, ty)
+				if a.layer < 0:
+					continue
+				for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var b := map.ground_at(tx + d.x, ty + d.y)
+					if b != null and b.layer >= 0 and b.layer < a.layer:
+						_fray(img, map, Vector2i(tx, ty), d, _base[ty * w + tx])
 	for ty: int in h:
 		for tx: int in w:
-			var a := map.ground_at(tx, ty)
-			if a.layer < 0:
-				continue
-			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-				var b := map.ground_at(tx + d.x, ty + d.y)
-				if b != null and b.layer >= 0 and b.layer < a.layer:
-					_fray(img, map, Vector2i(tx, ty), d, _base[ty * w + tx])
-	for ty: int in h:
-		for tx: int in w:
-			if _is_cliff(map, tx, ty):
+			if style == CliffStyle.CONNECTED and _is_inner(map, tx, ty) and _is_cliff(map, tx, ty):
+				_connected_cliff(img, map, tx, ty, bevel)
+			elif _is_cliff(map, tx, ty):
 				if bevel:
 					_bevel(img, map, tx, ty)
 				_dress_cliff(img, map, tx, ty)
@@ -125,6 +143,108 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 					_shade_top(img, _corner(map, tx, ty))
 	_base.clear()
 	return img
+
+
+func _is_inner(map: DungeonMap, tx: int, ty: int) -> bool:
+	return tx >= Terrain.BORDER and ty >= Terrain.BORDER and tx < map.width - Terrain.BORDER and ty < map.height - Terrain.BORDER
+
+
+## What neighbor ([param nx], [param ny]) is to a cliff cell on level [param tier].
+func _side(map: DungeonMap, nx: int, ny: int, tier: int) -> int:
+	if nx < 0 or ny < 0 or nx >= map.width or ny >= map.height:
+		return CliffTiles.Side.SAME
+	var t: int = map.tiers[ny * map.width + nx]
+	if t == Terrain.HIGH:
+		return CliffTiles.Side.HIGH_GROUND
+	var gi: int = map.ground[ny * map.width + nx]
+	if gi == _def.role("door") or gi == _def.role("rampNS") or gi == _def.role("rampEW"):
+		return CliffTiles.Side.SAME
+	if _is_cliff(map, nx, ny):
+		if t > tier:
+			return CliffTiles.Side.HIGH_ROCK
+		return CliffTiles.Side.LOW if t < tier else CliffTiles.Side.SAME
+	return CliffTiles.Side.HIGH_GROUND if t > tier else CliffTiles.Side.LOW
+
+
+## Paints a cliff cell as one piece of a connected wall (see [CliffTiles]).
+func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool) -> void:
+	var tier: int = map.tiers[ty * map.width + tx]
+	var sides: Array[int] = []
+	var overhangs: Array[int] = []
+	var variant := cell_hash(tx, ty) % 3
+	var key := "%d:%s:" % [variant, bevel]
+	for d: Vector2i in Terrain.N8:
+		var side := _side(map, tx + d.x, ty + d.y, tier)
+		var over := 0
+		if side == CliffTiles.Side.HIGH_GROUND:
+			over = map.ground_at(tx + d.x, ty + d.y).overhang
+		sides.append(side)
+		overhangs.append(over)
+		key += "%d%d" % [side, over]
+	if not _pieces.has(key):
+		_pieces[key] = CliffTiles.make_piece(sides, overhangs, _rock_ramp, bevel, variant)
+	var piece: CliffTiles.Piece = _pieces[key]
+	var corner := _corner(map, tx, ty)
+	var rect := Rect2i(0, 0, T, T)
+	for i: int in piece.masks:
+		var d: Vector2i = Terrain.N8[i]
+		img.blit_rect_mask(_base[(ty + d.y) * map.width + tx + d.x], piece.masks[i], rect, corner)
+	img.blend_rect(piece.rock, rect, corner)
+
+
+## Lays the edges of higher-layer neighbors over a ground cell (see [CliffTiles]).
+func _layer_edge(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var mine := map.ground_at(tx, ty)
+	if mine.layer < 0 or _is_cliff(map, tx, ty):
+		return
+	var layers: Array[int] = []
+	var overhangs: Array[int] = []
+	var any := false
+	for d: Vector2i in Terrain.N8:
+		var n := map.ground_at(tx + d.x, ty + d.y)
+		var layer := -1
+		var over := 0
+		if n != null and not _is_cliff(map, tx + d.x, ty + d.y):
+			layer = n.layer
+			over = n.overhang
+		if layer > mine.layer and over > 0:
+			any = true
+		else:
+			# Neighbors that don't overhang this cell don't change its look.
+			layer = -1
+			over = 0
+		layers.append(layer)
+		overhangs.append(over)
+	if not any:
+		return
+	# Only the order of the overhanging layers matters: rank them (1 = lowest).
+	var ranks: Array[int] = []
+	for layer: int in layers:
+		var rank := 0
+		if layer >= 0:
+			var below: Dictionary = {}
+			for other: int in layers:
+				if other >= 0 and other <= layer:
+					below[other] = true
+			rank = below.size()
+		ranks.append(rank)
+	# A corner neighbor hidden behind the two side neighbors next to it changes nothing.
+	for c: Array[int] in [[0, 1, 3], [2, 1, 4], [5, 3, 6], [7, 4, 6]] as Array[Array]:
+		if ranks[c[0]] > 0 and ranks[c[1]] >= ranks[c[0]] and ranks[c[2]] >= ranks[c[0]] and overhangs[c[1]] >= overhangs[c[0]] and overhangs[c[2]] >= overhangs[c[0]]:
+			ranks[c[0]] = 0
+			overhangs[c[0]] = 0
+	var variant := cell_hash(tx, ty) % 2
+	var key := "%d:%s:%s" % [variant, ranks, overhangs]
+	if not _edges.has(key):
+		_edges[key] = CliffTiles.make_edge(ranks, overhangs, 0, variant)
+	var edge: CliffTiles.Edge = _edges[key]
+	var corner := _corner(map, tx, ty)
+	var rect := Rect2i(0, 0, T, T)
+	if edge.shadow != null:
+		img.blend_rect(edge.shadow, rect, corner)
+	for i: int in edge.masks:
+		var d: Vector2i = Terrain.N8[i]
+		img.blit_rect_mask(_base[(ty + d.y) * map.width + tx + d.x], edge.masks[i], rect, corner)
 
 
 func _cell_image(map: DungeonMap, tx: int, ty: int) -> Image:
