@@ -115,7 +115,8 @@ func test_door_locks_once_inside_and_opens_when_the_boss_falls() -> void:
 			e.hp = 0
 	_run(world, 0.5)
 	check(world.map.door_locked, "stays shut while the boss dies")
-	_run(world, world._tuning.boss_death_time)
+	# Slow motion stretches the death by up to its own (real-time) length.
+	_run(world, world._tuning.boss_death_time + world._tuning.slow_motion_time)
 	check(not world.map.door_locked, "opens once the boss is gone")
 
 
