@@ -1,12 +1,20 @@
 class_name TuningPanel
 extends PanelContainer
 ## Dev-only tuning panel, built in code with Godot's UI controls. Values apply live and are
-## saved on the device.
+## saved on the device. Themed tabs (wrapping onto several rows) pick which group of
+## controls the scrolling list shows; the last tab opened is remembered.
+
+## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
+const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash",
+		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Enemies", "Settings"]
 
 var _game: GameView
 var _ui_scale: float
 var _col: VBoxContainer
+var _scroll: ScrollContainer
 var _style: StyleBoxFlat
+var _tab_buttons: Array[Button] = []
+var _tab: int = 0
 
 
 func _init(game: GameView, ui_scale: float) -> void:
@@ -17,15 +25,53 @@ func _init(game: GameView, ui_scale: float) -> void:
 	add_theme_stylebox_override("panel", _style)
 	theme = Theme.new()
 	theme.default_font_size = int(16 * ui_scale)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", int(8 * ui_scale))
+	add_child(root)
+	# Clears the TUNE and GEAR buttons, which sit on top of the panel's top right corner.
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 40 * ui_scale)
+	root.add_child(spacer)
+	# The right margin keeps the first row of tabs clear of the LOG button under TUNE.
+	var tab_margin := MarginContainer.new()
+	tab_margin.add_theme_constant_override("margin_right", int(80 * ui_scale))
+	root.add_child(tab_margin)
+	var tabs := HFlowContainer.new()
+	tabs.add_theme_constant_override("h_separation", int(6 * ui_scale))
+	tabs.add_theme_constant_override("v_separation", int(6 * ui_scale))
+	tab_margin.add_child(tabs)
+	for i: int in TABS.size():
+		var index := i
+		var b := Button.new()
+		b.text = TABS[i]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(0, 44 * ui_scale)
+		b.add_theme_font_size_override("font_size", int(14 * ui_scale))
+		b.pressed.connect(func() -> void: _show_tab(index))
+		_style_tab(b)
+		tabs.add_child(b)
+		_tab_buttons.append(b)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	# Matches TouchControls' tap threshold: a touch scrolls only once it's clearly a drag.
-	scroll.scroll_deadzone = int(14 * ui_scale)
-	add_child(scroll)
+	_scroll.scroll_deadzone = int(14 * ui_scale)
+	root.add_child(_scroll)
 	_col = VBoxContainer.new()
 	_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_col.add_theme_constant_override("separation", int(6 * ui_scale))
-	scroll.add_child(_col)
+	_scroll.add_child(_col)
+	# Always reachable, whichever tab is open and however far it is scrolled.
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", int(8 * ui_scale))
+	buttons.add_child(_button("New map", func() -> void: _game.new_map()))
+	buttons.add_child(_button("Reset tuning", func() -> void:
+		_game.tuning_store().reset()
+		_show_tab(_tab)
+	))
+	buttons.add_child(_button("Close", func() -> void: visible = false))
+	root.add_child(buttons)
 
 
 ## Keeps the controls clear of the notch and curved corners (screen pixels per side).
@@ -34,43 +80,80 @@ func set_insets(left: int, top: int, right: int, bottom: int) -> void:
 	_style.content_margin_left = left + pad
 	_style.content_margin_top = top
 	_style.content_margin_right = right + pad
-	_style.content_margin_bottom = bottom
+	_style.content_margin_bottom = bottom + pad
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build()
+	var start := _game.open_tune_tab if _game.open_tune_tab != "" else _game.settings().tune_tab
+	_show_tab(tab_index(TABS, start))
 
 
-func _build() -> void:
+## Where `saved` is in `tabs` (case ignored); the first tab when it's unknown or empty.
+static func tab_index(tabs: Array[String], saved: String) -> int:
+	for i: int in tabs.size():
+		if tabs[i].to_lower() == saved.to_lower():
+			return i
+	return 0
+
+
+func _show_tab(index: int) -> void:
+	_tab = index
+	for i: int in _tab_buttons.size():
+		_tab_buttons[i].set_pressed_no_signal(i == index)
+	var settings := _game.settings()
+	if settings.tune_tab != TABS[index]:
+		settings.tune_tab = TABS[index]
+		settings.save()
 	for child: Node in _col.get_children():
+		_col.remove_child(child)
 		child.queue_free()
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 56 * _ui_scale)
-	_col.add_child(spacer)
+	call("_tab_" + TABS[index].to_lower())
+	_scroll.scroll_vertical = 0
 
-	_header("Steering")
+
+## Selected tab: gold with dark text; the rest: dim blue.
+func _style_tab(b: Button) -> void:
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color.html("#333c57")
+	normal.set_corner_radius_all(int(6 * _ui_scale))
+	normal.content_margin_left = 9 * _ui_scale
+	normal.content_margin_right = 9 * _ui_scale
+	var picked := normal.duplicate() as StyleBoxFlat
+	picked.bg_color = Color.html("#ffcd75")
+	for state: String in ["normal", "hover", "focus"]:
+		b.add_theme_stylebox_override(state, normal)
+	for state: String in ["pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, picked)
+	for state: String in ["font_pressed_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, Color.html("#1a1c2c"))
+
+
+func _tab_steering() -> void:
 	_mode_picker()
 	_slider("Trackpad size", 0.05, 0.3, 0.01, "trackpad_size")
 	_slider("Drag distance for full speed", 0.03, 0.2, 0.01, "drag_size")
 	_slider("Camera offset (hero away from thumbs)", 0.0, 0.35, 0.01, "camera_offset")
 	_slider("View tiles (zoom; snaps to whole pixels)", 7.0, 20.0, 1.0, "view_tiles")
 
-	_header("Movement")
+
+func _tab_movement() -> void:
 	_slider("Move speed", 30.0, 200.0, 5.0, "move_speed")
 	_slider("Acceleration (0 = instant)", 0.0, 3000.0, 50.0, "acceleration")
 	_slider("Dead zone", 0.0, 32.0, 1.0, "dead_zone")
 	_slider("Full-speed distance", 8.0, 120.0, 4.0, "full_speed_distance")
 	_toggle("Speed scales with finger distance", "proportional_speed")
 
-	_header("Combat")
+
+func _tab_combat() -> void:
 	_slider("Attack cooldown (s)", 0.1, 1.0, 0.05, "attack_cooldown")
 	_slider("Attack range", 10.0, 48.0, 1.0, "attack_range")
 	_slider("Attack arc (degrees)", 30.0, 360.0, 10.0, "attack_arc_degrees")
 	_toggle("Auto-aim at nearest enemy", "auto_aim")
 	_slider("Move speed while charging", 0.0, 1.0, 0.05, "charge_move_factor")
 
-	_header("Weapon sets and drops")
+
+func _tab_weapons() -> void:
 	_slider("Quiver size (arrows)", 0.0, 60.0, 1.0, "quiver_size")
 	_slider("Weapon swap time (s)", 0.0, 1.0, 0.05, "weapon_swap_time")
 	_toggle("Empty quiver swaps to the melee set", "empty_quiver_swaps")
@@ -80,7 +163,8 @@ func _build() -> void:
 	_slider("Pickups fade after (s; 0 = never)", 0.0, 60.0, 5.0, "pickup_lifetime")
 	_slider("Punch damage, no weapon (share of a hit)", 0.1, 1.0, 0.05, "punch_damage")
 
-	_header("Stamina")
+
+func _tab_stamina() -> void:
 	_toggle("Stamina (blocks and charging spend it)", "stamina_enabled")
 	_slider("Shield block cost (of 100)", 0.0, 60.0, 5.0, "stamina_block_cost")
 	_slider("Charging cost per second", 0.0, 100.0, 5.0, "stamina_charge_drain")
@@ -91,20 +175,23 @@ func _build() -> void:
 	_slider("Tired until stamina is back to", 0.1, 1.0, 0.05, "stamina_tired_until")
 	_toggle("Running dry mid-charge releases the move", "stamina_release_when_empty")
 
-	_header("Dash")
+
+func _tab_dash() -> void:
 	_toggle("Swipe off ATK: dash attack", "swipe_dash_attack")
 	_toggle("Double-tap steering: dash", "steer_double_tap_dash")
 	_slider("Dash speed", 100.0, 600.0, 10.0, "dash_speed")
 	_slider("Dash time (s)", 0.05, 0.4, 0.01, "dash_time")
 	_slider("Dash cooldown (s)", 0.0, 2.0, 0.05, "dash_cooldown")
 
-	_header("Elements")
+
+func _tab_elements() -> void:
 	_slider("Fire burn time (s; 1 damage per second)", 0.0, 8.0, 0.5, "burn_time")
 	_slider("Ice freeze time (s)", 0.5, 6.0, 0.25, "freeze_time")
 	_slider("Electric stun time (s)", 0.2, 3.0, 0.1, "shock_time")
 	_slider("Bleed time, piercing arrows (s; 1 damage per second)", 0.0, 8.0, 0.5, "bleed_time")
 
-	_header("Shield and weight")
+
+func _tab_shield() -> void:
 	_toggle("Shield (faces where you steer)", "shield_enabled")
 	_slider("Bump bounce", 0.0, 1.0, 0.05, "bump_restitution")
 	_slider("Player mass", 0.5, 12.0, 0.5, "player_mass")
@@ -114,12 +201,14 @@ func _build() -> void:
 	_slider("Stagger after knockback (s)", 0.0, 0.6, 0.05, "stagger_time")
 	_toggle("Enemies bump into each other", "enemy_collisions")
 
-	_header("Juice")
+
+func _tab_juice() -> void:
 	_slider("Hitstop (s)", 0.0, 0.2, 0.01, "hitstop")
 	_slider("Screen shake", 0.0, 6.0, 0.5, "screen_shake")
 	_slider("Knockback", 0.0, 400.0, 10.0, "knockback")
 
-	_header("Lighting")
+
+func _tab_lighting() -> void:
 	_toggle("Lighting (dim dungeon, lights brighten it)", "lighting")
 	_slider("Darkness", 0.0, 0.9, 0.05, "darkness")
 	_toggle("Wall torches (flickering)", "wall_torches")
@@ -133,7 +222,8 @@ func _build() -> void:
 	_toggle("Drop shadows under characters", "drop_shadows")
 	_toggle("Wall base shadows", "wall_shade")
 
-	_header("Outdoors")
+
+func _tab_outdoors() -> void:
 	_toggle("Sun light outdoors (off = dungeon dimming)", "sun_light")
 	_slider("Sun warmth", 0.0, 1.0, 0.1, "sun_warmth")
 	_toggle("Shadows fall away from the sun", "sun_shadows")
@@ -160,11 +250,13 @@ func _build() -> void:
 	))
 	_col.add_child(area_row)
 
-	_header("World")
+
+func _tab_world() -> void:
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Show debug overlay", "show_debug_overlay")
 
-	_header("Enemy test")
+
+func _tab_enemies() -> void:
 	_spawn_picker()
 	_spawn_buttons()
 	_toggle("Shield blocks explosions", "shield_blocks_explosions")
@@ -191,7 +283,8 @@ func _build() -> void:
 	))
 	_col.add_child(boss_row)
 
-	_header("Settings")
+
+func _tab_settings() -> void:
 	var settings := _game.settings()
 	_col.add_child(TouchControls.TuneToggle.new("Attack button on the left (left-handed)",
 		settings.attack_side == ControlsLayout.Side.LEFT, _ui_scale, func(on: bool) -> void:
@@ -213,24 +306,6 @@ func _build() -> void:
 			return "%s: %s" % [margin_title, _format(v, 0.01)],
 		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
 
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", int(8 * _ui_scale))
-	buttons.add_child(_button("New map", func() -> void: _game.new_map()))
-	buttons.add_child(_button("Reset tuning", func() -> void:
-		_game.tuning_store().reset()
-		_build()
-	))
-	buttons.add_child(_button("Close", func() -> void: visible = false))
-	_col.add_child(buttons)
-
-
-func _header(title: String) -> void:
-	var label := Label.new()
-	label.text = title.to_upper()
-	label.add_theme_color_override("font_color", Color.html("#ffcd75"))
-	_col.add_child(label)
-
-
 func _mode_picker() -> void:
 	var t := _game.tuning()
 	var picker := OptionButton.new()
@@ -239,6 +314,7 @@ func _mode_picker() -> void:
 	picker.add_item("Drag: thumb offset from where it touched", 2)
 	picker.select(Steering.MODES.find(Steering.mode_of(t.steering_mode)))
 	picker.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	picker.clip_text = true
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.item_selected.connect(func(index: int) -> void:
 		t.steering_mode = Steering.MODES[index]
@@ -275,6 +351,8 @@ func _button(title: String, action: Callable) -> Control:
 	var b := Button.new()
 	b.text = title
 	b.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	# Long titles wrap instead of pushing the panel wider than a portrait screen.
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return TouchControls.TapArea.new(b, _ui_scale, action)
 
 
@@ -295,6 +373,7 @@ func _spawn_picker() -> void:
 			selected = i + 1
 	picker.select(selected)
 	picker.custom_minimum_size = Vector2(0, 56 * _ui_scale)
+	picker.clip_text = true
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.item_selected.connect(func(index: int) -> void:
 		t.spawn_only = "" if index == 0 else defs[index - 1].id

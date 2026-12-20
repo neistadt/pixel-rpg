@@ -146,6 +146,7 @@ class TuneSlider:
 		add_theme_constant_override("separation", 0)
 		_label = Label.new()
 		_label.text = text
+		_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		add_child(_label)
 		slider = HSlider.new()
 		slider.min_value = lo

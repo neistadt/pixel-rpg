@@ -21,6 +21,8 @@ var hero_override: String = ""
 var safe_override: Rect2i = Rect2i()
 var ui_scale_override: float = 0.0
 var open_tune: bool = false
+## Screenshots: the TUNE tab to open (its title) instead of the saved one.
+var open_tune_tab: String = ""
 var open_gear: bool = false
 ## Screenshots: "strip" shows the event log lines (even with a pose), "full" opens the
 ## whole log, once the smoke run has played for a moment.
