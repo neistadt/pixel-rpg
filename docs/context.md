@@ -129,6 +129,12 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
   It reads `latest.json` from the fixed `latest-build` release (CI rewrites it each main
   build), not the GitHub API: the API's 60 requests/hour per IP limit made checks fail (Dec 18).
+- Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
+  the previous build to `latest.json` (`notes`, last 20 builds), and the title screen lists
+  every build newer than the installed one under the update button (a right-hand column in
+  landscape). PR titles are therefore what David reads on his phone: write them as short,
+  plain descriptions of what changes in the game. `scripts/screenshot.sh ... --title
+  --manifest=<latest.json> --build=<installed>` stages it.
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
   `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before

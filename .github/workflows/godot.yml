@@ -121,7 +121,10 @@ jobs:
           name: Build ${{ env.BUILD }}
           prerelease: true
           target_commitish: ${{ github.sha }}
-          body: Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
+          body: |
+            ${{ github.event.head_commit.message }}
+
+            Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
           files: build/pixel-rpg-build-${{ env.BUILD }}.apk
 
       # The app reads this small file instead of the GitHub API, which rate-limits phones
@@ -132,7 +135,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           url="https://github.com/${{ github.repository }}/releases/download/build-$BUILD/pixel-rpg-build-$BUILD.apk"
-          printf '{"build": %d, "apk_url": "%s"}\n' "$BUILD" "$url" > build/latest.json
+          printf '{"build": %d, "apk_url": "%s", "sha": "%s", "notes": []}\n' "$BUILD" "$url" "${{ github.sha }}" > build/latest.json
+          # Update notes: the merged PR titles since the previous build, chained onto the
+          # previous latest.json's notes (last 20 builds), so the title screen can list what
+          # changed since whatever build the phone has.
+          old=build/previous-latest.json
+          if ! gh release download latest-build --pattern latest.json --output "$old" 2>/dev/null; then
+            echo '{}' > "$old"
+          fi
+          prev_sha=$(jq -r '.sha // empty' "$old")
+          if [ -n "$prev_sha" ] && git merge-base --is-ancestor "$prev_sha" HEAD 2>/dev/null; then
+            git log --first-parent --format=%s "$prev_sha..HEAD" > build/changes.txt
+          else
+            git log -1 --format=%s HEAD > build/changes.txt
+          fi
+          jq --argjson build "$BUILD" --rawfile changes build/changes.txt --slurpfile old "$old" \
+            '.notes = ([{build: $build, changes: ($changes | split("\n") | map(select(length > 0)))}]
+              + (($old[0].notes // []) | map(select(.build < $build))))[:20]' \
+            build/latest.json > build/latest.tmp && mv build/latest.tmp build/latest.json
+          cat build/latest.json
           if ! gh release view latest-build >/dev/null 2>&1; then
             gh release create latest-build --prerelease --latest=false --target "${{ github.sha }}" \
               --title "Latest build pointer" --notes "latest.json points the in-app updater at the newest build-N release."
