@@ -67,6 +67,8 @@ class Settings:
 	## Extra margin (fraction of the short side) that keeps text and buttons off curved
 	## screen corners, on top of the system's notch-safe area.
 	var edge_margin: float = 0.03
+	## The TUNE panel tab last opened (its title).
+	var tune_tab: String = ""
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
@@ -77,11 +79,12 @@ class Settings:
 			race = str(d.get("race", "human"))
 			look_seed = int(d.get("lookSeed", 1))
 			edge_margin = float(d.get("edgeMargin", 0.03))
+			tune_tab = str(d.get("tuneTab", ""))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab}))
 		f.close()

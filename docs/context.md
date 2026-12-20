@@ -58,7 +58,10 @@ Keep it current when something important changes.
 - TUNE panel exposes every feel value; values persist on the device. Gameplay pauses while
   the TUNE or GEAR screen is open. Its rows are built for
   thumbs (`src/view/touch_controls.gd`): a tap flips a big switch, only a sideways drag moves
-  a slider, and up/down drags just scroll.
+  a slider, and up/down drags just scroll. Themed tabs (wrapping rows, `TuningPanel.TABS`,
+  one `_tab_<name>()` builder each) pick the group shown; the last tab is remembered in
+  settings. New controls go in the fitting tab; rows must wrap, never widen the panel
+  (portrait phones cut off the right side otherwise).
 - HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
   plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
   `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.

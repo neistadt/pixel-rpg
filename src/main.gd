@@ -2,7 +2,7 @@ extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
-## [--tune] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
+## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
 
@@ -48,6 +48,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.weapon_override = arg.trim_prefix("--weapon=")
 		elif arg.begins_with("--arrows="):
 			game.arrow_override = arg.trim_prefix("--arrows=")
+		elif arg.begins_with("--tune-tab="):
+			game.open_tune_tab = arg.trim_prefix("--tune-tab=")
 		elif arg.begins_with("--log="):
 			game.open_log = arg.trim_prefix("--log=")
 		elif arg.begins_with("--pose="):

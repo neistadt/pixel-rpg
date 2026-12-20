@@ -75,3 +75,20 @@ func test_tap_inside_counts_but_drags_and_cancels_do_not() -> void:
 	taps.press(1, Vector2(540, 1200), area)
 	check(not taps.release(1, Vector2(540, 1200), true), "canceled by the system")
 	check(not taps.release(2, Vector2(540, 1200), false), "release without a press")
+
+
+func test_tune_tab_index_finds_saved_tab() -> void:
+	eq(TuningPanel.tab_index(TuningPanel.TABS, "Outdoors"), TuningPanel.TABS.find("Outdoors"), "exact")
+	eq(TuningPanel.tab_index(TuningPanel.TABS, "outdoors"), TuningPanel.TABS.find("Outdoors"), "any case")
+	eq(TuningPanel.tab_index(TuningPanel.TABS, ""), 0, "nothing saved")
+	eq(TuningPanel.tab_index(TuningPanel.TABS, "Gone"), 0, "renamed tab")
+
+
+func test_every_tune_tab_has_a_builder() -> void:
+	for title: String in TuningPanel.TABS:
+		var script: Script = load("res://src/view/tuning_panel.gd")
+		var found := false
+		for m: Dictionary in script.get_script_method_list():
+			if str(m["name"]) == "_tab_" + title.to_lower():
+				found = true
+		check(found, title)
