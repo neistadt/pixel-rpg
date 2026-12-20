@@ -323,6 +323,10 @@ func _tab_settings() -> void:
 			settings.save()
 			_game.apply_sound_settings()
 	))
+	# Sound lags on some Android phones (the system adds its own delay): this shows how much.
+	var delay := Label.new()
+	delay.text = "Sound delay on this device: %d ms" % roundi(AudioServer.get_output_latency() * 1000.0)
+	_col.add_child(delay)
 	var volume_title := "Effects volume"
 	_col.add_child(TouchControls.TuneSlider.new(0.0, 1.0, 0.05, settings.sfx_volume, _ui_scale,
 		func(v: float) -> String:
