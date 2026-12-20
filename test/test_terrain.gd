@@ -233,7 +233,7 @@ func test_placeholder_matches_the_joined_world() -> void:
 		if full.is_solid(i % full.width, i / full.width) or full.zone[i] != DungeonMap.ZONE_DUNGEON:
 			failures.append("dungeon floor %d differs" % i)
 			return
-	eq(full.zone_floor(DungeonMap.ZONE_DUNGEON).size(), early.floor_cells().size(), "same dungeon floor")
+	eq(full.zone_floor(DungeonMap.ZONE_DUNGEON).size(), early.floor_cells().size() + 2, "same dungeon floor, plus the way out through its bottom wall")
 
 
 func test_the_mountain_covers_the_dungeon_from_outside() -> void:
@@ -268,6 +268,25 @@ func test_dungeon_walls_hide_from_the_outdoors() -> void:
 	while not m.is_solid(wall.x, wall.y):
 		wall.x += 1
 	check(Sight.blocks(m, wall.x, wall.y, 0, 3), "a dungeon wall blocks sight")
+
+
+func test_the_dungeon_keeps_its_bottom_wall() -> void:
+	var world := _world()
+	world.travel()
+	world.travel()
+	var m := world.map
+	var at := world.dungeon_at
+	world.update_sight()
+	eq(world.hero_zone(), DungeonMap.ZONE_DUNGEON, "inside")
+	var open := 0
+	for x: int in range(at.x, at.x + world.dungeon.width):
+		eq(m.zone_at(x, at.y), DungeonMap.ZONE_DUNGEON, "bottom row is dungeon")
+		if not m.is_solid(x, at.y):
+			open += 1
+		elif m.touches_floor(x, at.y) and not world.sight.blocks_at(x, at.y):
+			failures.append("bottom wall at %d lets sight through" % x)
+			return
+	eq(open, 2, "only the way out crosses it")
 
 
 func test_no_outdoors_without_a_maker() -> void:
