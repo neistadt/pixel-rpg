@@ -545,7 +545,8 @@ func _process(delta: float) -> void:
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_world.update_sight()
 	var tune := tuning()
-	_sight.refresh(_world.map, _world.sight, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline)
+	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
+	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline)
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)

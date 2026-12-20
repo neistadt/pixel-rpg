@@ -226,12 +226,13 @@ func _tab_lighting() -> void:
 	_toggle("Wall base shadows", "wall_shade")
 	_toggle("Field of view (walls hide what's behind them)", "field_of_view")
 	_slider("Sight range indoors (tiles)", 4.0, 30.0, 1.0, "sight_range")
-	_toggle("Field of view outdoors too (cliffs hide from below)", "sight_outdoors")
+	_toggle("Field of view outdoors too", "sight_outdoors")
+	_slider("Outdoors: cliff height that hides (levels)", 1.0, 6.0, 1.0, "sight_cliff_levels")
 	_slider("Sight range outdoors (tiles)", 4.0, 40.0, 1.0, "sight_range_outdoors")
 	_toggle("Remember places you've seen (dimmed)", "remember_seen")
 	_slider("Remembered places brightness", 0.0, 1.0, 0.05, "seen_brightness")
-	_slider("Sight fade in/out (s)", 0.0, 1.0, 0.05, "sight_fade")
-	_toggle("Soft sight edges (off = whole tiles)", "soft_sight")
+	_slider("Remembered places fade in (s)", 0.0, 1.0, 0.05, "sight_fade")
+	_toggle("Soft shadow edges (off = crisp lines)", "soft_sight")
 
 
 func _tab_outdoors() -> void:

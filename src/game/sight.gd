@@ -1,12 +1,16 @@
 class_name Sight
 extends RefCounted
-## What the hero can see: cells in a line of sight within a range, by symmetric
-## shadowcasting (walls hide what is behind them; if A sees B, B sees A). Also remembers
+## What the hero can see: cells in a line of sight within a range (symmetric shadowcasting,
+## then a straight-line check that matches the view's per-pixel shadows). Also remembers
 ## every cell ever seen in the current area, so the view can show it dimmed.
 ##
-## Walls and rock block sight. Outdoors a cliff blocks it only from its own level or below:
-## from high ground you look out over the drop. Water and other ground you can shoot over
-## never block it.
+## Walls and rock block sight. Outdoors only a tall cliff blocks it: one whose top is at
+## least [member cliff_levels] levels above your eye (normal hills never hide anything; you
+## always see down). Water and other ground you can shoot over never block it.
+
+## Points of a cell (tile units from its corner) a line of sight may reach to see it.
+const SPOTS: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.1), Vector2(0.9, 0.1),
+	Vector2(0.1, 0.9), Vector2(0.9, 0.9)]
 
 ## 1 per cell in sight now; 1 per cell seen at some point in this area.
 var visible: PackedByteArray = PackedByteArray()
@@ -14,8 +18,14 @@ var seen: PackedByteArray = PackedByteArray()
 ## The cell and range the last [method look] used (-1 = not computed yet).
 var from: Vector2i = Vector2i(-1, -1)
 var radius: int = -1
+## Outdoors: how many levels a cliff must rise above the eye to hide what's behind it.
+var cliff_levels: int = 3
+## The height level the last [method look] saw from.
+var eye: int = 0
 var _map: DungeonMap = null
 var _eye: int = -1
+var _levels: int = -1
+var _candidates: PackedInt32Array = PackedInt32Array()
 
 
 ## Looks from [param cell] out to [param range_tiles] cells. Cheap to call every frame: it
@@ -24,9 +34,10 @@ var _eye: int = -1
 ## (-1 = the cell's own; mid-hop down a ledge you still look from the top).
 func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, eye_tier: int = -1) -> void:
 	var r := -2 if all else range_tiles
-	if map == _map and cell == from and r == radius and eye_tier == _eye:
+	if map == _map and cell == from and r == radius and eye_tier == _eye and cliff_levels == _levels:
 		return
 	_eye = eye_tier
+	_levels = cliff_levels
 	var n := map.width * map.height
 	if map != _map:
 		seen = PackedByteArray()
@@ -40,10 +51,22 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 		visible.fill(1)
 		seen.fill(1)
 		return
+	eye = eye_tier if eye_tier >= 0 else _tier(cell.x, cell.y)
+	_candidates.clear()
 	_mark(cell.x, cell.y)
-	var eye := eye_tier if eye_tier >= 0 else _tier(cell.x, cell.y)
 	for q: int in 4:
 		_scan(q, 1, -1.0, 1.0, eye)
+	# Keep only cells a straight line from the eye reaches (their center or a point just
+	# inside a corner), the same test the view's per-pixel shadows use, so remembered cells
+	# don't poke out of the shadows.
+	var e := Vector2(cell) + Vector2(0.5, 0.5)
+	for i: int in _candidates:
+		var c := Vector2(i % map.width, i / map.width)
+		for p: Vector2 in SPOTS:
+			if _clear(e, c + p):
+				visible[i] = 1
+				seen[i] = 1
+				break
 
 
 ## True if the cell is in sight (off the map = no).
@@ -65,16 +88,30 @@ func reset() -> void:
 	from = Vector2i(-1, -1)
 	radius = -1
 	_eye = -1
+	_levels = -1
 
 
-## Does [param tx], [param ty] stop the eye of someone standing on tier [param eye]?
-static func blocks(map: DungeonMap, tx: int, ty: int, eye: int) -> bool:
+## Does [param tx], [param ty] stop the eye of someone standing on tier [param eye_at]?
+## Outdoors a cliff cell carries the lower level at its foot; its top is the highest
+## neighbor. It blocks only when that top is [param levels] or more above the eye.
+static func blocks(map: DungeonMap, tx: int, ty: int, eye_at: int, levels: int = 1) -> bool:
 	if not map.blocks_flight(tx, ty):
 		return false
 	if map.tiers.is_empty() or tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
 		return true
-	# A cliff cell carries the lower level it stands on; you see over it from above.
-	return int(map.tiers[ty * map.width + tx]) >= eye
+	var own := int(map.tiers[ty * map.width + tx])
+	if own == Terrain.HIGH:
+		return true
+	var top := own
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var x := tx + dx
+			var y := ty + dy
+			if x >= 0 and y >= 0 and x < map.width and y < map.height:
+				var t := int(map.tiers[y * map.width + x])
+				if t != Terrain.HIGH:
+					top = maxi(top, t)
+	return top - eye_at >= levels
 
 
 func _tier(tx: int, ty: int) -> int:
@@ -85,7 +122,7 @@ func _tier(tx: int, ty: int) -> int:
 
 ## One row [param depth] of quadrant [param q] between two slopes (Albert Ford's symmetric
 ## shadowcasting). Rows deeper than the range are not scanned.
-func _scan(q: int, depth: int, start: float, end: float, eye: int) -> void:
+func _scan(q: int, depth: int, start: float, end: float, eye_at: int) -> void:
 	if depth > radius:
 		return
 	var lo := floori(depth * start + 0.5)
@@ -93,7 +130,7 @@ func _scan(q: int, depth: int, start: float, end: float, eye: int) -> void:
 	var prev_wall := -1
 	for col: int in range(lo, hi + 1):
 		var cell := _cell(q, depth, col)
-		var wall := blocks(_map, cell.x, cell.y, eye)
+		var wall := blocks(_map, cell.x, cell.y, eye_at, cliff_levels)
 		var in_range := col * col + depth * depth <= radius * radius + radius
 		var symmetric := float(col) >= depth * start - 0.0001 and float(col) <= depth * end + 0.0001
 		if in_range and (wall or symmetric):
@@ -101,10 +138,10 @@ func _scan(q: int, depth: int, start: float, end: float, eye: int) -> void:
 		if prev_wall == 1 and not wall:
 			start = (2.0 * col - 1.0) / (2.0 * depth)
 		if prev_wall == 0 and wall:
-			_scan(q, depth + 1, start, (2.0 * col - 1.0) / (2.0 * depth), eye)
+			_scan(q, depth + 1, start, (2.0 * col - 1.0) / (2.0 * depth), eye_at)
 		prev_wall = 1 if wall else 0
 	if prev_wall == 0:
-		_scan(q, depth + 1, start, end, eye)
+		_scan(q, depth + 1, start, end, eye_at)
 
 
 ## Quadrants 0..3: up, down, right, left (y grows up the map; the direction doesn't matter).
@@ -123,6 +160,38 @@ func _cell(q: int, depth: int, col: int) -> Vector2i:
 func _mark(tx: int, ty: int) -> void:
 	if tx < 0 or ty < 0 or tx >= _map.width or ty >= _map.height:
 		return
-	var i := ty * _map.width + tx
-	visible[i] = 1
-	seen[i] = 1
+	_candidates.append(ty * _map.width + tx)
+
+
+## True if nothing blocks a straight line from [param a] to [param b] (tile units); the
+## cells it starts and ends in don't count.
+func _clear(a: Vector2, b: Vector2) -> bool:
+	var c := Vector2i(floori(a.x), floori(a.y))
+	var end := Vector2i(floori(b.x), floori(b.y))
+	var d := b - a
+	var dir := Vector2i(1 if d.x > 0.0 else -1, 1 if d.y > 0.0 else -1)
+	var inv := Vector2(1.0 / absf(d.x) if absf(d.x) > 1e-5 else 1e9, 1.0 / absf(d.y) if absf(d.y) > 1e-5 else 1e9)
+	var next := Vector2(
+		((c.x + 1.0 - a.x) if d.x > 0.0 else (a.x - c.x)) * inv.x,
+		((c.y + 1.0 - a.y) if d.y > 0.0 else (a.y - c.y)) * inv.y)
+	while c != end:
+		if absf(next.x - next.y) < 1e-6:
+			# Exactly through a corner: squeezes past unless both side cells block (the same
+			# either way round, so sight stays symmetric).
+			var sx := Vector2i(c.x + dir.x, c.y)
+			var sy := Vector2i(c.x, c.y + dir.y)
+			if sx != end and sy != end and blocks(_map, sx.x, sx.y, eye, cliff_levels) and blocks(_map, sy.x, sy.y, eye, cliff_levels):
+				return false
+			c += dir
+			next += inv
+		elif next.x < next.y:
+			c.x += dir.x
+			next.x += inv.x
+		else:
+			c.y += dir.y
+			next.y += inv.y
+		if c == end:
+			return true
+		if blocks(_map, c.x, c.y, eye, cliff_levels):
+			return false
+	return true

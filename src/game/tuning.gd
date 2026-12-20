@@ -26,7 +26,7 @@ const FIELDS: Array[String] = [
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
-	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "rememberSeen", "seenBrightness", "sightFade", "softSight",
+	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 ]
 
 var move_speed: float = 0.0
@@ -224,14 +224,17 @@ var sight_range: int = 14
 var sight_range_outdoors: int = 30
 ## Field of view outdoors too (cliffs hide what's behind them from below).
 var sight_outdoors: bool = true
+## Outdoors a cliff hides what's behind it only when its top is this many levels above
+## your eye (David, Dec 20: normal hills shouldn't hide anything).
+var sight_cliff_levels: int = 3
 ## Places seen before stay visible but dim (off = out of sight is fully dark).
 var remember_seen: bool = true
 ## How bright remembered places are (0 = black, 1 = as bright as in sight).
 var seen_brightness: float = 0.35
 ## Seconds for cells to fade in or out as they come into or leave sight (0 = instant).
 var sight_fade: float = 0.2
-## Smooth sight edges (blended between cells, cut into dithered pixel bands) instead of
-## whole hard-edged tiles.
+## Soft shadow edges (a little penumbra, as if the eye were a small disk) instead of
+## crisp lines. Sight is traced per screen pixel either way (David: smooth, not tiles).
 var soft_sight: bool = true
 
 
