@@ -1,0 +1,141 @@
+class_name Cinematic
+extends Node2D
+## Stages big moments (assets/ui/moments.json): black letterbox bars slide in at the top and
+## bottom, and large pixel letters fade in, hold and fade out. Drawn over the game and
+## under the buttons. TUNE Juice turns each part on or off.
+
+const FADE_IN := 0.4
+const FADE_OUT := 0.6
+## Bar height, as a fraction of the screen's height.
+const BAR := 0.11
+## Letters as wide as this share of the screen at most.
+const TEXT_WIDTH := 0.8
+## Font pixels between the big letters.
+const GAP := 2
+## A boss intro's health bar fills up over this many seconds once the title is in.
+const BAR_FILL_TIME := 1.1
+
+var text: String = ""
+var letterbox: bool = false
+var hold: float = 0.0
+## Seconds since the moment started (negative = nothing showing).
+var age: float = -1.0
+## A boss intro (its health bar fills up under the title, then moves to the HUD).
+var boss: bool = false
+## Screen y just below the big letters, for the boss bar (set while drawing).
+var title_bottom: float = 0.0
+## Set by the view each frame: screen size, the game's pixel size (letters stay on its grid)
+## and the TUNE toggles.
+var screen := Vector2.ZERO
+var unit: int = 1
+var show_bars: bool = true
+var show_text: bool = true
+var _moments: Dictionary = {}
+var _font: PixelAssets.PixelFont
+var _outline: Color
+
+
+func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) -> void:
+	_moments = PixelAssets.parse_json(moments_json)
+	_font = font
+	_outline = outline
+
+
+## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>"); [param boss_name]
+## fills {name}. Unknown cues are ignored. Returns true if one started.
+func start(cue_id: String, boss_name: String = "") -> bool:
+	var key := "boss" if cue_id.begins_with("boss:") else cue_id
+	if not _moments.has(key):
+		return false
+	var m: Dictionary = _moments[key]
+	text = str(m.get("text", "")).replace("{name}", boss_name)
+	letterbox = bool(m.get("letterbox", false))
+	boss = key == "boss"
+	hold = float(m.get("hold", 1.5))
+	age = 0.0
+	return true
+
+
+func advance(dt: float) -> void:
+	if age < 0.0:
+		return
+	age += dt
+	if age >= duration():
+		age = -1.0
+	queue_redraw()
+
+
+func duration() -> float:
+	return FADE_IN + hold + FADE_OUT
+
+
+func showing() -> bool:
+	return age >= 0.0
+
+
+## How full a boss intro's health bar is, 0-1: empty until the title is in, then filling.
+func bar_fill() -> float:
+	if not boss or not showing():
+		return 1.0
+	if age < FADE_IN:
+		return 0.0
+	return ease(minf(1.0, (age - FADE_IN) / BAR_FILL_TIME), 0.6)
+
+
+## How far a boss intro's health bar has moved from under the title to its place in the HUD,
+## 0-1 (it moves while the title wipes away).
+func bar_move() -> float:
+	if not showing() or age < FADE_IN + hold:
+		return 0.0 if showing() else 1.0
+	return smoothstep(0.0, 1.0, (age - FADE_IN - hold) / FADE_OUT)
+
+
+## How far in the bars and letters are, 0-1: eased in, held, eased out.
+func amount() -> float:
+	if age < 0.0:
+		return 0.0
+	if age < FADE_IN:
+		return smoothstep(0.0, 1.0, age / FADE_IN)
+	if age < FADE_IN + hold:
+		return 1.0
+	return smoothstep(0.0, 1.0, 1.0 - (age - FADE_IN - hold) / FADE_OUT)
+
+
+## True while the letterbox is up (the view dips the effects under it).
+func letterboxed() -> bool:
+	return showing() and letterbox and show_bars
+
+
+func _draw() -> void:
+	var size := screen
+	var k := amount()
+	if k <= 0.0:
+		return
+	if letterbox and show_bars:
+		var h := roundf(size.y * BAR * k)
+		draw_rect(Rect2(0.0, 0.0, size.x, h), Color.BLACK)
+		draw_rect(Rect2(0.0, size.y - h, size.x, h), Color.BLACK)
+	if not show_text or text.is_empty():
+		return
+	# Bold: each letter drawn twice, half a font pixel apart (strokes thicken, the holes in
+	# letters stay open), spaced wider, inside a thick dark outline with a drop shadow.
+	var w := PixelText.width(_font, text, GAP) + 1
+	var scale := float(maxi(2, mini(unit * 2, floori(size.x * TEXT_WIDTH / (w + 2)))))
+	scale = floorf(scale / 2.0) * 2.0
+	var at := Vector2(roundf((size.x - w * scale) / 2.0), roundf(size.y * 0.3 - _font.height * scale / 2.0))
+	title_bottom = at.y + (_font.height + 2) * scale
+	# Wiped in from the left, and wiped away to the right as the bars slide out.
+	var left := at.x - scale
+	var span := (w + 2) * scale
+	var from_x := left
+	var to_x := left + span
+	if age < FADE_IN:
+		to_x = left + span * k
+	elif age >= FADE_IN + hold:
+		from_x = left + span * (1.0 - k)
+	for oy: float in [-1.0, 0.0, 1.0, 2.0]:
+		for ox: float in [-1.0, 0.0, 1.0, 1.5]:
+			var shade := _outline if oy < 2.0 else Color(_outline, 0.6)
+			PixelText.draw(self, _font, text, at + Vector2(ox, oy) * scale, scale, shade, from_x, to_x, GAP)
+	for ox: float in [0.0, 0.5]:
+		PixelText.draw(self, _font, text, at + Vector2(ox, 0.0) * scale, scale, Color(1.0, 0.95, 0.8), from_x, to_x, GAP)

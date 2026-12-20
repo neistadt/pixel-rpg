@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate",
+	"fixedStep", "stepRate", "letterbox", "bigText",
 ]
 
 var move_speed: float = 0.0
@@ -46,6 +46,10 @@ var attack_arc_degrees: float = 0.0
 var auto_aim: bool = false
 var hitstop: float = 0.0
 var screen_shake: float = 0.0
+## Big moments (boss intro): black bars slide in at the top and bottom (issue 54).
+var letterbox: bool = true
+## Big moments: large text for a boss's name and for entering an area.
+var big_text: bool = true
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

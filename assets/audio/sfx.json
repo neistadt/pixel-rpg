@@ -14,5 +14,6 @@
   "wave": {"wave": "noise", "freq": 300, "freqEnd": 80, "attack": 0.01, "sustain": 0.08, "decay": 0.3, "volume": 0.4},
   "boom": {"wave": "noise", "freq": 220, "freqEnd": 40, "sustain": 0.06, "decay": 0.4, "volume": 0.5},
   "door": {"wave": "triangle", "freq": 220, "freqEnd": 330, "attack": 0.05, "sustain": 0.1, "decay": 0.25, "volume": 0.3, "vibrato": 0.03, "vibratoRate": 6},
+  "bossBar": {"wave": "square", "freq": 110, "freqEnd": 880, "duty": 0.35, "attack": 0.05, "sustain": 0.9, "decay": 0.25, "volume": 0.3, "vibrato": 0.04, "vibratoRate": 18, "noise": 0.08},
   "bossFall": {"wave": "saw", "freq": 160, "freqEnd": 40, "attack": 0.02, "sustain": 0.4, "decay": 0.8, "volume": 0.45, "noise": 0.25, "vibrato": 0.08, "vibratoRate": 9}
 }

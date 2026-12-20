@@ -111,5 +111,7 @@
   "sightFade": 0.2,
   "softSight": true,
   "fixedStep": true,
-  "stepRate": 120
+  "stepRate": 120,
+  "letterbox": true,
+  "bigText": true
 }

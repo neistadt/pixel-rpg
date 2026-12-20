@@ -1,0 +1,68 @@
+extends TestCase
+## Big moments: the rules cue them (entering an area, meeting a boss) and the view stages
+## them with letterbox bars and large text (assets/ui/moments.json).
+
+
+func test_a_new_world_announces_the_dungeon() -> void:
+	var world := GameWorld.new(DungeonMap.generate(48, 48, 3, 0.35, true, true), _quiet(), _defs(), 3)
+	eq(world.cues, ["area:dungeon"] as Array[String], "start")
+
+
+func test_boss_is_introduced_once_on_entering_its_room() -> void:
+	var t := _quiet()
+	var world := GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true), t, _defs(), 7)
+	world.cues.clear()
+	world.update(1.0 / 120.0)
+	check(world.cues.is_empty(), "nothing before the room")
+	var room := world.map.boss_room
+	world.player.x = (room.position.x + room.size.x / 2.0) * GridPhysics.TILE
+	world.player.y = (room.position.y + room.size.y / 2.0) * GridPhysics.TILE
+	world.update(1.0 / 120.0)
+	eq(world.cues, ["boss:" + world.boss_def().id] as Array[String], "introduced")
+	world.cues.clear()
+	for _i: int in 10:
+		world.update(1.0 / 120.0)
+	check(not world.cues.has("boss:" + world.boss_def().id), "only once")
+
+
+func test_moment_fades_in_holds_and_ends() -> void:
+	var c := _cinematic()
+	check(c.start("boss:stone_boss", "Stone Golem"), "known cue")
+	eq(c.text, "Stone Golem", "boss name filled in")
+	check(c.letterbox, "boss gets the letterbox")
+	near(c.amount(), 0.0, 0.001, "starts hidden")
+	near(c.bar_fill(), 0.0, 0.001, "boss bar starts empty")
+	c.advance(Cinematic.FADE_IN)
+	near(c.amount(), 1.0, 0.001, "fully in")
+	c.advance(Cinematic.BAR_FILL_TIME)
+	near(c.bar_fill(), 1.0, 0.001, "boss bar filled up")
+	near(c.bar_move(), 0.0, 0.001, "still under the title")
+	c.advance(c.hold - Cinematic.BAR_FILL_TIME + Cinematic.FADE_OUT * 0.5)
+	check(c.bar_move() > 0.2 and c.bar_move() < 0.8, "on its way to the HUD")
+	c.advance(Cinematic.FADE_OUT * 0.5 + 0.01)
+	check(not c.showing(), "gone")
+	c.free()
+
+
+func test_areas_get_text_without_bars_and_unknown_cues_are_ignored() -> void:
+	var c := _cinematic()
+	check(c.start("area:outdoors"), "outdoors")
+	eq(c.text, "The Outdoors", "area name")
+	check(not c.letterbox, "no bars for areas")
+	check(not c.start("nonsense"), "unknown ignored")
+	c.free()
+
+
+func _cinematic() -> Cinematic:
+	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
+	return Cinematic.new(asset("ui/moments.json"), font, Color.BLACK)
+
+
+func _quiet() -> Tuning:
+	var t := defaults()
+	t.enemy_count = 0
+	return t
+
+
+func _defs() -> Array[EnemyDef]:
+	return EnemyDef.parse_all(asset("content/enemies.json"))

@@ -211,6 +211,8 @@ func _tab_juice() -> void:
 	_slider("Hitstop (s)", 0.0, 0.2, 0.01, "hitstop")
 	_slider("Screen shake", 0.0, 6.0, 0.5, "screen_shake")
 	_slider("Knockback", 0.0, 400.0, 10.0, "knockback")
+	_toggle("Letterbox bars for big moments (boss intro)", "letterbox")
+	_toggle("Big text for bosses and new areas", "big_text")
 
 
 func _tab_lighting() -> void:
