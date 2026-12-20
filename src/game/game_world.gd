@@ -420,7 +420,13 @@ func dash_aim(dir: Vector2) -> Vector2:
 ## Recomputes what the hero sees, when they moved to another cell or TUNE changed.
 func update_sight() -> void:
 	var cell := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
-	sight.look(map, cell, _tuning.sight_range_outdoors if map.outdoor else _tuning.sight_range, not _tuning.field_of_view or (map.outdoor and not _tuning.sight_outdoors))
+	var eye := -1
+	if ledge_hop >= 0.0 and not map.tiers.is_empty():
+		# Mid-hop you still look out from the ledge you jumped off.
+		var top := Vector2i(floori(_hop_from.x / GridPhysics.TILE), floori(_hop_from.y / GridPhysics.TILE))
+		if top.x >= 0 and top.y >= 0 and top.x < map.width and top.y < map.height:
+			eye = int(map.tiers[top.y * map.width + top.x])
+	sight.look(map, cell, _tuning.sight_range_outdoors if map.outdoor else _tuning.sight_range, not _tuning.field_of_view or (map.outdoor and not _tuning.sight_outdoors), eye)
 
 
 ## True if the hero can see world point [param x], [param y] (always, with field of view off).

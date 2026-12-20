@@ -109,8 +109,8 @@ Keep it current when something important changes.
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
 - Field of view (Dec 20, first step of the big-world plan): `Sight` (symmetric shadowcasting)
   hides what walls block; out of sight is the void color, places seen before stay dim, enemies
-  out of sight aren't drawn (`SightLayer`). Outdoors it's off by default (cliffs would block
-  from below). TUNE Lighting has the toggles.
+  out of sight aren't drawn (`SightLayer`). Outdoors cliffs block only from
+  below; mid-hop you look from the ledge. Sight is all around the hero, never a cone. TUNE Lighting has the toggles.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

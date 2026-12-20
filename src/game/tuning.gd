@@ -219,9 +219,8 @@ var field_of_view: bool = true
 var sight_range: int = 14
 ## Outdoors in daylight you see farther.
 var sight_range_outdoors: int = 30
-## Field of view outdoors too (cliffs hide what's behind them from below). Open question:
-## off by default, so the outdoors stays open.
-var sight_outdoors: bool = false
+## Field of view outdoors too (cliffs hide what's behind them from below).
+var sight_outdoors: bool = true
 ## Places seen before stay visible but dim (off = out of sight is fully dark).
 var remember_seen: bool = true
 ## How bright remembered places are (0 = black, 1 = as bright as in sight).

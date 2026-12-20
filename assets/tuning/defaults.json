@@ -102,7 +102,7 @@
   "fieldOfView": true,
   "sightRange": 14,
   "sightRangeOutdoors": 30,
-  "sightOutdoors": false,
+  "sightOutdoors": true,
   "rememberSeen": true,
   "seenBrightness": 0.35,
   "sightFade": 0.2,

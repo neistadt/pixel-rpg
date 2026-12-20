@@ -15,15 +15,18 @@ var seen: PackedByteArray = PackedByteArray()
 var from: Vector2i = Vector2i(-1, -1)
 var radius: int = -1
 var _map: DungeonMap = null
+var _eye: int = -1
 
 
 ## Looks from [param cell] out to [param range_tiles] cells. Cheap to call every frame: it
 ## only recomputes when the cell, range or map changes. [param all] = no field of view
-## (everything counts as visible).
-func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false) -> void:
+## (everything counts as visible). [param eye_tier] is the height level the eye is at
+## (-1 = the cell's own; mid-hop down a ledge you still look from the top).
+func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, eye_tier: int = -1) -> void:
 	var r := -2 if all else range_tiles
-	if map == _map and cell == from and r == radius:
+	if map == _map and cell == from and r == radius and eye_tier == _eye:
 		return
+	_eye = eye_tier
 	var n := map.width * map.height
 	if map != _map:
 		seen = PackedByteArray()
@@ -38,7 +41,7 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false) 
 		seen.fill(1)
 		return
 	_mark(cell.x, cell.y)
-	var eye := _tier(cell.x, cell.y)
+	var eye := eye_tier if eye_tier >= 0 else _tier(cell.x, cell.y)
 	for q: int in 4:
 		_scan(q, 1, -1.0, 1.0, eye)
 
@@ -61,6 +64,7 @@ func reset() -> void:
 	_map = null
 	from = Vector2i(-1, -1)
 	radius = -1
+	_eye = -1
 
 
 ## Does [param tx], [param ty] stop the eye of someone standing on tier [param eye]?

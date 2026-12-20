@@ -129,3 +129,15 @@ func test_world_hides_what_the_hero_cannot_see() -> void:
 	for c: int in m.floor_cells():
 		check(world.sight.sees(c % m.width, c / m.width), "field of view off: all in sight")
 		break
+
+
+func test_mid_hop_looks_from_the_ledge_above() -> void:
+	var m := _map(["#######", "#.....#", "#.....#", "#.....#", "#######"])
+	m.tiers.resize(m.width * m.height)
+	# A cliff wall (level 0) at x = 3 in the middle row; the hero stands right next to it.
+	m._solid[2 * m.width + 3] = 1
+	var s := Sight.new()
+	s.look(m, Vector2i(2, 2), 10)
+	check(not s.sees(4, 2), "on the low ground the cliff hides what's behind it")
+	s.look(m, Vector2i(2, 2), 10, false, 1)
+	check(s.sees(4, 2), "looking from the level above, you see over it")
