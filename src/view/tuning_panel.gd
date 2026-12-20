@@ -213,6 +213,7 @@ func _tab_juice() -> void:
 	_slider("Knockback", 0.0, 400.0, 10.0, "knockback")
 	_toggle("Letterbox bars for big moments (boss intro)", "letterbox")
 	_toggle("Big text for bosses and new areas", "big_text")
+	_slider("Zoom punch-in on big moves (pixel steps, 0 = off)", 0.0, 3.0, 1.0, "zoom_punch")
 
 
 func _tab_lighting() -> void:

@@ -123,8 +123,8 @@ var events: Array[String] = []
 ## Sounds the rules asked for since the view last played them (ids in
 ## assets/audio/sfx.json). The view empties it every frame.
 var sounds: Array[String] = []
-## Big moments for the view to stage (letterbox, large text): "area:dungeon",
-## "area:outdoors", "boss:<enemy id>". The view empties it every frame.
+## Big moments for the view to stage (letterbox, large text, zoom): "area:dungeon",
+## "area:outdoors", "boss:<enemy id>", "zoom:<seconds>". The view empties it every frame.
 var cues: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
@@ -799,6 +799,8 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var dir := _attack_dir()
 	var reach := _tuning.attack_range * weapon.reach * move.reach
 	sound("swingBig")
+	if top:
+		cue("zoom:0.35")
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
 		var damage := move.damage if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_DAMAGE
 		var push := move.knockback if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_KNOCKBACK
@@ -1122,6 +1124,7 @@ func _update_enemies(dt: float) -> void:
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
 			start_slow_motion()
+			cue("zoom:%.2f" % _tuning.slow_motion_time)
 			shake = maxf(shake, _tuning.screen_shake * 4.0)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
@@ -2017,6 +2020,7 @@ func _minion_cap(e: Actors.Enemy) -> int:
 func _start_boss_fall(e: Actors.Enemy) -> void:
 	boss_fall = Actors.BossFall.new(e, _tuning.boss_death_time)
 	start_slow_motion()
+	cue("zoom:%.2f" % _tuning.slow_motion_time)
 	sound("bossFall")
 	log_event("%s falls" % e.tag())
 	shots.clear()

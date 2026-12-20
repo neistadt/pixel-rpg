@@ -62,6 +62,8 @@ var _store: Stores.TuningStore
 var _settings: Stores.Settings
 var _sfx: SoundFx
 var _cinematic: Cinematic
+## Seconds left of a zoom punch-in (see [method _pixel_scale]).
+var _zoom_left: float = 0.0
 var _world: GameWorld
 var _layout: ControlsLayout = ControlsLayout.compute(1, 1, ControlsLayout.Side.RIGHT)
 var _scale: int = 2
@@ -474,18 +476,23 @@ func _view_center() -> Vector2:
 
 ## Whole-number pixel scale so every art pixel is the same size, closest to the tuned
 ## number of tiles across the screen's short side.
+## During a zoom punch-in (TUNE Juice) it is a few whole steps bigger, so the art stays crisp.
 func _pixel_scale() -> int:
 	var short_side := minf(_size.x, _size.y)
-	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
+	var base := maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
+	return base + (tuning().zoom_punch if _zoom_left > 0.0 else 0)
 
 
 ## Starts the newest big moment the rules asked for, and plays the current one.
 func _update_cinematic(dt: float) -> void:
-	if not _world.cues.is_empty():
-		var id: String = _world.cues.back()
-		_world.cues.clear()
+	_zoom_left = maxf(0.0, _zoom_left - dt)
+	for id: String in _world.cues:
+		if id.begins_with("zoom:"):
+			_zoom_left = maxf(_zoom_left, float(id.trim_prefix("zoom:")))
+			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else "")
+	_world.cues.clear()
 	var tune := tuning()
 	_cinematic.screen = _size
 	_cinematic.unit = _scale
@@ -2066,7 +2073,10 @@ func _drive_pose() -> void:
 	if pose == "swarm":
 		_stage_swarm()
 		return
-	if pose == "fight":
+	if pose == "fight" or pose == "fight_zoom":
+		# fight_zoom: the same scene during a zoom punch-in.
+		if pose == "fight_zoom":
+			_zoom_left = 1.0
 		_stage_fight()
 		return
 	if pose == "unstick":
