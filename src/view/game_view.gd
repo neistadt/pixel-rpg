@@ -99,6 +99,8 @@ var _shade: LightOverlay
 var _glow: LightOverlay
 var _hud: Hud
 var _void_mask: VoidMask
+## Darkens what the hero can't see (TUNE "Field of view").
+var _sight: SightLayer
 ## Tiles drawn this frame (for the void mask).
 var _visible_tiles: Rect2i = Rect2i()
 var _torches: Array[Vector2i] = []
@@ -230,6 +232,8 @@ func _ready() -> void:
 	add_child(_shade)
 	_glow = LightOverlay.new(true)
 	add_child(_glow)
+	_sight = SightLayer.new()
+	add_child(_sight)
 	_void_mask = VoidMask.new(self)
 	add_child(_void_mask)
 	_hud = Hud.new(self)
@@ -535,6 +539,9 @@ func _process(delta: float) -> void:
 		if _equipment.ranged_active:
 			swap_sets()
 	_log.refresh(_world.events, tuning().show_debug_overlay)
+	_world.update_sight()
+	var tune := tuning()
+	_sight.refresh(_world.map, _world.sight, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline)
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)
@@ -716,6 +723,7 @@ func _draw_world() -> void:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_update_lights(origin, s)
+	_sight.place(origin, s)
 
 
 func _draw_tiles(cam: Vector2, s: float) -> void:
@@ -783,8 +791,10 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_draw_clingers(false, origin, s)
 			_cover_player()
 			player_drawn = true
-		_draw_enemy(e, origin, s)
-		_cover_enemy(e)
+		# Out of sight (field of view): hidden.
+		if _world.in_sight(e.x, e.y):
+			_draw_enemy(e, origin, s)
+			_cover_enemy(e)
 	if not player_drawn:
 		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
@@ -2712,7 +2722,7 @@ func _draw_drop_shadows() -> void:
 	var p := _world.player
 	_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
-		if e.airborne() or e.hopping():
+		if e.airborne() or e.hopping() or not _world.in_sight(e.x, e.y):
 			continue
 		var key := "enemy:" + e.def.id
 		if e.shelled():

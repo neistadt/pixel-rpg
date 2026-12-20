@@ -107,6 +107,10 @@ Keep it current when something important changes.
 - World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
   the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
+- Field of view (Dec 20, first step of the big-world plan): `Sight` (symmetric shadowcasting)
+  hides what walls block; out of sight is the void color, places seen before stay dim, enemies
+  out of sight aren't drawn (`SightLayer`). Outdoors cliffs block only from
+  below; mid-hop you look from the ledge. Sight is all around the hero, never a cone. TUNE Lighting has the toggles.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.
@@ -149,7 +153,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Play Console registration ($25) and internal testing track, when ready.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
-- Big seamless world (planned Dec 20, in this order): field of view (walls block sight), map
+- Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (outdoors ~192x192 first), enemy respawn only after going
   very far (bosses never), then the dungeon inside the same world with eye adaptation at
   doorways. Generation: a coarse large-world layer once per new game (saved), detail per chunk
