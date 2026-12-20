@@ -114,6 +114,9 @@ var camera: Vector2 = Vector2.ZERO
 var time: float = 0.0
 ## While a menu (TUNE, GEAR) is open the world stands still: [method update] does nothing.
 var paused: bool = false
+## Slow motion (boss deaths): real seconds left of it, and its full length.
+var slow_motion_left: float = 0.0
+var _slow_motion_length: float = 0.0
 ## Debug event log (damage, deaths, clinger grip), oldest first, as "<seconds> <text>".
 ## Shown by the debug overlay; see [method log_event].
 var events: Array[String] = []
@@ -180,6 +183,24 @@ func sound(id: String) -> void:
 	sounds.append(id)
 	if sounds.size() > 32:
 		sounds.pop_front()
+
+
+## How fast the game runs right now (1 = normal): slow motion holds its tuned speed, then
+## eases back to normal over its last half.
+func time_scale() -> float:
+	if slow_motion_left <= 0.0 or _slow_motion_length <= 0.0:
+		return 1.0
+	var k := clampf(slow_motion_left / (_slow_motion_length * 0.5), 0.0, 1.0)
+	return lerpf(1.0, _tuning.slow_motion_scale, smoothstep(0.0, 1.0, k))
+
+
+## Starts slow motion (TUNE "Boss death in slow motion").
+func start_slow_motion() -> void:
+	if not _tuning.boss_slow_motion:
+		return
+	_slow_motion_length = _tuning.slow_motion_time
+	slow_motion_left = _slow_motion_length
+	log_event("slow motion")
 
 
 ## Asks the view to stage a big moment (see [member cues]). Keeps the newest 8 only.
@@ -625,6 +646,9 @@ func shield_hit(what: String) -> void:
 func update(dt: float) -> void:
 	if paused:
 		return
+	var scale := time_scale()
+	slow_motion_left = maxf(0.0, slow_motion_left - dt)
+	dt *= scale
 	time += dt
 	_attack_buffer -= dt
 	update_sight()
@@ -1097,6 +1121,7 @@ func _update_enemies(dt: float) -> void:
 		elif e.def.boss:
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
+			start_slow_motion()
 			shake = maxf(shake, _tuning.screen_shake * 4.0)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
@@ -1991,6 +2016,7 @@ func _minion_cap(e: Actors.Enemy) -> int:
 ## The boss died: the room freezes and its death ceremony starts (see [Actors.BossFall]).
 func _start_boss_fall(e: Actors.Enemy) -> void:
 	boss_fall = Actors.BossFall.new(e, _tuning.boss_death_time)
+	start_slow_motion()
 	sound("bossFall")
 	log_event("%s falls" % e.tag())
 	shots.clear()

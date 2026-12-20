@@ -113,5 +113,8 @@
   "fixedStep": true,
   "stepRate": 120,
   "letterbox": true,
-  "bigText": true
+  "bigText": true,
+  "bossSlowMotion": true,
+  "slowMotionScale": 0.25,
+  "slowMotionTime": 1.2
 }

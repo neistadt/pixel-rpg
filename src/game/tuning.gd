@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate", "letterbox", "bigText",
+	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime",
 ]
 
 var move_speed: float = 0.0
@@ -112,6 +112,11 @@ var boss_max_minions: int = 8
 var boss_death_ceremony: bool = true
 ## Seconds the ceremony lasts.
 var boss_death_time: float = 3.5
+## A boss's death plays in slow motion for a moment (issue 54): the game runs at
+## [member slow_motion_scale] speed for [member slow_motion_time] real seconds, easing back.
+var boss_slow_motion: bool = true
+var slow_motion_scale: float = 0.25
+var slow_motion_time: float = 1.2
 ## Open question: does a raised shield stop a boss's fist?
 var shield_blocks_fist: bool = true
 ## Lighting: the dungeon is dimmed and lights brighten it (off = flat, fully lit).
