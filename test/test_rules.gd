@@ -298,6 +298,26 @@ func test_release_manifest_gives_build_and_apk() -> void:
 	check(ReleaseParser.from_manifest('{"build": 0, "apk_url": "https://x/a.apk"}') == null, "no build")
 
 
+func test_release_manifest_keeps_notes_newer_than_installed() -> void:
+	var json := JSON.stringify({"build": 1053, "apk_url": "https://x/a.apk", "notes": [
+		{"build": 1051, "changes": ["Smooth field of view (#49)"]},
+		{"build": 1053, "changes": ["Fix outdoor stutter; chunked ground (#50)", "Docs tweak"]},
+		{"build": 1050, "changes": ["Old change (#48)"]},
+		{"build": 1052, "changes": []}, "junk"]})
+	var latest := ReleaseParser.from_manifest(json, 1050)
+	eq(latest.notes.size(), 3, "only builds after 1050")
+	eq(latest.notes[0].build_number, 1053, "newest first")
+	eq(latest.notes[0].changes, ["Fix outdoor stutter; chunked ground", "Docs tweak"] as Array[String], "PR number dropped")
+	eq(latest.notes[2].build_number, 1051, "oldest last")
+	eq(ReleaseParser.from_manifest('{"build": 1063, "apk_url": "https://x/a.apk"}').notes.size(), 0, "old manifest")
+
+
+func test_pixel_text_wraps_at_spaces() -> void:
+	eq(PixelText.wrap("fix outdoor stutter now", 11), PackedStringArray(["fix outdoor", "stutter now"]), "wrap")
+	eq(PixelText.wrap("abcdefghij x", 4), PackedStringArray(["abcd", "efgh", "ij x"]), "long word cut")
+	eq(PixelText.wrap("  ", 5).size(), 0, "blank")
+
+
 func test_update_status_shows_download_percent() -> void:
 	var s := UpdateStatus.parse("progress:2621440:10485760")
 	eq(s.kind, "downloading", "kind")

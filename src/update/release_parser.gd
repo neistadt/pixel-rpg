@@ -7,6 +7,15 @@ class AvailableBuild:
 	extends RefCounted
 	var build_number: int = 0
 	var apk_url: String = ""
+	## What changed since the installed build, newest first: one entry per build.
+	var notes: Array[BuildNote] = []
+
+
+class BuildNote:
+	extends RefCounted
+	var build_number: int = 0
+	## One line per merged change, already cleaned up for the pixel font.
+	var changes: Array[String] = []
 
 
 ## Returns null when no usable release exists.
@@ -37,8 +46,10 @@ static func latest_build(releases_json: String, tag_prefix: String = "build-") -
 	return best
 
 
-## Reads CI's latest.json: {"build": N, "apk_url": "..."}. Returns null when unusable.
-static func from_manifest(manifest_json: String) -> AvailableBuild:
+## Reads CI's latest.json: {"build": N, "apk_url": "...", "notes": [{"build": N, "changes":
+## ["..."]}, ...]}. Notes are kept only for builds newer than [param installed_build].
+## Returns null when unusable.
+static func from_manifest(manifest_json: String, installed_build: int = 0) -> AvailableBuild:
 	var data: Variant = JSON.parse_string(manifest_json)
 	if typeof(data) != TYPE_DICTIONARY:
 		return null
@@ -50,4 +61,35 @@ static func from_manifest(manifest_json: String) -> AvailableBuild:
 	var build := AvailableBuild.new()
 	build.build_number = number
 	build.apk_url = url
+	var notes: Variant = manifest.get("notes", [])
+	if typeof(notes) == TYPE_ARRAY:
+		var entries: Array = notes
+		for entry: Variant in entries:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var note := _parse_note(entry as Dictionary)
+			if note != null and note.build_number > installed_build:
+				build.notes.append(note)
+	build.notes.sort_custom(func(a: BuildNote, b: BuildNote) -> bool: return a.build_number > b.build_number)
 	return build
+
+
+static func _parse_note(entry: Dictionary) -> BuildNote:
+	var note := BuildNote.new()
+	note.build_number = int(entry.get("build", 0))
+	var changes: Variant = entry.get("changes", [])
+	if note.build_number <= 0 or typeof(changes) != TYPE_ARRAY:
+		return null
+	var lines: Array = changes
+	for line: Variant in lines:
+		var text := clean_change(str(line))
+		if not text.is_empty():
+			note.changes.append(text)
+	return note
+
+
+## A commit subject made readable on the title: drops the trailing PR number "(#50)".
+static func clean_change(subject: String) -> String:
+	var text := subject.strip_edges()
+	var re := RegEx.create_from_string("\\s*\\(#\\d+\\)$")
+	return re.sub(text, "").strip_edges()

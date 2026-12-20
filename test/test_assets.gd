@@ -4,7 +4,7 @@ extends TestCase
 func test_font_covers_everything_the_ui_draws() -> void:
 	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
 	check(font != null, "font parses")
-	var needed := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 :-./%"
+	var needed := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 :-./%,;'!?()&=#+"
 	for i: int in needed.length():
 		check(font.glyphs.has(needed[i]), "missing glyph '%s'" % needed[i])
 

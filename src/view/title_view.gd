@@ -4,6 +4,8 @@ extends Node2D
 ## button and the build number/time. Pick MALE/FEMALE and a race, REROLL the rolled
 ## features, and tap anywhere else to start. Once a world was played: NEW WORLD or REPLAY
 ## (the last seed again), and COPY puts that seed on the clipboard for bug reports.
+## When an update is offered, the notes of every build since the installed one show under
+## the button (CI writes them from the merged PR titles into latest.json).
 
 signal start_requested
 
@@ -11,6 +13,13 @@ signal start_requested
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
 const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/latest.json"
 const UPDATER := "PixelUpdater"
+## Most note lines shown under the update button (older builds are cut first).
+const MAX_NOTE_LINES := 9
+
+## Dev screenshots: read this latest.json file instead of downloading it, and pretend to be
+## this build (-1 keeps build_info.json's number).
+var manifest_override: String = ""
+var build_override: int = -1
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -63,12 +72,15 @@ func _ready() -> void:
 		c.label = "NEW WORLD" if id == "new" else "REPLAY"
 		_worlds[id] = c
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
-	_build_number = int(info.get("build", 0))
+	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
 	_http = HTTPRequest.new()
 	add_child(_http)
 	_http.request_completed.connect(_on_releases)
-	_check_for_update()
+	if manifest_override.is_empty():
+		_check_for_update()
+	else:
+		_apply_manifest(PixelAssets.read_text(manifest_override))
 	get_viewport().size_changed.connect(queue_redraw)
 
 
@@ -91,7 +103,11 @@ func _on_releases(result: int, code: int, _headers: PackedStringArray, body: Pac
 		var reason := "HTTP %d" % code if result == HTTPRequest.RESULT_SUCCESS else "R%d" % result
 		_set_button("CHECK FAILED (%s) - RETRY" % reason, true)
 		return
-	var latest := ReleaseParser.from_manifest(body.get_string_from_utf8())
+	_apply_manifest(body.get_string_from_utf8())
+
+
+func _apply_manifest(text: String) -> void:
+	var latest := ReleaseParser.from_manifest(text, _build_number)
 	if latest != null and latest.build_number > _build_number:
 		_available = latest
 		_set_button("UPDATE TO BUILD %d" % latest.build_number, true)
@@ -189,7 +205,20 @@ func _draw() -> void:
 	var row_h := glyph_h * small + 2.0 * pad_y
 	var rows := 5.0 if _settings.world_seed > 0 else 3.0
 	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small)
-	var y := maxf(0.0, floorf((footer_top - stack) / 2.0))
+	# Update notes at footer size: under the button on tall screens, in a column on the right
+	# on wide ones (the stack already fills their height). As many lines as fit.
+	var wide := size.x > size.y
+	var note_line_h := (glyph_h + 3.0) * tiny
+	var notes_left := floorf(size.x * 0.66) if wide else 0.0
+	var note_chars := int(floorf((size.x - notes_left) * 0.9 / ((_font.width + 1) * tiny)))
+	var notes := _note_lines(note_chars)
+	var room_h := footer_top - 2.0 * small if wide else footer_top - stack - 3.0 * small
+	var room := int(floorf(room_h / note_line_h))
+	if notes.size() > room:
+		notes = notes.slice(0, maxi(0, room))
+	var notes_h := notes.size() * note_line_h
+	var below_h := 0.0 if wide or notes.is_empty() else 3.0 * small + notes_h
+	var y := maxf(0.0, floorf((footer_top - stack - below_h) / 2.0))
 
 	_draw_hero_preview(y, big)
 	y += (_hero_size.y + 2.0) * big
@@ -243,9 +272,49 @@ func _draw() -> void:
 		label_color = c_white
 	var label_x := floorf(left + (w - PixelText.width(_font, _button_label) * small) / 2.0)
 	PixelText.draw(self, _font, _button_label, Vector2(label_x, y + pad_y), small, label_color)
+	var notes_w := 0.0
+	for line: Array in notes:
+		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * tiny)
+	var notes_x := floorf(notes_left + (size.x - notes_left - notes_w) / 2.0)
+	var notes_y := floorf((footer_top - notes_h) / 2.0) if wide else y + h + 3.0 * small
+	for line: Array in notes:
+		# The stack estimate can run short: never draw over the footer.
+		if notes_y + note_line_h > footer_top:
+			break
+		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), tiny, c_gold if bool(line[1]) else c_white)
+		notes_y += note_line_h
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
+
+
+## The update's notes as [text, is_heading] lines wrapped to [param max_chars], newest build
+## first, cut to MAX_NOTE_LINES. Empty while no update is offered.
+func _note_lines(max_chars: int) -> Array[Array]:
+	var lines: Array[Array] = []
+	if _available == null or _installing:
+		return lines
+	# Whole changes only: stop at the first one that doesn't fit.
+	var full := false
+	for note: ReleaseParser.BuildNote in _available.notes:
+		if note.changes.is_empty():
+			continue
+		if lines.size() + 2 > MAX_NOTE_LINES:
+			break
+		lines.append(["BUILD %d" % note.build_number, true])
+		for change: String in note.changes:
+			var parts := PixelText.wrap(change, max_chars - 2)
+			if lines.size() + parts.size() > MAX_NOTE_LINES:
+				full = true
+				break
+			for i: int in parts.size():
+				lines.append([("- " if i == 0 else "  ") + parts[i], false])
+		if full or lines.size() >= MAX_NOTE_LINES:
+			break
+	# Don't end on a heading with nothing under it.
+	if not lines.is_empty() and bool(lines.back()[1]):
+		lines.pop_back()
+	return lines
 
 
 func _rebuild_hero() -> void:

@@ -1,7 +1,7 @@
 extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI).
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title [--manifest=<latest.json> --build=<installed>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
@@ -28,7 +28,13 @@ func _ready() -> void:
 
 func _start_screenshot(args: PackedStringArray) -> void:
 	if args.has("--title"):
-		_show_title()
+		var title := TitleView.new()
+		for arg: String in args:
+			if arg.begins_with("--manifest="):
+				title.manifest_override = arg.trim_prefix("--manifest=")
+			elif arg.begins_with("--build="):
+				title.build_override = arg.trim_prefix("--build=").to_int()
+		_swap(title)
 		return
 	var game := GameView.new()
 	game.smoke = true

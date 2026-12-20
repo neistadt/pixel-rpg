@@ -21,3 +21,29 @@ static func draw(canvas: CanvasItem, font: PixelAssets.PixelFont, text: String, 
 			for col: int in line.length():
 				if line[col] == "#":
 					canvas.draw_rect(Rect2(gx + col * scale, top_left.y + row * scale, scale, scale), color)
+
+
+## Splits [param text] into lines at most [param max_chars] characters wide, breaking at
+## spaces (a word longer than a line is cut).
+static func wrap(text: String, max_chars: int) -> PackedStringArray:
+	var lines := PackedStringArray()
+	var line := ""
+	var limit := maxi(1, max_chars)
+	for piece: String in text.split(" ", false):
+		var word := piece
+		while word.length() > limit:
+			if not line.is_empty():
+				lines.append(line)
+				line = ""
+			lines.append(word.substr(0, limit))
+			word = word.substr(limit)
+		if line.is_empty():
+			line = word
+		elif line.length() + 1 + word.length() <= limit:
+			line += " " + word
+		else:
+			lines.append(line)
+			line = word
+	if not line.is_empty():
+		lines.append(line)
+	return lines
