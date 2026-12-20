@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime",
+	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch",
 ]
 
 var move_speed: float = 0.0
@@ -50,6 +50,9 @@ var screen_shake: float = 0.0
 var letterbox: bool = true
 ## Big moments: large text for a boss's name and for entering an area.
 var big_text: bool = true
+## Big moments (top charged attack, boss death) zoom the view in by this many whole pixel
+## steps for a moment, keeping the pixel art crisp (0 = off).
+var zoom_punch: int = 1
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

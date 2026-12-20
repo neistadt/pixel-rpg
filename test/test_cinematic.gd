@@ -25,6 +25,24 @@ func test_boss_is_introduced_once_on_entering_its_room() -> void:
 	check(not world.cues.has("boss:" + world.boss_def().id), "only once")
 
 
+func test_top_charged_attack_and_boss_death_zoom_in() -> void:
+	var t := _quiet()
+	var world := GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true), t, _defs(), 7)
+	world.cues.clear()
+	world.weapon = WeaponDef.find(WeaponDef.parse_all(asset("content/weapons.json")), "storm_sword")
+	world.press_attack()
+	for _i: int in 600:
+		world.update(1.0 / 120.0)
+	world.release_attack()
+	check(world.cues.has("zoom:0.35"), "a top-level charged move zooms in")
+	world.cues.clear()
+	for e: Actors.Enemy in world.enemies:
+		if e.def.boss:
+			e.hp = 0
+	world.update(1.0 / 120.0)
+	check(world.cues.has("zoom:%.2f" % t.slow_motion_time), "a boss death zooms in for the slow motion")
+
+
 func test_moment_fades_in_holds_and_ends() -> void:
 	var c := _cinematic()
 	check(c.start("boss:stone_boss", "Stone Golem"), "known cue")

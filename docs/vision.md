@@ -287,6 +287,9 @@ truth; propose changes via PR, don't silently diverge.
 - Slow motion: `GameWorld.start_slow_motion()` (boss deaths) scales the rules' dt inside
   `update` for a real-time length, easing back over its second half; UI and input keep
   normal speed. TUNE Enemies: on/off, speed, length.
+- Zoom punch-in: cue "zoom:<s>" (top charged move, boss death) raises the whole-number
+  pixel scale by TUNE Juice "Zoom punch-in" steps for that long, so art stays crisp. Smooth
+  (fractional) zoom would need the layers to render at fractional scale: not built.
 - Game rules advance in fixed steps (`FixedStep`, 120 per second by default, TUNE Movement)
   so the game plays the same on 30-120 Hz screens and seed replays match; the view still
   draws every frame. Tests step the world directly with a fixed dt.

@@ -116,5 +116,6 @@
   "bigText": true,
   "bossSlowMotion": true,
   "slowMotionScale": 0.25,
-  "slowMotionTime": 1.2
+  "slowMotionTime": 1.2,
+  "zoomPunch": 1
 }
