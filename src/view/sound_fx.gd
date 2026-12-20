@@ -11,7 +11,13 @@ const VOICES := 3
 ## Random pitch, +/- this fraction.
 const PITCH_SPREAD := 0.06
 
+## Effects dip this many dB under a letterbox, so the moment stands out.
+const DUCK_DB := -8.0
+
 var _players: Dictionary = {}
+var _on: bool = true
+var _volume: float = 1.0
+var _duck: float = 0.0
 var _next: Dictionary = {}
 var _played: Dictionary = {}
 
@@ -48,9 +54,22 @@ static func ensure_buses() -> void:
 
 ## Sound on or off, and the effects volume (0-1).
 func set_volume(on: bool, volume: float) -> void:
+	_on = on
+	_volume = volume
+	_apply()
+
+
+## How far the effects are dipped (0 = not at all, 1 = [constant DUCK_DB]).
+func duck(amount: float) -> void:
+	if not is_equal_approx(amount, _duck):
+		_duck = amount
+		_apply()
+
+
+func _apply() -> void:
 	var i := AudioServer.get_bus_index(EFFECTS_BUS)
-	AudioServer.set_bus_mute(i, not on or volume <= 0.0)
-	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(i, not _on or _volume <= 0.0)
+	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(_volume, 0.0001)) + DUCK_DB * _duck)
 
 
 ## True if [param id] is a known sound.

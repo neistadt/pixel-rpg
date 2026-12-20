@@ -120,6 +120,9 @@ var events: Array[String] = []
 ## Sounds the rules asked for since the view last played them (ids in
 ## assets/audio/sfx.json). The view empties it every frame.
 var sounds: Array[String] = []
+## Big moments for the view to stage (letterbox, large text): "area:dungeon",
+## "area:outdoors", "boss:<enemy id>". The view empties it every frame.
+var cues: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
 var move_target: Vector2 = Vector2.ZERO
@@ -129,6 +132,8 @@ var _tuning: Tuning
 var _defs: Array[EnemyDef]
 var _rng := RandomNumberGenerator.new()
 var _seed: int = 0
+## Maps whose boss has been introduced (once per map).
+var _boss_introduced: Array[DungeonMap] = []
 ## A hop down a ledge in progress: seconds into it (negative = none), from and to.
 var ledge_hop: float = -1.0
 var _hop_from: Vector2 = Vector2.ZERO
@@ -156,6 +161,7 @@ func _init(start_map: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_va
 	for _i: int in _tuning.enemy_count:
 		_spawn_enemy()
 	_spawn_boss()
+	cue("area:outdoors" if map.outdoor else "area:dungeon")
 
 
 ## The feel values in use (TUNE), for the rule pieces split out of this class.
@@ -174,6 +180,13 @@ func sound(id: String) -> void:
 	sounds.append(id)
 	if sounds.size() > 32:
 		sounds.pop_front()
+
+
+## Asks the view to stage a big moment (see [member cues]). Keeps the newest 8 only.
+func cue(id: String) -> void:
+	cues.append(id)
+	if cues.size() > 8:
+		cues.pop_front()
 
 
 ## Adds a line to the debug event log, stamped with the world time. Keeps the newest
@@ -458,9 +471,11 @@ func regenerate(new_dungeon: DungeonMap, seed_value: int) -> void:
 	dungeon = new_dungeon
 	outdoors = null
 	_stashed.clear()
+	_boss_introduced.clear()
 	_reset_area(new_dungeon)
 	_respawn_player()
 	_populate()
+	cue("area:dungeon")
 
 
 ## Which seed a new game starts from: a forced one (dev screenshots), else the last world
@@ -526,6 +541,7 @@ func travel() -> void:
 	camera = Vector2(p.x, p.y)
 	log_event("hero went " + ("outdoors" if target.outdoor else "back inside"))
 	sound("door")
+	cue("area:outdoors" if target.outdoor else "area:dungeon")
 
 
 ## Puts the hero next to the door to the other area (dev shortcut).
@@ -649,6 +665,7 @@ func update(dt: float) -> void:
 	_update_chunks(dt)
 	Drops.update(self, dt)
 	_update_boss_door()
+	_introduce_boss()
 	_update_waves(dt)
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
@@ -1717,6 +1734,19 @@ func _update_boss_door() -> void:
 	if map.in_boss_room(tx, floori((player.y - player.radius) / GridPhysics.TILE)) and map.in_boss_room(tx, ty):
 		map.door_locked = true
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
+
+
+## The first time the hero steps into a boss room with the boss alive, the view introduces
+## the boss (letterbox and its name).
+func _introduce_boss() -> void:
+	if not map.has_boss_room() or _boss_introduced.has(map) or not boss_alive():
+		return
+	if not map.in_boss_room(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)):
+		return
+	_boss_introduced.append(map)
+	var def := boss_def()
+	log_event("boss intro: " + def.id)
+	cue("boss:" + def.id)
 
 
 ## A guarding enemy wakes up only while the player is in its area: a boss's room.

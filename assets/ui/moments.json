@@ -1,0 +1,6 @@
+{
+  "notes": "Big moments the game stages (issue 54). Keys are the cues the rules send; a boss cue (boss:<id>) uses \"boss\" and {name} becomes the boss's name. text: large letters in the middle. letterbox: black bars slide in at top and bottom. hold: seconds the text stays.",
+  "area:dungeon": {"text": "The Dungeon", "letterbox": false, "hold": 1.6},
+  "area:outdoors": {"text": "The Outdoors", "letterbox": false, "hold": 1.6},
+  "boss": {"text": "{name}", "letterbox": true, "hold": 2.2}
+}

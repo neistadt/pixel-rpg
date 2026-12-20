@@ -61,6 +61,7 @@ var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Colo
 var _store: Stores.TuningStore
 var _settings: Stores.Settings
 var _sfx: SoundFx
+var _cinematic: Cinematic
 var _world: GameWorld
 var _layout: ControlsLayout = ControlsLayout.compute(1, 1, ControlsLayout.Side.RIGHT)
 var _scale: int = 2
@@ -253,6 +254,8 @@ func _ready() -> void:
 	add_child(_sight)
 	_void_mask = VoidMask.new(self)
 	add_child(_void_mask)
+	_cinematic = Cinematic.new(PixelAssets.read_text("res://assets/ui/moments.json"), _font, c_outline)
+	add_child(_cinematic)
 	_hud = Hud.new(self)
 	add_child(_hud)
 	_build_ui()
@@ -476,6 +479,22 @@ func _pixel_scale() -> int:
 	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
 
 
+## Starts the newest big moment the rules asked for, and plays the current one.
+func _update_cinematic(dt: float) -> void:
+	if not _world.cues.is_empty():
+		var id: String = _world.cues.back()
+		_world.cues.clear()
+		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
+		_cinematic.start(id, boss.display_name if boss != null else "")
+	var tune := tuning()
+	_cinematic.screen = _size
+	_cinematic.unit = _scale
+	_cinematic.show_bars = tune.letterbox
+	_cinematic.show_text = tune.big_text
+	_cinematic.advance(dt)
+	_sfx.duck(_cinematic.amount() if _cinematic.letterboxed() else 0.0)
+
+
 ## Applies Settings "Sound effects" and "Effects volume".
 func apply_sound_settings() -> void:
 	_sfx.set_volume(_settings.sound, _settings.sfx_volume)
@@ -622,6 +641,7 @@ func _process(delta: float) -> void:
 		if _settings.haptics:
 			Input.vibrate_handheld(20 + 10 * level)
 	_sfx.play_all(_world.sounds)
+	_update_cinematic(dt)
 	_last_level = level
 	queue_redraw()
 	_hud.queue_redraw()
@@ -2049,6 +2069,9 @@ func _drive_pose() -> void:
 	if pose == "unstick":
 		_stage_unstick()
 		return
+	if pose == "moment_boss" or pose == "moment_area":
+		_stage_moment(pose == "moment_boss")
+		return
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
 		return
@@ -2621,6 +2644,18 @@ func _draw_boss_bar(u: float) -> void:
 
 ## Screenshots of the boss fight: inside the arena with the door locked behind, the Stone
 ## Slime cracked and punching, or (bare) shooting with minions bursting out.
+## Screenshots: a big moment held fully in (boss intro over the boss pose, or the outdoors
+## title).
+func _stage_moment(boss: bool) -> void:
+	if boss:
+		_stage_boss(false)
+	if _smoke_frames >= 60:
+		var def := _world.boss_def()
+		if not _cinematic.showing():
+			_cinematic.start("boss:" + def.id if boss else "area:outdoors", def.display_name)
+		_cinematic.age = Cinematic.FADE_IN + 0.1
+
+
 func _stage_boss(bare: bool) -> void:
 	var p := _world.player
 	tuning().show_debug_overlay = false

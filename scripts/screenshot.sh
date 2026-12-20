@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Renders the game under a virtual display and saves a PNG (for art reviews before an APK).
-# Usage: scripts/screenshot.sh out.png [WIDTHxHEIGHT] [extra args: --title, --manifest=latest.json --build=1050 (title update notes), --hero=female,elf,7, --tune, --tune-tab=Outdoors, --safe=x,y,w,h, --ui-scale=2.6, --pose=swing|charge|full|spin|wave|dash|shot|status|enemies|boss|boss_bare|boss_death|boss_melt|boss_corpse|swarm|unstick|fight|tired|drops|drops_landed|hills|door, --weapon=storm_sword, --arrows=fire_arrows, --shield=tower_shield, --gear, --face=down, --seed=42, --log=strip|full, --outdoors, --pose=hills (with --outdoors), --pose=door, --pose=ledge (with --outdoors), --set=cliffStyle=2 (a numeric tuning value)]
+# Usage: scripts/screenshot.sh out.png [WIDTHxHEIGHT] [extra args: --title, --manifest=latest.json --build=1050 (title update notes), --hero=female,elf,7, --tune, --tune-tab=Outdoors, --safe=x,y,w,h, --ui-scale=2.6, --pose=swing|charge|full|spin|wave|dash|shot|status|enemies|boss|boss_bare|boss_death|boss_melt|boss_corpse|swarm|unstick|fight|tired|drops|drops_landed|hills|door|moment_boss|moment_area, --weapon=storm_sword, --arrows=fire_arrows, --shield=tower_shield, --gear, --face=down, --seed=42, --log=strip|full, --outdoors, --pose=hills (with --outdoors), --pose=door, --pose=ledge (with --outdoors), --set=cliffStyle=2 (a numeric tuning value)]
 # The game part plays itself (smoke input) for ~2.5 s before the shot. Needs Xvfb.
 set -euo pipefail
 GODOT="${GODOT:-$HOME/godot/godot}"
