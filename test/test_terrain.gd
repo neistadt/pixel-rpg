@@ -157,9 +157,10 @@ func test_dungeon_way_out_is_reachable() -> void:
 	check(not m.is_solid(at.x, at.y) and not m.is_exit(at.x, at.y), "arrive in the corridor")
 
 
-func _world() -> GameWorld:
+func _world(t: Tuning = null) -> GameWorld:
 	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
-	var t := defaults()
+	if t == null:
+		t = defaults()
 	var world := GameWorld.new(DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true), t, defs, 9)
 	var def := _def()
 	world.outdoor_maker = func(seed_value: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, seed_value)
@@ -269,3 +270,51 @@ func test_hop_down_small_cliffs_but_never_up() -> void:
 		hopped = hopped or world.hop_height() > 0.0
 	check(hopped, "the hero hopped")
 	check(world.player.y < (ledge.y) * GridPhysics.TILE, "landed below the cliff (y %f)" % world.player.y)
+
+
+func test_hills_rise_in_half_steps_with_banks_between() -> void:
+	var m := _map(42)
+	var raised := 0
+	var banks := 0
+	for ty: int in SIZE:
+		for tx: int in SIZE:
+			var i := ty * SIZE + tx
+			raised += m.rise[i]
+			banks += m.banks[i]
+			if m.banks[i] == 1:
+				check(m.bank_slope(tx, ty) != Vector2.ZERO, "a bank slopes")
+				check(m.ground_at(tx, ty).walkable, "banks are walkable")
+			else:
+				check(m.bank_slope(tx, ty) == Vector2.ZERO, "flat off the banks")
+			if m.rise[i] == 0:
+				continue
+			for d: Vector2i in Terrain.N8:
+				var j := (ty + d.y) * SIZE + tx + d.x
+				var g := m.ground_at(tx + d.x, ty + d.y)
+				if m.tiers[j] == m.tiers[i] and m.rise[j] == 0 and g.walkable and not g.wade and g.layer >= 0 and m.banks[j] == 0:
+					failures.append("raised land at %d,%d meets flat land without a bank" % [tx, ty])
+					return
+	check(raised > 0 and banks > 0, "some land is raised (%d) with banks (%d)" % [raised, banks])
+
+
+func test_only_banks_slow_you_uphill_with_hill_pieces() -> void:
+	var t := defaults()
+	t.ground_speeds = false
+	t.hill_pieces = true
+	var world := _world(t)
+	world.travel()
+	var m := world.map
+	var checked := false
+	for i: int in m.floor_cells():
+		var tx := i % m.width
+		var ty := i / m.width
+		var at := Vector2((tx + 0.5) * GridPhysics.TILE, (ty + 0.5) * GridPhysics.TILE)
+		var up := m.bank_slope(tx, ty)
+		if up == Vector2.ZERO:
+			eq(world.ground_speed(at.x, at.y, Vector2.RIGHT), 1.0, "flat ground keeps its pace")
+			continue
+		check(world.ground_speed(at.x, at.y, up) < 1.0, "slower climbing a bank")
+		check(world.ground_speed(at.x, at.y, -up) > 1.0, "faster going down it")
+		checked = true
+		break
+	check(checked, "found a bank")

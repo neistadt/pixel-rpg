@@ -98,6 +98,7 @@
   "cliffBevel": true,
   "cliffShadows": true,
   "layeredEdges": true,
+  "hillPieces": true,
   "ledgeHop": true,
   "fieldOfView": true,
   "sightRange": 14,

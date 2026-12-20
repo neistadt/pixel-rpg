@@ -1393,8 +1393,14 @@ func ground_speed(x: float, y: float, dir: Vector2) -> float:
 	if g != null and _tuning.ground_speeds:
 		f *= g.speed
 	if _tuning.slope_speed > 0.0:
-		f *= Terrain.slope_speed(dir, map.slope_at(tx, ty), _tuning.slope_speed)
+		f *= Terrain.slope_speed(dir, hill_slope(tx, ty), _tuning.slope_speed)
 	return f
+
+
+## Which way the ground rises at a cell (tiers per tile, x right, y up): only on bank
+## pieces with TUNE "Hills: half-step pieces", else the smooth hills.
+func hill_slope(tx: int, ty: int) -> Vector2:
+	return map.bank_slope(tx, ty) if _tuning.hill_pieces else map.slope_at(tx, ty)
 
 
 ## Slippery ground (its "slide" attribute, e.g. mud) pulls bodies downhill by TUNE "Hills
@@ -1405,7 +1411,7 @@ func slope_drift(x: float, y: float) -> Vector2:
 	var g := map.ground_at(tx, ty)
 	if g == null or g.slide <= 0.0 or _tuning.slope_pull <= 0.0:
 		return Vector2.ZERO
-	return -map.slope_at(tx, ty) * _tuning.slope_pull * g.slide
+	return -hill_slope(tx, ty) * _tuning.slope_pull * g.slide
 
 
 func _cell_center(cell: int) -> float:

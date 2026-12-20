@@ -26,6 +26,12 @@ var ground: PackedByteArray = PackedByteArray()
 var tiers: PackedByteArray = PackedByteArray()
 ## Smooth height per cell, in tiers, for slopes within a level.
 var heights: PackedFloat32Array = PackedFloat32Array()
+## Hill pieces: 1 where land is raised a half step within its level, and 1 on the banks
+## that slope up to it (see [method bank_slope]).
+var rise: PackedByteArray = PackedByteArray()
+var banks: PackedByteArray = PackedByteArray()
+## How steep a bank is for walking and sliding (tiers per tile).
+const BANK_SLOPE := 0.4
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
@@ -74,6 +80,25 @@ func slope_at(tx: int, ty: int) -> Vector2:
 		return Vector2.ZERO
 	var i := ty * width + tx
 	return Vector2(heights[i + 1] - heights[i - 1], heights[i + width] - heights[i - width]) * 0.5
+
+
+## The slope of a hill piece: on a bank, toward the raised land next to it (x right, y up,
+## [constant BANK_SLOPE] long); zero everywhere else, raised or not.
+func bank_slope(tx: int, ty: int) -> Vector2:
+	if banks.is_empty() or tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return Vector2.ZERO
+	var i := ty * width + tx
+	if banks[i] == 0:
+		return Vector2.ZERO
+	var up := Vector2.ZERO
+	for d: Vector2i in Terrain.N8:
+		var x := tx + d.x
+		var y := ty + d.y
+		if x >= 0 and y >= 0 and x < width and y < height and rise[y * width + x] == 1 and tiers[y * width + x] == tiers[i]:
+			up += Vector2(d) * (1.0 if d.x == 0 or d.y == 0 else 0.7)
+	if up.length_squared() < 0.0001:
+		return Vector2.ZERO
+	return up.normalized() * BANK_SLOPE
 
 
 ## Replaces the cells enemies may spawn on (outdoors: only the ones you can reach).
