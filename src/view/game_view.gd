@@ -957,7 +957,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			var kind: int = _tile_kinds[ty * map.width + tx]
-			if map.has_zones() and (map.zone[ty * map.width + tx] == DungeonMap.ZONE_OUTDOORS or (outside and map.roof[ty * map.width + tx] == 1)):
+			if map.has_zones() and (map.zone[ty * map.width + tx] == DungeonMap.ZONE_OUTDOORS or (outside and _covered(ty * map.width + tx))):
 				continue
 			if kind == FLOOR:
 				# The boss arena's floor is tinted so you know where you are.
@@ -2886,7 +2886,7 @@ func _under_roof(x: float, y: float) -> bool:
 		return false
 	var tx := floori(x / GridPhysics.TILE)
 	var ty := floori(y / GridPhysics.TILE)
-	return tx >= 0 and ty >= 0 and tx < map.width and ty < map.height and map.roof[ty * map.width + tx] == 1
+	return tx >= 0 and ty >= 0 and tx < map.width and ty < map.height and _covered(ty * map.width + tx)
 
 
 func _torch_tiles() -> Array[Vector2i]:
@@ -3090,6 +3090,7 @@ func _update_lights(origin: Vector2, s: float) -> void:
 ## Seen from [param outside] only the cave mouth is dungeon; the rest is mountain in the sun.
 func _zone_texture(outside: bool) -> ImageTexture:
 	var map := _world.map
+	var terraced := _terraced()
 	if _zones_for != map:
 		_zones_for = map
 		_zones = []
@@ -3103,7 +3104,7 @@ func _zone_texture(outside: bool) -> ImageTexture:
 					if map.zone[i] != DungeonMap.ZONE_DUNGEON:
 						continue
 					# The rock around the dungeon is the mountain outside, in the sun.
-					if (from_outside and map.roof[i] == 1) or (not map.touches_floor(tx, ty)):
+					if (from_outside and (map.roof[i] == 1 or terraced)) or (not map.touches_floor(tx, ty)):
 						continue
 					bytes[row + tx] = 255
 			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
@@ -3270,6 +3271,20 @@ func _ground_map() -> DungeonMap:
 		_surface_of = map
 		_surface = Overworld.surface(map)
 	return _surface
+
+
+## True if the mountain covers cell [param i] from where the hero stands: the roofed
+## dungeon, or with the stepped mountain all of it, the way in too (its arched mouth is
+## drawn in the rock).
+func _covered(i: int) -> bool:
+	var map := _world.map
+	if not map.has_zones() or not is_outdoors():
+		return false
+	return map.roof[i] == 1 or (_terraced() and map.zone[i] == DungeonMap.ZONE_DUNGEON)
+
+
+func _terraced() -> bool:
+	return not _world.map.cover_ground.is_empty()
 
 
 ## Outdoors under the sun (TUNE "Sun light"), rather than the dungeon's dim lighting.

@@ -63,6 +63,12 @@ truth; propose changes via PR, don't silently diverge.
   eye adaptation (`EyeAdaptation`): from inside the outdoors glares washed-out bright, from
   outside the dungeon looks nearly black; stepping through, the eyes settle over TUNE Juice
   "Eyes adjust time". TUNE "Outdoors" has "Go outdoors / back in" and "Go to the door".
+- The mountain is real height seen from outside (Dec 21, David: a layered rock face over the
+  entrance, tall enough for a dungeon under it, never walkable): `Overworld` stores a cover
+  layer (`DungeonMap.cover_ground`/`cover_tiers`) of stepped ledges and rock faces drawn with
+  the cliff pieces, and the cave mouth is an arch cut into the face (`GroundBaker._arch`).
+  Shapes are data (terrain.json generator.mountain).
+  Next step David wants: a height-aware world model that gives both outside and inside.
 - Ground types are data with attributes (`assets/content/terrain.json`, `GroundDef`):
   walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
   blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new

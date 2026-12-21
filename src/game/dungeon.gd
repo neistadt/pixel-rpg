@@ -45,6 +45,14 @@ var _zone_floor: Dictionary = {}
 ## One world map: 1 on the dungeon's cells that the mountain covers when seen from outside
 ## (all but the floor just inside the cave mouth).
 var roof: PackedByteArray = PackedByteArray()
+## One world map: how the mountain looks from outside, where it covers the dungeon and
+## around it (ground index and level per cell, [constant NO_COVER] where nothing covers).
+## Empty when the world wasn't built from [Terrain] data.
+var cover_ground: PackedByteArray = PackedByteArray()
+var cover_tiers: PackedByteArray = PackedByteArray()
+const NO_COVER := 255
+## The outdoor ground data this map was made from (null for dungeons).
+var terrain: TerrainDef = null
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
