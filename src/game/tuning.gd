@@ -24,7 +24,7 @@ const FIELDS: Array[String] = [
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
-	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle", "mountainStyle",
+	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
@@ -223,9 +223,6 @@ var sun_shadows: bool = true
 ## How cliffs are drawn (open question): 0 rock tiles, 1 seamless rock, 2 grassy banks,
 ## 3 connected pieces (David, Dec 20).
 var cliff_style: int = 3
-## How the mountain over the dungeon looks from outside (open question, David Dec 21):
-## 0 flat rock with an open cave mouth, 1 stepped ledges and rock faces with an arched cave.
-var mountain_style: int = 1
 ## Height cues: each level up is this much brighter (lower land darker).
 var level_brightness: float = 0.2
 ## Cliff rock is lit at the top and dark at its foot, showing which way it drops.

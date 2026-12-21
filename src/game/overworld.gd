@@ -160,17 +160,17 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	return map
 
 
-## How [param world] looks from above, for drawing its ground. [param terraced]: the
-## mountain's ledges and rock faces ([member DungeonMap.cover_ground]) over everything north
-## of the cave mouth, the dungeon included; else (or with no cover) flat rock over every
-## roofed dungeon cell (see [member DungeonMap.roof]), the cave mouth left open.
-static func surface(world: DungeonMap, terraced: bool = true) -> DungeonMap:
+## How [param world] looks from above, for drawing its ground: the mountain's ledges and
+## rock faces ([member DungeonMap.cover_ground]) over everything north of the cave mouth,
+## the dungeon included; with no cover, flat rock over every roofed dungeon cell (see
+## [member DungeonMap.roof]), the cave mouth left open.
+static func surface(world: DungeonMap) -> DungeonMap:
 	var n := world.width * world.height
 	var solid := world._solid.duplicate()
 	var ground := world.ground.duplicate()
 	var tiers := world.tiers.duplicate()
 	var rock := world.ground[0]
-	var cover := terraced and not world.cover_ground.is_empty()
+	var cover := not world.cover_ground.is_empty()
 	for i: int in n:
 		if cover and world.cover_ground[i] != DungeonMap.NO_COVER:
 			solid[i] = 1
@@ -237,8 +237,11 @@ static func _mountain(map: DungeonMap, outdoors: DungeonMap, l: Layout, floor_ti
 			while k < bands and r >= edges[k]:
 				k += 1
 			lv[x * (top + 1) + r] = base + k
-	var face := def.role("face")
-	var rim := def.role("top")
+	# Natural rock (craggy, with dirt) everywhere but the fitted stone around the cave mouth.
+	var stone := def.role("face")
+	var face := def.role("crag")
+	var rim := def.role("crag")
+	var door_x := l.outdoors_at.x + outdoors.width / 2
 	for r: int in range(1, top + 1):
 		for x: int in w:
 			var t := lv[x * (top + 1) + r]
@@ -247,9 +250,11 @@ static func _mountain(map: DungeonMap, outdoors: DungeonMap, l: Layout, floor_ti
 			levels[i] = t
 			var g := def.mountain_ledges[clampi(k - 1, 0, bands - 1)]
 			if r <= def.mountain_foot_rows and k == 0:
-				g = face
+				g = stone if x >= door_x - 1 - def.mountain_arch_rock and x <= door_x + def.mountain_arch_rock else face
 			else:
-				for d: int in range(1, def.mountain_face_rows + 1):
+				# Some stretches of face stand a row taller.
+				var rows := def.mountain_face_rows + (1 if _hash01(x / 3, t + 31) > 0.6 else 0)
+				for d: int in range(1, rows + 1):
 					if r + d <= top and lv[x * (top + 1) + r + d] > t:
 						g = face
 				if g != face:
@@ -260,21 +265,33 @@ static func _mountain(map: DungeonMap, outdoors: DungeonMap, l: Layout, floor_ti
 							if xx >= 0 and xx < w and rr >= 1 and rr <= top and lv[xx * (top + 1) + rr] > t:
 								g = rim
 			cover[i] = g
+	# The outdoors' own rock along the mountain's foot is the same natural rock.
+	for x: int in w:
+		var i := l.door_row * w + x
+		var g: int = map.ground[i]
+		if g == stone or g == def.role("top"):
+			var near := x >= door_x - 1 - def.mountain_arch_rock and x <= door_x + def.mountain_arch_rock
+			cover[i] = stone if near else face
+			levels[i] = base
 	map.cover_ground = cover
 	map.cover_tiers = levels
 
 
-## How far (rows, 0..[param amount]) the edge of mountain ledge [param k] wanders up in
-## column [param x]: smooth value noise, at most a row of change between columns.
+## How far (rows, about -2..[param amount]) the edge of mountain ledge [param k] wanders
+## in column [param x]: smooth value noise, plus now and then a pointed spur of rock jutting
+## out over the ledge below (two rows at its tip, tapering off to each side).
 static func _wobble(x: int, k: int, amount: int) -> int:
 	if amount <= 0:
 		return 0
-	var span := 6.0
+	var jut := 0
+	if _hash01(x / 6, k + 50) > 0.6:
+		jut = -maxi(0, 2 - absi(posmod(x, 6) - 2))
+	var span := 3.0
 	var a := floorf(x / span)
 	var f := x / span - a
 	f = f * f * (3.0 - 2.0 * f)
 	var v := lerpf(_hash01(int(a), k), _hash01(int(a) + 1, k), f)
-	return clampi(roundi(v * amount), 0, amount)
+	return clampi(roundi(v * amount), 0, amount) + jut
 
 
 static func _hash01(a: int, b: int) -> float:

@@ -68,7 +68,9 @@ static func from_neighbor(p: Vector2, i: int) -> Vector2:
 ## A cliff piece. [param sides]: a [enum Side] per neighbor in [constant Terrain.N8] order;
 ## [param overhangs]: each neighbor ground's overhang; [param ramp]: rock colors from dark
 ## to light; [param bevel]: shade the rock from the top of the drop to its foot.
-static func make_piece(sides: Array[int], overhangs: Array[int], ramp: Array[Color], bevel: bool, variant: int) -> Piece:
+## [param plain]: no strata; each rock pixel holds its light (0 = the dark edge line, 1 =
+## brightest) as grey, for the caller to color with its own rock texture.
+static func make_piece(sides: Array[int], overhangs: Array[int], ramp: Array[Color], bevel: bool, variant: int, plain: bool = false) -> Piece:
 	var piece := Piece.new()
 	piece.rock = Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
 	for i: int in 8:
@@ -109,17 +111,22 @@ static func make_piece(sides: Array[int], overhangs: Array[int], ramp: Array[Col
 			var level := lerpf(top + 0.2, 0.9, t) if bevel else top * 0.6
 			level -= drop.x * 0.6
 			# Rock strata: a light seam along each band, vertical cracks staggered by band.
-			var band := y / 5
-			if y % 5 == 0:
-				level += 0.5
-			if (x + band * 5 + variant * 3) % 7 == 0:
-				level -= 1.3
-			level += (noise(x, y, variant + 7) - 0.5) * 0.35
+			if not plain:
+				var band := y / 5
+				if y % 5 == 0:
+					level += 0.5
+				if (x + band * 5 + variant * 3) % 7 == 0:
+					level -= 1.3
+				level += (noise(x, y, variant + 7) - 0.5) * 0.35
 			if (high >= 0 and below < 1.0) or foot < 1.0:
 				level = 0.0
 			elif foot < 2.5:
 				level = minf(level, 1.0)
-			piece.rock.set_pixel(x, y, ramp[clampi(roundi(level), 0, top)])
+			if plain:
+				var light := 0.0 if level <= 0.0 else clampf(level / top, 0.05, 1.0)
+				piece.rock.set_pixel(x, y, Color(light, light, light))
+			else:
+				piece.rock.set_pixel(x, y, ramp[clampi(roundi(level), 0, top)])
 	return piece
 
 

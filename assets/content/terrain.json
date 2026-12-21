@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "Outdoor ground types and the outdoor map generator. Each ground type is a tile with its own attributes, read by the rules (walkable, speed, hides, wade, blocksShots); add new attributes here as behaviors grow. sprites: variants picked per tile. speed: walking speed multiplier on it. hides: share of a body's height it covers (tall grass, shallow water). wade: water you walk in. slide: how much hills pull you downhill on it (0 = sure footing, the default; 1 = full TUNE pull, mud). layer: edge blending, a higher layer frays over a lower neighbor (-1 or missing = hard edge). overhang: pixels it hangs over a lower-layer neighbor or a cliff lip below it, as a thin ragged layer (0 or missing = ends cleanly at the cell edge, like dirt). blocksShots: arrows and slime balls stop at it (only matters for tiles you can't walk on). generator.roles name the ground used for each job; generator.mountain shapes the mountain the dungeon sits in, as seen from outside: a rock face footRows tall over the cave, then ledges (ground per step up, from ledges) bandRows deep with faceRows-tall rock faces between them, their edges wandering up to wobble rows. generator.patches pick ground for open land, first match wins, by a named noise channel being above or below a value (-1..1).",
+  "notes": "Outdoor ground types and the outdoor map generator. Each ground type is a tile with its own attributes, read by the rules (walkable, speed, hides, wade, blocksShots); add new attributes here as behaviors grow. sprites: variants picked per tile. speed: walking speed multiplier on it. hides: share of a body's height it covers (tall grass, shallow water). wade: water you walk in. slide: how much hills pull you downhill on it (0 = sure footing, the default; 1 = full TUNE pull, mud). layer: edge blending, a higher layer frays over a lower neighbor (-1 or missing = hard edge). overhang: pixels it hangs over a lower-layer neighbor or a cliff lip below it, as a thin ragged layer (0 or missing = ends cleanly at the cell edge, like dirt). blocksShots: arrows and slime balls stop at it (only matters for tiles you can't walk on). generator.roles name the ground used for each job; generator.mountain shapes the mountain the dungeon sits in, as seen from outside: a rock face footRows tall over the cave, then ledges (ground per step up, from ledges) bandRows deep with faceRows-tall rock faces between them (craggy rock and dirt: the crag role), their edges wandering up to wobble rows, with buttresses jutting out. Within archRock columns of the cave mouth the face is fitted stone (the face role). generator.patches pick ground for open land, first match wins, by a named noise channel being above or below a value (-1..1).",
   "ground": [
     {"id": "grass", "overhang": 3, "layer": 5, "name": "Grass", "sprites": ["sprites/ground/grass_a.json", "sprites/ground/grass_b.json"]},
     {"id": "short_grass", "overhang": 2, "layer": 4, "name": "Short grass", "sprites": ["sprites/ground/short_grass_a.json", "sprites/ground/short_grass_b.json"]},
@@ -16,6 +16,7 @@
     {"id": "ramp_ns", "name": "Stairs", "sprites": ["sprites/ground/ramp_ns.json"], "speed": 0.9},
     {"id": "ramp_ew", "name": "Stairs", "sprites": ["sprites/ground/ramp_ew.json"], "speed": 0.9},
     {"id": "scree", "overhang": 1, "layer": 3, "name": "Scree", "sprites": ["sprites/ground/scree_a.json", "sprites/ground/scree_b.json"], "speed": 0.8},
+    {"id": "crag", "name": "Crag", "sprites": ["sprites/ground/crag_a.json"], "walkable": false, "blocksShots": true},
     {"id": "cave_door", "name": "Cave door", "sprites": ["sprites/ground/cave_door.json"]}
   ],
   "generator": {
@@ -36,9 +37,10 @@
       "top": "cliff_top",
       "rampNS": "ramp_ns",
       "rampEW": "ramp_ew",
-      "door": "cave_door"
+      "door": "cave_door",
+      "crag": "crag"
     },
-    "mountain": {"footRows": 2, "faceRows": 2, "bandRows": 3, "wobble": 2, "ledges": ["scree", "scree", "scree", "scree", "scree", "scree"]},
+    "mountain": {"footRows": 2, "faceRows": 2, "bandRows": 2, "wobble": 3, "archRock": 1, "ledges": ["scree", "scree", "scree", "scree", "scree", "scree"]},
     "patches": [
       {"ground": "mud", "noise": "wet", "above": 0.6},
       {"ground": "tall_grass", "noise": "lush", "above": 0.4},

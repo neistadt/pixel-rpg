@@ -3,7 +3,7 @@ extends RefCounted
 ## Outdoor ground types and the outdoor generator's settings (assets/content/terrain.json).
 
 ## Roles the generator needs a ground type for (the JSON's generator.roles keys).
-const ROLES: Array[String] = ["land", "beach", "shallow", "deep", "face", "top", "rampNS", "rampEW", "door"]
+const ROLES: Array[String] = ["land", "beach", "shallow", "deep", "face", "top", "rampNS", "rampEW", "door", "crag"]
 
 ## Ground for open land: the first patch whose noise channel passes wins.
 class Patch:
@@ -43,6 +43,7 @@ var mountain_foot_rows: int = 2
 var mountain_face_rows: int = 2
 var mountain_band_rows: int = 6
 var mountain_wobble: int = 2
+var mountain_arch_rock: int = 3
 var mountain_ledges: PackedInt32Array = PackedInt32Array()
 
 
@@ -96,6 +97,7 @@ static func parse(text: String) -> TerrainDef:
 	t.mountain_face_rows = maxi(1, int(m.get("faceRows", t.mountain_face_rows)))
 	t.mountain_band_rows = maxi(1, int(m.get("bandRows", t.mountain_band_rows)))
 	t.mountain_wobble = maxi(0, int(m.get("wobble", t.mountain_wobble)))
+	t.mountain_arch_rock = maxi(0, int(m.get("archRock", t.mountain_arch_rock)))
 	var ledges: Array = m.get("ledges", [])
 	for id: Variant in ledges:
 		var i := t.ground_index(str(id))

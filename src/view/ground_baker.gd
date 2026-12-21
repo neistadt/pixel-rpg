@@ -21,6 +21,9 @@ var _base: Array[Image] = []
 var _rock_dark: Color = Color.BLACK
 ## The cliff face sprite's colors, dark to light (connected cliffs paint with them).
 var _rock_ramp: Array[Color] = []
+## Tiling textures for natural rock faces (the "crag" ground): stone and earth.
+var _crag: Image = Image.new()
+var _dirt: Image = Image.new()
 ## The cave door's darkest colors, darkest first (the inside of an arched cave mouth).
 var _cave_dark: Array[Color] = []
 ## Connected cliff pieces and ground edges already worked out, by neighbor arrangement.
@@ -57,6 +60,14 @@ func _init(def: TerrainDef) -> void:
 		_rock_dark = colors[0]
 		for c: Color in colors:
 			_rock_ramp.append(c)
+	var crag_sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + def.grounds[def.role("crag")].sprites[0]))
+	if crag_sprite != null and _rock_ramp.size() >= 3:
+		var greys: Array[Color] = []
+		for c: Variant in crag_sprite.palette.values():
+			greys.append(c as Color)
+		greys.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
+		_crag = _make_crag(greys)
+		_dirt = _make_dirt(_rock_ramp)
 	var door := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + def.grounds[def.role("door")].sprites[0]))
 	if door != null:
 		var dark: Array = door.palette.values()
@@ -301,7 +312,8 @@ func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool
 	var sides: Array[int] = []
 	var overhangs: Array[int] = []
 	var variant := cell_hash(tx, ty) % 3
-	var key := "%d:%s:" % [variant, bevel]
+	var crag := map.ground[ty * map.width + tx] == _def.role("crag") and not _crag.is_empty()
+	var key := "%d:%s:%s:" % [variant, bevel, crag]
 	for d: Vector2i in Terrain.N8:
 		var side := _side(map, tx + d.x, ty + d.y, tier)
 		var over := 0
@@ -311,14 +323,138 @@ func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool
 		overhangs.append(over)
 		key += "%d%d" % [side, over]
 	if not _pieces.has(key):
-		_pieces[key] = CliffTiles.make_piece(sides, overhangs, _rock_ramp, bevel, variant)
+		_pieces[key] = CliffTiles.make_piece(sides, overhangs, _rock_ramp, bevel, variant, crag)
 	var piece: CliffTiles.Piece = _pieces[key]
 	var corner := _corner(map, tx, ty)
 	var rect := Rect2i(0, 0, T, T)
 	for i: int in piece.masks:
 		var d: Vector2i = Terrain.N8[i]
 		img.blit_rect_mask(_base[(ty + d.y) * map.width + tx + d.x], piece.masks[i], rect, corner)
-	img.blend_rect(piece.rock, rect, corner)
+	if not crag:
+		img.blend_rect(piece.rock, rect, corner)
+		return
+	# Natural rock: craggy stone and earth, shaded by the piece's light.
+	var gx := tx * T
+	var gy := (map.height - 1 - ty) * T
+	for y: int in T:
+		for x: int in T:
+			var lit := piece.rock.get_pixel(x, y)
+			if lit.a < 0.5:
+				continue
+			var c := _rock_dark
+			if lit.r > 0.0:
+				c = _crag_color(gx + x, gy + y, lit.r)
+			img.set_pixelv(corner + Vector2i(x, y), c)
+
+
+## Size of the tiling craggy rock and earth textures (pixels).
+const CRAG := 96
+
+
+## A natural rock face's color at map pixel ([param px], [param py]) (y down) with light
+## [param lit] (0..1, from the cliff piece): broken, faceted stone with patches of earth.
+func _crag_color(px: int, py: int, lit: float) -> Color:
+	var u := posmod(px, CRAG)
+	var v := posmod(py, CRAG)
+	var earth := _value_noise(px / 26.0, py / 18.0) + 0.3 * (lit - 0.5)
+	var c: Color
+	if earth > 0.6:
+		c = _dirt.get_pixel(u, v)
+	elif earth > 0.56 and (px + py) % 2 == 0:
+		c = _dirt.get_pixel(u, v)
+	else:
+		c = _crag.get_pixel(posmod(px + 37 * (py / CRAG), CRAG), v)
+	var f := lerpf(0.55, 1.05, lit)
+	return Color(minf(1.0, c.r * f), minf(1.0, c.g * f), minf(1.0, c.b * f))
+
+
+## Smooth 0..1 noise over map pixels.
+static func _value_noise(x: float, y: float) -> float:
+	var ix := floori(x)
+	var iy := floori(y)
+	var fx := x - ix
+	var fy := y - iy
+	fx = fx * fx * (3.0 - 2.0 * fx)
+	fy = fy * fy * (3.0 - 2.0 * fy)
+	var a := lerpf(_h01(ix, iy), _h01(ix + 1, iy), fx)
+	var b := lerpf(_h01(ix, iy + 1), _h01(ix + 1, iy + 1), fx)
+	return lerpf(a, b, fy)
+
+
+static func _h01(x: int, y: int) -> float:
+	var h := (x * 374761393 + y * 668265263) & 0x7fffffff
+	h = ((h ^ (h >> 13)) * 1274126177) & 0x7fffffff
+	return float((h >> 8) & 1023) / 1023.0
+
+
+## Craggy stone that tiles every [constant CRAG] pixels: broken into angular facets of
+## different tones (lit on their upper left, shaded lower right) with dark cracks between.
+static func _make_crag(ramp: Array[Color]) -> Image:
+	var img := Image.create_empty(CRAG, CRAG, false, Image.FORMAT_RGBA8)
+	var cell := 6
+	var n := CRAG / cell
+	var points: Array[Vector2] = []
+	for j: int in n:
+		for i: int in n:
+			points.append(Vector2(i * cell + 1.0 + _h01(i, j + 300) * (cell - 2), j * cell + 1.0 + _h01(i + 300, j) * (cell - 2)))
+	var top := ramp.size() - 1
+	for y: int in CRAG:
+		for x: int in CRAG:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var d1 := INF
+			var d2 := INF
+			var best := 0
+			var at := Vector2.ZERO
+			var ci := x / cell
+			var cj := y / cell
+			for dj: int in [-1, 0, 1]:
+				for di: int in [-1, 0, 1]:
+					var i := posmod(ci + di, n)
+					var j := posmod(cj + dj, n)
+					# The neighbor's point, shifted a whole tile when it wraps around.
+					var q := points[j * n + i] + Vector2(ci + di - i, cj + dj - j) * cell
+					# Squeezed sideways: the face breaks in tall, angular shards.
+					var dv := (p - q) * Vector2(1.3, 0.75)
+					var d := dv.length()
+					if d < d1:
+						d2 = d1
+						d1 = d
+						best = j * n + i
+						at = q
+					elif d < d2:
+						d2 = d
+			var tone := 2.0 + floorf(_h01(best, 77) * 1.99)
+			var side := (p - at).normalized().dot(Vector2(-0.7071, -0.7071))
+			tone += 1.0 if side > 0.6 else (-1.0 if side < -0.3 else 0.0)
+			if d2 - d1 < 0.7:
+				tone = 0.0
+			elif d2 - d1 < 1.6 and side < 0.2:
+				tone = minf(tone, 1.0)
+			img.set_pixel(x, y, ramp[clampi(int(tone), 0, top)])
+	return img
+
+
+## Packed earth with grit and a few stones, tiling every [constant CRAG] pixels.
+static func _make_dirt(ramp: Array[Color]) -> Image:
+	var img := Image.create_empty(CRAG, CRAG, false, Image.FORMAT_RGBA8)
+	var top := ramp.size() - 1
+	var mid := top / 2
+	for y: int in CRAG:
+		for x: int in CRAG:
+			var t := mid
+			var r := _h01(x, y + 911)
+			if r > 0.86:
+				t = mid + 1
+			elif r < 0.12:
+				t = mid - 1
+			img.set_pixel(x, y, ramp[clampi(t, 0, top)])
+	for k: int in 40:
+		var x := int(_h01(k, 5) * CRAG)
+		var y := int(_h01(k, 9) * CRAG)
+		img.set_pixel(x, y, ramp[top])
+		img.set_pixel((x + 1) % CRAG, y, ramp[mini(top, mid + 1)])
+		img.set_pixel(x, (y + 1) % CRAG, ramp[maxi(0, mid - 2)])
+	return img
 
 
 ## Shades a bank cell as one piece of a connected bank (see [method CliffTiles.make_bank]).
@@ -458,7 +594,7 @@ func _is_cliff(map: DungeonMap, tx: int, ty: int) -> bool:
 	if tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
 		return false
 	var gi: int = map.ground[ty * map.width + tx]
-	return gi == _def.role("face") or gi == _def.role("top")
+	return gi == _def.role("face") or gi == _def.role("top") or gi == _def.role("crag")
 
 
 ## Lower open ground (or water) next to a cliff, where the cliff shows an edge.

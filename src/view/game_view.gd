@@ -129,8 +129,6 @@ var _eyes := EyeAdaptation.new()
 var _zones: Array[ImageTexture] = []
 var _surface: DungeonMap = null
 var _surface_of: DungeonMap = null
-var _surface_terraced: bool = false
-var _zones_terraced: bool = false
 var _zones_for: DungeonMap = null
 ## The map the eyes last adjusted on.
 var _eyes_map: DungeonMap = null
@@ -3093,9 +3091,8 @@ func _update_lights(origin: Vector2, s: float) -> void:
 func _zone_texture(outside: bool) -> ImageTexture:
 	var map := _world.map
 	var terraced := _terraced()
-	if _zones_for != map or _zones_terraced != terraced:
+	if _zones_for != map:
 		_zones_for = map
-		_zones_terraced = terraced
 		_zones = []
 		for from_outside: bool in [false, true]:
 			var bytes := PackedByteArray()
@@ -3250,7 +3247,7 @@ func _update_ground() -> void:
 		_ground.set_shade(shade, Vector2i(map.width, map.height), backdrop)
 		_shade_for = map
 		_shade_key = shade_key
-	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces, tune.mountain_style]
+	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
 	var t := float(GridPhysics.TILE)
 	var s := float(_scale)
 	var half := (_size / 2.0 + (_view_center() - _size / 2.0).abs()) / s
@@ -3270,17 +3267,15 @@ func _ground_map() -> DungeonMap:
 	var map := _world.map
 	if not map.has_zones():
 		return map
-	var terraced := tuning().mountain_style == 1
-	if _surface_of != map or _surface_terraced != terraced:
+	if _surface_of != map:
 		_surface_of = map
-		_surface_terraced = terraced
-		_surface = Overworld.surface(map, terraced)
+		_surface = Overworld.surface(map)
 	return _surface
 
 
 ## True if the mountain covers cell [param i] from where the hero stands: the roofed
-## dungeon, or with the stepped mountain (TUNE "Mountain style") all of it, the way in too
-## (its arched mouth is drawn in the rock).
+## dungeon, or with the stepped mountain all of it, the way in too (its arched mouth is
+## drawn in the rock).
 func _covered(i: int) -> bool:
 	var map := _world.map
 	if not map.has_zones() or not is_outdoors():
@@ -3289,7 +3284,7 @@ func _covered(i: int) -> bool:
 
 
 func _terraced() -> bool:
-	return tuning().mountain_style == 1 and not _world.map.cover_ground.is_empty()
+	return not _world.map.cover_ground.is_empty()
 
 
 ## Outdoors under the sun (TUNE "Sun light"), rather than the dungeon's dim lighting.

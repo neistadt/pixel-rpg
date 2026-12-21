@@ -298,7 +298,9 @@ func test_the_mountain_steps_up_over_the_dungeon() -> void:
 	eq(m.cover_ground.size(), m.width * m.height, "cover for every cell")
 	var door_x := l.dungeon_at.x + world.dungeon.width / 2
 	for x: int in m.width:
-		check(m.cover_ground[l.door_row * m.width + x] == DungeonMap.NO_COVER, "the outdoors stays open")
+		if m.cover_ground[(l.door_row - 1) * m.width + x] != DungeonMap.NO_COVER:
+			failures.append("the outdoors stays open at %d" % x)
+			return
 		var last := 0
 		for y: int in range(l.door_row + 1, m.height):
 			var t: int = m.cover_tiers[y * m.width + x]
@@ -311,9 +313,7 @@ func test_the_mountain_steps_up_over_the_dungeon() -> void:
 			eq(int(m.cover_ground[(l.door_row + r) * m.width + door_x + dx]), face, "rock face over the cave mouth")
 	var top: int = m.cover_tiers[(m.height - 1) * m.width + door_x]
 	check(top > m.cover_tiers[(l.door_row + 1) * m.width + door_x], "it rises")
-	var high := Overworld.surface(m)
-	var flat := Overworld.surface(m, false)
-	check(high.is_solid(door_x, l.door_row + 1) and not flat.is_solid(door_x, l.door_row + 1), "stepped style covers the way in")
+	check(Overworld.surface(m).is_solid(door_x, l.door_row + 1), "the mountain covers the way in")
 
 
 func test_no_outdoors_without_a_maker() -> void:
