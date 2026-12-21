@@ -289,6 +289,33 @@ func test_the_dungeon_keeps_its_bottom_wall() -> void:
 	eq(open, 2, "only the way out crosses it")
 
 
+func test_the_mountain_steps_up_over_the_dungeon() -> void:
+	var world := _world()
+	world.travel()
+	var m := world.map
+	var l := world.world_layout()
+	var face := m.terrain.role("face")
+	eq(m.cover_ground.size(), m.width * m.height, "cover for every cell")
+	var door_x := l.dungeon_at.x + world.dungeon.width / 2
+	for x: int in m.width:
+		check(m.cover_ground[l.door_row * m.width + x] == DungeonMap.NO_COVER, "the outdoors stays open")
+		var last := 0
+		for y: int in range(l.door_row + 1, m.height):
+			var t: int = m.cover_tiers[y * m.width + x]
+			if m.cover_ground[y * m.width + x] == DungeonMap.NO_COVER or t < last:
+				failures.append("mountain dips at %d,%d" % [x, y])
+				return
+			last = t
+	for dx: int in [-1, 0]:
+		for r: int in range(1, m.terrain.mountain_foot_rows + 1):
+			eq(int(m.cover_ground[(l.door_row + r) * m.width + door_x + dx]), face, "rock face over the cave mouth")
+	var top: int = m.cover_tiers[(m.height - 1) * m.width + door_x]
+	check(top > m.cover_tiers[(l.door_row + 1) * m.width + door_x], "it rises")
+	var high := Overworld.surface(m)
+	var flat := Overworld.surface(m, false)
+	check(high.is_solid(door_x, l.door_row + 1) and not flat.is_solid(door_x, l.door_row + 1), "stepped style covers the way in")
+
+
 func test_no_outdoors_without_a_maker() -> void:
 	var world := GameWorld.new(DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true), defaults(), [], 9)
 	world.travel()

@@ -248,6 +248,7 @@ func _tab_outdoors() -> void:
 	_slider("Sun warmth", 0.0, 1.0, 0.1, "sun_warmth")
 	_toggle("Shadows fall away from the sun", "sun_shadows")
 	_slider("Cliff style (0 rock tiles, 1 seamless rock, 2 grassy banks, 3 connected)", 0.0, 3.0, 1.0, "cliff_style")
+	_slider("Mountain style (0 flat rock, 1 stepped rock faces)", 0.0, 1.0, 1.0, "mountain_style")
 	_toggle("Layered ground edges (grass overhangs, dirt ends)", "layered_edges")
 	_slider("Height: brighter per level up", 0.0, 0.3, 0.02, "level_brightness")
 	_toggle("Height: cliffs lit on top, dark at the foot", "cliff_bevel")

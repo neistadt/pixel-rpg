@@ -135,6 +135,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	map.roof = roof
 	map.outdoor = true
 	map.grounds = outdoors.grounds
+	map.terrain = outdoors.terrain
 	map.ground = ground
 	map.tiers = tiers
 	map.heights = heights
@@ -143,6 +144,8 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	map.zone = zone
 	map.arrival = outdoors.arrival + Vector2(oa) * GridPhysics.TILE
 	_carry(dungeon, l, map)
+	if outdoors.terrain != null:
+		_mountain(map, outdoors, l, floor_tier)
 	# Enemies spawn on the outdoors' reachable cells and on the dungeon's floor.
 	var cells := PackedInt32Array()
 	for j: int in outdoors.floor_cells():
@@ -157,16 +160,23 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	return map
 
 
-## How [param world] looks from above, for drawing its ground: the mountain's rock over
-## every roofed dungeon cell (see [member DungeonMap.roof]), the cave mouth left open.
-static func surface(world: DungeonMap) -> DungeonMap:
+## How [param world] looks from above, for drawing its ground. [param terraced]: the
+## mountain's ledges and rock faces ([member DungeonMap.cover_ground]) over everything north
+## of the cave mouth, the dungeon included; else (or with no cover) flat rock over every
+## roofed dungeon cell (see [member DungeonMap.roof]), the cave mouth left open.
+static func surface(world: DungeonMap, terraced: bool = true) -> DungeonMap:
 	var n := world.width * world.height
 	var solid := world._solid.duplicate()
 	var ground := world.ground.duplicate()
 	var tiers := world.tiers.duplicate()
 	var rock := world.ground[0]
+	var cover := terraced and not world.cover_ground.is_empty()
 	for i: int in n:
-		if world.roof[i] == 1:
+		if cover and world.cover_ground[i] != DungeonMap.NO_COVER:
+			solid[i] = 1
+			ground[i] = world.cover_ground[i]
+			tiers[i] = world.cover_tiers[i]
+		elif world.roof[i] == 1:
 			solid[i] = 1
 			ground[i] = rock
 			tiers[i] = Terrain.HIGH
@@ -179,6 +189,98 @@ static func surface(world: DungeonMap) -> DungeonMap:
 	m.rise = world.rise
 	m.banks = world.banks
 	return m
+
+
+## The mountain over the dungeon, as seen from outside ([member DungeonMap.cover_ground]):
+## every cell north of the cave mouth's row. A rock face rises over the cave mouth, then
+## ledges step up the mountain one level each, with rock faces between them; their edges
+## wander a little from column to column, so they read as natural terraces. Shapes come
+## from [member TerrainDef.mountain_ledges] and the other mountain settings.
+static func _mountain(map: DungeonMap, outdoors: DungeonMap, l: Layout, floor_tier: int) -> void:
+	var def := outdoors.terrain
+	var w := map.width
+	var h := map.height
+	var n := w * h
+	var cover := PackedByteArray()
+	cover.resize(n)
+	cover.fill(DungeonMap.NO_COVER)
+	var levels := PackedByteArray()
+	levels.resize(n)
+	levels.fill(Terrain.HIGH)
+	var bands := def.mountain_ledges.size()
+	if bands == 0:
+		return
+	# Each column's level by row above the mouth (0 = the face over the cave mouth).
+	var top := h - 1 - l.door_row
+	var step := def.mountain_face_rows + def.mountain_band_rows
+	var lv := PackedInt32Array()
+	lv.resize(w * (top + 1))
+	# One base level for the whole mountain: at least as high as any land at its foot.
+	var base := floor_tier
+	for x: int in w:
+		var below: int = map.tiers[l.door_row * w + x]
+		if below != Terrain.HIGH:
+			base = maxi(base, below)
+	var edges := PackedInt32Array()
+	edges.resize(bands)
+	for x: int in w:
+		# Where each ledge starts; every ledge keeps at least two rows of open top.
+		var prev := -step
+		for k: int in bands:
+			# The face over the cave mouth keeps a level top; ledges above it wander.
+			var e := def.mountain_foot_rows + 1 + k * step + (_wobble(x, k, def.mountain_wobble) if k > 0 else 0)
+			e = maxi(e, prev + def.mountain_face_rows + 2)
+			edges[k] = e
+			prev = e
+		for r: int in range(1, top + 1):
+			var k := 0
+			while k < bands and r >= edges[k]:
+				k += 1
+			lv[x * (top + 1) + r] = base + k
+	var face := def.role("face")
+	var rim := def.role("top")
+	for r: int in range(1, top + 1):
+		for x: int in w:
+			var t := lv[x * (top + 1) + r]
+			var k := t - lv[x * (top + 1) + 1]
+			var i := (l.door_row + r) * w + x
+			levels[i] = t
+			var g := def.mountain_ledges[clampi(k - 1, 0, bands - 1)]
+			if r <= def.mountain_foot_rows and k == 0:
+				g = face
+			else:
+				for d: int in range(1, def.mountain_face_rows + 1):
+					if r + d <= top and lv[x * (top + 1) + r + d] > t:
+						g = face
+				if g != face:
+					for dx: int in [-1, 1]:
+						for dy: int in [-1, 0, 1]:
+							var xx := x + dx
+							var rr := r + dy
+							if xx >= 0 and xx < w and rr >= 1 and rr <= top and lv[xx * (top + 1) + rr] > t:
+								g = rim
+			cover[i] = g
+	map.cover_ground = cover
+	map.cover_tiers = levels
+
+
+## How far (rows, 0..[param amount]) the edge of mountain ledge [param k] wanders up in
+## column [param x]: smooth value noise, at most a row of change between columns.
+static func _wobble(x: int, k: int, amount: int) -> int:
+	if amount <= 0:
+		return 0
+	var span := 6.0
+	var a := floorf(x / span)
+	var f := x / span - a
+	f = f * f * (3.0 - 2.0 * f)
+	var v := lerpf(_hash01(int(a), k), _hash01(int(a) + 1, k), f)
+	return clampi(roundi(v * amount), 0, amount)
+
+
+static func _hash01(a: int, b: int) -> float:
+	var hsh := (a * 374761393 + b * 668265263) & 0x7fffffff
+	hsh = ((hsh ^ (hsh >> 13)) * 1274126177) & 0x7fffffff
+	return float((hsh >> 8) & 1023) / 1023.0
 
 
 ## The world columns where the dungeon's way-out corridor crosses its bottom wall.

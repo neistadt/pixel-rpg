@@ -21,6 +21,8 @@ var _base: Array[Image] = []
 var _rock_dark: Color = Color.BLACK
 ## The cliff face sprite's colors, dark to light (connected cliffs paint with them).
 var _rock_ramp: Array[Color] = []
+## The cave door's darkest colors, darkest first (the inside of an arched cave mouth).
+var _cave_dark: Array[Color] = []
 ## Connected cliff pieces and ground edges already worked out, by neighbor arrangement.
 var _pieces: Dictionary = {}
 var _edges: Dictionary = {}
@@ -30,6 +32,8 @@ var _off: Vector2i = Vector2i.ZERO
 
 ## Cells painted around a region so spills from outside it match (see [method bake_region]).
 const APRON := 2
+## Levels above this light up only a quarter step each ([method brightness]).
+const MOUNTAIN_FROM := 2
 
 
 func _init(def: TerrainDef) -> void:
@@ -53,6 +57,12 @@ func _init(def: TerrainDef) -> void:
 		_rock_dark = colors[0]
 		for c: Color in colors:
 			_rock_ramp.append(c)
+	var door := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + def.grounds[def.role("door")].sprites[0]))
+	if door != null:
+		var dark: Array = door.palette.values()
+		dark.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
+		for c: Color in dark.slice(0, 3):
+			_cave_dark.append(c)
 
 
 ## A stable per-cell number for picking sprite variants and effects.
@@ -74,7 +84,11 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float,
 			var n := map.ground_at(tx + d.x, ty + d.y)
 			if n != null and n.walkable:
 				tier = maxi(tier, map.tiers[(ty + d.y) * map.width + tx + d.x])
-	var level := float(mini(tier, 4))
+	# Above the outdoors' own levels (the mountain's ledges) each step up lightens less, so
+	# a tall mountain doesn't wash out.
+	var level := 4.0 if tier == Terrain.HIGH else float(tier)
+	if tier != Terrain.HIGH and tier > MOUNTAIN_FROM:
+		level = MOUNTAIN_FROM + (tier - MOUNTAIN_FROM) * 0.25
 	var b := level_step * (level - 1.0)
 	if pieces and not map.rise.is_empty():
 		var i := ty * map.width + tx
@@ -161,6 +175,12 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				_dress_cliff(img, map, tx, ty)
 			else:
 				_dress_stairs(img, map, tx, ty)
+	# Cave mouths cut into a rock face (the stepped mountain): an arch over each door.
+	var scan := region.grow(ARCH.y).intersection(full)
+	for ty: int in range(scan.position.y, scan.end.y):
+		for tx: int in range(scan.position.x, scan.end.x):
+			if _is_arch_door(map, tx, ty):
+				_arch(img, map, tx, ty)
 	if shadows:
 		for ty: int in range(y0, y1):
 			for tx: int in range(x0, x1):
@@ -180,6 +200,78 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 		return img
 	var cut := Rect2i((region.position.x - known.position.x) * T, (known.end.y - region.end.y) * T, region.size.x * T, region.size.y * T)
 	return img.get_region(cut)
+
+
+## An arched cave mouth's size in cells: two door cells wide plus a cell of rock each side,
+## the door row plus the rock face above it.
+const ARCH := Vector2i(4, 3)
+
+
+## True for the west cell of a cave door that opens into a rock face (the face is drawn
+## with an arch in it rather than an open hole).
+func _is_arch_door(map: DungeonMap, tx: int, ty: int) -> bool:
+	var door := _def.role("door")
+	if map.ground[ty * map.width + tx] != door or ty + 1 >= map.height:
+		return false
+	if tx > 0 and map.ground[ty * map.width + tx - 1] == door:
+		return false
+	return _is_cliff(map, tx, ty + 1) and _is_cliff(map, tx + 1, ty + 1)
+
+
+## Paints an arched cave mouth over the door at ([param tx], [param ty]) (its west cell)
+## and the rock face above it: a round-topped opening of dark that deepens upward, ringed
+## by a band of fitted stones with a keystone, and the last light on the threshold.
+func _arch(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	if _cave_dark.size() < 3 or _rock_ramp.size() < 3:
+		return
+	var origin := _corner(map, tx - 1, ty + ARCH.y - 1)
+	var size := ARCH * T
+	var mid := size.x / 2.0 - 0.5
+	var half := 15.0
+	var spring := 22.0
+	var ring := 4.5
+	var light: Color = _rock_ramp[_rock_ramp.size() - 1]
+	var stone: Color = _rock_ramp[_rock_ramp.size() / 2]
+	var joint: Color = _rock_dark
+	var bounds := Rect2i(Vector2i.ZERO, img.get_size())
+	for v: int in size.y:
+		for u: int in size.x:
+			var at := origin + Vector2i(u, v)
+			if not bounds.has_point(at):
+				continue
+			var du := u - mid
+			var dist := 0.0
+			var along := 0.0
+			if v >= spring:
+				dist = absf(du) - half
+				along = v - spring + PI * half / 2.0
+			else:
+				var r := Vector2(du, v - spring)
+				dist = r.length() - half
+				along = absf(atan2(r.x, -r.y)) * half
+			if dist <= 0.0:
+				# Inside: darkest deep under the arch, a little light reaching the threshold.
+				var c: Color = _cave_dark[0]
+				if v >= size.y - 4:
+					c = _cave_dark[2]
+				elif v >= size.y - 9:
+					c = _cave_dark[1]
+				elif dist > -2.0 and v < size.y - 9:
+					c = _cave_dark[0].darkened(0.3)
+				img.set_pixelv(at, c)
+			elif dist <= ring:
+				# Stones: joints every few pixels along the ring and across its middle.
+				var key := absf(du) < 4.0 and v < spring
+				var seam := int(along) % 7 == 0 and not key
+				var c := stone
+				if seam or dist > ring - 1.0:
+					c = joint
+				elif key or dist < 1.5 or (du < 0.0 and dist < 3.0):
+					c = light
+				img.set_pixelv(at, c)
+			elif dist <= ring + 1.5 and v > 2:
+				# A soft shadow of the stones on the rock around them.
+				img.set_pixelv(at, img.get_pixelv(at).darkened(0.25))
 
 
 func _is_inner(map: DungeonMap, tx: int, ty: int) -> bool:

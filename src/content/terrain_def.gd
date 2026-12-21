@@ -36,6 +36,14 @@ var patch_frequency: float = 0.09
 var patches: Array[Patch] = []
 ## Role name -> index into [member grounds].
 var roles: Dictionary = {}
+## The mountain the dungeon sits in, seen from outside (generator.mountain): the rock face
+## over the cave mouth (rows), the ledges going up (ground index per step) and how deep each
+## ledge is, the rock faces between them (rows) and how far their edges wander (rows).
+var mountain_foot_rows: int = 2
+var mountain_face_rows: int = 2
+var mountain_band_rows: int = 6
+var mountain_wobble: int = 2
+var mountain_ledges: PackedInt32Array = PackedInt32Array()
 
 
 func role(name: String) -> int:
@@ -83,6 +91,18 @@ static func parse(text: String) -> TerrainDef:
 			PixelAssets.last_error = "Terrain patch for '%s' is invalid" % str(item.get("ground", ""))
 			return null
 		t.patches.append(p)
+	var m: Dictionary = g.get("mountain", {})
+	t.mountain_foot_rows = maxi(1, int(m.get("footRows", t.mountain_foot_rows)))
+	t.mountain_face_rows = maxi(1, int(m.get("faceRows", t.mountain_face_rows)))
+	t.mountain_band_rows = maxi(1, int(m.get("bandRows", t.mountain_band_rows)))
+	t.mountain_wobble = maxi(0, int(m.get("wobble", t.mountain_wobble)))
+	var ledges: Array = m.get("ledges", [])
+	for id: Variant in ledges:
+		var i := t.ground_index(str(id))
+		if i < 0:
+			PixelAssets.last_error = "Mountain ledge '%s' names no ground type" % str(id)
+			return null
+		t.mountain_ledges.append(i)
 	if t.tiers < 1 or t.tiers > 8:
 		PixelAssets.last_error = "Terrain tiers must be 1 to 8"
 		return null

@@ -146,6 +146,7 @@ static func generate(def: TerrainDef, w: int, h: int, seed_value: int) -> Dungeo
 	var map := DungeonMap.new(w, h, solid, start.x, start.y)
 	map.outdoor = true
 	map.grounds = def.grounds
+	map.terrain = def
 	map.ground = ground
 	map.tiers = tiers
 	map.heights = heights
