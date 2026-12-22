@@ -3558,12 +3558,15 @@ func _stage_opening() -> void:
 
 ## Screenshots of the world's first dungeon: "land_dungeon" in front of its hill,
 ## "land_dungeon_mouth" just inside, "land_dungeon_hall" in the hall, "land_dungeon_below" at
-## the foot of the stairs, "land_dungeon_back" outside again.
+## the foot of the stairs, "land_dungeon_back" outside again, "land_dungeon_map" and
+## "land_dungeon_map_surface" the full map opened on B1.
 func _stage_land_dungeon() -> void:
 	if _world.land == null:
 		return
 	tuning().show_debug_overlay = false
 	tuning().enemy_count = 0
+	var on_map := pose.ends_with("_map") or pose.ends_with("_map_surface")
+	var below := pose.ends_with("_below") or on_map
 	var plan := _world.land.store.plan
 	if _smoke_frames == 60:
 		warp_to(plan.tile_of(plan.features[0].cell))
@@ -3576,16 +3579,16 @@ func _stage_land_dungeon() -> void:
 		var path: Array[Vector2] = [to]
 		if pose != "land_dungeon":
 			path.append(to + Vector2(0.1, 5.2))
-		if pose.ends_with("_hall") or pose.ends_with("_below") or pose.ends_with("_back"):
+		if pose.ends_with("_hall") or below or pose.ends_with("_back"):
 			path.append(Vector2(s.outside(false) / GridPhysics.TILE))
 		for at: Vector2 in path:
 			_place_hero(at)
 			_world.update_sight()
-		if pose.ends_with("_below") or pose.ends_with("_back"):
+		if below or pose.ends_with("_back"):
 			var middle := Vector2(s.rect(false).position) + Vector2(Stairwell.SIZE.x / 2.0, Stairwell.LANDING_ROW + 1.0)
 			_place_hero(middle + Vector2(-0.5 if s.flip else 0.5, 0.0))
 			Stairwell.update(_world)
-	elif _smoke_frames == 210 and pose.ends_with("_below"):
+	elif _smoke_frames == 210 and below:
 		_place_hero(_world.map.stairs[0].outside(true) / GridPhysics.TILE + Vector2(0.0, 0.5))
 	elif _smoke_frames == 210 and pose.ends_with("_back"):
 		var up := _world.map.stairs[0]
@@ -3594,6 +3597,10 @@ func _stage_land_dungeon() -> void:
 		Stairwell.update(_world)
 	elif _smoke_frames == 220 and pose.ends_with("_back"):
 		_place_hero(Vector2(_world.map.stairs[0].site.front() - _world.map.origin) + Vector2(1.0, -0.5))
+	elif _smoke_frames == 300 and on_map:
+		open_map()
+		if pose.ends_with("_surface"):
+			_map.show_level(0)
 	shot_ready = _smoke_frames > 480
 
 
