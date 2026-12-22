@@ -57,6 +57,8 @@ const LEDGE_MAX_SPAN := 2
 ## How wide a punch reaches, degrees.
 const PUNCH_ARC := 90.0
 ## The outdoors is made from the world seed plus this, so one seed reproduces both areas.
+## Floor (cells) up in a fort that holds TUNE's "Enemy count".
+const STOREY_CELLS := 1100.0
 const OUTDOOR_SEED_OFFSET := 7919
 
 var map: DungeonMap
@@ -78,7 +80,10 @@ var land: LandStream = null
 ## land). The other places they have been to wait in [member _places]: the land under null, each
 ## dungeon under its [DungeonSite].
 var below: DungeonSite = null
+## Storeys of forts wait under (cell x, cell y, storey).
 var _places: Dictionary = {}
+## The fort the hero is in, yard and all (a new one cues its title).
+var _in_fort: FortSite = null
 ## Dungeons under the land whose boss was beaten: [member DungeonSite.cell] -> [where it fell
 ## (px on the dungeon's map), whether it faced left].
 var beaten: Dictionary = {}
@@ -516,7 +521,7 @@ func update_sight() -> void:
 	var reach := _tuning.sight_range_outdoors if outside else _tuning.sight_range
 	sight.look(map, cell, reach, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
 	chart.update(map, sight, reach, enemies)
-	if land != null and map.windowed:
+	if land != null and map.windowed and map.fort == null:
 		land.atlas.note(map, chart)
 		var here := dungeon_here()
 		if here != null:
@@ -525,6 +530,8 @@ func update_sight() -> void:
 
 ## The dungeon of a larger world the hero is in, be it only the hall in its hill; else null.
 func dungeon_here() -> DungeonSite:
+	if below == null and map.fort != null:
+		return map.fort
 	if below != null or land == null or not map.windowed or hero_zone() == DungeonMap.ZONE_OUTDOORS:
 		return below
 	var tile := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin
@@ -559,6 +566,20 @@ static func zone_cue(z: int) -> String:
 ## Walking into another zone cues its title (and the view's eyes adjust).
 func _update_zone() -> void:
 	var z := hero_zone()
+	var fort := FortSite.around(self) if land != null else null
+	if fort != _in_fort:
+		if fort != null:
+			cue("area:fort")
+			_zone = z
+		elif below != null:
+			_zone = -1
+		else:
+			land.atlas.forget_place()
+			_zone = z
+		_in_fort = fort
+	elif fort != null:
+		# Yard, rooms and roofs are all one place.
+		_zone = z
 	if z != _zone:
 		_zone = z
 		if land != null and below == null:
@@ -693,9 +714,9 @@ func resume_below(site: DungeonSite, at: Vector2, floors_from: Dictionary) -> vo
 
 ## Keeps the land around the hero coming. True while there is none yet: the world waits.
 func _follow_land() -> bool:
-	if land == null or (below != null and not land.loading):
+	if land == null or ((below != null or map.fort != null) and not land.loading):
 		return false
-	if below != null:
+	if below != null or map.fort != null:
 		# Going far away from in here.
 		_swap_place(null)
 	var arriving := land.loading
@@ -713,6 +734,9 @@ func _follow_land() -> bool:
 ## A whole new place in the larger world: nothing of the old one comes along.
 func _arrive(next: DungeonMap) -> void:
 	_reset_area(next)
+	for key: Variant in _places.keys():
+		if key is Vector3i:
+			_places.erase(key)
 	sight.move_window(next, Vector2i.ZERO)
 	chart.move_window(next, Vector2i(LandWindow.CELLS, 0))
 	var at := LandStream.standing_spot(next, land.target)
@@ -750,6 +774,14 @@ func _move_window(next: DungeonMap) -> void:
 	if boss_fall != null:
 		boss_fall.x += by.x
 		boss_fall.y += by.y
+	# The storeys of forts move along with their land.
+	for key: Variant in _places.keys():
+		if key is Vector3i:
+			var up: Array = next.storeys.get(Vector2i(key.x, key.y), [])
+			if up.is_empty():
+				_places.erase(key)
+			else:
+				(_places[key] as Place).move_window(up[key.z - 1], cells)
 	var room := Rect2(Vector2.ZERO, Vector2.ONE * LandWindow.CELLS * GridPhysics.TILE).grow(-2.0 * GridPhysics.TILE)
 	var near: Array[Actors.Enemy] = []
 	for e: Actors.Enemy in enemies:
@@ -772,28 +804,61 @@ func _move_window(next: DungeonMap) -> void:
 ## Halfway down the stairs [param s] from the land: the hero goes on in the dungeon they lead
 ## to, with whatever is on the stairs.
 func go_below(s: Stairwell) -> void:
-	_take_stairs(s, s.site, s.site.way_down(map))
+	_take_stairs(s.inside(false), s.site.way_down(map), func() -> bool: return _swap_place(s.site))
 	respawn.reset()
 	respawn.arrived(1, map.stairs[0].outside(true))
 
 
 ## Halfway up the stairs [param s] to the land.
 func go_above(s: Stairwell) -> void:
-	_take_stairs(s, null, -s.site.way_down((_places[null] as Place).map))
+	_take_stairs(s.inside(true), -s.site.way_down((_places[null] as Place).map), func() -> bool: return _swap_place(null))
 
 
-func _take_stairs(s: Stairwell, to: DungeonSite, by: Vector2) -> void:
-	var lower := below != null
-	var area := s.inside(lower)
+## Halfway up or down the flight [param f] of [param site]: the hero goes on on its storey
+## [param storey] (0 = the ground), on the same spot.
+func climb(site: FortSite, f: FortFlight, storey: int) -> void:
+	var ground := map if map.fort == null else (_places[null] as Place).map
+	if storey > 0 and (ground.storeys.get(site.cell, []) as Array).size() < storey:
+		return
+	var area := Rect2(Vector2(site.corner + f.rect.position - map.origin) * GridPhysics.TILE, Vector2(f.rect.size) * GridPhysics.TILE)
+	_take_stairs(area, Vector2.ZERO, func() -> bool: return _change_storey(site, storey))
+
+
+func _change_storey(site: FortSite, storey: int) -> bool:
+	if storey == 0:
+		return _change_place(null, null, null)
+	var ground := map if map.fort == null else (_places[null] as Place).map
+	return _change_place(Vector3i(site.cell.x, site.cell.y, storey), (ground.storeys[site.cell] as Array)[storey - 1], null)
+
+
+## Straight onto storey [param storey] of [param site], at [param at] on the land's map (see
+## [method SavedGame.put]).
+func resume_storey(site: FortSite, storey: int, at: Vector2) -> void:
+	if storey < 1 or storey > (map.storeys.get(site.cell, []) as Array).size():
+		return
+	var there: DungeonMap = (map.storeys[site.cell] as Array)[storey - 1]
+	if GridPhysics.overlaps(there, at.x, at.y, player.radius, player.radius):
+		return
+	var fresh := _change_storey(site, storey)
+	player.x = at.x
+	player.y = at.y
+	camera = at
+	if fresh:
+		_populate()
+
+
+## The hero leaves [param area] (world px) for another place by [param swap], which says if it is
+## new; what is in the area comes along, moved [param by].
+func _take_stairs(area: Rect2, by: Vector2, swap: Callable) -> void:
 	var along: Array[Actors.Enemy] = []
 	var stay: Array[Actors.Enemy] = []
 	for e: Actors.Enemy in enemies:
-		if e.attached() or s.inside(lower, e.radius).has_point(Vector2(e.x, e.y)):
+		if e.attached() or area.grow(-e.radius).has_point(Vector2(e.x, e.y)):
 			along.append(e)
 		else:
 			stay.append(e)
 	enemies = stay
-	var fresh := _swap_place(to)
+	var fresh: bool = swap.call()
 	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, deaths, gains]:
 		# Whatever is still in the other place is gone.
 		for k: int in range(list.size() - 1, -1, -1):
@@ -820,16 +885,25 @@ func _take_stairs(s: Stairwell, to: DungeonSite, by: Vector2) -> void:
 ## Makes the dungeon [param to] the current place (null: the land), everything here staying as
 ## it is until the hero comes back. True if nobody has been there yet.
 func _swap_place(to: DungeonSite) -> bool:
+	return _change_place(to, to.map if to != null else null, to)
+
+
+## The same for whatever is kept in [member _places] under [param key], on [param there] if it is
+## new.
+func _change_place(key: Variant, there: DungeonMap, to: DungeonSite) -> bool:
 	if below != null:
 		land.explored(below, chart.state)
-	_places[below] = Place.of(self)
+	var here: Variant = below
+	if below == null and map.fort != null:
+		here = Vector3i(map.fort.cell.x, map.fort.cell.y, map.storey)
+	_places[here] = Place.of(self)
 	below = to
 	boss_fall = null
 	ledge_hop = -1.0
-	var next: Place = _places.get(to)
-	_places.erase(to)
+	var next: Place = _places.get(key)
+	_places.erase(key)
 	if next == null:
-		next = Place.entered(to.map, sight)
+		next = Place.entered(there, sight)
 	next.enter(self)
 	return next.fresh
 
@@ -843,8 +917,9 @@ func save_land() -> void:
 		return
 	var above := map
 	var seen := chart.state
-	if below != null:
-		land.explored(below, chart.state)
+	if below != null or map.fort != null:
+		if below != null:
+			land.explored(below, chart.state)
 		above = (_places[null] as Place).map
 		seen = (_places[null] as Place).chart.state
 	land.save(above, seen, SavedGame.of(self))
@@ -969,6 +1044,9 @@ func _populate() -> void:
 ## How many enemies zone [param z] holds: TUNE "Enemy count", by floor in a dungeon that
 ## has several.
 func enemy_quota(z: int) -> int:
+	if map.fort != null:
+		# A storey of a fort: by how much room there is.
+		return roundi(_tuning.enemy_count * map.zone_floor(z).size() / STOREY_CELLS)
 	var f := _floor_of(z)
 	return _tuning.enemy_count if f == null else roundi(_tuning.enemy_count * f.enemies)
 
@@ -1027,7 +1105,7 @@ func update(dt: float) -> void:
 	time += dt
 	_attack_buffer -= dt
 	_update_zone()
-	if land != null and below == null and hero_zone() == DungeonMap.ZONE_OUTDOORS:
+	if land != null and below == null and _in_fort == null and hero_zone() == DungeonMap.ZONE_OUTDOORS:
 		var came_to := land.atlas.walk(Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin, dt)
 		if came_to != WorldPlan.NO_ZONE:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
@@ -1067,6 +1145,7 @@ func update(dt: float) -> void:
 	_update_boss_fall(dt)
 	_update_player(dt)
 	Stairwell.update(self)
+	FortSite.update(self)
 	_update_arrows(dt)
 	_update_shots(dt)
 	_update_chunks(dt)
@@ -1139,8 +1218,9 @@ func _update_player(dt: float) -> void:
 	p.vy = v.y
 	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
 	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active)
-	p.x = r.x
-	p.y = r.y
+	var kept := FortSite.fence(map, Vector2(p.x, p.y), Vector2(r.x, r.y)) if map.windowed else Vector2(r.x, r.y)
+	p.x = kept.x
+	p.y = kept.y
 	if r.hit_x:
 		p.vx = 0.0
 	if r.hit_y:

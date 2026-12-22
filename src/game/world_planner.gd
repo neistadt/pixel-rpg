@@ -19,6 +19,8 @@ const CLIMB_COST := 700.0
 const PASS_TILES := 240
 ## Share of the zones with a mountain dungeon, unless TUNE says otherwise (as in world.json).
 const MOUNTAIN_DUNGEONS := 0.2
+## The same for forts.
+const FORTS := 0.25
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
@@ -62,6 +64,8 @@ class Options:
 		o.density = {"dungeon": t.dungeon_density}
 		if not is_equal_approx(t.mountain_dungeon_density, MOUNTAIN_DUNGEONS):
 			o.density["mountain_dungeon"] = t.mountain_dungeon_density
+		if not is_equal_approx(t.fort_density, FORTS):
+			o.density["fort"] = t.fort_density
 		return o
 
 

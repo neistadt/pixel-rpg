@@ -205,13 +205,14 @@ static func prepare(map: DungeonMap) -> void:
 	if outdoor:
 		top_of.resize(w * h)
 	var zoned := outdoor and map.has_zones()
+	var forts := not map.forts.is_empty()
 	for ty: int in h:
 		for tx: int in w:
 			var i := ty * w + tx
 			if zoned:
 				if map.zone[i] != DungeonMap.ZONE_OUTDOORS:
 					# The dungeon: all rock blocks; the floor marks the walls around it.
-					if map._solid[i] == 1:
+					if map._solid[i] == 1 and map.blocks_flight(tx, ty) and not (forts and _is_face(map, tx, ty)):
 						flight[i] = 1
 					else:
 						_mark_walls(map, tx, ty, top_of)
@@ -259,12 +260,46 @@ static func prepare(map: DungeonMap) -> void:
 	map.sight_rocks = rocks
 
 
+## The same for [param map], a storey over [param land] that differs from it only in [param area]:
+## up there nothing outside stands in the way but what is taller still.
+static func prepare_storey(map: DungeonMap, land: DungeonMap, area: Rect2i) -> void:
+	var flight := land.sight_flight.duplicate()
+	var top_of := land.sight_top.duplicate()
+	var w := map.width
+	for ty: int in range(area.position.y, area.end.y):
+		for tx: int in range(area.position.x, area.end.x):
+			var i := ty * w + tx
+			top_of[i] = 0
+			flight[i] = 1 if map.zone[i] != DungeonMap.ZONE_OUTDOORS and map.blocks_flight(tx, ty) and not _is_face(map, tx, ty) else 0
+	for ty: int in range(area.position.y, area.end.y):
+		for tx: int in range(area.position.x, area.end.x):
+			if flight[ty * w + tx] == 0:
+				_mark_walls(map, tx, ty, top_of)
+	map.sight_flight = flight
+	map.sight_top = top_of
+	map.sight_blocks = land.sight_blocks
+	map.sight_rocks = land.sight_rocks
+
+
+## A fort's north walls are two cells thick, and you see both rows of their face: the lower one
+## doesn't block, where nothing but wall lies behind it.
+static func _is_face(map: DungeonMap, tx: int, ty: int) -> bool:
+	if map.blocks_flight(tx, ty - 1) or not map.blocks_flight(tx, ty + 1) or map.zone_at(tx, ty + 1) == DungeonMap.ZONE_OUTDOORS:
+		return false
+	for side: int in [-1, 1]:
+		if not map.blocks_flight(tx + side, ty + 1) and map.blocks_flight(tx + side, ty):
+			return false
+	return map.halls.any(func(hall: Rect2i) -> bool: return hall.has_point(Vector2i(tx, ty))) and (map.fort != null or map.forts.any(func(f: FortSite) -> bool: return f.holds(Vector2i(tx, ty) + map.origin)))
+
+
 ## The dungeon's walls: rock with floor next to it (the rock deeper in is just mountain).
 static func _mark_walls(map: DungeonMap, tx: int, ty: int, top_of: PackedByteArray) -> void:
+	# A fort's windows and furniture can be looked past.
+	var see_through := map.fort != null or not map.forts.is_empty()
 	for y: int in range(maxi(0, ty - 1), mini(map.height, ty + 2)):
 		for x: int in range(maxi(0, tx - 1), mini(map.width, tx + 2)):
 			var n := y * map.width + x
-			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS:
+			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS and (not see_through or (map.blocks_flight(x, y) and not _is_face(map, x, y))):
 				top_of[n] = 254
 
 

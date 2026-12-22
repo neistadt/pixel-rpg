@@ -148,6 +148,7 @@
   "dangerPockets": 0.12,
   "dungeonDensity": 0.5,
   "mountainDungeonDensity": 0.2,
+  "fortDensity": 0.25,
   "passTiles": 240,
   "beachStart": true,
   "worldsKept": 5

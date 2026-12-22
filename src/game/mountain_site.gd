@@ -317,7 +317,7 @@ func _store_shape(out: Dictionary) -> void:
 	out["floor"] = _floor.compress(FileAccess.COMPRESSION_ZSTD)
 
 
-func _restore_shape(stored: Dictionary) -> bool:
+func _restore_shape(stored: Dictionary, _fort: FortDef) -> bool:
 	for item: Array in stored["caves"]:
 		_caves.append(Mouth.new(item[0], item[1]))
 	_stairs_at = stored["stairsAt"]

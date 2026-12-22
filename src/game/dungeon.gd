@@ -104,6 +104,13 @@ var sight_rocks: PackedInt32Array = PackedInt32Array()
 var windowed: bool = false
 var halls: Array[Rect2i] = []
 var surface: DungeonMap = null
+## Forts on it, and the storeys above their ground floor by [member DungeonSite.cell], the first
+## one first ([method FortSite.raise]).
+var forts: Array[FortSite] = []
+var storeys: Dictionary = {}
+## This is storey [member storey] of [member fort] (null and 0: the land itself).
+var fort: FortSite = null
+var storey: int = 0
 ## Things standing or lying about, back to front (their tiles are solid already).
 var props: Array[Scenery.Prop] = []
 var _solid: PackedByteArray

@@ -320,9 +320,8 @@ func way_down(window: DungeonMap) -> Vector2:
 	return Vector2(map.stairs[0].lower - (stairs().upper - window.origin)) * GridPhysics.TILE
 
 
-## Puts the hill into a window on the land, over whatever was there.
-func stamp(window: DungeonMap) -> void:
-	var def := window.terrain
+## Gets [param window] ready for places with an inside.
+static func _make_zones(window: DungeonMap) -> void:
 	var n := window.width * window.height
 	if window.zone.is_empty():
 		window.zone.resize(n)
@@ -334,6 +333,12 @@ func stamp(window: DungeonMap) -> void:
 		var hall := DungeonMap.Floor.new()
 		hall.enemies = 0.0
 		window.floors = [hall]
+
+
+## Puts the hill into a window on the land, over whatever was there.
+func stamp(window: DungeonMap) -> void:
+	var def := window.terrain
+	_make_zones(window)
 	window.floors[0].enemies += _enemies()
 	var room := Rect2i(0, 0, window.width, window.height)
 	var at := corner - window.origin
@@ -430,22 +435,32 @@ func _store_shape(_out: Dictionary) -> void:
 	pass
 
 
-func _restore_shape(_stored: Dictionary) -> bool:
+func _restore_shape(_stored: Dictionary, _fort: FortDef) -> bool:
 	return true
 
 
-## Null if [param bytes] isn't a stored dungeon.
-static func from_bytes(bytes: PackedByteArray) -> DungeonSite:
+## A new one of the shape [param shape].
+static func _shaped(shape: String) -> DungeonSite:
+	match shape:
+		MountainSite.SHAPE:
+			return MountainSite.new()
+		FortSite.SHAPE:
+			return FortSite.new()
+	return DungeonSite.new()
+
+
+## Null if [param bytes] isn't a stored dungeon. [param fort]: what forts are made of.
+static func from_bytes(bytes: PackedByteArray, fort: FortDef = null) -> DungeonSite:
 	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
 	if not stored is Dictionary or int((stored as Dictionary).get("format", 0)) != FORMAT:
 		return null
 	var d: Dictionary = stored
-	var site := MountainSite.new() if str(d.get("shape", "")) == MountainSite.SHAPE else DungeonSite.new()
+	var site := _shaped(str(d.get("shape", "")))
 	site.cell = d["cell"]
 	site.corner = d["corner"]
 	site.level = int(d["level"])
 	site.flip = bool(d["flip"])
-	if not site._restore_shape(d):
+	if not site._restore_shape(d, fort):
 		return null
 	var grid: Vector2i = d["size"]
 	var n := grid.x * grid.y
@@ -501,7 +516,7 @@ func _own(below: DungeonMap) -> void:
 
 ## The dungeon planned at [param at], made now: null if the land has no room for its rock.
 static func make(store: LandStore, at: Vector2i, def: DungeonDef, floors: int, most_stairs: int) -> DungeonSite:
-	var site := MountainSite.new() if def.shape == MountainSite.SHAPE else DungeonSite.new()
+	var site := _shaped(def.shape)
 	site.cell = at
 	var seed_value := absi(hash([store.plan.world_seed, at])) % 1_000_000_007
 	var below := DungeonBuilder.build_below(def, floors, most_stairs, seed_value)

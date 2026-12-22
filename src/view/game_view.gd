@@ -134,6 +134,13 @@ var _torches_spacing: int = 0
 var _terrain: TerrainDef = null
 ## Zone types with floors (assets/content/dungeons.json).
 var _dungeon_defs: Array[DungeonDef] = []
+## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
+var _forts: FortLook = null
+var _in_fort: FortSite = null
+## How much of the flare the outdoors has seen from a dungeon is left, seen from a fort.
+const FORT_FLARE := 0.35
+## This frame's props on screen that can be seen from where the hero is.
+var _near_props: Array[Scenery.Prop] = []
 ## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
@@ -296,7 +303,14 @@ func _ready() -> void:
 		push_error("Bad scenery: " + PixelAssets.last_error)
 	for prop: SceneryDef.PropDef in _scenery.props if _scenery != null else []:
 		_load_texture("prop:" + prop.id, "res://assets/" + prop.sprite_path, {})
-	_dungeon_defs = DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json"))
+	var forts := FortDef.parse(PixelAssets.read_text("res://assets/content/fort.json"))
+	if forts == null:
+		push_error("Bad forts: " + PixelAssets.last_error)
+	else:
+		_forts = FortLook.new(forts)
+		for id: String in forts.pieces:
+			_load_texture("prop:" + id, "res://assets/" + (forts.pieces[id] as FortDef.Piece).sprite_path, {})
+	_dungeon_defs = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
 	if _dungeon_defs.is_empty():
 		push_error("Bad dungeons: " + PixelAssets.last_error)
 	else:
@@ -682,8 +696,12 @@ func _follow_window() -> void:
 		return
 	var between := not map.windowed or (_shown_place != null and not _shown_place.windowed)
 	_shown_place = map
-	if between and (not map.windowed or map == _window):
-		# Down into a dungeon or back up: another map, with what is remembered of it.
+	var climbed := _window != null and map.windowed and map.surface != null and map.surface == _window.surface
+	if climbed or (between and (not map.windowed or map == _window)):
+		# Down into a dungeon or back up, or on another storey of a fort: another map, with
+		# what is remembered of it.
+		if climbed:
+			_window = map
 		_sight.move_window(map, Vector2i(map.width, map.height))
 		return
 	if between and _window == null and _world.land.dressed is Image and _land_look == str(_shade_look()):
@@ -994,6 +1012,8 @@ func _join_now() -> void:
 
 
 func _exit_tree() -> void:
+	if _forts != null:
+		_forts.close()
 	_finish_plan()
 	save_land()
 	if _world != null:
@@ -1067,6 +1087,8 @@ func _process(delta: float) -> void:
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	_update_ground()
+	if _forts != null:
+		_forts.refresh(_world)
 	_join_when_ready()
 	_world.update_sight()
 	_refresh_map()
@@ -1343,6 +1365,7 @@ func _draw_world() -> void:
 	var origin := Vector2(roundf(center.x - cam.x * s), roundf(center.y + cam.y * s))
 	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
+	_find_forts(origin, s)
 	_draw_tiles(cam, s)
 	_draw_props(-INF, INF, true)
 	_draw_corpses(origin, s)
@@ -1404,8 +1427,9 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	y0 = maxi(y0, rows.x)
 	y1 = mini(y1, rows.y - 1)
 	if map.outdoor:
-		_ground.place(_world_origin, float(_scale), _size)
-		if _world.hero_depth() == 0:
+		# From the upper storeys of a fort the land is that much lower.
+		_ground.place(_world_origin + Vector2(0.0, map.storey * FortPainter.STOREY * s), float(_scale), _size)
+		if _world.hero_depth() == 0 and map.storey == 0:
 			_draw_ground(x0, x1, y0, y1)
 		if not map.has_zones():
 			return
@@ -1423,7 +1447,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	var shade := tuning().wall_shade
 	# From outside the mountain covers the dungeon (see [member DungeonMap.roof]).
 	var outside := is_outdoors()
-	for ty: int in range(y0, y1 + 1):
+	for ty: int in range(y0, y1 + 1 if map.storey == 0 else y0):
 		for tx: int in range(x0, x1 + 1):
 			var kind: int = _tile_kinds[ty * map.width + tx]
 			if map.has_zones() and (map.zone[ty * map.width + tx] == DungeonMap.ZONE_OUTDOORS or (outside and _covered(ty * map.width + tx))):
@@ -1441,6 +1465,8 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 					_draw_wall_shade(tx, ty, t)
 			elif kind == WALL:
 				draw_texture_rect(wall_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
+	if _forts != null and _has_forts():
+		_forts.draw(self, map, _in_fort, Rect2(-_world_origin / s, _size / s))
 	_draw_way_out(x0, x1, y0, y1)
 	_draw_torches(x0, x1, y0, y1)
 
@@ -1522,17 +1548,84 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 ## [param high] (world pixels, y up).
 func _draw_props(low: float, high: float, flat: bool) -> void:
 	const T := GridPhysics.TILE
-	for prop: Scenery.Prop in _world.map.props:
+	for prop: Scenery.Prop in _near_props:
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
-		if prop.def.blocks.is_empty() != flat or middle < low or middle >= high:
+		var piece := prop.def as FortDef.Piece
+		if (prop.def.blocks.is_empty() or (piece != null and piece.hangs)) != flat or middle < low or middle >= high:
 			continue
 		var tex: Texture2D = _textures.get("prop:" + prop.def.id)
 		if tex == null:
 			continue
 		# Centered on the tiles it stands on.
-		var left := at.x + (roundf((prop.def.size.x * T - tex.get_width()) / 2.0) if not flat else 0.0)
-		draw_texture(tex, Vector2(left, -at.y - tex.get_height()).round())
+		var left := at.x + (roundf((prop.def.size.x * T - tex.get_width()) / 2.0) if not flat or piece != null else 0.0)
+		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
+		if piece != null and piece.glow > 0.0:
+			_draw_fire(prop, piece)
+
+
+## A hearth's fire, or the flame of a candle.
+func _draw_fire(prop: Scenery.Prop, piece: FortDef.Piece) -> void:
+	var at := _fire_at(prop, piece)
+	var phase := Torches.phase_of(Vector2i(prop.at))
+	if not piece.hangs:
+		var flick := Torches.flicker(_world.time, phase)
+		_pixel(at, c_white)
+		_pixel(at + Vector2(0.0, 1.0), c_gold if flick > 0.9 else c_orange)
+		return
+	for dx: int in range(-10, 11):
+		var high := (13.0 - absf(dx) * 0.8) * (0.62 + 0.38 * sin(_world.time * 11.0 + dx * 1.9 + phase) * sin(_world.time * 6.3 + dx * 0.7))
+		for k: int in maxi(1, roundi(high)):
+			var frac := k / maxf(high, 1.0) + absf(dx) * 0.03
+			_pixel(at + Vector2(dx, k), c_white if frac < 0.2 else (c_gold if frac < 0.55 else (c_orange if frac < 0.85 else c_shadow)))
+
+
+## Where the fire of [param piece] burns (world px).
+func _fire_at(prop: Scenery.Prop, piece: FortDef.Piece) -> Vector2:
+	var at := (prop.at - Vector2(_world.map.origin)) * GridPhysics.TILE
+	var tex: Texture2D = _textures.get("prop:" + piece.id)
+	var left := roundf((piece.size.x * GridPhysics.TILE - (tex.get_width() if tex != null else 0)) / 2.0)
+	return at + Vector2(left, piece.lift) + piece.fire
+
+
+## Is [param area] of the map a fort's?
+func _is_fort(area: Rect2i) -> bool:
+	var map := _world.map
+	for site: FortSite in map.forts if map.fort == null else ([map.fort] as Array[FortSite]):
+		if Rect2i(site.corner - map.origin, site.plan.size).encloses(area):
+			return true
+	return false
+
+
+func _has_forts() -> bool:
+	return _world.below == null and (_world.map.fort != null or not _world.map.forts.is_empty())
+
+
+## Which fort the hero is in and which props there are to draw this frame.
+func _find_forts(origin: Vector2, s: float) -> void:
+	const T := float(GridPhysics.TILE)
+	var map := _world.map
+	_in_fort = FortSite.around(_world) if _has_forts() and not is_outdoors() else null
+	_near_props.clear()
+	var view := Rect2(-origin / s, _size / s)
+	for prop: Scenery.Prop in map.props:
+		var at := (prop.at - Vector2(map.origin)) * T
+		var body := Rect2(at.x, -at.y - prop.def.size.y * T, prop.def.size.x * T, prop.def.size.y * T)
+		if not body.grow(3.0 * T).intersects(view):
+			continue
+		if prop.def is FortDef.Piece and _in_fort == null:
+			# Under a roof, or behind one: then it is in the fort's picture.
+			if _under_roof(at.x + T / 2.0, at.y + T / 2.0) or (_forts != null and _forts.hides(map, body.grow_individual(0.0, T, 0.0, 0.0), roundi(prop.at.y) - map.origin.y)):
+				continue
+		_near_props.append(prop)
+
+
+## Walls and roofs of a fort in front of someone standing with their feet at world px (x, feet).
+func _cover_with_fort(x: float, feet: float, width: float, height: float) -> void:
+	if _forts == null or _in_fort != null or not _has_forts():
+		return
+	var body := Rect2(x - width / 2.0, -feet - height, width, height)
+	_forts.cover(self, _world.map, body, floori((feet + 1.0) / GridPhysics.TILE))
 
 
 func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
@@ -1549,6 +1642,8 @@ func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
 ## The hero, lifted while hopping down a ledge (the shadow stays on the ground).
 func _draw_player(origin: Vector2, s: float) -> void:
 	var lift := roundf(_world.hop_height())
+	if _in_fort != null:
+		lift += FortLook.lift(_world.map, Vector2(_world.player.x, _world.player.y))
 	if lift > 0.0:
 		draw_set_transform(origin + Vector2(0.0, -lift * s), 0.0, Vector2(s, s))
 	# The parts turn and mirror around this origin and go back to it: it has to be lifted too.
@@ -3550,6 +3645,8 @@ func _stage_land() -> void:
 		_stage_land_dungeon()
 	elif pose.begins_with("land_mountain"):
 		_stage_land_mountain()
+	elif pose.begins_with("land_fort"):
+		_stage_land_fort()
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -3635,6 +3732,52 @@ func _stage_land_dungeon() -> void:
 		if pose.ends_with("_surface"):
 			_map.show_level(MapView.SURFACE)
 	shot_ready = _smoke_frames > 480
+
+
+## Screenshots of a fort, "land_fort=<where>": front, yard, passage, or a kind of room
+## ("hall", or "hall2" for the second).
+func _stage_land_fort() -> void:
+	if _world.land == null:
+		return
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	if _smoke_frames == 60:
+		for f: WorldPlan.Placed in _world.land.store.plan.features:
+			if f.feature == FortSite.SHAPE:
+				warp_to(_world.land.store.plan.tile_of(f.cell))
+				break
+	if _smoke_frames < 200 or _world.land.loading:
+		return
+	_world.clear_enemies()
+	if _smoke_frames == 200 and not _world.map.forts.is_empty():
+		var site := _world.map.forts[0]
+		var plan := site.plan
+		var where := pose.get_slice("=", 1)
+		print("SCREENSHOT fort %s, %d storeys" % [plan.size, plan.levels()])
+		var corner := Vector2(site.corner - _world.map.origin)
+		var at := Vector2(plan.gate + 1, -3.0)
+		var storey := 0
+		if where == "passage":
+			at.y = 4.0
+		elif where == "yard":
+			at.y = plan.size.y * 0.4
+		else:
+			var nth := where.right(1).to_int() if where.right(1).is_valid_int() else 1
+			for room: FortPlan.Room in plan.rooms:
+				if room.kind == where.rstrip("0123456789"):
+					nth -= 1
+					if nth == 0:
+						storey = room.level
+						at = Vector2(room.rect.position) + Vector2(room.rect.size.x / 2.0, 1.5)
+						break
+		for f: FortFlight in plan.flights:
+			if storey > 0 and f.level == storey - 1:
+				_place_hero(corner + Vector2(f.rect.position) + Vector2(f.rect.size) / 2.0)
+				_world.climb(site, f, storey)
+				break
+		_place_hero(corner + at)
+		_world.update_sight()
+	shot_ready = _smoke_frames > 300
 
 
 func _stage_land_mountain() -> void:
@@ -4059,6 +4202,13 @@ func _update_lights(origin: Vector2, s: float) -> void:
 			var f := Torches.flicker(_world.time, _torch_phase(tile))
 			var warm := Color(0.45, 1.0, 0.5) if _torch_in_arena(tile) else Color(1.05, 0.7, 0.35)
 			_add_light(lights, _torch_flame(tile) - Vector2(0.0, 10.0), t.torch_radius * (0.9 + 0.1 * f), warm * f, origin, s)
+	for prop: Scenery.Prop in _near_props:
+		var piece := prop.def as FortDef.Piece
+		if piece != null and piece.glow > 0.0:
+			var at := _fire_at(prop, piece)
+			if _visible_at(at.x, at.y - (GridPhysics.TILE if piece.hangs else 0)):
+				var f := Torches.flicker(_world.time, Torches.phase_of(Vector2i(prop.at)))
+				_add_light(lights, at - Vector2(0.0, 10.0 if piece.hangs else 0.0), piece.glow * (0.92 + 0.08 * f), (Color(0.95, 0.58, 0.28) if piece.hangs else Color(0.75, 0.55, 0.3)) * f, origin, s)
 	if t.hero_light and not is_outdoors():
 		_add_light(lights, Vector2(p.x, p.y), t.hero_light_radius, Color(0.55, 0.5, 0.42), origin, s)
 	if t.element_lights:
@@ -4079,6 +4229,9 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		var w := t.sun_warmth
 		var sun := Color(1.0, 1.0 - 0.07 * w, 1.0 - 0.2 * w) if t.sun_light else ambient
 		var out_gain := _eyes.outdoor_gain() if t.sun_light else 1.0
+		if _in_fort != null:
+			# Not so blinding that nothing can be made out through a window.
+			out_gain = lerpf(1.0, out_gain, FORT_FLARE)
 		var in_gain := _eyes.indoor_gain() if t.sun_light else 1.0
 		var zones := _zone_texture(is_outdoors())
 		var cells := Vector2(_world.map.width, _world.map.height)
@@ -4113,7 +4266,7 @@ func _zone_texture(outside: bool) -> ImageTexture:
 						if from_outside and (map.roof[i] == 1 or terraced or not map.touches_floor(tx, ty)):
 							continue
 						bytes[row + tx] = 255
-				if map.windowed and not from_outside:
+				if map.windowed and not from_outside and not _is_fort(area):
 					# A hall's walls are one cell thick: the rock around them stays dark for the
 					# same reason (not in front of the mouth, nor the land beside a mountain).
 					for ty: int in range(area.position.y, mini(map.height, area.end.y + 1)):
@@ -4121,7 +4274,16 @@ func _zone_texture(outside: bool) -> ImageTexture:
 							if map.cover_ground[ty * map.width + tx] == DungeonMap.NO_COVER:
 								continue
 							bytes[(map.height - 1 - ty) * map.width + tx] = 255
-			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
+			var image := Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)
+			if not from_outside and _has_forts():
+				# Finer, for the light falling in through the windows.
+				const FINE := 4
+				image.resize(map.width * FINE, map.height * FINE, Image.INTERPOLATE_NEAREST)
+				var spots := image.get_data()
+				for site: FortSite in map.forts if map.fort == null else ([map.fort] as Array[FortSite]):
+					FortLook.add_beams(map, site, spots, FINE)
+				image = Image.create_from_data(map.width * FINE, map.height * FINE, false, Image.FORMAT_L8, spots)
+			_zones.append(ImageTexture.create_from_image(image))
 	return _zones[1 if outside else 0]
 
 
@@ -4276,6 +4438,8 @@ func _update_ground() -> void:
 	var y0 := floori((_cam_base.y - half.y) / t) - 1
 	var x1 := ceili((_cam_base.x + half.x) / t) + 1
 	var y1 := ceili((_cam_base.y + half.y) / t) + 1
+	y0 += _world.map.storey * FortPlan.STOREY
+	y1 += _world.map.storey * FortPlan.STOREY
 	var view := Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1).intersection(Rect2i(0, 0, map.width, map.height))
 	# In the dungeon the ground only shows through the doorway: bake it without waiting.
 	if _chunks.update(map, str(look), look, view, is_outdoors()) or reshow:
@@ -4378,6 +4542,7 @@ func _cover_player() -> void:
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
 	_draw_cover(p.x, floorf(p.y - p.radius - 1.0), 12.0, 18.0)
+	_cover_with_fort(p.x, floorf(p.y - p.radius - 1.0), 24.0, 28.0)
 
 
 func _cover_enemy(e: Actors.Enemy) -> void:
@@ -4389,6 +4554,7 @@ func _cover_enemy(e: Actors.Enemy) -> void:
 	var shape := _enemy_shape(e, key)
 	if shape != null:
 		_draw_cover((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0, shape.y1 - shape.y0)
+		_cover_with_fort((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0 + 2.0, shape.y1 - shape.y0 + 2.0)
 
 
 ## Draws the ground a body stands in over its lower part: blades of grass in front of the

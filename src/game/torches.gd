@@ -25,6 +25,8 @@ static func place(map: DungeonMap, spacing: int) -> Array[Vector2i]:
 	# On open land only the halls in it have walls.
 	var areas: Array[Rect2i] = map.halls if map.windowed else ([Rect2i(0, 0, map.width, map.height)] as Array[Rect2i])
 	for area: Rect2i in areas:
+		if map.fort != null or _is_fort(map, area):
+			continue
 		for ty: int in range(area.end.y - 1, maxi(0, area.position.y - 1), -1):
 			for tx: int in range(area.position.x, area.end.x):
 				# Quick look first: most of a big map is open land or solid rock.
@@ -52,7 +54,20 @@ static func place(map: DungeonMap, spacing: int) -> Array[Vector2i]:
 		placed.append(s.torch(false))
 		if s.site == null or not map.windowed:
 			placed.append(s.torch(true))
+	# A fort has its own.
+	for site: FortSite in map.forts if map.fort == null else ([map.fort] as Array[FortSite]):
+		for t: Vector3i in site.plan.torches:
+			var at := Vector2i(t.x, t.y) + site.corner - map.origin
+			if t.z == map.storey and at.x >= 0 and at.y >= 0 and at.x < map.width and at.y < map.height:
+				placed.append(at)
 	return placed
+
+
+static func _is_fort(map: DungeonMap, area: Rect2i) -> bool:
+	for site: FortSite in map.forts:
+		if Rect2i(site.corner - map.origin, site.plan.size).encloses(area):
+			return true
+	return false
 
 
 ## A wall tile you see the front of: solid, with walkable floor right below it. Boss doors

@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "Zone types made of floors stacked downward. difficulties: how many floors ([fewest, most]) a dungeon of difficulty 1, 2, ... gets. stairs: fewest and most ways down from each floor. stairsLook: a picture in assets/sprites/stairs (worn = chipped grey stone; carpet = red runner, kept for castles). basementSize: cells per side of the floors under the ground floor. enemiesPerFloor: each floor down holds this share more enemies for its size. toughPerFloor: how strongly each floor down favors enemies with more hit points (0 = the same mix everywhere). shape: its entrance in the larger world, a feature with the same id in world.json (hill = a small hall in a hill, the default; mountain = a mountain with a whole ground floor and several caves). mouths: fewest and most caves into a mountain. groundEnemies: enemies on its ground floor, as a share of TUNE Enemy count.",
+  "notes": "Zone types made of floors stacked downward. difficulties: how many floors ([fewest, most]) a dungeon of difficulty 1, 2, ... gets. stairs: fewest and most ways down from each floor. stairsLook: a picture in assets/sprites/stairs (worn = chipped grey stone; carpet = red runner, kept for castles). basementSize: cells per side of the floors under the ground floor. enemiesPerFloor: each floor down holds this share more enemies for its size. toughPerFloor: how strongly each floor down favors enemies with more hit points (0 = the same mix everywhere). shape: its entrance in the larger world, a feature with the same id in world.json (hill = a small hall in a hill, the default; mountain = a mountain with a whole ground floor and several caves; fort = a fort with towers, see fort.json). mouths: fewest and most caves into a mountain. groundEnemies: enemies on its ground floor, as a share of TUNE Enemy count.",
   "zones": [
     {
       "id": "dungeon",
@@ -18,6 +18,17 @@
       "groundEnemies": 0.4,
       "difficulties": [[1, 1], [1, 2], [2, 3], [2, 4], [3, 5]],
       "stairs": [1, 3],
+      "stairsLook": "worn",
+      "basementSize": 72,
+      "enemiesPerFloor": 0.2,
+      "toughPerFloor": 0.35
+    },
+    {
+      "id": "fort",
+      "shape": "fort",
+      "groundEnemies": 0.5,
+      "difficulties": [[1, 1], [1, 1], [1, 2], [1, 2], [2, 3]],
+      "stairs": [1, 2],
       "stairsLook": "worn",
       "basementSize": 72,
       "enemiesPerFloor": 0.2,

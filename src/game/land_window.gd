@@ -67,6 +67,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	Sight.prepare(map)
 	if map.has_zones():
 		map.surface = Overworld.surface(map)
+	for site: FortSite in map.forts:
+		map.storeys[site.cell] = site.raise(map)
 	return map
 
 
