@@ -30,7 +30,8 @@ truth; propose changes via PR, don't silently diverge.
   (down, up, side mirrored for left), idle + walk frames. A look stacks parts (body
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
-  Creation (`assets/characters/creation.json`): the player picks male or female and a race
+  Creation (`assets/characters/creation.json`; David, Dec 22: its own step (`HeroView`) after NEW
+  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero): the player picks male or female and a race
   (human, elf, orc); the rest is rolled from pools (hair style, brows, eyes, nose, mouth or
   orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
   magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the

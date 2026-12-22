@@ -70,10 +70,11 @@ Keep it current when something important changes.
   dash attack and a double-tap steering dash, each with TUNE controls, to test attack variety
   before locking down classes and skill trees. `scripts/screenshot.sh ... --pose=swing|charge|spin|wave|dash`
   stages a move for art reviews. Gesture brainstorm mock-ups live in the project files.
-- Hero art (Dec 17): layered paper-doll heroes, male or female picked on the title screen,
+- Hero art (Dec 17): layered paper-doll heroes, male or female picked for a new game,
   bigger square 24x24 sprites with a wider view. `scripts/screenshot.sh` renders the game under
   Xvfb for art reviews before an APK.
-- Races (Dec 17): human, elf, orc with randomized features and REROLL on the title screen.
+- Races (Dec 17): human, elf, orc with randomized features and REROLL. Dec 22: moved off the
+  title to a step of its own after NEW GAME (`scripts/screenshot.sh ... --make-hero`).
 - Enemy traits (Dec 18): mix-and-match armor, leap and explode-on-death traits with a TUNE
   enemy spawner; David's long-term goal is randomly generated enemies mixing these traits
   (wish list in docs/vision.md "Enemy traits"). `scripts/screenshot.sh ... --pose=enemies`
@@ -105,7 +106,7 @@ Keep it current when something important changes.
   ledge hops followed in a second PR after David's playtest. Connected cliff pieces and layered ground
   edges followed (Dec 20). Then half-step hill pieces with banks (Dec 20).
 - World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
-  the last world's seed with COPY and NEW WORLD / REPLAY; TUNE World shows it (tap to copy).
+  the last world's seed with COPY and NEW GAME / REPLAY; TUNE World shows it (tap to copy).
   David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
 - Field of view (Dec 20, first step of the big-world plan): `Sight` (shadowcasting plus a
   straight-line check) decides cells in sight and remembered; `SightLayer` traces shadows on
