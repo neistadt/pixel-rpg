@@ -12,6 +12,10 @@ extends RefCounted
 const SPOTS: Array[Vector2] = [Vector2(0.5, 0.5), Vector2(0.1, 0.1), Vector2(0.9, 0.1),
 	Vector2(0.1, 0.9), Vector2(0.9, 0.9)]
 
+## Farther than this many cells from the last look (a teleport) the hero isn't walking: look
+## right away.
+const CATCH_UP := 6
+
 ## 1 per cell in sight now; 1 per cell seen at some point in this area.
 var visible: PackedByteArray = PackedByteArray()
 var seen: PackedByteArray = PackedByteArray()
@@ -37,6 +41,16 @@ var looks: int = 0
 ## Per cell of the current map: 1 if it stops arrows (a wall or rock), and the highest
 ## level around it (outdoors), so [method blocks_at] is quick on big maps.
 var _flight: PackedByteArray = PackedByteArray()
+## Work out the next step's view on another thread: it shows up a frame or two later, and
+## stepping into another cell costs the frame next to nothing. Off in tests.
+var background: bool = false
+## The cells the last [method look] saw for the first time.
+var fresh: PackedInt32Array = PackedInt32Array()
+## Everything was marked seen because there was no field of view: [member fresh] says nothing.
+var all_seen: bool = false
+var _task: int = -1
+## Looks in the background; its results are taken over in [method _collect].
+var _scout: Sight = null
 var _top: PackedByteArray = PackedByteArray()
 
 
@@ -46,8 +60,14 @@ var _top: PackedByteArray = PackedByteArray()
 ## (-1 = the cell's own; mid-hop down a ledge you still look from the top).
 func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, eye_tier: int = -1) -> void:
 	var r := -2 if all else range_tiles
+	_collect(map)
 	if map == _map and cell == from and r == radius and eye_tier == _eye and cliff_levels == _levels:
 		return
+	if background and map == _map and not all and radius >= 0 and maxi(absi(cell.x - from.x), absi(cell.y - from.y)) <= CATCH_UP:
+		if _task < 0:
+			_send_scout(cell, r, eye_tier)
+		return
+	_drop_scout()
 	looks += 1
 	_eye = eye_tier
 	_levels = cliff_levels
@@ -62,9 +82,11 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 	radius = r
 	visible = PackedByteArray()
 	visible.resize(n)
+	fresh = PackedInt32Array()
 	if all:
 		visible.fill(1)
 		seen.fill(1)
+		all_seen = true
 		open = true
 		return
 	eye = eye_tier if eye_tier >= 0 else _tier(cell.x, cell.y)
@@ -89,6 +111,47 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 			if _clear(e, c + p):
 				_see(i)
 				break
+
+
+func _send_scout(cell: Vector2i, range_tiles: int, eye_tier: int) -> void:
+	var s := Sight.new()
+	s._map = _map
+	s._flight = _flight
+	s._top = _top
+	s.seen = seen
+	s.cliff_levels = cliff_levels
+	_scout = s
+	var map := _map
+	_task = WorkerThreadPool.add_task(func() -> void: s.look(map, cell, range_tiles, false, eye_tier), true, "look around")
+
+
+## Takes over what the scout saw, if it is back and still about [param map].
+func _collect(map: DungeonMap) -> void:
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+		return
+	var s := _scout
+	_drop_scout()
+	if s._map != map or map != _map:
+		return
+	looks += 1
+	visible = s.visible
+	seen = s.seen
+	fresh = s.fresh
+	from = s.from
+	radius = s.radius
+	eye = s.eye
+	open = s.open
+	_eye = s._eye
+	_levels = s._levels
+	_outside = s._outside
+
+
+## Waits for the scout, and forgets what it saw.
+func _drop_scout() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_scout = null
 
 
 ## Does the cell block the eye of the last [method look] (same rule as [method blocks])?
@@ -160,6 +223,22 @@ static func prepare(map: DungeonMap) -> void:
 				top_of[i] = mini(top, 254)
 				if int(map.tiers[i]) != Terrain.HIGH:
 					rocks.append(i)
+	if outdoor and not zoned:
+		# What blocks, as the view's shadows take it (rows from the top), for every height.
+		var blocks: Array[PackedByteArray] = []
+		for i: int in rocks:
+			while blocks.size() <= top_of[i] and blocks.size() < 32:
+				var none := PackedByteArray()
+				none.resize(w * h)
+				blocks.append(none)
+		for least: int in blocks.size():
+			var bytes := blocks[least]
+			blocks[least] = PackedByteArray()
+			for i: int in rocks:
+				if top_of[i] >= least:
+					bytes[(h - 1 - i / w) * w + i % w] = 240
+			blocks[least] = bytes
+		map.sight_blocks = blocks
 	map.sight_flight = flight
 	map.sight_top = top_of
 	map.sight_rocks = rocks
@@ -180,6 +259,7 @@ func switch_map(map: DungeonMap) -> void:
 	if _map == null or map.width != _map.width or map.height != _map.height:
 		reset()
 		return
+	_drop_scout()
 	_map = map
 	_prepare(map)
 	from = Vector2i(-1, -1)
@@ -188,15 +268,29 @@ func switch_map(map: DungeonMap) -> void:
 ## Moves to [param map], a window on the same land [param by] cells further on (see
 ## [LandWindow]).
 func move_window(map: DungeonMap, by: Vector2i) -> void:
-	seen = LandWindow.moved(seen, map.seen, by) if _map != null and seen.size() == map.seen.size() else map.seen
+	_drop_scout()
+	var along := _map != null and seen.size() == map.seen.size() and visible.size() == seen.size()
+	seen = LandWindow.moved(seen, map.seen, by) if along else map.seen
+	all_seen = all_seen and along
 	_map = map
 	_prepare(map)
-	from = Vector2i(-1, -1)
+	if along and from.x >= 0 and maxi(absi(by.x), absi(by.y)) < LandWindow.CELLS:
+		# The same land in sight, at its new place.
+		var none := PackedByteArray()
+		none.resize(visible.size())
+		visible = LandWindow.moved(visible, none, by)
+		from -= by
+		fresh = PackedInt32Array()
+		looks += 1
+	else:
+		from = Vector2i(-1, -1)
 
 
 func _see(i: int) -> void:
 	visible[i] = 1
-	seen[i] = 1
+	if seen[i] == 0:
+		seen[i] = 1
+		fresh.append(i)
 
 
 ## True if the cell is in sight (off the map = no).
@@ -214,6 +308,8 @@ func was_seen(tx: int, ty: int) -> bool:
 
 ## Forgets the area (a new map, or the same one made again).
 func reset() -> void:
+	all_seen = false
+	_drop_scout()
 	_map = null
 	from = Vector2i(-1, -1)
 	radius = -1

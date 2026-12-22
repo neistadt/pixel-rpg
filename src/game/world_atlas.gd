@@ -11,6 +11,8 @@ const MARGIN := 16
 ## Seconds in another zone before it counts as gone to (walking along a border would
 ## announce both over and over).
 const SETTLE := 1.2
+## Cells noted per call, at most: land coming back from storage is a lot at once.
+const AT_ONCE := 600
 
 var plan: WorldPlan
 ## Spots per side, margins included.
@@ -42,7 +44,8 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 	if chart.moves != _moves:
 		_moves = chart.moves
 		_noted = 0
-	for k: int in range(_noted, chart.found.size()):
+	var to := mini(chart.found.size(), _noted + AT_ONCE)
+	for k: int in range(_noted, to):
 		var i := chart.found[k]
 		var tx := i % map.width + map.origin.x + MARGIN * SPOT
 		var ty := i / map.width + map.origin.y + MARGIN * SPOT
@@ -53,7 +56,7 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 			spots[at] = 1 + mini(30, map.ground[i]) * 8 + mini(7, map.tiers[i])
 			news.append(at)
 			_know(at)
-	_noted = chart.found.size()
+	_noted = to
 
 
 ## The first tile of a spot.
