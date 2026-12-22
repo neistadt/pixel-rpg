@@ -202,6 +202,19 @@ truth; propose changes via PR, don't silently diverge.
 - The hero starts on an ocean beach by a broken rowboat, washed ashore (`Scenery`; what stands
   where is data, `assets/content/scenery.json`). It is laid over the land in the window, not
   stored in it. More props and scenes go the same way.
+- It opens like a film (David, Dec 22; `Opening`, timing in `assets/ui/opening.json`): out of
+  black, letterboxed and zoomed in on the hero lying on the beach with sword and shield dropped
+  in the sand; they get up while the zone's name comes and wipes away; then the view moves back.
+  A tap skips to standing. Enemies wait (`GameWorld.staged`). TUNE Juice: on/off, play it again.
+  Only this camera move uses scales between whole numbers.
+- Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
+  `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is
+  meant to be reused for death, with blood layered on.
+- Ocean waves (`ShoreWaves`, David, Dec 22): along ocean beaches the water draws back a tile or
+  two, showing wet sand, and washes in shallow with foam, slightly out of step along the coast.
+  Drawn in the ground's shader from a per-cell distance to the shoreline made with each window.
+  Only a look: where you wade or swim doesn't change. `Surf` times the sounds to the wave at the
+  nearest beach. TUNE Juice: on/off, seconds per wave. Lakes and rivers have none.
 - The map must never show unvisited zones or their borders; a debug warp shows all zones and
   teleports to the one tapped.
 - Full-screen maps: drag to look around, pinch to zoom, out to everything discovered. Nothing on
@@ -405,7 +418,8 @@ truth; propose changes via PR, don't silently diverge.
   out into their own classes of static functions that take the world (`Drops`, `Clingers`;
   issue #57), one area per PR with no gameplay change.
 - Sound (issue #54): retro effects are synthesized at startup by `SfxSynth` from a few
-  numbers per sound in `assets/audio/sfx.json` (no audio files). Rules call
+  numbers per sound in `assets/audio/sfx.json` (no audio files). Raw noise crackles "like fire"
+  (David); `lowpass` softens it into water, as in the surf. Rules call
   `GameWorld.sound(id)`; `SoundFx` (view) plays the queue each frame on an "Effects" bus
   (a "Music" bus exists for later). TUNE Settings: sound on/off and effects volume.
 - Big moments (issue #54): rules call `GameWorld.cue(id)` ("area:dungeon", "area:outdoors",

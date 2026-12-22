@@ -85,7 +85,8 @@ func play_all(ids: Array[String]) -> void:
 	ids.clear()
 
 
-func play(id: String) -> void:
+## [param volume]: 0-1, on top of the sound's own (something far away).
+func play(id: String, volume: float = 1.0) -> void:
 	if not _players.has(id) or _played.has(id):
 		return
 	_played[id] = true
@@ -94,4 +95,5 @@ func play(id: String) -> void:
 	_next[id] = (k + 1) % voices.size()
 	var player := voices[k]
 	player.pitch_scale = 1.0 + randf_range(-PITCH_SPREAD, PITCH_SPREAD)
+	player.volume_db = linear_to_db(maxf(volume, 0.0001))
 	player.play()

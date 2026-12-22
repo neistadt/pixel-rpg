@@ -219,6 +219,10 @@ func _tab_juice() -> void:
 	_slider("Zoom punch-in on big moves (pixel steps, 0 = off)", 0.0, 3.0, 1.0, "zoom_punch")
 	_toggle("Eyes adjust at doorways (glare outside, dark inside)", "eye_adaptation")
 	_slider("Eyes adjust time (s)", 0.3, 4.0, 0.1, "eye_adapt_time")
+	_toggle("Larger world: opening scene on the beach", "opening_scene")
+	_col.add_child(_button("Play the opening again (in the larger world)", func() -> void: _game.play_opening()))
+	_toggle("Ocean waves wash over the beach", "ocean_waves")
+	_slider("Ocean: seconds per wave", 4.0, 12.0, 0.5, "wave_time")
 
 
 func _tab_lighting() -> void:

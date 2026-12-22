@@ -58,6 +58,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	for i: int in CELLS * CELLS:
 		map.heights[i] = heights[i] / 32.0
 	map.banks = Terrain._banks(store.terrain, rise, tiers, ground, CELLS, CELLS)
+	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return Scenery._by_ocean(store.plan, tile))
 	# Worked out here, on the background thread, instead of when the hero gets there.
 	map.floor_cells()
 	Sight.prepare(map)

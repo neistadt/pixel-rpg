@@ -30,6 +30,11 @@ var heights: PackedFloat32Array = PackedFloat32Array()
 ## that slope up to it (see [method bank_slope]).
 var rise: PackedByteArray = PackedByteArray()
 var banks: PackedByteArray = PackedByteArray()
+## Where the ocean's waves come in, two bytes per cell (see [method ShoreWaves.field]). Empty:
+## no ocean beach on this map.
+var shore: PackedByteArray = PackedByteArray()
+## Spots along that beach (in cells), to find the nearest one quickly.
+var shore_spots: PackedVector2Array = PackedVector2Array()
 ## How steep a bank is for walking and sliding (tiers per tile).
 const BANK_SLOPE := 0.4
 ## Zones: parts of one world map with their own look, light and sight range (see

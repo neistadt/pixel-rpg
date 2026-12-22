@@ -37,6 +37,9 @@ var show_text: bool = true
 ## The names of all zones of the larger world: their titles are all as large as fits the
 ## longest of them, so none looks more important than another.
 var zone_names: Array[String] = []
+## The opening's own: how far in the black bars are and how black the picture is, 0-1.
+var bars: float = 0.0
+var darkness: float = 0.0
 var _zone: bool = false
 var _moments: Dictionary = {}
 var _font: PixelAssets.PixelFont
@@ -83,6 +86,7 @@ func floor_name(cue_id: String) -> String:
 
 func advance(dt: float) -> void:
 	if age < 0.0:
+		queue_redraw()
 		return
 	age += dt
 	if age >= duration():
@@ -134,13 +138,14 @@ func letterboxed() -> bool:
 func _draw() -> void:
 	var size := screen
 	var k := amount()
-	if k <= 0.0:
-		return
-	if letterbox and show_bars:
-		var h := roundf(size.y * BAR * k)
+	if darkness > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(Color.BLACK, darkness))
+	var bar := maxf(bars, k if letterbox else 0.0)
+	if bar > 0.0 and show_bars:
+		var h := roundf(size.y * BAR * bar)
 		draw_rect(Rect2(0.0, 0.0, size.x, h), Color.BLACK)
 		draw_rect(Rect2(0.0, size.y - h, size.x, h), Color.BLACK)
-	if not show_text or text.is_empty():
+	if k <= 0.0 or not show_text or text.is_empty():
 		return
 	# Bold: each letter drawn twice, half a font pixel apart (strokes thicken, the holes in
 	# letters stay open), spaced wider, inside a thick dark outline with a drop shadow.

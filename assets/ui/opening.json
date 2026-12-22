@@ -1,0 +1,15 @@
+{
+  "notes": "The start of the larger world: the hero lies washed ashore and gets up. Seconds from the start. dark: black until the first, clear by the second. zoom: how many times closer the view is until the hero stands. poses: the hero's pose from each time on (assets/characters/poses.json; \"\" = standing as usual). title: when the zone's name comes in, and titleHold how long it stays before it wipes away. stand: the bars slide out, the view moves back over zoomOut seconds, and the hero is yours. firstWave: when the first wave starts washing in.",
+  "dark": [0.6, 2.8],
+  "zoom": 1.8,
+  "firstWave": 1.2,
+  "poses": [
+    [0.0, "lie"], [4.0, "lie_awake"], [4.25, "lie"], [4.7, "lie_awake"],
+    [5.9, "lean"], [6.5, "lean_awake"], [7.1, "sit"], [7.9, "sit_blink"], [8.05, "sit"],
+    [8.9, "crouch"], [9.5, ""]
+  ],
+  "title": 5.9,
+  "titleHold": 2.8,
+  "stand": 9.5,
+  "zoomOut": 2.4
+}
