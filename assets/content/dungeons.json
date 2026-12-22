@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "notes": "Zone types made of floors stacked downward. difficulties: how many floors ([fewest, most]) a dungeon of difficulty 1, 2, ... gets. stairs: fewest and most ways down from each floor. basementSize: cells per side of the floors under the ground floor. enemiesPerFloor: each floor down holds this share more enemies for its size. toughPerFloor: how strongly each floor down favors enemies with more hit points (0 = the same mix everywhere).",
+  "zones": [
+    {
+      "id": "dungeon",
+      "difficulties": [[1, 1], [2, 2], [2, 3], [3, 4], [4, 6]],
+      "stairs": [1, 3],
+      "basementSize": 72,
+      "enemiesPerFloor": 0.2,
+      "toughPerFloor": 0.35
+    }
+  ]
+}

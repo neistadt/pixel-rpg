@@ -115,6 +115,27 @@ truth; propose changes via PR, don't silently diverge.
   brighter. Dust puffs
   when you climb a bank, mud streaks while sliding. Off = the old smooth hills.
 
+## Zones with floors (Dec 22, David)
+
+- Generation will get several zone types; the dungeon is the first. A dungeon has 1 or more
+  floors, always going down, with the boss on the deepest one. Harder dungeons go deeper:
+  `assets/content/dungeons.json` gives the floor range per difficulty (1 to 5; TUNE World
+  "Dungeon difficulty", or an exact "Dungeon floors"), the stairs per floor (1 to 3) and how
+  much each floor down adds (more enemies, and tougher ones more often).
+- All floors are on the one world map (`DungeonBuilder`): the ground floor in its real place, each
+  floor below as its own block of rows past everything else (`DungeonMap.floors`, zone ids 1, 2,
+  3...). Nothing loads or swaps on the stairs, and other floors' enemies stand still.
+- Stairs (`Stairwell`): two flights around a landing. The same stairwell is built into both
+  floors; from the middle of the landing neither end is in view, and there the hero, the
+  camera and anything on the stairs move to the other floor's copy, so nothing visible changes.
+  Both copies must look identical: same torch, same shading, no other torches near.
+- The area title has the floor as its subtitle: Ground floor, B1, B2...
+- Map: each floor is a level, drawn where it is under the ground floor. The full map has LEVEL
+  UP / LEVEL DOWN for the levels you have been on; arrows mark discovered stairs.
+- Open question, TUNE toggle: dying on a lower floor puts you back at the stairs you came down
+  by (on) or at the start (off).
+- The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
+
 ## Map (Dec 22, David)
 
 - A minimap in the top right corner shows the land around the hero; tapping it opens a
@@ -272,7 +293,7 @@ truth; propose changes via PR, don't silently diverge.
     (TUNE scales it). Pips are a clinging swarm.
   - Fist, shoot and burst can be limited to a phase: `shelled` or `bare`.
 - Boss: the Stone Slime (`boss: true`, weight 0) waits in each dungeon's boss room, a walled
-  20x16-tile arena at the top of the map reached through one door. The door locks behind you
+  20x16-tile arena at the top of its deepest floor reached through one door. The door locks behind you
   until it falls (TUNE toggle). It waits at its spot until you step into the room and walks
   back if you leave, so it never camps the door. In its shell it is slow and punches; bare it shoots slime balls
   and bursts into slimes of different shapes and sizes. A health bar shows the shell (grey) and

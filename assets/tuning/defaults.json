@@ -123,5 +123,9 @@
   "minimap": true,
   "minimapSize": 0.24,
   "minimapTiles": 48,
-  "mapTiles": 120
+  "mapTiles": 120,
+  "dungeonDifficulty": 3,
+  "dungeonFloors": 0,
+  "stairsPerFloor": 3,
+  "respawnOnFloor": true
 }

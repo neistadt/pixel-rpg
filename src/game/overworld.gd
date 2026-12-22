@@ -51,6 +51,8 @@ static func placeholder(dungeon: DungeonMap, l: Layout) -> DungeonMap:
 	var at := l.dungeon_at
 	var map := DungeonMap.new(w, l.size.y, solid, dungeon.start_x + at.x, dungeon.start_y + at.y)
 	_carry(dungeon, l, map)
+	# The ground level is everything up to the top of the ground floor, as in the whole world.
+	map.plan_rows = l.dungeon_at.y + dungeon.ground_rows()
 	return map
 
 
@@ -104,7 +106,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	for ty: int in dungeon.height:
 		for tx: int in dw:
 			var i := (ty + da.y) * w + tx + da.x
-			zone[i] = DungeonMap.ZONE_DUNGEON
+			zone[i] = dungeon.zone_at(tx, ty)
 			if dungeon._solid[ty * dw + tx] == 0:
 				solid[i] = 0
 				ground[i] = floor_ground
@@ -114,6 +116,12 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 				solid[i] = 1
 				ground[i] = rock
 				tiers[i] = Terrain.HIGH
+	# Rock around and between the floors below: inside the mountain, part of no place.
+	for ty: int in range(dungeon.ground_rows() + da.y, h):
+		var floor_rect := dungeon.floors[dungeon.depth_at(ty - da.y)].rect
+		for tx: int in w:
+			if not floor_rect.has_point(Vector2i(tx, ty) - da):
+				zone[ty * w + tx] = DungeonMap.ZONE_ROCK
 	# The way-out corridor runs on through the bottom wall into the cave mouth.
 	for x: int in _way_out(dungeon, l):
 		var i := da.y * w + x
@@ -127,7 +135,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	roof.resize(n)
 	var door_x := oa.x + ow / 2
 	for i: int in n:
-		if zone[i] != DungeonMap.ZONE_DUNGEON:
+		if zone[i] == DungeonMap.ZONE_OUTDOORS:
 			continue
 		var open_mouth := solid[i] == 0 and i / w <= l.door_row + MOUTH and absi(i % w - door_x) <= 2
 		roof[i] = 0 if open_mouth else 1
@@ -144,6 +152,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	map.zone = zone
 	map.arrival = outdoors.arrival + Vector2(oa) * GridPhysics.TILE
 	_carry(dungeon, l, map)
+	map.plan_rows = da.y + dungeon.ground_rows()
 	if outdoors.terrain != null:
 		_mountain(map, outdoors, l, floor_tier)
 	# Enemies spawn on the outdoors' reachable cells and on the dungeon's floor.
@@ -164,12 +173,14 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 ## How [param world] looks from above, for drawing its ground: the mountain's ledges and
 ## rock faces ([member DungeonMap.cover_ground]) over everything north of the cave mouth,
 ## the dungeon included; with no cover, flat rock over every roofed dungeon cell (see
-## [member DungeonMap.roof]), the cave mouth left open.
+## [member DungeonMap.roof]), the cave mouth left open. Ground level only: the dungeon's
+## lower floors aren't under the sky.
 static func surface(world: DungeonMap) -> DungeonMap:
-	var n := world.width * world.height
-	var solid := world._solid.duplicate()
-	var ground := world.ground.duplicate()
-	var tiers := world.tiers.duplicate()
+	var rows := world.ground_rows()
+	var n := world.width * rows
+	var solid := world._solid.slice(0, n)
+	var ground := world.ground.slice(0, n)
+	var tiers := world.tiers.slice(0, n)
 	var rock := world.ground[0]
 	var cover := not world.cover_ground.is_empty()
 	for i: int in n:
@@ -181,14 +192,14 @@ static func surface(world: DungeonMap) -> DungeonMap:
 			solid[i] = 1
 			ground[i] = rock
 			tiers[i] = Terrain.HIGH
-	var m := DungeonMap.new(world.width, world.height, solid, world.start_x, world.start_y)
+	var m := DungeonMap.new(world.width, rows, solid, world.start_x, world.start_y)
 	m.outdoor = true
 	m.grounds = world.grounds
 	m.ground = ground
 	m.tiers = tiers
-	m.heights = world.heights
-	m.rise = world.rise
-	m.banks = world.banks
+	m.heights = world.heights.slice(0, n)
+	m.rise = world.rise.slice(0, n)
+	m.banks = world.banks.slice(0, n)
 	return m
 
 
@@ -200,8 +211,9 @@ static func surface(world: DungeonMap) -> DungeonMap:
 static func _mountain(map: DungeonMap, outdoors: DungeonMap, l: Layout, floor_tier: int) -> void:
 	var def := outdoors.terrain
 	var w := map.width
-	var h := map.height
-	var n := w * h
+	# Up to the top of the ground floor: the floors below it are never seen from outside.
+	var h := map.ground_rows()
+	var n := w * map.height
 	var cover := PackedByteArray()
 	cover.resize(n)
 	cover.fill(DungeonMap.NO_COVER)
@@ -323,3 +335,13 @@ static func _carry(dungeon: DungeonMap, l: Layout, map: DungeonMap) -> void:
 	for i: int in dungeon.door_cells:
 		map.door_cells.append((i / dungeon.width + at.y) * map.width + i % dungeon.width + at.x)
 	map.inside_arrival = dungeon.arrival + Vector2(at) * GridPhysics.TILE
+	for f: DungeonMap.Floor in dungeon.floors:
+		var moved := DungeonMap.Floor.new()
+		moved.depth = f.depth
+		moved.rect = Rect2i(f.rect.position + at, f.rect.size)
+		moved.over = f.over + at
+		moved.enemies = f.enemies
+		moved.tough = f.tough
+		map.floors.append(moved)
+	for s: Stairwell in dungeon.stairs:
+		map.stairs.append(s.moved(at))

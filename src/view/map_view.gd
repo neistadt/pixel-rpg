@@ -3,6 +3,9 @@ extends Node2D
 ## The minimap in the top right corner and the full-screen world map it opens into (tap it;
 ## drag to look around). Both show the same picture, one pixel per tile, painted from what
 ## [WorldChart] has discovered, with zone borders, boss symbols and the hero on top.
+##
+## A dungeon's floors are levels of the map: each is its own picture, drawn where it really is
+## under the ground floor. The full map's arrows step through the levels you have been on.
 
 const BACK := Color("#1a1c2c")
 ## Undiscovered land inside the world's edges, on the full map.
@@ -13,6 +16,7 @@ const NAME_COLOR := Color("#f4f4f4")
 const DUNGEON_FLOOR := Color("#5a6988")
 const DUNGEON_WALL := Color("#94b0c2")
 const ARENA_FLOOR := Color("#86576b")
+const STAIRS_FLOOR := Color("#b8925a")
 ## How much brighter each height level is on the map.
 const LEVEL := 0.1
 ## Zone border dashes: this many tiles on, this many off.
@@ -28,13 +32,18 @@ var center: Vector2 = Vector2.ZERO
 
 var _world: GameWorld
 var _tuning: Tuning
-## Zone -> its name on the map; zones without one get no border.
-var _names: Dictionary = {}
+## The level shown on the full map: 0 = ground, 1 = B1, ...
+var level: int = 0
+var up_button: Button
+var down_button: Button
+## Names the zones and floors; zones without a name get no border.
+var _moments: Cinematic
 var _font: PixelAssets.PixelFont
 var _icons: Dictionary = {}
 var _colors: Array[Color] = []
-var _image: Image
-var _texture: ImageTexture
+## Level -> its picture, one pixel per tile, laid out like the ground level.
+var _images: Dictionary = {}
+var _textures: Dictionary = {}
 var _painted: int = 0
 var _painted_map: DungeonMap = null
 var _painted_resets: int = -1
@@ -44,11 +53,11 @@ var _unit: float = 1.0
 var _drag_index: int = -1
 
 
-func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, names: Dictionary, ui_scale: float) -> void:
+func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic, ui_scale: float) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
-	_names = names
-	for id: String in ["hero", "boss_alive", "boss_beaten"]:
+	_moments = moments
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])
@@ -57,14 +66,21 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, names: Dictionary, 
 	if terrain != null:
 		for g: GroundDef in terrain.grounds:
 			_colors.append(_average(g.sprites[0]))
-	close_button = Button.new()
-	close_button.text = "CLOSE"
-	close_button.focus_mode = Control.FOCUS_NONE
-	close_button.add_theme_font_size_override("font_size", int(16 * ui_scale))
-	close_button.custom_minimum_size = Vector2(90, 48) * ui_scale
-	close_button.visible = false
-	close_button.pressed.connect(close)
-	add_child(close_button)
+	close_button = _button("CLOSE", ui_scale, close)
+	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
+	down_button = _button("LEVEL DOWN", ui_scale, func() -> void: show_level(level + 1))
+
+
+func _button(title: String, ui_scale: float, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", int(16 * ui_scale))
+	b.custom_minimum_size = Vector2(90, 48) * ui_scale
+	b.visible = false
+	b.pressed.connect(action)
+	add_child(b)
+	return b
 
 
 ## Each frame: the world to show, and the screen it is on.
@@ -80,6 +96,20 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		mini_rect = Rect2(roundf(safe.end.x - side - unit), safe.position.y + unit, side, side)
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
+	# The level buttons sit at the bottom, in reach of a thumb, with the level's name between them.
+	level = clampi(level, 0, deepest())
+	for b: Button in [up_button, down_button]:
+		b.visible = open and deepest() > 0
+		b.reset_size()
+	up_button.disabled = level <= 0
+	down_button.disabled = level >= deepest()
+	var wide := maxf(up_button.size.x, down_button.size.x)
+	up_button.size.x = wide
+	down_button.size.x = wide
+	var gap := minf(unit * 84.0, safe.size.x - wide * 2.0) / 2.0
+	var y := safe.end.y - up_button.size.y - unit * 3.0
+	up_button.position = Vector2(safe.get_center().x - gap - wide, y)
+	down_button.position = Vector2(safe.get_center().x + gap, y)
 	_paint()
 	queue_redraw()
 
@@ -89,12 +119,28 @@ func show_full() -> void:
 	open = true
 	close_button.visible = true
 	_drag_index = -1
+	level = _world.hero_depth()
 	center = _clamped(_hero_cell())
+
+
+## The deepest level the hero has been on.
+func deepest() -> int:
+	var most := 0
+	for z: int in _world.chart.entered:
+		most = maxi(most, DungeonMap.zone_depth(z))
+	return most
+
+
+## Shows level [param to] of the full map, looking at the same place.
+func show_level(to: int) -> void:
+	level = clampi(to, 0, deepest())
 
 
 func close() -> void:
 	open = false
 	close_button.visible = false
+	up_button.visible = false
+	down_button.visible = false
 	_drag_index = -1
 
 
@@ -130,7 +176,7 @@ func _clamped(at: Vector2) -> Vector2:
 	var map := _world.map
 	# Room past the world's edges, so nothing hides under the notch, title or CLOSE button.
 	var margin := (_safe.position.y + _unit * 30.0) / _full_px()
-	return clamp_center(at, Vector2(map.width, map.height), _screen / _full_px(), margin)
+	return clamp_center(at, Vector2(map.width, map.ground_rows()), _screen / _full_px(), margin)
 
 
 ## Keeps a [param view]-sized window (cells) around [param at] inside a [param world]-sized
@@ -145,8 +191,14 @@ static func clamp_center(at: Vector2, world: Vector2, view: Vector2, margin: flo
 	return c
 
 
+## Where the hero is, seen from above (cells of the ground level).
 func _hero_cell() -> Vector2:
-	return Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
+	return _on_plan(Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE)
+
+
+## A map position on any level -> the spot at ground level right above it.
+func _on_plan(cell: Vector2) -> Vector2:
+	return cell + Vector2(_world.map.plan_shift(_world.map.depth_at(floori(cell.y))))
 
 
 ## Paints the cells discovered since the last frame.
@@ -157,23 +209,35 @@ func _paint() -> void:
 		_painted_map = map
 		_painted_resets = chart.resets
 		_painted = 0
-		_image = Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
-		_texture = ImageTexture.create_from_image(_image)
+		_images.clear()
+		_textures.clear()
 	if _painted == chart.found.size():
 		return
+	var rows := map.ground_rows()
+	var changed: Dictionary = {}
 	for k: int in range(_painted, chart.found.size()):
 		var i := chart.found[k]
-		_image.set_pixel(i % map.width, map.height - 1 - i / map.width, _cell_color(map, i, chart.state[i]))
+		var depth := map.depth_at(i / map.width)
+		var at := Vector2i(i % map.width, i / map.width) + map.plan_shift(depth)
+		if not _images.has(depth):
+			_images[depth] = Image.create_empty(map.width, rows, false, Image.FORMAT_RGBA8)
+			_textures[depth] = ImageTexture.create_from_image(_images[depth])
+		(_images[depth] as Image).set_pixel(at.x, rows - 1 - at.y, _cell_color(map, i, chart.state[i]))
+		changed[depth] = true
 	_painted = chart.found.size()
-	_texture.update(_image)
+	for depth: int in changed:
+		(_textures[depth] as ImageTexture).update(_images[depth])
 
 
 func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
 	var tx := i % map.width
 	var ty := i / map.width
-	if state == WorldChart.SEEN and map.zone_at(tx, ty) == DungeonMap.ZONE_DUNGEON:
+	if state == WorldChart.SEEN and map.zone_at(tx, ty) != DungeonMap.ZONE_OUTDOORS:
 		if map._solid[i] == 1:
 			return DUNGEON_WALL
+		var stairwell := map.stairwell_at(tx, ty)
+		if stairwell.has_area() and stairwell.grow(-1).has_point(Vector2i(tx, ty)):
+			return STAIRS_FLOOR
 		return ARENA_FLOOR if map.in_boss_room(tx, ty) else DUNGEON_FLOOR
 	if map.ground.is_empty() or _colors.is_empty():
 		return DUNGEON_WALL
@@ -206,7 +270,7 @@ func _average(path: String) -> Color:
 # ------------------------------------------------------------------ drawing
 
 func _draw() -> void:
-	if _world == null or _texture == null:
+	if _world == null:
 		return
 	if open:
 		_draw_full()
@@ -218,7 +282,7 @@ func _draw_mini() -> void:
 	var r := mini_rect
 	var px := pixels_per_tile(r.size.x, _tuning.minimap_tiles)
 	draw_rect(r.grow(_unit), BACK)
-	_draw_map(r, _hero_cell(), px, _unit)
+	_draw_map(r, _hero_cell(), px, _unit, _world.hero_depth())
 	draw_rect(r.grow(_unit * 0.5), FRAME, false, _unit)
 
 
@@ -227,10 +291,20 @@ func _draw_full() -> void:
 	var px := _full_px()
 	center = _clamped(center)
 	var map := _world.map
-	var corner := _to_screen(Vector2(0, map.height), Rect2(Vector2.ZERO, _screen), center, px)
-	draw_rect(Rect2(corner, Vector2(map.width, map.height) * px), UNKNOWN_LAND)
-	_draw_map(Rect2(Vector2.ZERO, _screen), center, px, _unit * 1.5)
+	var rows := map.ground_rows()
+	var corner := _to_screen(Vector2(0, rows), Rect2(Vector2.ZERO, _screen), center, px)
+	draw_rect(Rect2(corner, Vector2(map.width, rows) * px), UNKNOWN_LAND)
+	_draw_map(Rect2(Vector2.ZERO, _screen), center, px, _unit * 1.5, level)
 	_draw_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, BORDER)
+	if up_button.visible:
+		var from := up_button.position
+		draw_rect(Rect2(from, down_button.position + down_button.size - from).grow(_unit * 2.0), Color(BACK, 0.85))
+		var text := _moments.floor_name(GameWorld.zone_cue(DungeonMap.ZONE_DUNGEON + level))
+		var room := down_button.position.x - up_button.position.x - up_button.size.x - _unit * 4.0
+		var text_px := minf(_unit, room / PixelText.width(_font, text))
+		var size := Vector2(PixelText.width(_font, text), _font.height) * text_px
+		var middle := Vector2((up_button.position.x + up_button.size.x + down_button.position.x) / 2.0, up_button.position.y + up_button.size.y / 2.0)
+		_draw_text(text, (middle - size / 2.0).round(), text_px, NAME_COLOR)
 
 
 ## A cell position (y up) on screen, in a map drawn into [param view] around [param at].
@@ -238,22 +312,35 @@ func _to_screen(cell: Vector2, view: Rect2, at: Vector2, px: float) -> Vector2:
 	return (view.get_center() + Vector2(cell.x - at.x, at.y - cell.y) * px).round()
 
 
-## The discovered map, zone borders and symbols, clipped to [param view].
-func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
+## The discovered part of level [param depth], its zone borders and symbols, clipped to
+## [param view].
+func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float, depth: int) -> void:
 	var map := _world.map
-	var corner := _to_screen(Vector2(0, map.height), view, at, px)
-	var shown := Rect2(corner, Vector2(map.width, map.height) * px).intersection(view)
-	if shown.has_area():
-		draw_texture_rect_region(_texture, shown, Rect2((shown.position - corner) / px, shown.size / px))
+	var rows := map.ground_rows()
+	var corner := _to_screen(Vector2(0, rows), view, at, px)
+	var shown := Rect2(corner, Vector2(map.width, rows) * px).intersection(view)
+	if shown.has_area() and _textures.has(depth):
+		draw_texture_rect_region(_textures[depth], shown, Rect2((shown.position - corner) / px, shown.size / px))
 	var borders := map.zone_borders()
 	for zone: int in _world.chart.entered:
-		if _names.has(zone) and borders.has(zone):
-			_draw_border(borders[zone], view, at, px)
+		if DungeonMap.zone_depth(zone) == depth and _name_of(zone) != "" and borders.has(zone):
+			_draw_border(borders[zone], map.plan_shift(depth), view, at, px)
+	for s: Stairwell in map.stairs:
+		for on_lower: bool in [false, true]:
+			var door := s.opening(on_lower)[0]
+			if s.depth + (1 if on_lower else 0) == depth and _world.chart.state_at(door.x, door.y) == WorldChart.SEEN:
+				# Between its two cells.
+				var here := _to_screen(_on_plan(Vector2(door) + Vector2(1.0, 0.5)), view, at, px)
+				_draw_icon("stairs_up" if on_lower else "stairs_down", here, icon_px, view)
 	if open:
 		_draw_names(px)
 	for m: WorldChart.BossMark in _world.chart.bosses:
-		var spot := _to_screen(Vector2(m.cell) + Vector2(0.5, 0.5), view, at, px)
+		if map.depth_at(m.cell.y) != depth:
+			continue
+		var spot := _to_screen(_on_plan(Vector2(m.cell) + Vector2(0.5, 0.5)), view, at, px)
 		_draw_icon("boss_beaten" if m.beaten else "boss_alive", spot, icon_px, view)
+	if _world.hero_depth() != depth:
+		return
 	var hero := _to_screen(_hero_cell(), view, at, px)
 	if open:
 		# A slow ring so you find yourself at a glance.
@@ -262,12 +349,17 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 	_draw_icon("hero", hero, icon_px, view)
 
 
-## Dashed lines along a zone's outline (see [method DungeonMap.zone_borders]).
-func _draw_border(runs: PackedInt32Array, view: Rect2, at: Vector2, px: float) -> void:
+func _name_of(zone: int) -> String:
+	return _moments.title(GameWorld.zone_cue(zone))
+
+
+## Dashed lines along a zone's outline (see [method DungeonMap.zone_borders]), moved by
+## [param shift] cells.
+func _draw_border(runs: PackedInt32Array, shift: Vector2i, view: Rect2, at: Vector2, px: float) -> void:
 	var thick := maxf(1.0, roundf(_unit * 0.4))
 	for k: int in range(0, runs.size(), 4):
-		var a := Vector2i(runs[k], runs[k + 1])
-		var b := Vector2i(runs[k + 2], runs[k + 3])
+		var a := Vector2i(runs[k], runs[k + 1]) + shift
+		var b := Vector2i(runs[k + 2], runs[k + 3]) + shift
 		var along := Vector2i.RIGHT if a.y == b.y else Vector2i.DOWN
 		var length := absi(b.x - a.x) + absi(b.y - a.y)
 		for d: int in range(0, length, DASH * 2):
@@ -292,10 +384,10 @@ func _draw_icon(id: String, at: Vector2, px: float, view: Rect2) -> void:
 func _draw_names(px: float) -> void:
 	var text_px := _unit * 1.5
 	for zone: int in _world.chart.entered:
-		if not _names.has(zone):
+		var text := _name_of(zone)
+		if text == "" or DungeonMap.zone_depth(zone) != level:
 			continue
-		var text: String = _names[zone]
-		var spot := _world.chart.label_spot(_world.map, zone, text_px * 9.0 / px)
+		var spot := _world.chart.label_spot(_world.map, zone, text_px * 9.0 / px) + Vector2(_world.map.plan_shift(level))
 		var at := _to_screen(spot, Rect2(Vector2.ZERO, _screen), center, px)
 		var size := Vector2(PixelText.width(_font, text), _font.height) * text_px
 		_draw_text(text, (at - size / 2.0).round(), text_px, NAME_COLOR)

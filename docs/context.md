@@ -117,6 +117,10 @@ Keep it current when something important changes.
 - Map (Dec 22): minimap and full-screen world map (`WorldChart` rules, `MapView` drawing, icons
   in `assets/sprites/map/`). `scripts/screenshot.sh ... --pose=map|map_beaten|map_mini|map_menu`
   stages them after a simulated walk.
+- Floors (Dec 22): dungeons go down several floors joined by seamless stairs (see vision "Zones
+  with floors"). `scripts/screenshot.sh ... --set=dungeonFloors=3 --pose=stairs_down|stairs_first|
+  stairs_middle|stairs_middle_below|stairs_second|stairs_up|map_below|moment_floor` stages them;
+  `stairs_middle` and `stairs_middle_below` must look the same apart from the minimap.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

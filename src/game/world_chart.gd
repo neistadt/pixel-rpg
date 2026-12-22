@@ -112,7 +112,7 @@ func _discover(map: DungeonMap, sight: Sight, range_tiles: int) -> void:
 			if outside and (map.roof[i] == 1 or (not map.cover_ground.is_empty() and map.cover_ground[i] != DungeonMap.NO_COVER and map._solid[i] == 1)):
 				continue
 			# With field of view off, solid rock deep behind walls is still nothing to see.
-			if z == DungeonMap.ZONE_DUNGEON and map._solid[i] == 1 and not map.touches_floor(tx, ty):
+			if z != DungeonMap.ZONE_OUTDOORS and map._solid[i] == 1 and not map.touches_floor(tx, ty):
 				continue
 			state[i] = SEEN
 			found.append(i)
