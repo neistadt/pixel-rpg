@@ -619,6 +619,11 @@ func _pillars(keep: Rect2i) -> void:
 					alone = alone and at(n, level) == ROOM and not _busy[level].has(n)
 				if alone:
 					_lay(c, level, PILLAR, floor_at(c + Vector2i.LEFT, level))
+					var t := Thing.new()
+					t.piece = _def.pieces["pillar"]
+					t.at = c
+					t.level = level
+					things.append(t)
 
 
 ## Can you get everywhere from the gate?
@@ -643,7 +648,7 @@ func _windows() -> void:
 			var gap := 3 if room.rect.size.x > 6 else 4
 			var x := room.rect.position.x + 1
 			while x < room.rect.end.x:
-				if _add_window(Vector2i(x, south), Vector2i.DOWN, level, tower):
+				if _add_window(Vector2i(x, south), Vector2i(0, -1), level, tower):
 					x += gap
 				else:
 					x += 1
@@ -659,8 +664,6 @@ func _windows() -> void:
 
 func _add_window(c: Vector2i, out: Vector2i, level: int, slit: bool) -> bool:
 	# Only into the open, and in plain wall.
-	if out.y < 0:
-		out = Vector2i(0, -1)
 	if at(c, level) != WALL or not at(c + out, level) in [VOID, OPEN, PARAPET] or at(c - out, level) != ROOM:
 		return false
 	for side: int in [-1, 1]:
@@ -686,6 +689,9 @@ func _furnish() -> void:
 	field.rect = Rect2i(0, -FIELD, size.x, FIELD)
 	rooms.append(field)
 	for room: Room in rooms:
+		if room.kind in ["deck", "lookout"] and room.rect.size.y < 4:
+			# The balcony stays clear.
+			continue
 		var wants: Array[FortDef.Want] = []
 		wants.assign(_def.rooms[room.kind])
 		for w: FortDef.Want in wants:

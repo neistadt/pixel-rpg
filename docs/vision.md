@@ -259,7 +259,21 @@ truth; propose changes via PR, don't silently diverge.
   into one ground floor with enemies and the stairs down; below it goes on like any dungeon. Every
   mouth is marked on the map once seen. Density in TUNE Worldgen; worlds planned before keep
   theirs. A dungeon can have several mouths facing any way (`DungeonSite.mouths`), which other
-  features can use. A stand-alone fort is planned separately. Not yet: caves up on a ledge.
+  features can use. Not yet: caves up on a ledge.
+- Forts (`FortPlan`, `FortSite`, David, Dec 22): built for defence and nothing else; a castle, much
+  more lavish, comes later. A fort stands by itself on any land but mountains. It is laid out from
+  the seed like something built from blocks ("think like it's built in Minecraft"): what you see
+  from outside is exactly what fits inside. Different every time: its size, how wide, deep and high
+  each tower is, timber roofs, the keep, the balcony, where the rooms are and what is in them. One
+  gate, solid wall all round. Barracks, weapon rooms, a kitchen by the hall, smithy, workshop, guard
+  room; racks everywhere, catapults on the roofs and in front. Pieces, rooms and sizes are data
+  (`assets/content/fort.json`).
+  Stairs turn round the inside of the towers, one flight a storey; doors lead out onto the roofs of
+  the rooms, which are the wall walks. Every storey is a map of its own over the same land, and the
+  hero changes to it halfway up a flight. From up there the land below is still in view. Windows and
+  arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
+  through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
+  comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
 - Steps left: missions and closed zones. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

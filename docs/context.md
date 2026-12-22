@@ -131,6 +131,10 @@ Keep it current when something important changes.
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
   `--seed=42 --beach --pose=land_mountain=1` shows a mountain dungeon's second cave, `land_mountain_in=1` inside it.
+- Forts (Dec 22): see vision "The larger world". `scripts/screenshot.sh ... --seed=42 --beach
+  --pose=land_fort=front|yard|passage|hall|kitchen|barracks|deck2` shows one from a place or in a
+  kind of room (2 = the second such room); `--set=viewTiles=60` shows more of it at once.
+  `FortPainter` paints it from the tiles in `assets/sprites/fort/`, ahead of time on a worker.
 - Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
   in `SavedGame` (as an added entry with a fallback, so older saves still load).
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".

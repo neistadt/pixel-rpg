@@ -11,6 +11,8 @@ class Piece:
 	var place: String = "any"
 	## Hangs on the wall behind it, so the floor under it stays free to walk on.
 	var hangs: bool = false
+	## How far (px) above the tiles it hangs over.
+	var lift: int = 0
 	## Light it gives (radius in px, 0 = none), and where its fire is, in px from its lower left.
 	var glow: float = 0.0
 	var fire: Vector2 = Vector2.ZERO
@@ -63,6 +65,7 @@ static func parse(text: String) -> FortDef:
 		p.size = _pair(item.get("size", []))
 		p.place = str(item.get("place", "any"))
 		p.hangs = bool(item.get("hangs", false))
+		p.lift = int(item.get("lift", 0))
 		p.glow = float(item.get("glow", 0.0))
 		p.fire = Vector2(_pair(item.get("fire", [0, 0])))
 		if p.id == "" or p.sprite_path == "" or p.size.x < 1 or p.size.y < 1:
@@ -86,6 +89,9 @@ static func parse(text: String) -> FortDef:
 			w.most = int(item[2])
 			wants.append(w)
 		f.rooms[kind] = wants
+	if not f.pieces.has("pillar"):
+		PixelAssets.last_error = "Forts need a pillar"
+		return null
 	for kind: String in FortPlan.ROOMS:
 		if not f.rooms.has(kind):
 			PixelAssets.last_error = "Forts have no '%s'" % kind

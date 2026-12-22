@@ -196,3 +196,43 @@ func test_enemies_live_in_it() -> void:
 	check(not g.enemies.is_empty(), "and upstairs")
 	for e: Actors.Enemy in g.enemies:
 		check(site.plan.at(Vector2i(site.cell_of(g.map, Vector2(e.x, e.y)).floor()), 1) != FortPlan.VOID, "on its floors")
+
+
+func test_its_pictures_show_who_is_behind_a_wall() -> void:
+	var painter := FortPainter.new(_fort_def())
+	var p := FortPlan.make(_fort_def(), 3)
+	var out := painter.outside(p)
+	# The front wall by the gate, and the yard's first row right behind the front building.
+	var column := p.gate - 4
+	var tile := Vector2i(column, out.ground / FortPainter.T - 1)
+	eq(out.hidden_by(tile), 0, "the front wall")
+	eq(out.hidden_by(Vector2i(column, out.ground / FortPainter.T + 1)), 1000, "nothing in front of it")
+	check(out.image.get_pixel(column * 16 + 8, out.ground - 8).a == 1.0, "it is solid")
+	var inside := painter.storey(p, 0)
+	eq(inside.hidden_by(tile), 1000, "cut open, nothing is hidden")
+	check(inside.image.get_pixel(p.gate * 16 + 8, inside.ground - 72).a == 1.0, "the passage has a floor")
+
+
+func test_pieces_have_sprites() -> void:
+	for id: String in _fort_def().pieces:
+		var piece: FortDef.Piece = _fort_def().pieces[id]
+		check(PixelAssets.parse_sprite(asset(piece.sprite_path)) != null, id)
+
+
+func test_down_to_the_basement_and_back() -> void:
+	var store := _store(1)
+	var site := _fort(store)
+	var g := _game(store, site)
+	var stairs := site.stairs()
+	var steps := Stairwell.steps(site.flip)
+	# From the top of the first flight on past the landing.
+	for deep: int in [Stairwell.FLIGHT + 2, Stairwell.FLIGHT]:
+		for c: Vector2i in steps:
+			if int(steps[c]) != deep:
+				continue
+			var at := Vector2(stairs.upper + c - g.map.origin) if g.below == null else Vector2(site.map.stairs[0].lower + c)
+			g.player.x = (at.x + 0.5) * GridPhysics.TILE
+			g.player.y = (at.y + 0.5) * GridPhysics.TILE
+			break
+		g.update(0.01)
+		eq(g.below, site if deep > Stairwell.FLIGHT else null, "in the basement" if deep > Stairwell.FLIGHT else "and up again")

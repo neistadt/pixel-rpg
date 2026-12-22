@@ -94,7 +94,7 @@ func stamp(window: DungeonMap) -> void:
 	window.halls.append(Rect2i(at, plan.size).intersection(room))
 	window.stairs.append(stairs().moved(-window.origin))
 	window.forts.append(self)
-	var rock := window.terrain.role("face")
+	var stone := _low(window.terrain)
 	var open := plan.walkable(0)
 	for y: int in plan.size.y:
 		for x: int in plan.size.x:
@@ -104,7 +104,7 @@ func stamp(window: DungeonMap) -> void:
 			var i := (at.y + y) * window.width + at.x + x
 			window.rise[i] = 0
 			window.heights[i] = level + 0.5
-			window.cover_ground[i] = rock
+			window.cover_ground[i] = stone
 			window.cover_tiers[i] = level
 			_cell(window, i, c, 0, open)
 	# What stands in front of the gate, where the land lets it.
@@ -217,6 +217,13 @@ func _raised(window: DungeonMap, storey: int, at: Vector2i) -> DungeonMap:
 	for t: FortPlan.Thing in plan.things:
 		if t.level == storey:
 			_stand(m, t)
+	# What stands on the land outside is that much lower.
+	for p: Scenery.Prop in window.props:
+		if not holds(Vector2i(p.at.floor())):
+			var below := Scenery.Prop.new()
+			below.def = p.def
+			below.at = p.at - Vector2(0.0, storey * FortPlan.STOREY)
+			m.props.append(below)
 	Sight.prepare_storey(m, window, m.halls[0])
 	return m
 

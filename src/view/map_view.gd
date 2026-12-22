@@ -19,6 +19,10 @@ const FRAME := Color("#566c86")
 const BORDER := Color("#ffcd75")
 const NAME_COLOR := Color("#f4f4f4")
 const DUNGEON_FLOOR := Color("#5a6988")
+const FORT_ROOF := Color("#c0b59c")
+const FORT_YARD := Color("#7d766c")
+const FORT_WALL := Color("#5b5654")
+const FORT_WOOD := Color("#8a5a38")
 const DUNGEON_WALL := Color("#94b0c2")
 const ARENA_FLOOR := Color("#86576b")
 const STAIRS_FLOOR := Color("#b8925a")
@@ -255,7 +259,7 @@ func _toggle_debug() -> void:
 func _land_tile() -> Vector2:
 	if _world.below != null:
 		return Vector2(_world.below.front())
-	return _hero_cell() + Vector2(_world.map.origin)
+	return Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE + Vector2(_world.map.origin)
 
 
 ## The level the hero is on.
@@ -551,6 +555,8 @@ func _hero_shown() -> bool:
 func _hero_cell() -> Vector2:
 	var at := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
 	var here := _world.dungeon_here()
+	if _on_storey():
+		return at
 	if here != null and here != _world.below:
 		return at + Vector2(_world.map.origin + here.over_plan())
 	return _on_plan(_world.map, at)
@@ -559,6 +565,11 @@ func _hero_cell() -> Vector2:
 ## A position on any level of [param map] -> the spot at ground level right above it.
 func _on_plan(map: DungeonMap, cell: Vector2) -> Vector2:
 	return cell + Vector2(map.plan_shift(map.depth_at(floori(cell.y))))
+
+
+## Does the minimap show an upper storey of a fort? It is a map of its own.
+func _on_storey() -> bool:
+	return not open and _world.map.fort != null
 
 
 func _picture(chart: WorldChart) -> Picture:
@@ -663,6 +674,8 @@ func _hall(of: DungeonSite) -> Sheet:
 
 ## The painted part of level [param on] in the place shown, or null.
 func _sheet(on: int) -> Sheet:
+	if _on_storey():
+		return _picture(_world.chart).sheets.get(SURFACE)
 	if on == 0 and site != null:
 		return _hall(site) if _hall_seen(site) > 0 else null
 	return _picture(_chart_of(site)).sheets.get(on)
@@ -680,6 +693,10 @@ func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
 		return ARENA_FLOOR if map.in_boss_room(tx, ty) else DUNGEON_FLOOR
 	if map.ground.is_empty() or _colors.is_empty():
 		return DUNGEON_WALL
+	var tile := Vector2i(tx, ty) + map.origin
+	for site: FortSite in map.forts if map.fort == null else ([map.fort] as Array[FortSite]):
+		if site.holds(tile):
+			return _fort_color(site.plan, tile - site.corner, map.storey)
 	var g := int(map.ground[i])
 	var level := int(map.tiers[i])
 	if not map.cover_ground.is_empty() and map.cover_ground[i] != DungeonMap.NO_COVER:
@@ -689,6 +706,20 @@ func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
 		level = 0
 	var c := _colors[g]
 	return Color(c * (0.9 + LEVEL * minf(level, 5.0)), 1.0).clamp()
+
+
+## From outside a fort's rooms stay off the map (see [WorldChart]): only its roofs and its yard.
+func _fort_color(plan: FortPlan, c: Vector2i, storey: int) -> Color:
+	match plan.at(c, storey):
+		FortPlan.OPEN:
+			return FORT_YARD if storey == 0 else FORT_ROOF
+		FortPlan.PARAPET, FortPlan.CHIMNEY:
+			return FORT_WALL
+		FortPlan.TIMBER, FortPlan.ROOM, FortPlan.DOOR, FortPlan.PILLAR:
+			return FORT_WOOD if storey > 0 else FORT_ROOF
+		FortPlan.VOID:
+			return FORT_YARD.darkened(0.4)
+	return FORT_WALL if storey > 0 else FORT_ROOF
 
 
 ## The average color of a ground's sprite.
@@ -725,7 +756,7 @@ func _draw_mini() -> void:
 	draw_rect(r.grow(_unit), BACK)
 	# Always where the hero is.
 	site = _world.dungeon_here()
-	level = hero_level()
+	level = hero_level() if _world.map.fort == null else SURFACE
 	_draw_map(r, _hero_cell(), px, _unit)
 	draw_rect(r.grow(_unit * 0.5), FRAME, false, _unit)
 
