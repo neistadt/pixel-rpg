@@ -21,6 +21,9 @@ var terrain: TerrainDef
 ## Chunks made and chunks read back from storage since the start (for tests and logs).
 var made: int = 0
 var read: int = 0
+## What stands about in this world, or null for nothing (see [method start_scene]).
+var scenery: SceneryDef = null
+var _start_scene: Scenery.Placed = null
 var _maker: LandMaker
 ## "" = nothing is written (tests, screenshots).
 var _folder: String
@@ -69,6 +72,16 @@ func chunk(at: Vector2i) -> LandChunk:
 	made += 1
 	_chunks[at] = c
 	return c
+
+
+## Where the hero washed ashore: the wreck and the tile beside it.
+func start_scene() -> Scenery.Placed:
+	if _start_scene == null:
+		_start_scene = Scenery.Placed.new()
+		_start_scene.hero = plan.tile_of(plan.start)
+		if scenery != null and scenery.scenes.has("shipwreck"):
+			_start_scene = Scenery.on_shore(self, scenery.scenes["shipwreck"], _start_scene.hero)
+	return _start_scene
 
 
 ## The chunk if it exists already (in memory or stored), else null.

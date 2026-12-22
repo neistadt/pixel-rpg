@@ -1,0 +1,17 @@
+{
+  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it.",
+  "props": [
+    {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
+    {"id": "barrel", "sprite": "sprites/scenery/barrel.json", "blocks": ["#"]},
+    {"id": "planks", "sprite": "sprites/scenery/planks.json"},
+    {"id": "oar", "sprite": "sprites/scenery/oar.json"}
+  ],
+  "scenes": {
+    "shipwreck": {"size": [11, 7], "hero": [4, 1], "ground": "sand", "items": [
+      {"prop": "rowboat", "at": [3, 3]},
+      {"prop": "barrel", "at": [8, 4]},
+      {"prop": "planks", "at": [0.5, 2.3]},
+      {"prop": "oar", "at": [6.4, 1.6]}
+    ]}
+  }
+}
