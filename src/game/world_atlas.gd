@@ -69,7 +69,9 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 
 ## Has the hero seen the land at [param tile]?
 func has_seen(tile: Vector2i) -> bool:
-	var spot := tile / SPOT + Vector2i.ONE * MARGIN
+	var spot := Vector2i((Vector2(tile) / SPOT).floor()) + Vector2i.ONE * MARGIN
+	if spot.x < 0 or spot.y < 0 or spot.x >= size or spot.y >= size:
+		return false
 	return spots[spot.y * size + spot.x] != 0
 
 

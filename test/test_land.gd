@@ -386,6 +386,37 @@ func test_a_tap_on_the_debug_map_offers_every_place_there() -> void:
 	map.free()
 
 
+func test_borders_show_only_where_they_were_seen() -> void:
+	var plan := _plan(42)
+	var id := plan.start_zone()
+	var atlas := WorldAtlas.new(plan)
+	atlas.visited[id] = true
+	var lines := LandMap.outlines(plan, atlas.visited)
+	eq(LandMap.seen_part(lines, atlas).size(), 0, "nothing seen yet")
+	# A few spots along one line of it are seen, from the inside.
+	var middle := (lines[0] + lines[1]) / 2.0 * plan.cell_tiles
+	var near := Rect2i(Vector2i(middle), Vector2i.ZERO).grow(6)
+	for i: int in atlas.spots.size():
+		var tile := atlas.tile_of(i)
+		if near.has_point(tile) and plan.zone_at(Vector2i((Vector2(tile) / plan.cell_tiles).floor())) == id:
+			atlas.spots[i] = 9
+			atlas.news.append(i)
+			atlas._know(i)
+	var seen := LandMap.seen_part(lines, atlas)
+	check(seen.size() >= 2 and seen.size() < lines.size(), "%d of %d points" % [seen.size(), lines.size()])
+	for p: Vector2 in seen:
+		check(p.distance_to(middle / plan.cell_tiles) < 1.0, "%s is close to what was seen" % p)
+	var map := _land_map(plan, 0.0)
+	map._colors.resize(40)
+	map.open(atlas, middle)
+	map.refresh(Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0, false, middle, 800.0)
+	eq(map._shown, Rect2(atlas.known), "zooming out stops there")
+	check(map._name_spot(id).distance_to(middle) < 12.0, "the name is there too")
+	map.refresh(Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0, true, middle, 800.0)
+	eq(map._name_spot(id), Vector2(plan.tile_of(plan.zones[id].center)), "but in the middle on the debug map")
+	map.free()
+
+
 func test_zone_names_come_in_when_zoomed_in() -> void:
 	var plan := _plan(42)
 	var map := _land_map(plan, 0.0)
