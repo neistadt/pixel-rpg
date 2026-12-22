@@ -276,6 +276,10 @@ func _tab_outdoors() -> void:
 func _tab_world() -> void:
 	_seed_button()
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
+	_toggle("Minimap in the corner (tap it for the world map)", "minimap")
+	_slider("Minimap size (share of the screen's short side)", 0.14, 0.4, 0.02, "minimap_size")
+	_slider("Minimap: tiles across (zoom)", 24.0, 120.0, 8.0, "minimap_tiles")
+	_slider("World map: tiles across the short side (zoom)", 60.0, 240.0, 20.0, "map_tiles")
 	_toggle("Show debug overlay", "show_debug_overlay")
 
 

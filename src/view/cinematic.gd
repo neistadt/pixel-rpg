@@ -56,6 +56,12 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	return true
 
 
+## The words a moment shows ("" if there is none for [param cue_id]).
+func title(cue_id: String) -> String:
+	var m: Dictionary = _moments.get(cue_id, {})
+	return str(m.get("text", ""))
+
+
 func advance(dt: float) -> void:
 	if age < 0.0:
 		return

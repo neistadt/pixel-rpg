@@ -28,6 +28,7 @@ const FIELDS: Array[String] = [
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
+	"minimap", "minimapSize", "minimapTiles", "mapTiles",
 ]
 
 var move_speed: float = 0.0
@@ -57,6 +58,14 @@ var zoom_punch: int = 1
 ## nearly black, then each settles over [member eye_adapt_time] seconds.
 var eye_adaptation: bool = true
 var eye_adapt_time: float = 1.6
+## Minimap in the top right corner (tap it for the world map), and its size as a share of
+## the screen's short side.
+var minimap: bool = true
+var minimap_size: float = 0.24
+## Tiles across the minimap, and across the screen's short side on the full world map (both
+## snap to whole pixels per tile).
+var minimap_tiles: int = 48
+var map_tiles: int = 120
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

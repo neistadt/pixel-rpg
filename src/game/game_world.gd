@@ -74,6 +74,8 @@ var outdoor_size: Vector2i = Vector2i.ZERO
 var player: Actors.Player
 ## What the hero sees (field of view) and has seen in this area.
 var sight: Sight = Sight.new()
+## What has been discovered of this world, for the minimap and the world map.
+var chart: WorldChart = WorldChart.new()
 var enemies: Array[Actors.Enemy] = []
 var slashes: Array[Actors.Slash] = []
 var waves: Array[Actors.Wave] = []
@@ -166,7 +168,7 @@ func _init(start_map: DungeonMap, tuning: Tuning, defs: Array[EnemyDef], seed_va
 	arrows_left = quiver_size()
 	_populate()
 	_zone = hero_zone()
-	cue(_zone_cue(_zone))
+	cue(zone_cue(_zone))
 
 
 ## The feel values in use (TUNE), for the rule pieces split out of this class.
@@ -479,7 +481,9 @@ func update_sight() -> void:
 		if top.x >= 0 and top.y >= 0 and top.x < map.width and top.y < map.height:
 			eye = int(map.tiers[top.y * map.width + top.x])
 	var outside := hero_zone() == DungeonMap.ZONE_OUTDOORS
-	sight.look(map, cell, _tuning.sight_range_outdoors if outside else _tuning.sight_range, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
+	var reach := _tuning.sight_range_outdoors if outside else _tuning.sight_range
+	sight.look(map, cell, reach, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
+	chart.update(map, sight, reach, enemies)
 
 
 ## The zone the hero stands in.
@@ -487,7 +491,8 @@ func hero_zone() -> int:
 	return map.zone_at(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
 
 
-func _zone_cue(z: int) -> String:
+## The big-moment cue for entering zone [param z] (its title names the zone on the map too).
+static func zone_cue(z: int) -> String:
 	return "area:outdoors" if z == DungeonMap.ZONE_OUTDOORS else "area:dungeon"
 
 
@@ -497,7 +502,7 @@ func _update_zone() -> void:
 	if z != _zone:
 		_zone = z
 		log_event("hero went " + ("outdoors" if z == DungeonMap.ZONE_OUTDOORS else "inside"))
-		cue(_zone_cue(z))
+		cue(zone_cue(z))
 
 
 ## True if the hero can see world point [param x], [param y] (always, with field of view off).
@@ -518,7 +523,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_respawn_player()
 	_populate()
 	_zone = hero_zone()
-	cue(_zone_cue(_zone))
+	cue(zone_cue(_zone))
 
 
 ## [member map] holds [param generated] with its cell (0, 0) at [param at] (a
@@ -644,6 +649,7 @@ func go_to_exit() -> void:
 func _reset_area(area: DungeonMap) -> void:
 	map = area
 	sight.reset()
+	chart.reset()
 	ledge_hop = -1.0
 	enemies.clear()
 	_pending_spawns.clear()
@@ -1194,8 +1200,10 @@ func _update_enemies(dt: float) -> void:
 			Clingers.jump_off(self, e, e.cling_offset)
 			alive.append(e)
 		elif e.def.boss and _tuning.boss_death_ceremony:
+			chart.boss_beaten(e)
 			_start_boss_fall(e)
 		elif e.def.boss:
+			chart.boss_beaten(e)
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
 			start_slow_motion()
@@ -1617,6 +1625,7 @@ func spawn_near_player(def: EnemyDef) -> Actors.Enemy:
 
 func clear_enemies() -> void:
 	enemies.clear()
+	chart.forget_living_bosses()
 	_pending_spawns.clear()
 	_pending_zones.clear()
 

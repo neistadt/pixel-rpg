@@ -158,6 +158,13 @@ var _log: EventLogView
 var _panel: TuningPanel
 var _gear: GearPanel
 var _gear_button: Button
+## The minimap and world map, and the small button left of the minimap that TUNE, GEAR and
+## LOG fold into (David, Dec 22).
+var _map: MapView
+var _menu_button: Button
+var _menu_open: bool = false
+## A finger that went down on the minimap; lifting it there opens the map.
+var _map_index: int = -1
 
 var _smoke_time: float = 0.0
 var _smoke_frames: int = 0
@@ -375,6 +382,12 @@ func _build_ui() -> void:
 	var ui_scale := ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
+	var names: Dictionary = {}
+	for z: int in [DungeonMap.ZONE_OUTDOORS, DungeonMap.ZONE_DUNGEON]:
+		var title := _cinematic.title(GameWorld.zone_cue(z))
+		if title != "":
+			names[z] = title
+	_map = MapView.new(_font, _terrain, names, ui_scale)
 	_panel = TuningPanel.new(self, ui_scale)
 	_panel.visible = false
 	_ui_layer.add_child(_panel)
@@ -400,6 +413,16 @@ func _build_ui() -> void:
 	_ui_layer.add_child(_log)
 	_ui_layer.add_child(_log.button)
 	_log.button.pressed.connect(_on_log_toggled)
+	_menu_button = Button.new()
+	_menu_button.text = "MENU"
+	_menu_button.modulate = Color(1, 1, 1, 0.6)
+	_menu_button.add_theme_font_size_override("font_size", int(14 * ui_scale))
+	_menu_button.custom_minimum_size = Vector2(60, 40) * ui_scale
+	_menu_button.pressed.connect(func() -> void: _menu_open = not _menu_open)
+	_ui_layer.add_child(_menu_button)
+	_ui_layer.add_child(_map)
+	# Under the panels: they cover the minimap.
+	_ui_layer.move_child(_map, 0)
 	# The buttons stay above both panels, so either can be closed with its own button.
 	_ui_layer.move_child(_tune_button, -1)
 	_ui_layer.move_child(_gear_button, -1)
@@ -410,9 +433,59 @@ func _build_ui() -> void:
 func _on_log_toggled() -> void:
 	_panel.visible = false
 	_gear.visible = false
+	_release_controls()
+
+
+## Another screen opened or closed: fingers on the controls let go, the menu folds up.
+func _release_controls() -> void:
+	_menu_open = false
 	_move_index = -1
 	_button_index = -1
+	_map_index = -1
 	_world.cancel_charge()
+
+
+## The full-screen world map.
+func open_map() -> void:
+	_release_controls()
+	_map.show_full()
+
+
+## Closes the world map if it is open (Android back). True if it was.
+func close_map() -> bool:
+	var was_open := _map.open
+	_map.close()
+	return was_open
+
+
+## TUNE, GEAR and LOG sit top right while one of their screens is open (to close it), and
+## otherwise fold into the MENU button left of the minimap, dropping down from it.
+func _place_buttons() -> void:
+	var screen_open := _panel.visible or _gear.visible or _log.expanded
+	_menu_button.visible = not screen_open and not _map.open
+	var shown := screen_open or (_menu_open and not _map.open)
+	_tune_button.visible = shown
+	_gear_button.visible = shown
+	_log.button.visible = _log.button.visible and shown
+	var corner := Vector2(_safe.end.x, _safe.position.y)
+	var gap := 8.0
+	if screen_open:
+		_tune_button.position = corner - Vector2(_tune_button.size.x, 0.0)
+		_gear_button.position = _tune_button.position - Vector2(_gear_button.size.x + gap, 0.0)
+		_log.button.position = corner + Vector2(-_log.button.size.x, _tune_button.size.y + gap)
+		return
+	if _map.mini_rect.has_area():
+		corner.x = _map.mini_rect.position.x - gap
+	_menu_button.position = corner - Vector2(_menu_button.size.x, 0.0)
+	var y := corner.y + _menu_button.size.y + gap
+	for b: Button in [_tune_button, _gear_button, _log.button]:
+		b.position = Vector2(corner.x - b.size.x, y)
+		y += b.size.y + gap
+
+
+## Screen pixels per HUD art pixel.
+func _unit() -> float:
+	return float(maxi(2, int(minf(_size.x, _size.y)) / 180))
 
 
 func _toggle_gear() -> void:
@@ -421,18 +494,14 @@ func _toggle_gear() -> void:
 	_log.set_expanded(false)
 	if _gear.visible:
 		_gear.rebuild()
-	_move_index = -1
-	_button_index = -1
-	_world.cancel_charge()
+	_release_controls()
 
 
 func _toggle_panel() -> void:
 	_panel.visible = not _panel.visible
 	_gear.visible = false
 	_log.set_expanded(false)
-	_move_index = -1
-	_button_index = -1
-	_world.cancel_charge()
+	_release_controls()
 
 
 ## Recomputes button placement and pixel scale (rotation, handedness changes).
@@ -446,21 +515,34 @@ func relayout() -> void:
 	_safe = ControlsLayout.safe_rect(w, h, system_safe, _settings.edge_margin)
 	if _tune_button != null:
 		_tune_button.reset_size()
-		# Top right of the safe area, clear of the HP readout on narrow portrait screens.
-		_tune_button.position = Vector2(_safe.end.x - _tune_button.size.x, _safe.position.y)
 		_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear_button.reset_size()
-		_gear_button.position = _tune_button.position - Vector2(_gear_button.size.x + 8.0, 0.0)
 		_log.button.reset_size()
-		# Under TUNE: the top row has no room left of GEAR on narrow screens (HP readout).
-		_log.button.position = Vector2(_safe.end.x - _log.button.size.x, _tune_button.position.y + _tune_button.size.y + 8.0)
-		var below_log := _log.button.position.y + _log.button.size.y + 4.0
-		# Below the boss bar too (see _draw_boss_bar), so the two never overlap.
-		var u := float(maxi(2, mini(w, h) / 180))
-		_log.layout(_safe, maxf(_tune_button.position.y + _tune_button.size.y + 4.0, _safe.position.y + u * 40.0), below_log)
+		_menu_button.reset_size()
+		_refresh_map()
 	_scale = _pixel_scale()
 	queue_redraw()
+
+
+## Shows the world on the minimap or the open map, and fits the top buttons and the log
+## around it (TUNE can resize the minimap or turn it off).
+func _refresh_map() -> void:
+	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
+	_place_buttons()
+	# The log's lines go below the boss bar and the minimap; the whole log below its button.
+	var strip := maxf(_boss_bar_y() + _unit() * 6.0, _map.mini_rect.end.y + _unit() * 3.0)
+	_log.layout(_safe, strip, _safe.position.y + _tune_button.size.y + _log.button.size.y + 12.0)
+
+
+## Boss bar height on screen: below the HP readout and MENU, and below the minimap where the
+## bar would run into it (portrait).
+func _boss_bar_y() -> float:
+	var y := float(_safe.position.y) + _unit() * 34.0
+	var corner := _map.mini_rect
+	if corner.has_area() and _safe.position.x + _safe.size.x * 0.85 > corner.position.x - _unit() * 3.0:
+		y = maxf(y, corner.end.y + _unit() * 14.0)
+	return y
 
 
 ## The notch-free part of the screen in viewport pixels; empty when the platform has none.
@@ -656,8 +738,8 @@ func _process(delta: float) -> void:
 		_drive_smoke(dt)
 	_update_camera_base()
 	_update_move_target()
-	# Gameplay pauses while the TUNE or GEAR screen is open.
-	_world.paused = _panel.visible or _gear.visible or _log.expanded or _frozen
+	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
+	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
 	_step_world(dt)
 	if _world.swap_requested:
 		_world.swap_requested = false
@@ -668,6 +750,7 @@ func _process(delta: float) -> void:
 	_update_ground()
 	_join_when_ready()
 	_world.update_sight()
+	_refresh_map()
 	var tune := tuning()
 	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
 	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
@@ -780,16 +863,25 @@ func _update_move_target() -> void:
 
 ## Multi-touch: a finger on the attack button attacks; the first finger anywhere else steers.
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
-## to charge), K dash-attacks, L dashes where you steer and Q swaps weapon sets.
+## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
 func _input(event: InputEvent) -> void:
 	if _panel.visible or _gear.visible or _log.expanded:
+		return
+	if event is InputEventKey and (event as InputEventKey).keycode == KEY_M and event.is_pressed() and not event.is_echo():
+		if not close_map():
+			open_map()
+		return
+	if _map.open:
+		_map.handle(event)
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
-			if _tune_button.get_global_rect().has_point(touch.position) or _gear_button.get_global_rect().has_point(touch.position):
-				return
-			if _log.button.visible and _log.button.get_global_rect().has_point(touch.position):
+			for b: Button in [_menu_button, _tune_button, _gear_button, _log.button]:
+				if b.visible and b.get_global_rect().has_point(touch.position):
+					return
+			if _map_index < 0 and _map.mini_rect.has_point(touch.position):
+				_map_index = touch.index
 				return
 			if _equipment.can_swap() and _layout.hits_swap(touch.position) and not _layout.hits_button(touch.position):
 				swap_sets()
@@ -807,6 +899,10 @@ func _input(event: InputEvent) -> void:
 			if touch.index == _button_index:
 				_button_index = -1
 				_world.release_attack()
+			if touch.index == _map_index:
+				_map_index = -1
+				if _map.mini_rect.has_point(touch.position):
+					open_map()
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_index:
@@ -1903,7 +1999,7 @@ func _draw_debug_overlay() -> void:
 
 
 func _draw_ui() -> void:
-	var u := float(maxi(2, int(minf(_size.x, _size.y)) / 180))
+	var u := _unit()
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
 	var fill := c_shadow
@@ -2006,6 +2102,13 @@ func _drive_smoke(dt: float) -> void:
 		_gear.rebuild()
 	if _smoke_frames == 260:
 		_toggle_gear()
+		_move_index = 0
+	if _smoke_frames == 270:
+		open_map()
+	if _smoke_frames == 275:
+		_map.pan(Vector2(200, -300))
+	if _smoke_frames == 280:
+		close_map()
 		_move_index = 0
 	if _smoke_frames == 300:
 		new_map()
@@ -2128,6 +2231,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "unstick":
 		_stage_unstick()
+		return
+	if pose.begins_with("map"):
+		_stage_map()
 		return
 	if pose.begins_with("moment_"):
 		_stage_moment(pose.begins_with("moment_boss"), pose.ends_with("_out"))
@@ -2691,8 +2797,7 @@ func _draw_boss_bar(u: float) -> void:
 	var w := float(_safe.size.x) * 0.7
 	var h := u * 3.0
 	var x := float(_safe.position.x) + (_safe.size.x - w) / 2.0
-	# Below the HP text and the TUNE and GEAR buttons.
-	var y := float(_safe.position.y) + u * 34.0
+	var y := _boss_bar_y()
 	var fill := 1.0
 	if intro:
 		# The boss intro: the bar starts big under the title, fills up, then flies up to its
@@ -2720,6 +2825,38 @@ func _draw_boss_bar(u: float) -> void:
 
 ## Screenshots of the boss fight: inside the arena with the door locked behind, the Stone
 ## Slime cracked and punching, or (bare) shooting with minions bursting out.
+## Screenshots of the map after exploring part of the dungeon, the boss room and some of the
+## outdoors: "map" full screen, "map_beaten" with the boss beaten, "map_mini" the minimap in
+## play, "map_menu" the same with MENU open.
+func _stage_map() -> void:
+	var p := _world.player
+	if _smoke_frames == 60:
+		_join_now()
+		var home := Vector2(p.x, p.y)
+		var map := _world.map
+		var stops: Array[Vector2] = [map.inside_arrival, map.arrival]
+		for z: int in map.zones():
+			var cells := map.zone_floor(z)
+			for k: int in 14:
+				var i := cells[cells.size() * (10 + k) / 24]
+				stops.append(Vector2(i % map.width + 0.5, i / map.width + 0.5) * GridPhysics.TILE)
+		stops.append((Vector2(map.boss_room.position) + Vector2(10.0, 4.0)) * GridPhysics.TILE)
+		stops.append(home)
+		for at: Vector2 in stops:
+			p.x = at.x
+			p.y = at.y
+			_world.update_sight()
+		if pose == "map_beaten":
+			for m: WorldChart.BossMark in _world.chart.bosses:
+				m.beaten = true
+	elif _smoke_frames == 90:
+		_menu_open = pose == "map_menu"
+		if pose == "map" or pose == "map_beaten":
+			open_map()
+	elif _smoke_frames == 96:
+		shot_ready = true
+
+
 ## Screenshots: a big moment held fully in (boss intro over the boss pose, or the outdoors
 ## title), or halfway through wiping away ([param leaving]).
 func _stage_moment(boss: bool, leaving: bool) -> void:

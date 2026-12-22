@@ -114,6 +114,9 @@ Keep it current when something important changes.
   along their open face, remembered places dim, enemies out of sight hidden. Open country
   (nothing in range blocks) skips tracing. Sight is all around the hero. Outdoors only cliffs
   3+ levels above the eye block (normal hills never). TUNE Lighting has the toggles.
+- Map (Dec 22): minimap and full-screen world map (`WorldChart` rules, `MapView` drawing, icons
+  in `assets/sprites/map/`). `scripts/screenshot.sh ... --pose=map|map_beaten|map_mini|map_menu`
+  stages them after a simulated walk.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

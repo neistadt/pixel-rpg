@@ -157,6 +157,7 @@ static func merge(dungeon: DungeonMap, outdoors: DungeonMap, l: Layout) -> Dunge
 	for x: int in _way_out(dungeon, l):
 		cells.append(da.y * w + x)
 	map.set_floor_cells(cells)
+	map.zone_borders()
 	return map
 
 

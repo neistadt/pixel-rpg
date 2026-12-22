@@ -105,6 +105,7 @@ func _swap(next: Node) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _current is GameView:
-			_show_title()
+			if not (_current as GameView).close_map():
+				_show_title()
 		else:
 			get_tree().quit()

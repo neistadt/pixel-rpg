@@ -32,6 +32,8 @@ var _candidates: PackedInt32Array = PackedInt32Array()
 var _saw_wall: bool = false
 ## True when nothing within range blocks sight (open country): everything in range is seen.
 var open: bool = true
+## Counts how often [method look] recomputed, so others can tell when something changed.
+var looks: int = 0
 ## Per cell of the current map: 1 if it stops arrows (a wall or rock), and the highest
 ## level around it (outdoors), so [method blocks_at] is quick on big maps.
 var _flight: PackedByteArray = PackedByteArray()
@@ -46,6 +48,7 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 	var r := -2 if all else range_tiles
 	if map == _map and cell == from and r == radius and eye_tier == _eye and cliff_levels == _levels:
 		return
+	looks += 1
 	_eye = eye_tier
 	_levels = cliff_levels
 	_outside = map.has_zones() and map.zone_at(cell.x, cell.y) == DungeonMap.ZONE_OUTDOORS
