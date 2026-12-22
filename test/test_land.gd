@@ -340,21 +340,59 @@ func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:
 	_clear_folder()
 
 
-func test_the_warp_map_points_at_the_tile_under_the_finger() -> void:
-	var plan := _plan(42)
-	var map := LandMap.new(null, [])
+func _land_map(plan: WorldPlan, px: float) -> LandMap:
+	var map := LandMap.new(PixelAssets.parse_font(asset("ui/font5x7.json")), [])
 	map._atlas = WorldAtlas.new(plan)
+	map._warp = true
 	map._screen = Vector2(400, 800)
-	map.px = 2.0
+	map._safe = Rect2(0, 0, 400, 800)
+	map._shown = Rect2(0, 0, 384, 384)
+	map.px = px
 	map.center = Vector2(200, 180)
+	return map
+
+
+func test_a_tap_on_the_debug_map_offers_every_place_there() -> void:
+	var plan := _plan(42)
+	var map := _land_map(plan, 2.0)
 	var tile := Vector2(230.5, 150.5)
 	eq(map.tile_at(map._to_screen(tile)), Vector2i(230, 150), "there and back")
-	check(map.is_place(plan.tile_of(plan.start)), "the start is a place")
-	check(not map.is_place(Vector2i(-5, 3)), "outside the world is not")
-	var through := plan.pass_tile(plan.passes[0])
-	map.center = Vector2(through)
-	eq(map.tapped(Vector2(203, 402)), through, "a tap close to a pass goes there")
-	check(not map._atlas.has_seen(through), "not seen yet")
+	# Two features in one zone, one in another.
+	plan.features.clear()
+	var zone := plan.start_zone()
+	var cells: Array[Vector2i] = [plan.start, plan.zones[zone].center]
+	for cell: Vector2i in cells:
+		var f := WorldPlan.Placed.new()
+		f.feature = "dungeon"
+		f.zone = zone
+		f.cell = cell
+		plan.features.append(f)
+	var elsewhere := (zone + 1) % plan.zones.size()
+	var other := WorldPlan.Placed.new()
+	other.feature = "tower"
+	other.zone = elsewhere
+	other.cell = plan.zones[elsewhere].center
+	plan.features.append(other)
+	plan.passes.clear()
+	var at := map._to_screen(Vector2(plan.tile_of(cells[1])))
+	var places := map.places_at(at)
+	eq(places.map(func(p: LandMap.Destination) -> Vector2i: return p.tile), [plan.tile_of(cells[1]), plan.tile_of(cells[1]), plan.tile_of(cells[0])], "here, then the zone's features, nearest first")
+	check(places[0].name.contains(plan.zones[zone].name) and places[1].name == "Dungeon 1" and places[2].name == "Dungeon 2", "named: %s, %s" % [places[0].name, places[1].name])
+	places = map.places_at(map._to_screen(Vector2(plan.tile_of(other.cell))))
+	check(places.any(func(p: LandMap.Destination) -> bool: return p.name.begins_with("tower")), "any kind of feature")
+	plan.features.clear()
+	eq(map.places_at(at).size(), 1, "nothing to choose from")
+	eq(map.places_at(map._to_screen(Vector2(-50, 3))).size(), 0, "nowhere outside the world")
+	map.free()
+
+
+func test_zone_names_come_in_when_zoomed_in() -> void:
+	var plan := _plan(42)
+	var map := _land_map(plan, 0.0)
+	var id := plan.start_zone()
+	check(not map._name_fits(id), "not with the whole debug map in view")
+	map.px = map._all_px() * 8.0
+	check(map._name_fits(id), "close by")
 	map.free()
 
 

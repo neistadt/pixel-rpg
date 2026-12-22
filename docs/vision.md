@@ -227,9 +227,11 @@ truth; propose changes via PR, don't silently diverge.
   them says where the world ends: one color for all that is unknown, no outline along the rim,
   and panning stops at what is known (David, Dec 22).
 - The map of a larger world (`LandMap`, fed by `WorldAtlas`, stored with the world): land seen,
-  plus outline and name of zones the hero has been in. TUNE "Warp map" (testing, on by default)
-  shows the whole plan and a tap goes there; turn its default off for real play. Coming to
-  another zone shows its name.
+  plus outline and name of zones the hero has been in. Zone names come in once
+  zoomed in far enough. The debug map (testing, on by default; a button on the full map turns it
+  on and off) shows the whole plan. A tap goes there, or asks where to when the zone has
+  features: that spot or any of them, whatever their kind (David, Dec 22). Turn its default off
+  for real play. Coming to another zone shows its name.
 - Dungeons (`DungeonSite`): near each planned spot a rocky hill with an arched cave mouth is laid
   over the land, only where it closes no way off. Inside is a hall with stairs down; the floors
   (B1 and deeper, more in harder zones, boss at the bottom) are a map of their own. The switch
