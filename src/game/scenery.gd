@@ -5,8 +5,12 @@ extends RefCounted
 
 ## The wreck is looked for this far (tiles) from the planned start...
 const SEARCH := 24
-## ...with the ocean at most this far from its middle.
+## ...with the ocean at most this far from its first item, the wreck itself.
 const OCEAN_NEAR := 9
+const SHALLOW := -2
+## Each tile between the wreck and the water counts for this many between it and the planned
+## start: it lies right at the waterline where the shore allows (David, Dec 22).
+const BY_WATER := 4.0
 ## The beach under it reaches this far (tiles) from its middle, give or take.
 const BEACH := Vector2(11.0, 8.0)
 
@@ -44,7 +48,8 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 	const S := LandChunk.SIZE
 	var placed := Placed.new()
 	placed.hero = tile
-	# The land around as one grid: tier of dry open ground, or a negative number.
+	# The land around as one grid: tier of dry open ground, or a negative number (SHALLOW for
+	# the ocean's edge, where you can wade).
 	var side := SEARCH * 2 + maxi(scene.size.x, scene.size.y) + OCEAN_NEAR * 2
 	var corner := tile - Vector2i.ONE * (SEARCH + OCEAN_NEAR) - scene.size / 2
 	var open := PackedInt32Array()
@@ -60,8 +65,11 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 			var g := store.terrain.grounds[c.ground[i]]
 			open[y * side + x] = c.tiers[i] if c.solid[i] == 0 and g.walkable and not g.wade and c.rise[i] == 0 else -1
 			fitting[y * side + x] = 1 if g.id == scene.ground else 0
-			if not g.walkable and _by_ocean(store.plan, t):
-				ocean.append(Vector2i(x, y))
+			if (g.wade or not g.walkable) and _by_ocean(store.plan, t):
+				if g.wade and c.solid[i] == 0:
+					open[y * side + x] = SHALLOW
+				if g.wade or g.swim:
+					ocean.append(Vector2i(x, y))
 	var to_ocean := PackedInt32Array()
 	to_ocean.resize(side * side)
 	to_ocean.fill(OCEAN_NEAR + 1)
@@ -76,22 +84,28 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 				var n := Vector2i(x, i / side) + (-step if back else step)
 				if n.x >= 0 and n.y >= 0 and n.x < side and n.y < side:
 					to_ocean[i] = mini(to_ocean[i], to_ocean[n.y * side + n.x] + 1)
-	# What has to be dry, level and open: around everything solid (so nothing closes a way
-	# off), and the hero's tile.
+	# What has to be level and open: around everything solid (so nothing closes a way off), and
+	# the hero's tile. true = dry too: the wreck and the hero.
 	var need: Dictionary = {scene.hero: true}
 	for item: SceneryDef.Item in scene.items:
 		for b: Vector2i in item.prop.blocks:
 			for dy: int in range(-1, 2):
 				for dx: int in range(-1, 2):
-					need[Vector2i(item.at.floor()) + b + Vector2i(dx, dy)] = true
+					var n := Vector2i(item.at.floor()) + b + Vector2i(dx, dy)
+					need[n] = bool(need.get(n, false)) or (item == scene.items[0] and dx == 0 and dy == 0)
+	var wreck: Array[Vector2i] = []
+	for b: Vector2i in scene.items[0].prop.blocks:
+		wreck.append(Vector2i(scene.items[0].at.floor()) + b)
 	var best := INF
 	var best_at := Vector2i.ZERO
 	for y: int in range(OCEAN_NEAR, OCEAN_NEAR + SEARCH * 2 + 1):
 		for x: int in range(OCEAN_NEAR, OCEAN_NEAR + SEARCH * 2 + 1):
 			var at := Vector2i(x, y)
 			var middle := at + scene.size / 2
-			var water := to_ocean[middle.y * side + middle.x]
-			var far := Vector2(middle - (tile - corner)).length() * 0.5 + water * 2.0
+			var water := OCEAN_NEAR + 1
+			for b: Vector2i in wreck:
+				water = mini(water, to_ocean[(y + b.y) * side + x + b.x])
+			var far := Vector2(middle - (tile - corner)).length() + water * BY_WATER
 			if far >= best or water > OCEAN_NEAR or not _fits(open, side, at, need, scene.hero):
 				continue
 			# On sand where there is some.
@@ -129,7 +143,8 @@ static func _fits(open: PackedInt32Array, side: int, at: Vector2i, need: Diction
 	if level < 0:
 		return false
 	for n: Vector2i in need:
-		if open[(at.y + n.y) * side + at.x + n.x] != level:
+		var there := open[(at.y + n.y) * side + at.x + n.x]
+		if there != level and (need[n] or there != SHALLOW):
 			return false
 	return true
 

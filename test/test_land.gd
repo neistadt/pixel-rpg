@@ -407,6 +407,15 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 		var w := _game(stream, stream.home)
 		var name := "seed %d" % seed_value
 		eq(w.map.props.size(), scenery.scenes["shipwreck"].items.size(), name + ": the wreck is there")
+		var to_water := 99
+		for p: Scenery.Prop in w.map.props:
+			for c: Vector2i in p.cells() if p.def.id == "rowboat" else ([] as Array[Vector2i]):
+				for dy: int in range(-4, 5):
+					for dx: int in range(-4, 5):
+						var g := w.map.ground_at(c.x + dx - w.map.origin.x, c.y + dy - w.map.origin.y)
+						if g.wade or g.swim:
+							to_water = mini(to_water, maxi(absi(dx), absi(dy)))
+		check(to_water <= 2, "%s: the boat is at the water (%d tiles)" % [name, to_water])
 		eq(_tile(w), store.start_scene().hero, name + ": the hero is beside it")
 		eq(stream.home, _tile(w), name + ": and comes back there")
 		var here := _tile(w) - w.map.origin
