@@ -124,6 +124,8 @@ Keep it current when something important changes.
 - Larger world (Dec 22): planned with David in an interview (see vision "The larger world");
   first step is `WorldPlanner` and its preview in TUNE Worldgen.
   `scripts/screenshot.sh ... --pose=worldgen|worldgen_danger [--set=worldTiles=4096]` stages it.
+  Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
+  `--pose=land=10` (zone 10). Its map shows only the land around the hero until the warp map step.
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

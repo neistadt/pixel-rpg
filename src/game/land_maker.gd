@@ -1,0 +1,770 @@
+class_name LandMaker
+extends RefCounted
+## Makes the tiles of a larger world from its [WorldPlan], one [LandChunk] at a time and in
+## any order: the same plan always gives the same chunk, and neighbors fit together.
+##
+## First every cell gets its land from the plan and from noise alone (level, water, cliffs),
+## a little past the chunk's edges too, so both sides of a border see the same. Then, inside
+## the chunk only, whatever you can stand on is joined: stairs through cliffs, fords through
+## deep water. A border with no open spot gets one both sides agree on ([method _gate]),
+## unless there is only open water or the world's rim along it.
+##
+## When a neighbor was stored by another version of this class, the new chunk grows out of
+## that neighbor's edge instead (its levels and water), see [method make].
+
+## Goes up whenever the same plan would give different land than before.
+const VERSION := 1
+## The version of a chunk that was fitted to stored neighbors.
+const FITTED := 0
+const SIZE := LandChunk.SIZE
+## Cells worked out past the chunk's edges: what smoothing, cliffs and borders look at.
+const PAD := 5
+const W := SIZE + PAD * 2
+## Water, in the order it wins.
+enum { DRY, RIVER, LAKE, OCEAN }
+## Ledges smaller than this many cells, with nothing leading to them, become rock or water.
+const MIN_PIECE := 14
+## New land takes this many cells to leave the level of a stored neighbor.
+const BLEND := 10
+## What joining pieces may cut through, dearest last.
+const OPEN_COST := 1
+const CLIFF_COST := 7
+const DEEP_COST := 9
+const RIM_COST := 60
+const TURN_COST := 4
+## Two shores farther apart than this across a lake or a bay aren't joined: the land goes
+## around ([WorldPlanner] never leaves one cut off).
+const FAR_BY_WATER := 60
+const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]
+
+var _plan: WorldPlan
+var _world: WorldDef
+var _walk: WorldDef.Walk
+var _terrain: TerrainDef
+var _hills: FastNoiseLite
+var _bend_x: FastNoiseLite
+var _bend_y: FastNoiseLite
+var _rises: FastNoiseLite
+## Noise channels for ground patches, by name.
+var _patch_noise: Dictionary = {}
+## Per plan cell: its level, how rough it is, and the level of the river or lake in it.
+var _level: PackedFloat32Array = []
+var _rough: PackedFloat32Array = []
+var _water_level: PackedFloat32Array = []
+## Per land: base ground, cliff ground (-1 = faces and tops) and patches.
+var _base: PackedInt32Array = []
+var _cliff_ground: PackedInt32Array = []
+var _patches: Array[Array] = []
+## Ground roles used all the time.
+var _shallow: int
+var _deep: int
+var _sand: int
+var _face: int
+var _top: int
+
+
+## The land around and in one chunk while it is being made (arrays of W x W cells).
+class Draft:
+	extends RefCounted
+	## World tile of cell 0.
+	var at: Vector2i
+	var height: PackedFloat32Array = []
+	var tier: PackedInt32Array = []
+	var water: PackedByteArray = []
+	## Water too deep to walk in, sand, rock at the world's edge, cliff: 1 = yes.
+	var deep: PackedByteArray = []
+	var sandy: PackedByteArray = []
+	var rim: PackedByteArray = []
+	var cliff: PackedByteArray = []
+	var solid: PackedByteArray = []
+	var land: PackedByteArray = []
+
+
+	func _init(corner: Vector2i) -> void:
+		at = corner
+		height.resize(W * W)
+		tier.resize(W * W)
+		water.resize(W * W)
+		deep.resize(W * W)
+		sandy.resize(W * W)
+		rim.resize(W * W)
+		cliff.resize(W * W)
+		solid.resize(W * W)
+		land.resize(W * W)
+
+
+func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
+	_plan = plan
+	_world = world
+	_walk = world.walk
+	_terrain = terrain
+	_hills = _noise(1, _walk.hills, 3)
+	_bend_x = _noise(2, 0.022, 4)
+	_bend_y = _noise(3, 0.022, 4)
+	_rises = _noise(4, 0.045, 1)
+	_shallow = terrain.role("shallow")
+	_deep = terrain.role("deep")
+	_sand = terrain.role("beach")
+	_face = terrain.role("face")
+	_top = terrain.role("top")
+	for l: WorldDef.Land in world.lands:
+		_base.append(terrain.ground_index(l.base) if l.base != "" else terrain.role("land"))
+		_cliff_ground.append(terrain.ground_index(l.cliff) if l.cliff != "" else -1)
+		var patches: Array[TerrainDef.Patch] = []
+		for p: WorldDef.LandPatch in l.patches:
+			var patch := TerrainDef.Patch.new()
+			patch.ground = terrain.ground_index(p.ground)
+			patch.noise = p.noise
+			patch.above = p.above
+			patch.below = p.below
+			patches.append(patch)
+		_patches.append(terrain.patches if patches.is_empty() else patches)
+		for patch: TerrainDef.Patch in _patches[-1]:
+			if not _patch_noise.has(patch.noise):
+				# Seeded by name, so a new channel doesn't move the others.
+				_patch_noise[patch.noise] = _noise(patch.noise.hash() % 100000 + 10, terrain.patch_frequency, 2)
+	_set_levels()
+
+
+func _noise(channel: int, frequency: float, octaves: int) -> FastNoiseLite:
+	var n := FastNoiseLite.new()
+	n.seed = (_plan.world_seed + channel * 7919) & 0x7fffffff
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n.frequency = frequency
+	n.fractal_octaves = octaves
+	return n
+
+
+## Levels for the plan's cells. A lake lies level at its lowest shore, and a river never
+## climbs on its way down.
+func _set_levels() -> void:
+	var n := _plan.kind.size()
+	_level.resize(n)
+	_rough.resize(n)
+	for i: int in n:
+		_level[i] = _walk.level(_plan.height[i])
+		match _plan.kind[i]:
+			WorldPlan.OCEAN:
+				_level[i] = 0.3
+			WorldPlan.MOUNTAIN, WorldPlan.RIM:
+				_rough[i] = _walk.rough_mountain
+			WorldPlan.HILL:
+				_rough[i] = _walk.rough_hill
+			WorldPlan.LOW:
+				_rough[i] = _walk.rough_low
+	_water_level = _level.duplicate()
+	var done := PackedByteArray()
+	done.resize(n)
+	for from: int in n:
+		if _plan.kind[from] != WorldPlan.LAKE or done[from] == 1:
+			continue
+		var lake := PackedInt32Array([from])
+		done[from] = 1
+		var lowest := INF
+		var k := 0
+		while k < lake.size():
+			for d: Vector2i in SIDES:
+				var c := _plan.cell_at(lake[k]) + d
+				if not _in_plan(c):
+					continue
+				var j := _plan.index(c)
+				if _plan.kind[j] != WorldPlan.LAKE:
+					lowest = minf(lowest, _level[j])
+				elif done[j] == 0:
+					done[j] = 1
+					lake.append(j)
+			k += 1
+		for i: int in lake:
+			_level[i] = floorf(lowest) + 0.5
+			_water_level[i] = _level[i]
+	var rivers: Array[int] = []
+	for i: int in n:
+		if _plan.has_river(i):
+			rivers.append(i)
+	rivers.sort_custom(func(a: int, b: int) -> bool: return _plan.flow[a] < _plan.flow[b] or (_plan.flow[a] == _plan.flow[b] and a < b))
+	for i: int in rivers:
+		var to := _plan.down[i]
+		if _plan.kind[to] == WorldPlan.LAKE or _plan.kind[to] == WorldPlan.OCEAN:
+			_water_level[i] = maxf(_water_level[i], _water_level[to])
+		else:
+			_water_level[to] = minf(_water_level[to], _water_level[i])
+
+
+func _in_plan(c: Vector2i) -> bool:
+	return c.x >= 0 and c.y >= 0 and c.x < _plan.size and c.y < _plan.size
+
+
+## Chunks per side of the world.
+func chunks_across() -> int:
+	return ceili(float(_plan.size * _plan.cell_tiles) / SIZE)
+
+
+## The chunk at [param chunk]. [param beside]: its neighbors (side -> [LandChunk]) that
+## another version of this class made; it is fitted to them as they are.
+func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
+	var d := Draft.new(chunk * SIZE - Vector2i(PAD, PAD))
+	_lay_land(d)
+	if not beside.is_empty():
+		_grow_from(d, beside)
+	_smooth(d)
+	if not beside.is_empty():
+		_keep_below(d, beside)
+	_raise_cliffs(d)
+	if not beside.is_empty():
+		_copy_edges(d, beside)
+	var ground := _lay_ground(d)
+	_join(d, ground, beside)
+	var made := _finish(d, ground)
+	# Its neighbors to come can't guess these edges, so they have to be fitted to it too.
+	made.version = VERSION if beside.is_empty() else FITTED
+	return made
+
+
+# ------------------------------------------------------------------ land from the plan
+
+## Height, water, sand and rim for every cell of the draft.
+func _lay_land(d: Draft) -> void:
+	var tiles := float(_plan.cell_tiles)
+	var n := _plan.size
+	# Less than half a plan cell, or two of its cells side by side could lose touch.
+	var wander := minf(_walk.wander, tiles * 0.45)
+	var rivers := _river_field(d)
+	var far: PackedFloat32Array = rivers[0]
+	var river_level: PackedFloat32Array = rivers[1]
+	for y: int in W:
+		for x: int in W:
+			var i := y * W + x
+			var tx := d.at.x + x
+			var ty := d.at.y + y
+			var u := (tx + 0.5 + clampf(_bend_x.get_noise_2d(tx, ty) * 2.0, -1.0, 1.0) * wander) / tiles - 0.5
+			var v := (ty + 0.5 + clampf(_bend_y.get_noise_2d(tx, ty) * 2.0, -1.0, 1.0) * wander) / tiles - 0.5
+			var cx := floori(u)
+			var cy := floori(v)
+			var fx := u - cx
+			var fy := v - cy
+			var level := 0.0
+			var rough := 0.0
+			var ocean := 0.0
+			var lake := 0.0
+			var rim := 0.0
+			var lake_level := 0.0
+			for k: int in 4:
+				var ix := cx + (k & 1)
+				var iy := cy + (k >> 1)
+				var share := (fx if k & 1 == 1 else 1.0 - fx) * (fy if k >> 1 == 1 else 1.0 - fy)
+				var p := clampi(iy, 0, n - 1) * n + clampi(ix, 0, n - 1)
+				level += _level[p] * share
+				rough += _rough[p] * share
+				match _plan.kind[p]:
+					WorldPlan.OCEAN:
+						ocean += share
+					WorldPlan.LAKE:
+						lake += share
+						lake_level = maxf(lake_level, _level[p])
+					WorldPlan.RIM:
+						rim += share
+			var c := Vector2i(clampi(roundi(u), 0, n - 1), clampi(roundi(v), 0, n - 1))
+			var zone := _plan.zone[c.y * n + c.x]
+			d.land[i] = _plan.zones[zone].land if zone >= 0 else (255 if rim < ocean else 254)
+			var wet := ocean + lake
+			# Hills flatten out toward the shore.
+			level += _hills.get_noise_2d(tx, ty) * 1.5 * rough * clampf(1.0 - wet * 1.8, 0.0, 1.0)
+			# Tiles to the shore: below 0 = in the water.
+			var shore := (0.5 - wet) * tiles
+			var kind := DRY
+			# No strips of shore along the foot of the rim, where nobody could get to.
+			var by_rim := _plan.kind[c.y * n + c.x] == WorldPlan.RIM or minf(rim, wet) > 0.25
+			if (rim >= 0.5 and rim >= wet) or (by_rim and shore > 0.0):
+				d.rim[i] = 1
+				level = maxf(level, 3.0) + maxf(0.0, rim - 0.5) * 6.0
+			elif shore <= 0.0:
+				kind = OCEAN if ocean >= lake else LAKE
+				level = 0.3 if kind == OCEAN else lake_level
+				d.deep[i] = 1 if by_rim or -shore > (_walk.ocean_shallows if kind == OCEAN else _walk.lake_shallows) else 0
+			else:
+				if lake > ocean and shore < 3.0:
+					level = lerpf(lake_level, level, shore / 3.0)
+				if far[i] < 7.0:
+					var there := river_level[i]
+					level = lerpf(there, level, smoothstep(1.0, 7.0, far[i]))
+				if far[i] <= 0.0:
+					kind = RIVER
+					level = river_level[i]
+					d.deep[i] = 1 if -far[i] > _walk.deep_from else 0
+				elif shore < (_walk.ocean_sand if ocean >= lake else _walk.lake_sand):
+					d.sandy[i] = 1
+			d.water[i] = kind
+			d.height[i] = clampf(level, 0.0, 7.9)
+			d.tier[i] = int(d.height[i])
+
+
+## How far each cell is from the nearest river's bank (below 0 = in it), and that river's
+## level there.
+func _river_field(d: Draft) -> Array[PackedFloat32Array]:
+	var far := PackedFloat32Array()
+	far.resize(W * W)
+	far.fill(1000.0)
+	var level := PackedFloat32Array()
+	level.resize(W * W)
+	var tiles := float(_plan.cell_tiles)
+	var first := Vector2i((Vector2(d.at) / tiles).floor()) - Vector2i(2, 2)
+	var last := Vector2i((Vector2(d.at + Vector2i(W, W)) / tiles).floor()) + Vector2i(2, 2)
+	for cy: int in range(maxi(0, first.y), mini(_plan.size, last.y + 1)):
+		for cx: int in range(maxi(0, first.x), mini(_plan.size, last.x + 1)):
+			var i := cy * _plan.size + cx
+			if not _plan.has_river(i):
+				continue
+			var half := _half_width(_plan.flow[i])
+			var to := _plan.down[i]
+			var here := _plan.river_point[i]
+			var low := _water_level[to] if _plan.has_river(to) else _water_level[i]
+			var curves := _plan.river_curves(i)
+			for k: int in range(0, curves.size(), 3):
+				var above := Vector2i((curves[k] * 2.0 - here).floor())
+				var start_level := _water_level[i]
+				var start_half := half
+				if curves[k] != here and _in_plan(above) and _plan.has_river(_plan.index(above)) and curves[k + 1] == here:
+					start_level = (_water_level[_plan.index(above)] + _water_level[i]) / 2.0
+					start_half = (_half_width(_plan.flow[_plan.index(above)]) + half) / 2.0
+				var end_level := (_water_level[i] + low) / 2.0
+				var end_half := (half + _half_width(_plan.flow[to])) / 2.0 if _plan.has_river(to) else half
+				if curves[k + 1] != here:
+					start_level = end_level
+					start_half = end_half
+				_draw_river(d, far, level, curves.slice(k, k + 3), Vector2(start_level, end_level), Vector2(start_half, end_half))
+	return [far, level]
+
+
+func _half_width(flow: int) -> float:
+	return minf(_walk.river_most, _walk.river_least + _walk.river_growth * (sqrt(float(flow) / _plan.river_flow) - 1.0))
+
+
+## One curve of a river, as a few straight pieces.
+func _draw_river(d: Draft, far: PackedFloat32Array, level: PackedFloat32Array, curve: PackedVector2Array, levels: Vector2, halves: Vector2) -> void:
+	const PIECES := 6
+	const REACH := 8.0
+	var tiles := float(_plan.cell_tiles)
+	var a := curve[0] * tiles - Vector2(d.at)
+	for k: int in range(1, PIECES + 1):
+		var t := float(k) / PIECES
+		var b := curve[0].lerp(curve[1], t).lerp(curve[1].lerp(curve[2], t), t) * tiles - Vector2(d.at)
+		var t0 := float(k - 1) / PIECES
+		var pad := maxf(halves.x, halves.y) + REACH
+		var x0 := maxi(0, floori(minf(a.x, b.x) - pad))
+		var x1 := mini(W - 1, ceili(maxf(a.x, b.x) + pad))
+		var y0 := maxi(0, floori(minf(a.y, b.y) - pad))
+		var y1 := mini(W - 1, ceili(maxf(a.y, b.y) + pad))
+		var along := b - a
+		var length := maxf(0.0001, along.length_squared())
+		for y: int in range(y0, y1 + 1):
+			for x: int in range(x0, x1 + 1):
+				var c := Vector2(x + 0.5, y + 0.5)
+				var s := clampf((c - a).dot(along) / length, 0.0, 1.0)
+				var at := lerpf(t0, t, s)
+				var dist := c.distance_to(a + along * s) - lerpf(halves.x, halves.y, at)
+				var i := y * W + x
+				if dist < far[i]:
+					far[i] = dist
+					level[i] = lerpf(levels.x, levels.y, at)
+		a = b
+
+
+## Clears specks: a land cell with fewer than 3 neighbors on its level joins the lowest
+## level next to it.
+func _smooth(d: Draft) -> void:
+	for pass_of: int in 2:
+		var next := d.tier.duplicate()
+		for y: int in range(1 + pass_of, W - 1 - pass_of):
+			for x: int in range(1 + pass_of, W - 1 - pass_of):
+				var i := y * W + x
+				if d.water[i] != DRY:
+					continue
+				var t := d.tier[i]
+				var same := 0
+				var other := 99
+				for j: int in [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]:
+					if d.tier[j] == t:
+						same += 1
+					else:
+						other = mini(other, d.tier[j])
+				if same < 3 and other < 99:
+					next[i] = other
+		d.tier = next
+
+
+## Cells below a neighbor are cliff. Not in a river: where it drops a level it runs down
+## rapids you can wade.
+func _raise_cliffs(d: Draft) -> void:
+	for y: int in range(1, W - 1):
+		for x: int in range(1, W - 1):
+			var i := y * W + x
+			if d.rim[i] == 1:
+				d.cliff[i] = 1
+				d.solid[i] = 1
+				continue
+			var t := d.tier[i]
+			var higher := false
+			for j: int in [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]:
+				if d.tier[j] > t:
+					higher = true
+					break
+			if higher and d.water[i] == RIVER:
+				d.deep[i] = 0
+			elif higher:
+				d.cliff[i] = 1
+				d.deep[i] = 0
+			d.solid[i] = 1 if d.cliff[i] == 1 or d.deep[i] == 1 else 0
+
+
+## Ground for the chunk's own cells and one around it, before anything is joined.
+func _lay_ground(d: Draft) -> PackedByteArray:
+	var ground := PackedByteArray()
+	ground.resize(W * W)
+	for y: int in range(PAD - 1, PAD + SIZE + 1):
+		for x: int in range(PAD - 1, PAD + SIZE + 1):
+			var i := y * W + x
+			var land := d.land[i]
+			var known := land < _base.size()
+			if d.cliff[i] == 1:
+				var rock := _cliff_ground[land] if known else -1
+				if land == 254 or d.rim[i] == 1:
+					rock = _terrain.role("crag")
+				if rock < 0:
+					# A face when the higher ground is north (or diagonally north past a corner).
+					var t := d.tier[i]
+					var face := d.tier[i + W] > t or (d.tier[i + W - 1] > t and d.tier[i - 1] <= t) or (d.tier[i + W + 1] > t and d.tier[i + 1] <= t)
+					rock = _face if face else _top
+				ground[i] = rock
+			elif d.water[i] != DRY:
+				ground[i] = _deep if d.deep[i] == 1 else _shallow
+			elif d.sandy[i] == 1:
+				ground[i] = _sand
+			elif not known:
+				ground[i] = _sand if land == 255 else _terrain.role("land")
+			else:
+				ground[i] = _base[land]
+				for p: TerrainDef.Patch in _patches[land]:
+					if p.matches((_patch_noise[p.noise] as FastNoiseLite).get_noise_2d(d.at.x + x, d.at.y + y) * 1.6):
+						ground[i] = p.ground
+						break
+	return ground
+
+
+# ------------------------------------------------------------------ joining
+
+## Makes sure of a way over each border, then joins all pieces of ground in the chunk.
+func _join(d: Draft, ground: PackedByteArray, beside: Dictionary) -> void:
+	var doors := PackedInt32Array()
+	for side: Vector2i in SIDES:
+		doors.append_array(_gate(d, ground, side, beside.has(side)))
+	# Pieces of ground: which one each cell is in (-1 = none).
+	var piece := PackedInt32Array()
+	piece.resize(W * W)
+	piece.fill(-1)
+	var pieces: Array[PackedInt32Array] = []
+	var keep: Array[bool] = []
+	for y: int in range(PAD, PAD + SIZE):
+		for x: int in range(PAD, PAD + SIZE):
+			var from := y * W + x
+			if d.solid[from] == 1 or piece[from] >= 0:
+				continue
+			var cells := PackedInt32Array([from])
+			var id := pieces.size()
+			piece[from] = id
+			var leads := false
+			var k := 0
+			while k < cells.size():
+				var i := cells[k]
+				k += 1
+				for s: Vector2i in SIDES:
+					var j := i + s.y * W + s.x
+					if d.solid[j] == 1:
+						continue
+					if not _inside(j):
+						leads = true
+					elif piece[j] < 0:
+						piece[j] = id
+						cells.append(j)
+			for i: int in doors:
+				leads = leads or piece[i] == id
+			pieces.append(cells)
+			keep.append(leads)
+	var any := keep.has(true)
+	var main := -1
+	for id: int in pieces.size():
+		# With no way in at all, nothing here can be walked: it all goes.
+		if not any or (not keep[id] and pieces[id].size() < MIN_PIECE):
+			_fill(d, ground, pieces[id])
+			for i: int in pieces[id]:
+				piece[i] = -1
+			pieces[id] = PackedInt32Array()
+		elif main < 0 or pieces[id].size() > pieces[main].size():
+			main = id
+	if main < 0:
+		return
+	var joined := pieces[main].duplicate()
+	for i: int in joined:
+		piece[i] = main
+	var left := 0
+	for id: int in pieces.size():
+		left += 1 if id != main and not pieces[id].is_empty() else 0
+	while left > 0:
+		var reached := _cut_way(d, ground, piece, joined, main)
+		if reached < 0:
+			break
+		left -= 1
+
+
+static func _inside(i: int) -> bool:
+	var x := i % W
+	var y := i / W
+	return x >= PAD and y >= PAD and x < PAD + SIZE and y < PAD + SIZE
+
+
+## The way over one border, the same seen from either side: nothing to do where there is an
+## open spot already; none where open water or the rim closes it all along. Otherwise two cells
+## wide at the cheapest place, near the middle. A [param stored] neighbor can't be opened any
+## further, so there it leads to an open spot. Returns the chunk's own cells in it.
+func _gate(d: Draft, ground: PackedByteArray, side: Vector2i, stored: bool) -> PackedInt32Array:
+	var mine := Vector2i(PAD if side.x <= 0 else PAD + SIZE - 1, PAD if side.y <= 0 else PAD + SIZE - 1)
+	var lane := Vector2i(absi(side.y), absi(side.x))
+	var step := side.y * W + side.x
+	var best := -1
+	var best_cost := 1 << 30
+	var costs := PackedInt32Array()
+	for k: int in SIZE:
+		var c := mine + lane * k
+		var i := c.y * W + c.x
+		var j := i + step
+		if d.solid[i] == 0 and d.solid[j] == 0:
+			return PackedInt32Array()
+		var cost := absi(k * 2 + 1 - SIZE) / 2
+		for m: int in [i, j]:
+			if d.rim[m] == 1 or (d.water[m] >= LAKE and d.deep[m] == 1):
+				cost += 100000
+			elif d.deep[m] == 1:
+				cost += 40
+			elif d.solid[m] == 1:
+				cost += 10
+		if stored and d.solid[j] == 1:
+			cost = 100000
+		costs.append(cost)
+	for k: int in range(1, SIZE - 2):
+		var cost := costs[k] if stored else costs[k] + costs[k + 1]
+		if cost < best_cost:
+			best_cost = cost
+			best = k
+	if best_cost >= 100000:
+		return PackedInt32Array()
+	var cells := PackedInt32Array()
+	for k: int in 2:
+		var c := mine + lane * (best + k)
+		var i := c.y * W + c.x
+		cells.append(i)
+		_open(d, ground, i, side.y != 0)
+		_open(d, ground, i + step, side.y != 0)
+	return cells
+
+
+## Turns a cell you can't stand on into one you can: a ford or stairs.
+func _open(d: Draft, ground: PackedByteArray, i: int, up_down: bool) -> void:
+	if d.solid[i] == 0:
+		return
+	if d.cliff[i] == 0:
+		ground[i] = _shallow
+	else:
+		ground[i] = _terrain.role("rampNS" if up_down else "rampEW")
+	d.solid[i] = 0
+	d.deep[i] = 0
+	d.cliff[i] = 0
+	d.rim[i] = 0
+
+
+## A small ledge nothing leads to: the water or rock around it takes it over.
+func _fill(d: Draft, ground: PackedByteArray, cells: PackedInt32Array) -> void:
+	for i: int in cells:
+		d.solid[i] = 1
+		if d.water[i] != DRY or d.tier[i] <= 1:
+			d.water[i] = maxi(d.water[i], RIVER)
+			d.deep[i] = 1
+			ground[i] = _deep
+		else:
+			d.cliff[i] = 1
+			ground[i] = _terrain.role("crag")
+
+
+## Opens the cheapest way, two cells wide, from the ground joined so far to any other piece,
+## and adds that piece. Returns which one (-1 = none left).
+func _cut_way(d: Draft, ground: PackedByteArray, piece: PackedInt32Array, joined: PackedInt32Array, main: int) -> int:
+	var queue := WorldPlanner.CostQueue.new()
+	var best := PackedInt32Array()
+	best.resize(W * W)
+	best.fill(1 << 30)
+	var from := PackedInt32Array()
+	from.resize(W * W)
+	from.fill(-1)
+	for i: int in joined:
+		best[i] = 0
+		# Only its edge matters.
+		if piece[i - 1] != main or piece[i + 1] != main or piece[i - W] != main or piece[i + W] != main:
+			queue.push(0, i)
+	var goal := -1
+	var done := PackedByteArray()
+	done.resize(W * W)
+	while goal < 0:
+		var i := queue.pop()
+		if i < 0:
+			return -1
+		if done[i] == 1:
+			continue
+		done[i] = 1
+		if piece[i] >= 0 and piece[i] != main:
+			if best[i] > FAR_BY_WATER and d.water[from[i]] >= LAKE:
+				return -1
+			goal = i
+			break
+		for s: Vector2i in SIDES:
+			var step := s.y * W + s.x
+			var j := i + step
+			if not _inside(j) or done[j] == 1:
+				continue
+			var cost := OPEN_COST
+			if d.rim[j] == 1:
+				cost = RIM_COST
+			elif d.cliff[j] == 1:
+				cost = CLIFF_COST
+			elif d.solid[j] == 1:
+				cost = DEEP_COST
+			if from[i] >= 0 and i - from[i] != step:
+				cost += TURN_COST
+			if best[i] + cost < best[j]:
+				best[j] = best[i] + cost
+				from[j] = i
+				queue.push(best[j], j)
+	var way := PackedInt32Array()
+	var at := goal
+	while from[at] >= 0:
+		var step := at - from[at]
+		var up_down := absi(step) == W
+		var other := 1 if up_down else W
+		for i: int in [from[at], at]:
+			var twin: int = i + other if _inside(i + other) else i - other
+			for m: int in [i, twin]:
+				_open(d, ground, m, up_down)
+				way.append(m)
+		at = from[at]
+	var id := piece[goal]
+	# Everything the opened cells touch is joined now, as is the piece reached.
+	for m: int in way:
+		if piece[m] < 0:
+			piece[m] = main
+			joined.append(m)
+	var k := 0
+	var spread := PackedInt32Array([goal])
+	piece[goal] = main
+	joined.append(goal)
+	while k < spread.size():
+		for s: Vector2i in SIDES:
+			var j := spread[k] + s.y * W + s.x
+			if _inside(j) and piece[j] == id:
+				piece[j] = main
+				joined.append(j)
+				spread.append(j)
+		k += 1
+	return id
+
+
+# ------------------------------------------------------------------ result
+
+func _finish(d: Draft, ground: PackedByteArray) -> LandChunk:
+	var c := LandChunk.new()
+	c.changed = true
+	for y: int in SIZE:
+		for x: int in SIZE:
+			var from := (y + PAD) * W + x + PAD
+			var i := y * SIZE + x
+			c.ground[i] = ground[from]
+			c.tiers[i] = d.tier[from]
+			c.solid[i] = d.solid[from]
+			c.heights[i] = clampi(roundi(d.height[from] * 32.0), 0, 255)
+			var g := _terrain.grounds[ground[from]]
+			if d.solid[from] == 0 and not g.wade and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
+				c.rise[i] = 1
+	return c
+
+
+# ------------------------------------------------------------------ next to stored land
+
+## Bends the new land to the levels and water at the edges of stored neighbors.
+func _grow_from(d: Draft, beside: Dictionary) -> void:
+	for side: Vector2i in beside:
+		var other: LandChunk = beside[side]
+		var lane := Vector2i(absi(side.y), absi(side.x))
+		var edge := Vector2i(PAD if side.x <= 0 else PAD + SIZE - 1, PAD if side.y <= 0 else PAD + SIZE - 1)
+		for k: int in SIZE:
+			var there := _edge_cell(side, k)
+			var c := edge + lane * k
+			var i := c.y * W + c.x
+			var shift := other.tiers[there] + 0.5 - d.height[i]
+			var wet := _water_of(other.ground[there])
+			for depth: int in BLEND:
+				var at := c - side * depth
+				var j := at.y * W + at.x
+				if d.water[j] == DRY and d.rim[j] == 0:
+					d.height[j] = clampf(d.height[j] + shift * (1.0 - float(depth) / BLEND), 0.0, 7.9)
+					d.tier[j] = int(d.height[j])
+			# The first two cells carry on its water, or its shore.
+			for depth: int in 2:
+				var at := c - side * depth
+				var j := at.y * W + at.x
+				if wet and d.water[j] == DRY:
+					d.water[j] = RIVER
+				elif not wet and other.solid[there] == 0:
+					d.water[j] = DRY
+					d.rim[j] = 0
+				d.deep[j] = 1 if d.water[j] != DRY and other.solid[there] == 1 and depth == 0 else d.deep[j] if d.water[j] != DRY else 0
+				d.tier[j] = other.tiers[there]
+
+
+func _water_of(ground: int) -> bool:
+	return ground == _deep or ground == _shallow
+
+
+## Cell [param k] along the edge of the neighbor on [param side] that touches this chunk.
+static func _edge_cell(side: Vector2i, k: int) -> int:
+	if side.x != 0:
+		return k * SIZE + (SIZE - 1 if side.x < 0 else 0)
+	return (SIZE - 1 if side.y < 0 else 0) * SIZE + k
+
+
+## The stored side can't grow a cliff any more, so new land may not stand above it there.
+func _keep_below(d: Draft, beside: Dictionary) -> void:
+	for side: Vector2i in beside:
+		var other: LandChunk = beside[side]
+		var lane := Vector2i(absi(side.y), absi(side.x))
+		var edge := Vector2i(PAD if side.x <= 0 else PAD + SIZE - 1, PAD if side.y <= 0 else PAD + SIZE - 1)
+		for k: int in SIZE:
+			var there := _edge_cell(side, k)
+			var c := edge + lane * k
+			var i := c.y * W + c.x
+			if other.solid[there] == 0:
+				d.tier[i] = mini(d.tier[i], other.tiers[there])
+			for depth: int in range(1, PAD + 1):
+				d.tier[i + (side.y * W + side.x) * depth] = other.tiers[there]
+
+
+## What is past the chunk's edge on a stored side is what is stored, not what would be made.
+func _copy_edges(d: Draft, beside: Dictionary) -> void:
+	for side: Vector2i in beside:
+		var other: LandChunk = beside[side]
+		var lane := Vector2i(absi(side.y), absi(side.x))
+		var edge := Vector2i(PAD - 1 if side.x < 0 else PAD + SIZE if side.x > 0 else PAD, PAD - 1 if side.y < 0 else PAD + SIZE if side.y > 0 else PAD)
+		for k: int in SIZE:
+			var there := _edge_cell(side, k)
+			var c := edge + lane * k
+			var i := c.y * W + c.x
+			d.solid[i] = other.solid[there]
+			d.rim[i] = 0
+			d.cliff[i] = 1 if other.solid[there] == 1 and not _water_of(other.ground[there]) else 0
+			d.deep[i] = 1 if other.ground[there] == _deep else 0
+			d.water[i] = (OCEAN if d.water[i] == OCEAN else RIVER) if _water_of(other.ground[there]) else DRY

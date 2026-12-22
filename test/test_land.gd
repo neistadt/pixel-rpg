@@ -1,0 +1,282 @@
+extends TestCase
+## The land of a larger world: made chunk by chunk, stored, and walked through a window that
+## moves along with the hero.
+
+const S := LandChunk.SIZE
+const FOLDER := "user://test_worlds/land"
+
+
+## A small world joined into one grid, to look at as a whole.
+class Whole:
+	extends RefCounted
+	var width: int
+	var solid: PackedByteArray = []
+	var tiers: PackedByteArray = []
+	var ground: PackedByteArray = []
+
+	func _init(chunks: Dictionary, across: int) -> void:
+		width = across * S
+		for y: int in width:
+			for cx: int in across:
+				var c: LandChunk = chunks[Vector2i(cx, y / S)]
+				var from := y % S * S
+				solid.append_array(c.solid.slice(from, from + S))
+				tiers.append_array(c.tiers.slice(from, from + S))
+				ground.append_array(c.ground.slice(from, from + S))
+
+	func reached(start: Vector2i) -> PackedByteArray:
+		return Terrain._reach(solid, width, width, start)
+
+
+var _world: WorldDef = null
+var _terrain: TerrainDef = null
+
+
+func _load() -> void:
+	_world = WorldDef.parse(asset("content/world.json"))
+	_terrain = TerrainDef.parse(asset("content/terrain.json"))
+	check(_world != null and _terrain != null, "data: " + PixelAssets.last_error)
+
+
+func _plan(seed_value: int, tiles: int = 384) -> WorldPlan:
+	_load()
+	var o := WorldPlanner.Options.new()
+	o.world_tiles = tiles
+	o.zone_tiles = 160
+	return WorldPlanner.plan(_world, o, seed_value)
+
+
+## Every chunk of a world, made on all processor cores.
+func _make_all(maker: LandMaker) -> Dictionary:
+	var across := maker.chunks_across()
+	var made: Array[LandChunk] = []
+	made.resize(across * across)
+	var one := func(i: int) -> void: made[i] = maker.make(Vector2i(i % across, i / across))
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, made.size(), -1, true))
+	var chunks: Dictionary = {}
+	for i: int in made.size():
+		chunks[Vector2i(i % across, i / across)] = made[i]
+	return chunks
+
+
+func _same(a: LandChunk, b: LandChunk) -> bool:
+	return a.ground == b.ground and a.tiers == b.tiers and a.solid == b.solid and a.rise == b.rise and a.heights == b.heights
+
+
+## Checks that all ground of the world's zones can be walked to from the start, and that no
+## hop down a ledge ends anywhere else.
+func _check_walkable(plan: WorldPlan, land: Whole, name: String) -> void:
+	var start := plan.tile_of(plan.start)
+	var steps := 0
+	while land.solid[start.y * land.width + start.x] == 1 and steps < 12:
+		start.x += steps if steps % 2 == 0 else -steps
+		steps += 1
+	check(steps < 12, name + ": there is open ground at the start")
+	var reached := land.reached(start)
+	var lost := 0
+	var traps := 0
+	var open := 0
+	var w := land.width
+	for i: int in w * w:
+		if land.solid[i] == 1:
+			continue
+		if reached[i] == 0:
+			lost += 1 if plan.zone_at(Vector2i(i % w, i / w) / plan.cell_tiles) >= 0 else 0
+			continue
+		open += 1
+		for step: int in [1, -1, w, -w]:
+			for k: int in range(1, GameWorld.LEDGE_MAX_SPAN + 2):
+				var j := i + step * k
+				if j < 0 or j >= w * w:
+					break
+				if land.solid[j] == 1:
+					if not _terrain.grounds[land.ground[j]].blocks_shots:
+						break
+					continue
+				if reached[j] == 0 and land.tiers[j] < land.tiers[i]:
+					traps += 1
+				break
+	check(open > w * w / 5, "%s: only %d cells to walk on" % [name, open])
+	eq(lost, 0, name + ": ground nobody can walk to")
+	eq(traps, 0, name + ": hops into a trap")
+
+
+func test_everywhere_can_be_walked_to() -> void:
+	for s: int in [3, 42]:
+		var plan := _plan(s)
+		_check_walkable(plan, Whole.new(_make_all(LandMaker.new(plan, _world, _terrain)), plan.size * plan.cell_tiles / S), "seed %d" % s)
+
+
+func test_a_chunk_is_the_same_in_any_order() -> void:
+	var plan := _plan(42)
+	var one := LandMaker.new(plan, _world, _terrain)
+	var other := LandMaker.new(_plan(42), _world, _terrain)
+	var here := LandChunk.of_tile(plan.tile_of(plan.start))
+	var spots: Array[Vector2i] = []
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			spots.append(here + Vector2i(dx, dy))
+	var first: Dictionary = {}
+	for at: Vector2i in spots:
+		first[at] = one.make(at)
+	spots.reverse()
+	for at: Vector2i in spots:
+		check(_same(first[at], other.make(at)), "chunk %s" % at)
+
+
+func test_a_plan_survives_storage() -> void:
+	var plan := _plan(7)
+	var back := WorldPlan.from_bytes(plan.to_bytes(_world), _world)
+	eq(back.kind, plan.kind, "land")
+	eq(back.river_point, plan.river_point, "rivers")
+	eq(back.start, plan.start, "start")
+	eq(back.zones[1].name, plan.zones[1].name, "zone name")
+	eq(back.features.size(), plan.features.size(), "features")
+	check(WorldPlan.from_bytes(PackedByteArray([1, 2, 3]), _world) == null, "rubbish is no plan")
+
+
+func _clear_folder() -> void:
+	for file: String in DirAccess.get_files_at(FOLDER) if DirAccess.dir_exists_absolute(FOLDER) else PackedStringArray():
+		DirAccess.remove_absolute(FOLDER.path_join(file))
+
+
+## An update that makes land differently: a world walked before it keeps its old land, and the
+## new land around it can still be walked everywhere.
+func test_visited_land_outlives_an_update() -> void:
+	_clear_folder()
+	var plan := _plan(42)
+	var across := plan.size * plan.cell_tiles / S
+	var store := LandStore.new(plan, _world, _terrain, FOLDER)
+	# "Before the update": the same plan with other noise, so other hills and shores.
+	var older := _plan(42)
+	older.world_seed = 777
+	store._maker = LandMaker.new(older, _world, _terrain)
+	var visited: Dictionary = {}
+	for at: Vector2i in _make_all(store._maker):
+		if at.x >= 3 and at.x < 9 and at.y >= 3 and at.y < 9:
+			visited[at] = store.chunk(at)
+			(visited[at] as LandChunk).version = LandMaker.VERSION + 1
+	store.save()
+
+	var after := LandStore.new(LandStore.stored_plan(FOLDER, _world), _world, _terrain, FOLDER)
+	var all: Dictionary = {}
+	var fitted := 0
+	for y: int in across:
+		for x: int in across:
+			var at := Vector2i(x, y)
+			all[at] = after.chunk(at)
+			fitted += 1 if (all[at] as LandChunk).version == LandMaker.FITTED else 0
+	for at: Vector2i in visited:
+		check(_same(visited[at], all[at]), "visited chunk %s changed" % at)
+	eq(after.read, visited.size(), "chunks read back")
+	check(fitted > 20, "new land is fitted to the old: %d chunks" % fitted)
+	_check_walkable(after.plan, Whole.new(all, across), "after an update")
+	_clear_folder()
+
+
+func _game(stream: LandStream, tile: Vector2i) -> GameWorld:
+	var t := defaults()
+	t.enemy_count = 0
+	var w := GameWorld.new(DungeonMap.generate(32, 32, 1), t, [], 1)
+	stream.in_step = true
+	w.enter_land(stream, 1, tile)
+	w.update(0.01)
+	return w
+
+
+func _tile(w: GameWorld) -> Vector2i:
+	return Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin
+
+
+## Moves the hero straight to a world tile, step by step so that the land keeps up.
+func _go(w: GameWorld, to: Vector2i) -> void:
+	while _tile(w) != to:
+		var d := (to - _tile(w)).clamp(Vector2i(-3, -3), Vector2i(3, 3))
+		w.player.x += d.x * GridPhysics.TILE
+		w.player.y += d.y * GridPhysics.TILE
+		w.player.hp = Actors.Player.MAX_HP
+		w._follow_land()
+		w.update_sight()
+
+
+func test_walking_away_and_back_finds_the_same_land() -> void:
+	_clear_folder()
+	var plan := _plan(42)
+	var store := LandStore.new(plan, _world, _terrain, FOLDER)
+	var stream := LandStream.new(store)
+	var middle := Vector2i(150, 190)
+	var w := _game(stream, middle)
+	middle = _tile(w)
+	check(not stream.loading, "the hero has arrived")
+	check(not w.map.is_solid(w.sight.from.x, w.sight.from.y), "on open ground")
+	w.update_sight()
+	var before := w.map
+	var known := w.chart.state.duplicate()
+	var pickup := Actors.Pickup.new(PickupDef.new(), w.player.x + 20.0, w.player.y, Vector2.ZERO, 0.0, 0.0)
+	w.pickups.append(pickup)
+	_go(w, middle + Vector2i(40, 0))
+	check(w.map != before, "the window moved")
+	eq(w.map.origin - before.origin, Vector2i(S, 0), "by one chunk")
+	near(pickup.x + w.map.origin.x * 16.0, (middle.x + 0.5) * 16.0 + 20.0, 0.01, "what lies there stays there")
+	_go(w, middle + Vector2i(170, 60))
+	check(w.pickups.is_empty(), "far things are let go")
+	var made := store.made
+	_go(w, middle)
+	if w.map.origin != before.origin:
+		# Came in from the other side: the same land, seen through another window.
+		_go(w, middle + (before.origin - w.map.origin).sign() * 12)
+		_go(w, middle)
+	eq(w.map.origin, before.origin, "back at the same window")
+	eq(w.map.ground, before.ground, "the same ground")
+	eq(w.map._solid, before._solid, "the same walls")
+	eq(w.map.tiers, before.tiers, "the same levels")
+	eq(w.map.banks, before.banks, "the same banks")
+	var forgotten := 0
+	for i: int in known.size():
+		forgotten += 1 if known[i] != 0 and w.chart.state[i] == 0 else 0
+	eq(forgotten, 0, "cells forgotten")
+	check(store.made - made < 40, "land was read back, not made again: %d" % (store.made - made))
+	w.land.save(w.map, w.chart.state)
+
+	# And after closing the game.
+	var again := LandStore.new(LandStore.stored_plan(FOLDER, _world), _world, _terrain, FOLDER)
+	var map := LandWindow.build(again, before.origin / S)
+	eq(again.made, 0, "nothing made anew after a restart")
+	eq(map.ground, before.ground, "the same ground after a restart")
+	check(map.seen[known.find(WorldChart.SEEN)] != 0, "seen land is remembered")
+	_clear_folder()
+
+
+func test_dying_brings_the_hero_back_to_where_they_woke_up() -> void:
+	var plan := _plan(42)
+	var stream := LandStream.new(LandStore.new(plan, _world, _terrain))
+	stream.home = plan.tile_of(plan.start)
+	var w := _game(stream, Vector2i(190, 190))
+	w.respawn.revive(w)
+	check(stream.loading, "the way back is being made")
+	w.update(0.01)
+	check((_tile(w) - stream.home).length() < 8.0, "home: %s, not %s" % [stream.home, _tile(w)])
+
+
+func test_a_chunk_is_painted_the_same_through_any_window() -> void:
+	var plan := _plan(42)
+	var store := LandStore.new(plan, _world, _terrain)
+	var baker := GroundBaker.new(_terrain)
+	var corner := LandStream.corner_for(Vector2i(150, 190))
+	var here := LandWindow.build(store, corner)
+	var there := LandWindow.build(store, corner + Vector2i(1, -1))
+	var a := baker.bake_region(here, Rect2i(S * 2, S * 2, S, S), true, 3, false, true, true, true)
+	var b := baker.bake_region(there, Rect2i(S, S * 3, S, S), true, 3, false, true, true, true)
+	check(a.get_data() == b.get_data(), "pixel for pixel")
+
+
+## Stored worlds keep their land when the way it is made changes, but only if the new chunks
+## know the old ones are different: that is what the version is for.
+func test_changed_land_gets_a_new_version() -> void:
+	var plan := _plan(42)
+	var maker := LandMaker.new(plan, _world, _terrain)
+	var sum := 0
+	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9)]:
+		var c := maker.make(at)
+		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise])
+	eq([LandMaker.VERSION, sum], [1, 1593356581], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")

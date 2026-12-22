@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## For now: full hit points, quiver and stamina, on the floor you died on by the stairs you
 ## came down (TUNE "Respawn on the floor you died on"; off, or on the ground floor: at the
-## dungeon's start). Enemies and loot stay as they were.
+## dungeon's start; in a larger world: on the beach where they woke up). Enemies and loot stay as they were.
 
 ## Nothing hurts the hero for this long after coming back (seconds).
 const SAFE_TIME := 1.5
@@ -40,13 +40,17 @@ func revive(w: GameWorld) -> void:
 	p.hp = Actors.Player.MAX_HP
 	w.refill_quiver()
 	w.stamina.refill()
-	var at := point(w)
-	p.x = at.x
-	p.y = at.y
 	p.vx = 0.0
 	p.vy = 0.0
 	p.stagger = 0.0
 	p.invulnerable = SAFE_TIME
+	if w.land != null:
+		# Back where they woke up, which may be far from here.
+		w.land.go_to(w.land.home)
+		return
+	var at := point(w)
+	p.x = at.x
+	p.y = at.y
 	w.camera = at
 
 

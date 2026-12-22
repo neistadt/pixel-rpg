@@ -110,14 +110,26 @@ func blocks_at(tx: int, ty: int) -> bool:
 
 
 func _prepare(map: DungeonMap) -> void:
+	# A window on a larger world comes prepared.
+	if map.seen.is_empty():
+		prepare(map)
+	_flight = map.sight_flight
+	_top = map.sight_top
+
+
+## Works out which cells of [param map] can block sight ([member DungeonMap.sight_flight] and
+## [member DungeonMap.sight_top]). Takes a moment on a big map, so do it in the background if
+## you can.
+static func prepare(map: DungeonMap) -> void:
 	var w := map.width
 	var h := map.height
-	_flight = PackedByteArray()
-	_flight.resize(w * h)
-	_top = PackedByteArray()
+	var flight := PackedByteArray()
+	flight.resize(w * h)
+	var top_of := PackedByteArray()
+	var rocks := PackedInt32Array()
 	var outdoor := not map.tiers.is_empty()
 	if outdoor:
-		_top.resize(w * h)
+		top_of.resize(w * h)
 	var zoned := outdoor and map.has_zones()
 	for ty: int in h:
 		for tx: int in w:
@@ -126,16 +138,16 @@ func _prepare(map: DungeonMap) -> void:
 				if map.zone[i] != DungeonMap.ZONE_OUTDOORS:
 					# The dungeon: all rock blocks; the floor marks the walls around it.
 					if map._solid[i] == 1:
-						_flight[i] = 1
+						flight[i] = 1
 					else:
-						_mark_walls(map, tx, ty)
+						_mark_walls(map, tx, ty, top_of)
 					continue
 				if map._solid[i] == 0 and i + w < map.zone.size() and map.zone[i + w] != DungeonMap.ZONE_OUTDOORS:
-					_mark_walls(map, tx, ty)
+					_mark_walls(map, tx, ty, top_of)
 			# Without the boss door: blocks_at checks it, since it opens and closes.
 			var g := map.ground_at(tx, ty)
-			_flight[i] = 1 if map._solid[i] == 1 and (g == null or g.blocks_shots) else 0
-			if outdoor and _flight[i] == 1:
+			flight[i] = 1 if map._solid[i] == 1 and (g == null or g.blocks_shots) else 0
+			if outdoor and flight[i] == 1:
 				var top := int(map.tiers[i])
 				for dy: int in range(-1, 2):
 					for dx: int in range(-1, 2):
@@ -145,16 +157,21 @@ func _prepare(map: DungeonMap) -> void:
 							var t := int(map.tiers[y * w + x])
 							if t != Terrain.HIGH:
 								top = maxi(top, t)
-				_top[i] = mini(top, 254)
+				top_of[i] = mini(top, 254)
+				if int(map.tiers[i]) != Terrain.HIGH:
+					rocks.append(i)
+	map.sight_flight = flight
+	map.sight_top = top_of
+	map.sight_rocks = rocks
 
 
 ## The dungeon's walls: rock with floor next to it (the rock deeper in is just mountain).
-func _mark_walls(map: DungeonMap, tx: int, ty: int) -> void:
+static func _mark_walls(map: DungeonMap, tx: int, ty: int, top_of: PackedByteArray) -> void:
 	for y: int in range(maxi(0, ty - 1), mini(map.height, ty + 2)):
 		for x: int in range(maxi(0, tx - 1), mini(map.width, tx + 2)):
 			var n := y * map.width + x
 			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS:
-				_top[n] = 254
+				top_of[n] = 254
 
 
 ## Moves to [param map], a bigger version of the current one (the outdoors joined in, see
@@ -163,6 +180,15 @@ func switch_map(map: DungeonMap) -> void:
 	if _map == null or map.width != _map.width or map.height != _map.height:
 		reset()
 		return
+	_map = map
+	_prepare(map)
+	from = Vector2i(-1, -1)
+
+
+## Moves to [param map], a window on the same land [param by] cells further on (see
+## [LandWindow]).
+func move_window(map: DungeonMap, by: Vector2i) -> void:
+	seen = LandWindow.moved(seen, map.seen, by) if _map != null and seen.size() == map.seen.size() else map.seen
 	_map = map
 	_prepare(map)
 	from = Vector2i(-1, -1)
@@ -183,7 +209,7 @@ func sees(tx: int, ty: int) -> bool:
 func was_seen(tx: int, ty: int) -> bool:
 	if _map == null or tx < 0 or ty < 0 or tx >= _map.width or ty >= _map.height:
 		return false
-	return seen[ty * _map.width + tx] == 1
+	return seen[ty * _map.width + tx] != 0
 
 
 ## Forgets the area (a new map, or the same one made again).

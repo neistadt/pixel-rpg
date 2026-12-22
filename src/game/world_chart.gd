@@ -27,6 +27,10 @@ var state: PackedByteArray = PackedByteArray()
 var found: PackedInt32Array = PackedInt32Array()
 ## Counts resets, so the view knows to start over.
 var resets: int = 0
+## Counts moves to another part of a larger world ([method move_window]) and how far the last
+## one went, so the view can move its picture along.
+var moves: int = 0
+var moved_by: Vector2i = Vector2i.ZERO
 var bosses: Array[BossMark] = []
 ## Zones entered, and the box around what has been seen of each zone (zone -> Rect2i).
 var entered: Dictionary = {}
@@ -44,6 +48,41 @@ func reset() -> void:
 	entered.clear()
 	areas.clear()
 	_size = Vector2i.ZERO
+	_looks = -1
+
+
+## The map is now [param map], a window on the same land [param by] cells further on (see
+## [LandWindow]). Known land stays known, and land seen on an earlier visit comes back.
+func move_window(map: DungeonMap, by: Vector2i) -> void:
+	var full := LandWindow.CELLS * LandWindow.CELLS
+	if state.size() != full:
+		reset()
+		state.resize(full)
+	_size = Vector2i(map.width, map.height)
+	var known := map.seen.duplicate()
+	var shared := LandWindow.shared(by)
+	found = PackedInt32Array()
+	for y: int in LandWindow.CELLS:
+		var row := y * LandWindow.CELLS
+		var inside := y >= shared.position.y and y < shared.end.y
+		var x := 0
+		while x < LandWindow.CELLS:
+			if inside and x == shared.position.x:
+				x = shared.end.x
+				continue
+			if known[row + x] != 0:
+				known[row + x] = SEEN
+				found.append(row + x)
+			x += 1
+	state = LandWindow.moved(state, known, by)
+	for z: int in areas:
+		var area: Rect2i = areas[z]
+		area.position -= by
+		areas[z] = area
+	for m: BossMark in bosses:
+		m.cell -= by
+	moves += 1
+	moved_by = by
 	_looks = -1
 
 

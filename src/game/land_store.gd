@@ -1,0 +1,156 @@
+class_name LandStore
+extends RefCounted
+## A larger world in storage: its plan and every chunk of land the hero has come near,
+## compressed, in one folder per world. Land is made the first time it is needed and read
+## back ever after, so a world stays as it was even when an update makes land differently
+## (David, Dec 22). The hero's own changes to the land will go in the same place.
+##
+## Chunks are grouped into files of [constant GROUP] x [constant GROUP], and only the ones
+## around the hero are kept in memory, so a world can be as large as it likes. Use it from
+## one thread at a time ([LandStream] does).
+
+const FOLDER := "user://worlds"
+const GROUP := 8
+const PLAN_FILE := "plan.bin"
+## Chunks this far from the hero (in chunks) leave the memory.
+const KEEP := 6
+
+var plan: WorldPlan
+var terrain: TerrainDef
+## Chunks made and chunks read back from storage since the start (for tests and logs).
+var made: int = 0
+var read: int = 0
+var _maker: LandMaker
+## "" = nothing is written (tests, screenshots).
+var _folder: String
+## Chunk -> [LandChunk].
+var _chunks: Dictionary = {}
+## Group -> { cell in the group -> stored bytes }.
+var _groups: Dictionary = {}
+
+
+## The folder of the world [param seed_value] planned with [param options]; other sizes make
+## another world.
+static func folder_for(seed_value: int, options: WorldPlanner.Options) -> String:
+	return "%s/%d-%s" % [FOLDER, seed_value, options.key()]
+
+
+## The stored plan of a world, or null if it was never walked in.
+static func stored_plan(folder: String, world: WorldDef) -> WorldPlan:
+	var path := folder.path_join(PLAN_FILE)
+	if folder == "" or not FileAccess.file_exists(path):
+		return null
+	return WorldPlan.from_bytes(FileAccess.get_file_as_bytes(path), world)
+
+
+func _init(world_plan: WorldPlan, world: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
+	plan = world_plan
+	terrain = terrain_def
+	_folder = folder
+	_maker = LandMaker.new(plan, world, terrain)
+	if _folder != "" and not FileAccess.file_exists(_folder.path_join(PLAN_FILE)):
+		DirAccess.make_dir_recursive_absolute(_folder)
+		_write(PLAN_FILE, plan.to_bytes(world))
+
+
+## The land at [param at]: from memory, from storage, or made now.
+func chunk(at: Vector2i) -> LandChunk:
+	var c := _known(at)
+	if c != null:
+		return c
+	# Land from before an update, and land fitted to it, is as it is: grow out of it.
+	var beside: Dictionary = {}
+	for side: Vector2i in LandMaker.SIDES:
+		var other := _known(at + side)
+		if other != null and other.version != LandMaker.VERSION:
+			beside[side] = other
+	c = _maker.make(at, beside)
+	made += 1
+	_chunks[at] = c
+	return c
+
+
+## The chunk if it exists already (in memory or stored), else null.
+func _known(at: Vector2i) -> LandChunk:
+	if _chunks.has(at):
+		return _chunks[at]
+	var stored: Dictionary = _group(_group_of(at))
+	if not stored.has(at):
+		return null
+	var c := LandChunk.from_bytes(stored[at], terrain)
+	if c != null:
+		read += 1
+		_chunks[at] = c
+	return c
+
+
+## Marks [param seen] cells (as in [method LandChunk.seen]) of the chunk at [param at].
+func remember_seen(at: Vector2i, seen: PackedByteArray) -> void:
+	var c := chunk(at)
+	if c.seen != seen:
+		c.seen = seen
+		c.changed = true
+
+
+## Writes what changed.
+func save() -> void:
+	if _folder == "":
+		return
+	var touched: Dictionary = {}
+	for at: Vector2i in _chunks:
+		var c: LandChunk = _chunks[at]
+		if c.changed:
+			var g := _group_of(at)
+			_group(g)[at] = c.to_bytes(terrain.grounds)
+			c.changed = false
+			touched[g] = true
+	for g: Vector2i in touched:
+		_write(_file_of(g), var_to_bytes(_groups[g]))
+
+
+## Drops the chunks far from [param at] from memory (call after [method save]).
+func forget_far(at: Vector2i) -> void:
+	if _folder == "":
+		return
+	for c: Vector2i in _chunks.keys():
+		if maxi(absi(c.x - at.x), absi(c.y - at.y)) > KEEP:
+			_chunks.erase(c)
+	for g: Vector2i in _groups.keys():
+		var middle := g * GROUP + Vector2i(GROUP, GROUP) / 2
+		if maxi(absi(middle.x - at.x), absi(middle.y - at.y)) > KEEP + GROUP:
+			_groups.erase(g)
+
+
+static func _group_of(at: Vector2i) -> Vector2i:
+	return Vector2i(floori(float(at.x) / GROUP), floori(float(at.y) / GROUP))
+
+
+static func _file_of(group: Vector2i) -> String:
+	return "land_%d_%d.bin" % [group.x, group.y]
+
+
+func _group(at: Vector2i) -> Dictionary:
+	if not _groups.has(at):
+		_groups[at] = {}
+		var path := _folder.path_join(_file_of(at))
+		if _folder != "" and FileAccess.file_exists(path):
+			var bytes := FileAccess.get_file_as_bytes(path)
+			var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
+			if stored is Dictionary:
+				_groups[at] = stored
+	return _groups[at]
+
+
+## Into a new file first, which then takes the old one's place: a phone that dies halfway
+## leaves the old file whole.
+func _write(file: String, bytes: PackedByteArray) -> void:
+	var path := _folder.path_join(file)
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if f == null:
+		push_error("Can't write %s (error %d)" % [path, FileAccess.get_open_error()])
+		return
+	f.store_buffer(bytes)
+	f.close()
+	var error := DirAccess.rename_absolute(path + ".new", path)
+	if error != OK:
+		push_error("Can't replace %s (error %d)" % [path, error])

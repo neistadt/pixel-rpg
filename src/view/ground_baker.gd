@@ -82,6 +82,12 @@ static func cell_hash(tx: int, ty: int) -> int:
 	return absi(h) % 65536
 
 
+## The same for a cell of [param map]: a window on a larger world gives a place the same
+## number whichever window it is seen through.
+static func map_hash(map: DungeonMap, tx: int, ty: int) -> int:
+	return cell_hash(tx + map.origin.x, ty + map.origin.y)
+
+
 ## Brightness change of a ground cell (0 = none): higher levels lighter, and with
 ## [param slope_strength] > 0 slopes facing the sun brighter and facing away darker.
 ## With [param pieces] (hills in half steps) raised land is half a level brighter and banks
@@ -98,8 +104,10 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float,
 	# Above the outdoors' own levels (the mountain's ledges) each step up lightens less, so
 	# a tall mountain doesn't wash out.
 	var level := 4.0 if tier == Terrain.HIGH else float(tier)
-	if tier != Terrain.HIGH and tier > MOUNTAIN_FROM:
-		level = MOUNTAIN_FROM + (tier - MOUNTAIN_FROM) * 0.25
+	# A larger world climbs higher, so there it starts a level sooner.
+	var full := MOUNTAIN_FROM - (0 if map.seen.is_empty() else 1)
+	if tier != Terrain.HIGH and tier > full:
+		level = full + (tier - full) * 0.25
 	var b := level_step * (level - 1.0)
 	if pieces and not map.rise.is_empty():
 		var i := ty * map.width + tx
@@ -311,7 +319,7 @@ func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool
 	var tier: int = map.tiers[ty * map.width + tx]
 	var sides: Array[int] = []
 	var overhangs: Array[int] = []
-	var variant := cell_hash(tx, ty) % 3
+	var variant := map_hash(map, tx, ty) % 3
 	var crag := map.ground[ty * map.width + tx] == _def.role("crag") and not _crag.is_empty()
 	var key := "%d:%s:%s:" % [variant, bevel, crag]
 	for d: Vector2i in Terrain.N8:
@@ -334,8 +342,8 @@ func _connected_cliff(img: Image, map: DungeonMap, tx: int, ty: int, bevel: bool
 		img.blend_rect(piece.rock, rect, corner)
 		return
 	# Natural rock: craggy stone and earth, shaded by the piece's light.
-	var gx := tx * T
-	var gy := (map.height - 1 - ty) * T
+	var gx := (tx + map.origin.x) * T
+	var gy := (map.height - 1 - ty - map.origin.y) * T
 	for y: int in T:
 		for x: int in T:
 			var lit := piece.rock.get_pixel(x, y)
@@ -521,7 +529,7 @@ func _layer_edge(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 		if ranks[c[0]] > 0 and ranks[c[1]] >= ranks[c[0]] and ranks[c[2]] >= ranks[c[0]] and overhangs[c[1]] >= overhangs[c[0]] and overhangs[c[2]] >= overhangs[c[0]]:
 			ranks[c[0]] = 0
 			overhangs[c[0]] = 0
-	var variant := cell_hash(tx, ty) % 2
+	var variant := map_hash(map, tx, ty) % 2
 	var key := "%d:%s:%s" % [variant, ranks, overhangs]
 	if not _edges.has(key):
 		_edges[key] = CliffTiles.make_edge(ranks, overhangs, 0, variant)
@@ -537,7 +545,7 @@ func _layer_edge(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 
 func _cell_image(map: DungeonMap, tx: int, ty: int) -> Image:
 	var variants: Array = _images[map.ground[ty * map.width + tx]]
-	return variants[cell_hash(tx, ty) % variants.size()]
+	return variants[map_hash(map, tx, ty) % variants.size()]
 
 
 ## A cliff cell's look in the seamless-rock or grassy-bank style (see [enum CliffStyle]).
@@ -613,7 +621,7 @@ func _is_low(map: DungeonMap, tx: int, ty: int) -> bool:
 ## run smooth instead of in square steps.
 func _dress_cliff(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 	var corner := _corner(map, tx, ty)
-	var hsh := cell_hash(tx, ty)
+	var hsh := map_hash(map, tx, ty)
 	var tier: int = map.tiers[ty * map.width + tx]
 	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 		var nx := tx + d.x
@@ -710,7 +718,7 @@ func _corner(map: DungeonMap, tx: int, ty: int) -> Vector2i:
 ## [param d] (world y up), continuing its pattern so it reads as the same ground.
 func _fray(img: Image, map: DungeonMap, from: Vector2i, d: Vector2i, src: Image) -> void:
 	var corner := _corner(map, from.x + d.x, from.y + d.y)
-	var hsh := cell_hash(from.x * 3 + d.x, from.y * 3 + d.y)
+	var hsh := cell_hash((from.x + map.origin.x) * 3 + d.x, (from.y + map.origin.y) * 3 + d.y)
 	for k: int in T:
 		var depth := 1 + ((hsh >> (k % 13)) & 1) + (1 if (k * 7 + hsh) % 5 == 0 else 0)
 		# Fewer pixels near the corners, so frays don't form hard squares.
