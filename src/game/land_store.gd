@@ -12,6 +12,7 @@ extends RefCounted
 const FOLDER := "user://worlds"
 const GROUP := 8
 const PLAN_FILE := "plan.bin"
+const ATLAS_FILE := "map.bin"
 ## Chunks this far from the hero (in chunks) leave the memory.
 const KEEP := 6
 
@@ -106,6 +107,17 @@ func save() -> void:
 			touched[g] = true
 	for g: Vector2i in touched:
 		_write(_file_of(g), var_to_bytes(_groups[g]))
+
+
+## What was stored of the hero's map of this world (empty = nothing), and storing it.
+func read_atlas() -> PackedByteArray:
+	var path := _folder.path_join(ATLAS_FILE)
+	return FileAccess.get_file_as_bytes(path) if _folder != "" and FileAccess.file_exists(path) else PackedByteArray()
+
+
+func write_atlas(bytes: PackedByteArray) -> void:
+	if _folder != "":
+		_write(ATLAS_FILE, bytes)
 
 
 ## Drops the chunks far from [param at] from memory (call after [method save]).

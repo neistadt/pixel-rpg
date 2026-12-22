@@ -11,6 +11,8 @@ const AHEAD := 11
 const PAST := 4
 
 var store: LandStore
+## What the hero knows of the whole world.
+var atlas: WorldAtlas
 ## Work to do on the background thread with a new window before it is used (the view paints
 ## its shading): func(map: DungeonMap) -> Variant. Its result is in [member dressed].
 var dresser: Callable = Callable()
@@ -32,6 +34,8 @@ var _made_dressed: Variant = null
 
 func _init(land: LandStore) -> void:
 	store = land
+	atlas = WorldAtlas.new(land.plan)
+	atlas.restore(land.read_atlas())
 
 
 ## The window corner that has [param tile] in its middle chunk.
@@ -95,6 +99,7 @@ func save(map: DungeonMap, seen: PackedByteArray) -> void:
 	finish()
 	_remember(map.origin, seen)
 	store.save()
+	store.write_atlas(WorldAtlas.pack(atlas.snapshot()))
 
 
 ## Waits for the work in the background.
@@ -113,12 +118,14 @@ func _start(corner: Vector2i, origin: Vector2i, seen: PackedByteArray) -> void:
 	_corner = corner
 	_made = null
 	var kept := seen.duplicate()
+	var known := atlas.snapshot()
 	var work := func() -> void:
 		_remember(origin, kept)
 		var map := LandWindow.build(store, corner)
 		if dresser.is_valid():
 			_made_dressed = dresser.call(map)
 		store.save()
+		store.write_atlas(WorldAtlas.pack(known))
 		store.forget_far(corner + Vector2i.ONE * (LandWindow.CHUNKS / 2))
 		_made = map
 	if in_step:

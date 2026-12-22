@@ -403,6 +403,7 @@ func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
 	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
+	_map.warp = warp_to
 	_panel = TuningPanel.new(self, ui_scale)
 	_panel.visible = false
 	_ui_layer.add_child(_panel)
@@ -464,6 +465,12 @@ func _release_controls() -> void:
 func open_map() -> void:
 	_release_controls()
 	_map.show_full()
+
+
+## Straight to a tile of the larger world (the warp map).
+func warp_to(tile: Vector2i) -> void:
+	if _world.land != null:
+		_world.land.go_to(tile)
 
 
 ## TUNE Worldgen: the plan of the larger world for this world's seed.
@@ -658,7 +665,7 @@ func _update_cinematic(dt: float) -> void:
 			_zoom_left = maxf(_zoom_left, float(id.trim_prefix("zoom:")))
 			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
-		_cinematic.start(id, boss.display_name if boss != null else "")
+		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
 	_world.cues.clear()
 	var tune := tuning()
 	_cinematic.screen = _size
@@ -3054,7 +3061,7 @@ func _stage_worldgen() -> void:
 
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
-## middle of zone 3.
+## middle of zone 3, "land_map" its map, "land_map_zoom" closer.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		open_world_preview()
@@ -3062,7 +3069,11 @@ func _stage_land() -> void:
 		if pose.contains("="):
 			_preview.pick(int(pose.get_slice("=", 1)))
 		_preview.start_walk()
-	elif _smoke_frames > 100 and not _world.land.loading:
+	elif _smoke_frames == 100 and pose.begins_with("land_map"):
+		if pose == "land_map_zoom":
+			_map.land.zoom = 1
+		open_map()
+	elif _smoke_frames > 105 and not _world.land.loading:
 		shot_ready = true
 
 

@@ -492,6 +492,8 @@ func update_sight() -> void:
 	var reach := _tuning.sight_range_outdoors if outside else _tuning.sight_range
 	sight.look(map, cell, reach, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
 	chart.update(map, sight, reach, enemies)
+	if land != null and not map.seen.is_empty():
+		land.atlas.note(map, chart)
 
 
 ## The zone the hero stands in.
@@ -637,7 +639,7 @@ func _arrive(next: DungeonMap) -> void:
 	camera = Vector2(player.x, player.y)
 	_populate()
 	_zone = hero_zone()
-	cue(zone_cue(_zone))
+	land.atlas.forget_place()
 
 
 ## The same land a little further on: everything stays where it is in the world, which is
@@ -838,6 +840,11 @@ func update(dt: float) -> void:
 	time += dt
 	_attack_buffer -= dt
 	_update_zone()
+	if land != null:
+		var came_to := land.atlas.walk(Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin, dt)
+		if came_to != WorldPlan.NO_ZONE:
+			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
+			cue("zone:" + land.atlas.plan.zones[came_to].name)
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:

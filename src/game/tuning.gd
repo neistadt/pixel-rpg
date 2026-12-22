@@ -28,7 +28,7 @@ const FIELDS: Array[String] = [
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
-	"minimap", "minimapSize", "minimapTiles", "mapTiles",
+	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity",
 ]
@@ -62,6 +62,8 @@ var eye_adaptation: bool = true
 var eye_adapt_time: float = 1.6
 ## Minimap in the top right corner (tap it for the world map), and its size as a share of
 ## the screen's short side.
+## Testing: the larger world's map shows everything, and a tap on it goes there.
+var warp_map: bool = true
 var minimap: bool = true
 var minimap_size: float = 0.24
 ## Tiles across the minimap, and across the screen's short side on the full world map (both

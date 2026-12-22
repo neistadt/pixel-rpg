@@ -291,9 +291,10 @@ func _tab_world() -> void:
 	_toggle("Show debug overlay", "show_debug_overlay")
 
 
-## The larger world to come: planned and shown, not walkable yet.
+## The larger world: its plan, and walking in it.
 func _tab_worldgen() -> void:
 	_col.add_child(_button("Show the world preview", func() -> void: _game.open_world_preview()))
+	_toggle("Warp map (testing): the map shows all zones, tap to go there", "warp_map")
 	_slider("World size (tiles per side; 450 tiles = 1 minute's walk)", 1024.0, 8192.0, 256.0, "world_tiles")
 	_slider("Typical zone size (tiles across)", 160.0, 1200.0, 40.0, "zone_tiles")
 	_slider("Smallest zone (share of the typical area)", 0.1, 1.0, 0.05, "zone_smallest")

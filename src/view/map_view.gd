@@ -25,6 +25,12 @@ const DASH := 2
 ## The full-screen map is open (the game pauses).
 var open: bool = false
 var close_button: Button
+## The map of a larger world, shown instead of the full map while the hero is in one.
+var land: LandMap
+var zoom_button: Button
+## The hero wants to go to a place tapped on the warp map: func(tile: Vector2i).
+var warp: Callable = Callable()
+var _tap_from: Vector2 = Vector2.INF
 ## Where the minimap is on screen (no area: turned off).
 var mini_rect: Rect2 = Rect2()
 ## Cell (fractional, y up) in the middle of the full map.
@@ -67,6 +73,9 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	if terrain != null:
 		for g: GroundDef in terrain.grounds:
 			_colors.append(_average(g.sprites[0]))
+	land = LandMap.new(font, _colors)
+	add_child(land)
+	zoom_button = _button("ZOOM", ui_scale, func() -> void: land.next_zoom())
 	close_button = _button("CLOSE", ui_scale, close)
 	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
 	down_button = _button("LEVEL DOWN", ui_scale, func() -> void: show_level(level + 1))
@@ -97,6 +106,13 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		mini_rect = Rect2(roundf(safe.end.x - side - unit), safe.position.y + unit, side, side)
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
+	zoom_button.reset_size()
+	zoom_button.position = close_button.position - Vector2(zoom_button.size.x + unit * 2.0, 0.0)
+	# The larger world went away under the open map, or came.
+	if open and land.visible != (world.land != null):
+		close()
+	if land.visible:
+		land.refresh(screen, safe, unit, tuning.warp_map, _hero_cell() + Vector2(world.map.origin))
 	# The level buttons sit at the bottom, in reach of a thumb, with the level's name between them.
 	level = clampi(level, 0, deepest())
 	for b: Button in [up_button, down_button]:
@@ -122,6 +138,9 @@ func show_full() -> void:
 	_drag_index = -1
 	level = _world.hero_depth()
 	center = _clamped(_hero_cell())
+	if _world.land != null:
+		land.open(_world.land.atlas, _hero_cell() + Vector2(_world.map.origin))
+		zoom_button.visible = true
 
 
 ## The deepest level the hero has been on.
@@ -140,6 +159,8 @@ func show_level(to: int) -> void:
 func close() -> void:
 	open = false
 	close_button.visible = false
+	land.visible = false
+	zoom_button.visible = false
 	up_button.visible = false
 	down_button.visible = false
 	_drag_index = -1
@@ -151,16 +172,32 @@ func handle(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed and _drag_index < 0:
 			_drag_index = touch.index
+			var on_button := close_button.get_rect().has_point(touch.position) or zoom_button.get_rect().has_point(touch.position)
+			_tap_from = Vector2.INF if on_button else touch.position
 		elif not touch.pressed and touch.index == _drag_index:
 			_drag_index = -1
+			_tap(touch.position)
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _drag_index:
 			pan(drag.relative)
 
 
+## A finger came up at [param at] without having moved the map: the warp map goes there.
+func _tap(at: Vector2) -> void:
+	if not land.visible or not _tuning.warp_map or _tap_from.distance_to(at) > _unit * 4.0:
+		return
+	var tile := land.tile_at(at)
+	if land.is_place(tile) and warp.is_valid():
+		close()
+		warp.call(tile)
+
+
 ## Moves the full map by [param pixels] on screen, as far as the world's edges.
 func pan(pixels: Vector2) -> void:
+	if land.visible:
+		land.pan(pixels)
+		return
 	center = _clamped(center + Vector2(-pixels.x, pixels.y) / _full_px())
 
 
@@ -289,6 +326,8 @@ func _average(path: String) -> Color:
 
 func _draw() -> void:
 	if _world == null:
+		return
+	if open and land.visible:
 		return
 	if open:
 		_draw_full()

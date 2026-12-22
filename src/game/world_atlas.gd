@@ -1,0 +1,109 @@
+class_name WorldAtlas
+extends RefCounted
+## What the hero knows of a larger world as a whole: the zones they have been in, and the
+## land they have seen, coarsely (one spot per [constant SPOT] x [constant SPOT] tiles), so
+## the map of even a huge world stays small. Stored with the world ([LandStream]).
+
+const SPOT := 4
+const FORMAT := 1
+## Seconds in another zone before it counts as gone to (walking along a border would
+## announce both over and over).
+const SETTLE := 1.2
+
+var plan: WorldPlan
+## Spots per side.
+var size: int
+## Per spot (y * size + x, y up): 0 = not seen, else see [method ground_of], [method level_of].
+var spots: PackedByteArray = PackedByteArray()
+## Spots seen since the start, in order, so the view only paints what is new.
+var news: PackedInt32Array = PackedInt32Array()
+## Zone -> true.
+var visited: Dictionary = {}
+var _zone: int = WorldPlan.NO_ZONE
+var _next: int = WorldPlan.NO_ZONE
+var _next_time: float = 0.0
+## How much of [member WorldChart.found] was noted, and for which window.
+var _noted: int = 0
+var _moves: int = -1
+
+
+func _init(world_plan: WorldPlan) -> void:
+	plan = world_plan
+	size = ceili(float(plan.size * plan.cell_tiles) / SPOT)
+	spots.resize(size * size)
+
+
+## Notes what [param chart] shows of the window [param map] that wasn't noted yet.
+func note(map: DungeonMap, chart: WorldChart) -> void:
+	if chart.moves != _moves:
+		_moves = chart.moves
+		_noted = 0
+	for k: int in range(_noted, chart.found.size()):
+		var i := chart.found[k]
+		var tx := i % map.width + map.origin.x
+		var ty := i / map.width + map.origin.y
+		if tx % SPOT != SPOT / 2 or ty % SPOT != SPOT / 2 or tx < 0 or ty < 0 or tx >= size * SPOT or ty >= size * SPOT:
+			continue
+		var at := ty / SPOT * size + tx / SPOT
+		if spots[at] == 0:
+			spots[at] = 1 + mini(30, map.ground[i]) * 8 + mini(7, map.tiers[i])
+			news.append(at)
+	_noted = chart.found.size()
+
+
+static func ground_of(spot: int) -> int:
+	return (spot - 1) / 8
+
+
+static func level_of(spot: int) -> int:
+	return (spot - 1) % 8
+
+
+## The hero is on [param tile], [param dt] seconds later. Returns the zone they have come
+## to if it is another one than before, else [constant WorldPlan.NO_ZONE].
+func walk(tile: Vector2i, dt: float) -> int:
+	var here := plan.zone_at(Vector2i(floori(float(tile.x) / plan.cell_tiles), floori(float(tile.y) / plan.cell_tiles)))
+	if here == WorldPlan.NO_ZONE or here == _zone:
+		_next = WorldPlan.NO_ZONE
+		return WorldPlan.NO_ZONE
+	if here != _next:
+		_next = here
+		_next_time = 0.0
+	_next_time += dt
+	if _next_time < SETTLE:
+		return WorldPlan.NO_ZONE
+	_zone = here
+	visited[here] = true
+	return here
+
+
+## The hero is somewhere else altogether: wherever that is gets announced.
+func forget_place() -> void:
+	_zone = WorldPlan.NO_ZONE
+	_next = WorldPlan.NO_ZONE
+
+
+## What is stored: safe to turn into bytes on another thread.
+func snapshot() -> Array:
+	return [FORMAT, size, visited.keys(), spots.duplicate()]
+
+
+static func pack(shot: Array) -> PackedByteArray:
+	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD)])
+
+
+## Takes over what was stored by [method pack] for the same world (anything else is ignored).
+func restore(bytes: PackedByteArray) -> void:
+	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
+	if not stored is Array or (stored as Array).size() != 4:
+		return
+	var d: Array = stored
+	if int(d[0]) != FORMAT or int(d[1]) != size:
+		return
+	var raw := (d[3] as PackedByteArray).decompress(size * size, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != size * size:
+		return
+	spots = raw
+	for z: int in d[2]:
+		if z >= 0 and z < plan.zones.size():
+			visited[z] = true

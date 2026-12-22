@@ -185,7 +185,11 @@ truth; propose changes via PR, don't silently diverge.
 - The hero will start on an ocean beach by a broken rowboat, washed ashore.
 - The map must never show unvisited zones or their borders; a debug warp shows all zones and
   teleports to the one tapped.
-- Steps left: warp map, shipwreck start, dungeons at their
+- The map of a larger world (`LandMap`, fed by `WorldAtlas`, stored with the world): land seen,
+  plus outline and name of zones the hero has been in. TUNE "Warp map" (testing, on by default)
+  shows the whole plan and a tap goes there; turn its default off for real play. Coming to
+  another zone shows its name.
+- Steps left: shipwreck start, dungeons at their
   spots with depth by zone difficulty, border rules. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
