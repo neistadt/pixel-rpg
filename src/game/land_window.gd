@@ -30,9 +30,24 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				rise.append_array(c.rise.slice(y * S, y * S + S))
 				seen.append_array(c.seen.slice(y * S, y * S + S))
 				heights.append_array(c.heights.slice(y * S, y * S + S))
+	var area := Rect2i(corner * S, Vector2i(CELLS, CELLS))
+	var props: Array[Scenery.Prop] = []
+	var scene := store.start_scene()
+	var beach := store.terrain.ground_index(scene.ground)
+	for t: Vector2i in scene.beach:
+		if area.has_point(t):
+			ground[(t.y - area.position.y) * CELLS + t.x - area.position.x] = beach
+	for p: Scenery.Prop in scene.props:
+		if not area.grow(8).has_point(Vector2i(p.at)):
+			continue
+		props.append(p)
+		for c: Vector2i in p.cells():
+			if area.has_point(c):
+				solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
 	var map := DungeonMap.new(CELLS, CELLS, solid, CELLS / 2, CELLS / 2)
 	map.origin = corner * S
 	map.outdoor = true
+	map.props = props
 	map.grounds = store.terrain.grounds
 	map.terrain = store.terrain
 	map.ground = ground

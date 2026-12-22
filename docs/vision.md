@@ -199,7 +199,9 @@ truth; propose changes via PR, don't silently diverge.
   how far from the start; missions will rely on it. One dungeon is always near the start.
 - Crossing between zones: open by default, a few zones closed until earned, and later rules per
   pair of lands (plains to mountains only by a pass).
-- The hero will start on an ocean beach by a broken rowboat, washed ashore.
+- The hero starts on an ocean beach by a broken rowboat, washed ashore (`Scenery`; what stands
+  where is data, `assets/content/scenery.json`). It is laid over the land in the window, not
+  stored in it. More props and scenes go the same way.
 - The map must never show unvisited zones or their borders; a debug warp shows all zones and
   teleports to the one tapped.
 - Full-screen maps: drag to look around, pinch to zoom, out to everything discovered. Nothing on
@@ -209,7 +211,7 @@ truth; propose changes via PR, don't silently diverge.
   plus outline and name of zones the hero has been in. TUNE "Warp map" (testing, on by default)
   shows the whole plan and a tap goes there; turn its default off for real play. Coming to
   another zone shows its name.
-- Steps left: shipwreck start, dungeons at their
+- Steps left: dungeons at their
   spots with depth by zone difficulty, border rules. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

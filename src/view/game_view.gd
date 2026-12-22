@@ -119,6 +119,7 @@ var _sight: SightLayer
 ## Tiles drawn this frame (for the void mask).
 var _visible_tiles: Rect2i = Rect2i()
 var _torches: Array[Vector2i] = []
+var _scenery: SceneryDef = null
 var _torches_for: DungeonMap = null
 var _torches_spacing: int = 0
 ## Outdoor ground types (drawn by [GroundBaker]).
@@ -259,6 +260,11 @@ func _ready() -> void:
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	_load_terrain()
+	_scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))
+	if _scenery == null:
+		push_error("Bad scenery: " + PixelAssets.last_error)
+	for prop: SceneryDef.PropDef in _scenery.props if _scenery != null else []:
+		_load_texture("prop:" + prop.id, "res://assets/" + prop.sprite_path, {})
 	_dungeon_defs = DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json"))
 	if _dungeon_defs.is_empty():
 		push_error("Bad dungeons: " + PixelAssets.last_error)
@@ -494,6 +500,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) 
 	if _outdoor_builder != null:
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
+	stream.store.scenery = _scenery
 	stream.home = plan.tile_of(plan.start)
 	_dress_land(stream)
 	_cinematic.zone_names.clear()
@@ -1113,6 +1120,7 @@ func _draw_world() -> void:
 	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_draw_tiles(cam, s)
+	_draw_props(-INF, INF, true)
 	_draw_corpses(origin, s)
 	_draw_boss_door()
 	_draw_waves()
@@ -1244,25 +1252,51 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	sorted.assign(_world.enemies)
 	sorted.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.y > b.y)
 	var player_drawn := false
+	# Props are drawn between whoever is behind and in front of them, from here down.
+	var from := INF
 	for e: Actors.Enemy in sorted:
 		# Clingers go just behind or in front of the hero, by which side they're crawling on.
 		if e.attached():
 			continue
 		if not player_drawn and e.y < p.y:
+			_draw_props(p.y, from, false)
+			from = p.y
 			_draw_clingers(true, origin, s)
 			_draw_player(origin, s)
 			_draw_clingers(false, origin, s)
 			_cover_player()
 			player_drawn = true
+		_draw_props(e.y, from, false)
+		from = e.y
 		# Out of sight (field of view): hidden.
 		if _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
 			_cover_enemy(e)
 	if not player_drawn:
+		_draw_props(p.y, from, false)
+		from = p.y
 		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
 		_draw_clingers(false, origin, s)
 		_cover_player()
+	_draw_props(-INF, from, false)
+
+
+## The props lying [param flat], or standing, whose middle is between [param low] and
+## [param high] (world pixels, y up).
+func _draw_props(low: float, high: float, flat: bool) -> void:
+	const T := GridPhysics.TILE
+	for prop: Scenery.Prop in _world.map.props:
+		var at := (prop.at - Vector2(_world.map.origin)) * T
+		var middle := at.y + prop.def.size.y * T / 2.0
+		if prop.def.blocks.is_empty() != flat or middle < low or middle >= high:
+			continue
+		var tex: Texture2D = _textures.get("prop:" + prop.def.id)
+		if tex == null:
+			continue
+		# Centered on the tiles it stands on.
+		var left := at.x + (roundf((prop.def.size.x * T - tex.get_width()) / 2.0) if not flat else 0.0)
+		draw_texture(tex, Vector2(left, -at.y - tex.get_height()).round())
 
 
 func _draw_clingers(behind: bool, origin: Vector2, s: float) -> void:
@@ -3232,7 +3266,10 @@ func _stage_land() -> void:
 			_map.zoom_at(_size / 2.0, 3.0)
 		else:
 			open_map()
-	elif _smoke_frames > 105 and not _world.land.loading:
+	elif _smoke_frames == 100:
+		tuning().show_debug_overlay = false
+	# The land itself without the zone's name across it.
+	elif _smoke_frames > (105 if pose.begins_with("land_map") else 400) and not _world.land.loading:
 		shot_ready = true
 
 

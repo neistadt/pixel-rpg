@@ -88,6 +88,11 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 		if maxi(absi(moved.x), absi(moved.y)) == 1 and mini(deep.x, deep.y) < PAST:
 			return null
 	var next := _made
+	if home == store.plan.tile_of(store.plan.start):
+		# The start is planned roughly; now that its land exists it is beside the wreck.
+		home = store.start_scene().hero
+		if loading and target == store.plan.tile_of(store.plan.start):
+			target = home
 	dressed = _made_dressed
 	_made = null
 	loading = false
