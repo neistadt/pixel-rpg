@@ -104,7 +104,8 @@ var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
-## Cell -> how bright its stair step is, on every stairwell's flights (see [Stairwell]).
+## Cell -> how bright its stair steps are, on every stairwell's flights (see [Stairwell]);
+## negative on the right half of a flight.
 var _steps: Dictionary = {}
 var _shake_rng := RandomNumberGenerator.new()
 var _world_origin: Vector2 = Vector2.ZERO
@@ -1092,8 +1093,10 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 				# The boss arena's floor is tinted so you know where you are.
 				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
 				var step: float = _steps.get(ty * map.width + tx, 0.0)
-				if step > 0.0:
-					draw_texture_rect(_textures["stairs"], Rect2(tx * t, -(ty * t + t), t, t), false, Color(step, step, step))
+				if step != 0.0:
+					# The rail runs along the outer side: mirrored on the right half of a flight.
+					var lit := absf(step)
+					draw_texture_rect(_textures["stairs"], Rect2(tx * t, -(ty * t + t), t if step > 0.0 else -t, t), false, Color(lit, lit, lit))
 					continue
 				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false, tint)
 				if shade and ty + 1 < map.height and _tile_kinds[(ty + 1) * map.width + tx] != FLOOR:
@@ -1124,7 +1127,8 @@ func _mark_tiles(map: DungeonMap) -> void:
 				var from_landing := absi(int(steps[at]) - Stairwell.FLIGHT - 1)
 				if from_landing > 0:
 					var c := s.rect(on_lower).position + at
-					_steps[c.y * map.width + c.x] = 0.5 + 0.5 * from_landing / Stairwell.FLIGHT
+					var right := at.x == 2 or at.x == Stairwell.SIZE.x - 2
+					_steps[c.y * map.width + c.x] = (0.5 + 0.5 * from_landing / Stairwell.FLIGHT) * (-1.0 if right else 1.0)
 
 
 func _draw_entities(origin: Vector2, s: float) -> void:

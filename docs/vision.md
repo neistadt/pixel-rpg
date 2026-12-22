@@ -125,7 +125,7 @@ truth; propose changes via PR, don't silently diverge.
 - All floors are on the one world map (`DungeonBuilder`): the ground floor in its real place, each
   floor below as its own block of rows past everything else (`DungeonMap.floors`, zone ids 1, 2,
   3...). Nothing loads or swaps on the stairs, and other floors' enemies stand still.
-- Stairs (`Stairwell`): two flights around a landing. The same stairwell is built into both
+- Stairs (`Stairwell`): two flights around a landing, drawn as wide steps with a lit edge, a dark drop and side rails so they never read as wall bricks. The same stairwell is built into both
   floors; from the middle of the landing neither end is in view, and there the hero, the
   camera and anything on the stairs move to the other floor's copy, so nothing visible changes.
   Both copies must look identical: same torch, same shading, no other torches near.
