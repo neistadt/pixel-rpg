@@ -449,6 +449,7 @@ func _build_ui() -> void:
 	add_child(_ui_layer)
 	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
 	_map.warp = warp_to
+	_map.debug_changed = _store.save
 	_panel = TuningPanel.new(self, ui_scale)
 	_panel.visible = false
 	_ui_layer.add_child(_panel)
@@ -512,7 +513,7 @@ func open_map() -> void:
 	_map.show_full()
 
 
-## Straight to a tile of the larger world (the warp map).
+## Straight to a tile of the larger world (the debug map).
 func warp_to(tile: Vector2i) -> void:
 	if _world.land != null:
 		_world.land.go_to(tile)
@@ -3514,7 +3515,8 @@ func _stage_worldgen() -> void:
 
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
-## middle of zone 3, "land_pass=2" in the third mountain pass, "land_map" its map, "land_map_zoom" closer.
+## middle of zone 3, "land_pass=2" in the third mountain pass, "land_map" its map,
+## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
@@ -3533,7 +3535,13 @@ func _stage_land() -> void:
 		var through := plan.passes[int(pose.get_slice("=", 1)) % plan.passes.size()]
 		warp_to(plan.pass_tile(through))
 	elif _smoke_frames == 100 and pose.begins_with("land_map"):
-		if pose == "land_map_zoom":
+		if pose == "land_map_ask":
+			# A tap on the first dungeon's zone, near the dungeon.
+			open_map()
+			_refresh_map()
+			_map.zoom_at(_size / 2.0, 3.0)
+			_map.tap_tile(_world.land.store.plan.tile_of(_world.land.store.plan.features[0].cell) + Vector2i(40, 30))
+		elif pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
 			open_map()
 			_refresh_map()
