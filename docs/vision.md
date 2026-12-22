@@ -237,7 +237,9 @@ truth; propose changes via PR, don't silently diverge.
   them says where the world ends: one color for all that is unknown, no outline along the rim,
   and panning stops at what is known (David, Dec 22).
 - The map of a larger world (`LandMap`, fed by `WorldAtlas`, stored with the world): land seen,
-  plus outline and name of zones the hero has been in. Zone names come in once
+  plus the name of zones the hero has been in and the stretches of their borders they have seen
+  (David, Dec 22: a whole outline gives the world away). For the same reason a name stands amid
+  the seen part and zooming out stops at what was seen. Zone names come in once
   zoomed in far enough. The debug map (testing, on by default; a button on the full map turns it
   on and off) shows the whole plan. A tap goes there, or asks where to when the zone has
   features: that spot or any of them, whatever their kind (David, Dec 22). Turn its default off
@@ -263,7 +265,7 @@ truth; propose changes via PR, don't silently diverge.
 - Both show only what has been discovered (`WorldChart`, fed by `Sight`; one map pixel per
   tile). From outdoors the dungeon under the mountain shows as mountain, until seen inside.
 - A boss you have met gets a red horned face, a grey skull once beaten.
-- Zones you have entered show their whole outline (dashed) and their name. A zone is named by
+- Zones you have entered show the part of their outline you have seen (dashed) and their name. A zone is named by
   its area title in `assets/ui/moments.json`; one without a title gets no outline.
 - Discovery lasts as long as the world does; in the larger world it is stored with it.
 - TUNE, GEAR and LOG fold into a MENU button left of the minimap.

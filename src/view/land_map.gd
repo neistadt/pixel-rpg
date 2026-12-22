@@ -1,7 +1,7 @@
 class_name LandMap
 extends Node2D
-## The map of a larger world: what the hero has seen of it ([WorldAtlas]), and the outlines and
-## names of the zones they have been in. Zones they haven't been in stay hidden, borders too.
+## The map of a larger world: what the hero has seen of it ([WorldAtlas]), and the names of the
+## zones they have been in, with as much of their borders as was seen. All else stays hidden.
 ## With the debug map on (its button, for testing) the whole plan shows through, and a tap goes
 ## there.
 
@@ -43,6 +43,13 @@ var _texture: ImageTexture = null
 var _painted: int = 0
 ## The whole plan, made the first time the debug map is shown.
 var _plan_texture: ImageTexture = null
+## The part of [member _outlines] the hero has seen.
+var _seen_lines: PackedVector2Array = PackedVector2Array()
+## Zone -> how many spots of it were seen, and all their tiles added up.
+var _seen_count: Dictionary = {}
+## Where names were drawn this time: none goes over another.
+var _named: Array[Rect2] = []
+var _seen_sum: Dictionary = {}
 ## Outlines (cells, y up) of the zones in [member _outlined].
 var _outlines: PackedVector2Array = PackedVector2Array()
 var _outlined: int = -1
@@ -73,6 +80,8 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_texture = ImageTexture.create_from_image(_image)
 		_plan_texture = null
 		_outlined = -1
+		_seen_count.clear()
+		_seen_sum.clear()
 		for i: int in atlas.spots.size():
 			if atlas.spots[i] != 0:
 				_paint(i)
@@ -84,6 +93,7 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 	if atlas.visited.size() != _outlined:
 		_outlines = outlines(atlas.plan, atlas.visited)
 		_outlined = atlas.visited.size()
+	_seen_lines = seen_part(_outlines, atlas)
 	_hero = tile
 	center = tile
 	visible = true
@@ -102,9 +112,6 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	if _warp and _plan_texture == null:
 		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, false))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
-	if not _warp:
-		for p: Vector2 in _outlines:
-			_shown = _shown.expand(p * _atlas.plan.cell_tiles)
 	center = _clamped(center)
 	queue_redraw()
 
@@ -196,6 +203,25 @@ static func outlines(plan: WorldPlan, zones: Dictionary) -> PackedVector2Array:
 	return lines
 
 
+## The stretches of [param lines] beside land the hero has seen, on either side.
+static func seen_part(lines: PackedVector2Array, atlas: WorldAtlas) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var pieces := atlas.plan.cell_tiles / WorldAtlas.SPOT
+	for k: int in range(0, lines.size(), 2):
+		var along := (lines[k + 1] - lines[k]) / pieces
+		# To the middle of the spots left and right of the line.
+		var beside := Vector2(along.y, along.x) / 2.0
+		for piece: int in pieces:
+			var from := lines[k] + along * piece
+			var middle := from + along / 2.0
+			for side: Vector2 in [middle + beside, middle - beside]:
+				if atlas.has_seen(Vector2i((side * atlas.plan.cell_tiles).floor())):
+					out.append(from)
+					out.append(from + along)
+					break
+	return out
+
+
 func _tiles() -> float:
 	return float(_atlas.plan.size * _atlas.plan.cell_tiles)
 
@@ -219,6 +245,10 @@ func _paint(i: int) -> void:
 	var g := WorldAtlas.ground_of(spot)
 	var c := _colors[g] if g < _colors.size() else DIM
 	c = Color(c * (0.9 + MapView.LEVEL * 0.7 * WorldAtlas.level_of(spot)), 1.0).clamp()
+	var tile := _atlas.tile_of(i)
+	var zone := _atlas.plan.zone_at(Vector2i((Vector2(tile) / _atlas.plan.cell_tiles).floor()))
+	_seen_count[zone] = int(_seen_count.get(zone, 0)) + 1
+	_seen_sum[zone] = (_seen_sum.get(zone, Vector2.ZERO) as Vector2) + Vector2(tile)
 	_image.set_pixel(i % _atlas.size, _atlas.size - 1 - i / _atlas.size, c)
 
 
@@ -237,9 +267,10 @@ func _draw() -> void:
 	# The picture reaches past the world's edges.
 	draw_texture_rect(_texture, world.grow(WorldAtlas.MARGIN * WorldAtlas.SPOT * _px()), false)
 	var cell := float(plan.cell_tiles)
-	if not _outlines.is_empty():
+	var borders := _outlines if _warp else _seen_lines
+	if not borders.is_empty():
 		var lines := PackedVector2Array()
-		for p: Vector2 in _outlines:
+		for p: Vector2 in borders:
 			lines.append(_to_screen(p * cell))
 		draw_multiline(lines, MapView.BORDER, maxf(1.0, _unit * 0.5))
 	if _warp:
@@ -251,6 +282,7 @@ func _draw() -> void:
 			_icon(_pass, plan.pass_tile(p))
 	for at: Vector2i in _atlas.entrances.values():
 		_icon(_entrance, at)
+	_named.clear()
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
 			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
@@ -270,13 +302,32 @@ func _name_fits(id: int) -> bool:
 	var wide := 0
 	for word: String in _atlas.plan.zones[id].name.split(" "):
 		wide = maxi(wide, PixelText.width(_font, word))
-	return wide * _unit <= _atlas.plan.zone_width_tiles(id) * _px()
+	var across := float(_atlas.plan.zone_width_tiles(id))
+	if not _warp:
+		across = sqrt(float(_seen_count.get(id, 0))) * WorldAtlas.SPOT
+	return wide * _unit <= across * _px()
+
+
+## Where a zone's name goes (tile): amid what was seen of it, as its real middle would tell
+## how far it goes on.
+func _name_spot(id: int) -> Vector2:
+	if _warp or not _seen_count.has(id):
+		return Vector2(_atlas.plan.tile_of(_atlas.plan.zones[id].center))
+	return (_seen_sum[id] as Vector2) / int(_seen_count[id])
 
 
 func _name(plan: WorldPlan, id: int, color: Color) -> void:
 	var z := plan.zones[id]
 	var words := z.name.split(" ")
-	var at := _to_screen(Vector2(plan.tile_of(z.center)))
+	var at := _to_screen(_name_spot(id))
+	var room := Rect2(at, Vector2.ZERO)
+	for word: String in words:
+		var half := PixelText.width(_font, word) * _unit / 2.0
+		room = room.merge(Rect2(at.x - half, at.y - words.size() * 4.5 * _unit, half * 2.0, words.size() * 9.0 * _unit))
+	for other: Rect2 in _named:
+		if other.intersects(room):
+			return
+	_named.append(room)
 	for k: int in words.size():
 		var wide := PixelText.width(_font, words[k]) * _unit
 		_text(words[k], (at + Vector2(-wide / 2.0, (k - words.size() / 2.0) * 9.0 * _unit)).round(), _unit, color)

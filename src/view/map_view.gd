@@ -603,7 +603,7 @@ func _name_of(zone: int) -> String:
 	return _moments.title(GameWorld.zone_cue(zone))
 
 
-## Dashed lines along a zone's outline (see [method DungeonMap.zone_borders]), moved by
+## Dashed lines along what was seen of a zone's outline ([method DungeonMap.zone_borders]), moved by
 ## [param shift] cells.
 func _draw_border(runs: PackedInt32Array, shift: Vector2i, view: Rect2, at: Vector2, px: float) -> void:
 	var thick := maxf(1.0, roundf(_unit * 0.4))
@@ -615,7 +615,11 @@ func _draw_border(runs: PackedInt32Array, shift: Vector2i, view: Rect2, at: Vect
 			continue
 		var along := Vector2i.RIGHT if a.y == b.y else Vector2i.DOWN
 		var length := absi(b.x - a.x) + absi(b.y - a.y)
+		var across := Vector2i(along.y, along.x)
 		for d: int in range(0, length, DASH * 2):
+			var cell := a - shift + along * d
+			if _world.chart.state_at(cell.x, cell.y) != WorldChart.SEEN and _world.chart.state_at(cell.x - across.x, cell.y - across.y) != WorldChart.SEEN:
+				continue
 			var p := _to_screen(Vector2(a + along * d), view, at, px)
 			var q := _to_screen(Vector2(a + along * mini(length, d + DASH)), view, at, px)
 			var dash := Rect2(p, Vector2.ZERO).expand(q).grow(thick / 2.0).intersection(view)
