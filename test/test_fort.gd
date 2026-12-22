@@ -236,3 +236,22 @@ func test_down_to_the_basement_and_back() -> void:
 			break
 		g.update(0.01)
 		eq(g.below, site if deep > Stairwell.FLIGHT else null, "in the basement" if deep > Stairwell.FLIGHT else "and up again")
+
+
+func test_nobody_hops_over_its_walls() -> void:
+	var store := _store(1)
+	var site := _fort(store)
+	var g := _game(store, site)
+	for storey: int in [0, 1]:
+		if storey == 1:
+			for f: FortFlight in site.plan.flights:
+				if f.level == 0:
+					g.climb(site, f, 1)
+					break
+		for c: Vector2i in site.plan.walkable(storey):
+			_put(g, site, Vector2(c) + Vector2(0.5, 0.5))
+			for d: Vector2i in Terrain.N4:
+				var wants := Vector2(d) * 100.0
+				if g.gap_landing(g.player.x, g.player.y, wants) != Vector2.INF or g.ledge_drop(g.player.x, g.player.y, wants) != Vector2.INF:
+					check(false, "a way over a wall from %s on storey %d" % [c, storey])
+					return

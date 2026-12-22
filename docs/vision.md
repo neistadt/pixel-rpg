@@ -101,6 +101,11 @@ truth; propose changes via PR, don't silently diverge.
   foot ("Height: cliffs lit on top, dark at the foot"), and higher ground casts a shadow down-right onto lower ground
   ("Height: high ground casts shadows on low ground"). The hero hops down a one-level cliff when pushed against it from
   above, never up (TUNE "Hop down small cliffs", David's idea).
+- One-tile gaps are hopped over, by pushing against them like at a ledge (David, Dec 22; TUNE "Hop
+  over one-tile gaps"): deep water or a cleft in the rock lower than the hero, with open ground on
+  the same level right behind it (`GameWorld.gap_landing`). This wins over jumping in to swim, and
+  works out of breath too. Rock as high as the hero stays a wall. Every such hop can be hopped back,
+  so it never traps anyone, and it opens no way through the ridges around mountains.
 - Connected cliffs (David, Dec 20; TUNE "Cliff style" 3, the default): each cliff cell is one
   piece picked by its 8 neighbors (straight drop, outer corner, inner corner and their
   mirrors), drawn from the distance to the higher and lower ground around it so pieces
@@ -120,7 +125,7 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Swimming and weight (Dec 22, David)
 
-- Pushing against deep water hops the hero in as if down a ledge (`Swimming`; ground attribute
+- Pushing against deep water wider than one tile hops the hero in as if down a ledge (`Swimming`; ground attribute
   `swim` in terrain.json, its `speed` is the swimming speed), also off a small cliff into water
   one level down. In the water: no attacks, dashes or shield; stamina only drains, and never
   refills. Out of breath (tired), the hero won't go in.

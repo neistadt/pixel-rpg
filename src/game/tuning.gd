@@ -25,7 +25,7 @@ const FIELDS: Array[String] = [
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
-	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
+	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
@@ -288,6 +288,9 @@ var cliff_bevel: bool = true
 var cliff_shadows: bool = true
 ## Pushing against a small cliff from above hops you down it (never up).
 var ledge_hop: bool = true
+## Pushing against a gap one tile wide (deep water, a cleft between ledges) hops you over it
+## when there is ground on the same level behind it.
+var gap_hop: bool = true
 ## Where ground types meet, the higher one overhangs as a thin layer by its "overhang"
 ## (grass a little, dirt not at all) instead of fraying.
 var layered_edges: bool = true

@@ -224,6 +224,9 @@ func _check_no_traps(m: DungeonMap, start: int, label: String) -> void:
 				var land := Swimming.hop_spot(m, at, d * 90.0, 5.0, not wet)
 				if land == Vector2.INF and not wet:
 					land = world.ledge_drop(at.x, at.y, d * 90.0)
+				if not wet:
+					var over := world.gap_landing(at.x, at.y, d * 90.0)
+					land = over if over != Vector2.INF else land
 				if land != Vector2.INF:
 					to = floori(land.y / T) * m.width + floori(land.x / T)
 			if to < 0:
