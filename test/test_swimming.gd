@@ -83,9 +83,9 @@ func test_sounds_in_the_water() -> void:
 	world.sounds.clear()
 	world.stamina.value = 0.01
 	_steer(world, Vector2.ZERO, 0.1)
-	eq(world.sounds[0], "thrash", "going under starts with thrashing")
+	eq(world.sounds[0], "bubble", "going under is bubbles from the start")
 	var defs: Dictionary = PixelAssets.parse_json(asset("audio/sfx.json"))
-	for id: String in ["splash", "stroke", "strokeOther", "lap", "waterOut", "thrash", "bubble", "bubbleBig"]:
+	for id: String in ["splash", "stroke", "strokeOther", "lap", "waterOut", "bubble", "bubbleBig"]:
 		check(defs.has(id), "sound " + id)
 
 

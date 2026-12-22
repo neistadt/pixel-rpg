@@ -12,10 +12,8 @@ extends RefCounted
 const PUSH_TIME := 0.2
 ## Going under: how long it takes, and when each bubble comes up.
 const DROWN_TIME := 2.0
-const BUBBLES: Array[float] = [0.25, 0.55, 0.7, 0.95, 1.1, 1.2, 1.4, 1.5, 1.7]
+const BUBBLES: Array[float] = [0.03, 0.14, 0.23, 0.36, 0.44, 0.55, 0.63, 0.74, 0.82, 0.95, 1.03, 1.12, 1.24, 1.32, 1.45, 1.6, 1.78]
 const SPLASH_TIME := 0.5
-## Going under starts with arms beating the water at these times, before the bubbles.
-const THRASHES: Array[float] = [0.02, 0.2, 0.36, 0.52]
 ## Arm cycles per second swimming and treading water (each cycle is one stroke per hand), and
 ## how far into its cycle a hand goes into the water: the drawing and the sounds share them.
 const STROKE_RATE := 1.1
@@ -67,8 +65,8 @@ static func stroke_phase(time: float, i: int, moving: bool) -> float:
 	return fmod(time * (STROKE_RATE if moving else TREAD_RATE) + i * 0.5, 1.0)
 
 
-## The water sounds of this step: a stroke whenever a hand goes in, or, treading water, a
-## soft lap once a cycle.
+## The water sounds of this step, all light bubbles (David: hissing noise sounded like fire):
+## one whenever a hand goes in, or, treading water, a softer one once a cycle.
 func paddle(w: GameWorld, dt: float) -> void:
 	for i: int in 2:
 		var now := stroke_phase(w.time, i, w.player.moving)
@@ -100,9 +98,6 @@ func drown(w: GameWorld, dt: float) -> void:
 	w.player.vx = 0.0
 	w.player.vy = 0.0
 	w.player.moving = false
-	for i: int in THRASHES.size():
-		if before < THRASHES[i] and drowning >= THRASHES[i]:
-			w.sound("thrash" if i % 2 == 0 else "stroke")
 	for i: int in BUBBLES.size():
 		if before < BUBBLES[i] and drowning >= BUBBLES[i]:
 			# The deep one sounds odd on its own, so never first.
