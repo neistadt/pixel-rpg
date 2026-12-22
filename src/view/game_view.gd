@@ -134,6 +134,9 @@ var _eyes := EyeAdaptation.new()
 var _zones: Array[ImageTexture] = []
 var _surface: DungeonMap = null
 var _surface_of: DungeonMap = null
+## The window on a larger world drawn last (see [method _follow_window]).
+var _window: DungeonMap = null
+var _land_look: String = ""
 var _zones_for: DungeonMap = null
 ## The map the eyes last adjusted on.
 var _eyes_map: DungeonMap = null
@@ -467,8 +470,60 @@ func open_map() -> void:
 func open_world_preview() -> void:
 	if _preview == null:
 		_preview = WorldPreview.new(_font, tuning(), button_scale())
+		_preview.walk = walk_world
 		_ui_layer.add_child(_preview)
 	_preview.open(world_seed(), Rect2(_safe), _unit())
+
+
+## Walks in the larger world [param plan], from [param tile]. Its land is made as you go and
+## stored in [param folder] (see [LandStore]). TUNE "New map" goes back to the usual world.
+func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) -> void:
+	save_land()
+	_window = null
+	_world_layout = null
+	if _outdoor_builder != null:
+		_outdoor_builder.finish()
+	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
+	stream.home = plan.tile_of(plan.start)
+	_dress_land(stream)
+	_world.enter_land(stream, plan.world_seed, tile)
+	_panel.visible = false
+
+
+## Has the hill shading of new land painted in the background, as TUNE has it now.
+func _dress_land(stream: LandStream) -> void:
+	var look := _shade_look()
+	_land_look = str(look)
+	stream.dresser = func(map: DungeonMap) -> Variant: return GroundBaker.shade_map(map, look[0], look[1], look[2])
+
+
+## Stores the land walked so far (the app may be about to close).
+func save_land() -> void:
+	if _world != null and _world.land != null and not _world.land.loading:
+		_world.land.save(_world.map, _world.chart.state)
+	elif _world != null and _world.land != null:
+		_world.land.finish()
+
+
+## The larger world moved on under the hero ([method GameWorld._move_window]): what is drawn
+## of it moves along, so nothing has to be made again.
+func _follow_window() -> void:
+	var map := _world.map
+	if _world.land == null or map == _window or _world.land.loading:
+		return
+	var old := _window
+	_window = map
+	var by := map.origin - old.origin if old != null else Vector2i.ONE * LandWindow.CELLS
+	if maxi(absi(by.x), absi(by.y)) >= LandWindow.CELLS or _shade_for != old:
+		_sight.move_window(map, by)
+		return
+	_sight.move_window(map, by)
+	_chunks.move_window(map, by / LandChunk.SIZE)
+	if _land_look != str(_shade_look()):
+		_dress_land(_world.land)
+	elif _world.land.dressed is Image:
+		_ground.set_shade(ImageTexture.create_from_image(_world.land.dressed), Vector2i(map.width, map.height), _backdrop_color())
+		_shade_for = map
 
 
 ## Closes the world preview or the world map if one is open (Android back). True if it was.
@@ -665,6 +720,8 @@ func clear_enemies() -> void:
 ## outdoors you stay outdoors, in the new outdoors.
 func new_map() -> void:
 	var was_outdoors := is_outdoors()
+	save_land()
+	_window = null
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
 	_world.regenerate(_make_world(seed_value), seed_value)
@@ -728,6 +785,7 @@ func _join_now() -> void:
 
 
 func _exit_tree() -> void:
+	save_land()
 	if _outdoor_builder != null:
 		_outdoor_builder.finish()
 	if _chunks != null:
@@ -784,6 +842,7 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
 	_step_world(dt)
+	_follow_window()
 	_carry_effects()
 	if _world.swap_requested:
 		_world.swap_requested = false
@@ -874,6 +933,8 @@ func _carry_effects() -> void:
 	_world.carried = Vector2.ZERO
 	for i: int in _trail.size():
 		_trail[i] += Vector3(by.x, by.y, 0.0)
+	for i: int in _hill_fx.size():
+		_hill_fx[i] += Vector4(by.x, by.y, 0.0, 0.0)
 
 
 func _update_trail(dt: float) -> void:
@@ -1065,16 +1126,22 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	if _tile_kinds_for != map:
 		_tile_kinds = PackedByteArray()
 		_tile_kinds.resize(map.width * map.height)
+		var open_land := map.outdoor and not map.has_zones()
+		if open_land:
+			_tile_kinds.fill(FLOOR)
 		# Outdoors every cell is drawn (nothing is void).
 		# On one world map only the dungeon's cells are tiles; the rest (and the mountain
 		# rock around the dungeon) is ground.
-		for i: int in map.width * map.height:
-			if map.outdoor and (not map.has_zones() or map.zone[i] == DungeonMap.ZONE_OUTDOORS):
+		for i: int in map.width * map.height if not open_land else 0:
+			if map.outdoor and map.zone[i] == DungeonMap.ZONE_OUTDOORS:
 				_tile_kinds[i] = FLOOR
 				continue
 			# The rock around the lower floors is void: no mountain down there.
 			_tile_kinds[i] = MOUNTAIN if map.has_zones() and i < map.ground_rows() * map.width else 0
-		_mark_tiles(map)
+		if open_land:
+			_steps.clear()
+		else:
+			_mark_tiles(map)
 		_tile_kinds_for = map
 	var t := float(GridPhysics.TILE)
 	# Covers the screen even when the view center sits off the screen's middle.
@@ -2087,6 +2154,11 @@ func _draw_debug_overlay() -> void:
 
 func _draw_ui() -> void:
 	var u := _unit()
+	if _world.land != null and _world.land.loading:
+		_hud.draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
+		var text := "FINDING THE WAY..."
+		PixelText.draw(_hud, _font, text, (_size / 2.0 - Vector2(PixelText.width(_font, text) * u / 2.0, 0.0)).round(), u, c_gold)
+		return
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
 	var fill := c_shadow
@@ -2337,6 +2409,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("worldgen"):
 		_stage_worldgen()
+		return
+	if pose.begins_with("land"):
+		_stage_land()
 		return
 	if pose.begins_with("map"):
 		_stage_map()
@@ -2978,6 +3053,19 @@ func _stage_worldgen() -> void:
 		shot_ready = true
 
 
+## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
+## middle of zone 3.
+func _stage_land() -> void:
+	if _smoke_frames == 30:
+		open_world_preview()
+		_preview.finish()
+		if pose.contains("="):
+			_preview.pick(int(pose.get_slice("=", 1)))
+		_preview.start_walk()
+	elif _smoke_frames > 100 and not _world.land.loading:
+		shot_ready = true
+
+
 ## Screenshots of the first stairs down, after walking the hero through them: "stairs_down"
 ## at the top, "stairs_first" on the first flight, "stairs_middle" and "stairs_middle_below" the
 ## same spot of the landing just before and just after the floors change, "stairs_second" on the
@@ -3544,15 +3632,13 @@ func _update_ground() -> void:
 	var tune := tuning()
 	if _chunks == null:
 		_chunks = GroundChunks.new(_terrain)
-	var strength := tune.slope_shade_strength if tune.slope_shading else 0.0
-	var shade_key := "%f:%f:%s" % [strength, tune.level_brightness, tune.hill_pieces]
+	var shading := _shade_look()
+	var shade_key := str(shading)
 	# Back from the dungeon (which cleared the ground layer): show the kept chunks again.
 	var reshow := _shade_for != map
 	if _shade_for != map or _shade_key != shade_key:
-		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, strength, tune.level_brightness, tune.hill_pieces))
-		var rock: Array = _ground_colors.get(_terrain.role("top"), [])
-		var backdrop: Color = rock[0] if not rock.is_empty() else c_outline
-		_ground.set_shade(shade, Vector2i(map.width, map.height), backdrop)
+		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, shading[0], shading[1], shading[2]))
+		_ground.set_shade(shade, Vector2i(map.width, map.height), _backdrop_color())
 		_shade_for = map
 		_shade_key = shade_key
 	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
@@ -3567,6 +3653,17 @@ func _update_ground() -> void:
 	# In the dungeon the ground only shows through the doorway: bake it without waiting.
 	if _chunks.update(map, str(look), look, view, is_outdoors()) or reshow:
 		_ground.set_chunks(_chunks.textures)
+
+
+## TUNE's hill shading, as [method GroundBaker.shade_map] takes it.
+func _shade_look() -> Array:
+	var tune := tuning()
+	return [tune.slope_shade_strength if tune.slope_shading else 0.0, tune.level_brightness, tune.hill_pieces]
+
+
+func _backdrop_color() -> Color:
+	var rock: Array = _ground_colors.get(_terrain.role("top"), [])
+	return rock[0] if not rock.is_empty() else c_outline
 
 
 ## The map the ground is drawn from: on one world map, the mountain covers the dungeon
@@ -3614,7 +3711,7 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 
 ## Water sparkles: a light dash that comes and goes in each cell, out of step.
 func _draw_water_glint(tx: int, ty: int) -> void:
-	var h := GroundBaker.cell_hash(tx, ty)
+	var h := GroundBaker.map_hash(_world.map, tx, ty)
 	var phase := float(h % 97) * 0.37
 	if sin(_world.time * 1.7 + phase) < 0.55:
 		return

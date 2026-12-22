@@ -226,6 +226,52 @@ class Memory:
 		layer._draw_memory(self)
 
 
+## Carries the remembered places along when the map moves (see [method move_window]): a copy
+## of the image as it was, and the places seen on an earlier visit, drawn for one frame.
+class Carried:
+	extends Node2D
+	var layer: SightLayer
+
+	func _draw() -> void:
+		layer._draw_carried(self)
+
+
+class Copy:
+	extends Node2D
+	var texture: Texture2D
+
+	func _draw() -> void:
+		draw_texture(texture, Vector2.ZERO)
+
+
+## Places seen before, one texel per cell (1 = seen): added to both ways of remembering.
+const SEEN_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+
+void fragment() {
+	COLOR = vec4(vec3(texture(TEXTURE, UV).r * 255.0), 1.0);
+}
+"""
+
+var _copy_vp: SubViewport
+var _carried: Carried
+var _seen_part: SeenPart
+## How far the map moved (cells) since the last frame, and what was seen before on the part
+## that is new.
+var _moved: Vector2i = Vector2i.ZERO
+var _seen_texture: ImageTexture = null
+var _carrying: bool = false
+
+
+class SeenPart:
+	extends Node2D
+	var layer: SightLayer
+
+	func _draw() -> void:
+		layer._draw_seen(self)
+
+
 var _vp: SubViewport
 var _mask: Mask
 var _mem_vp: SubViewport
@@ -263,12 +309,77 @@ func _init() -> void:
 	_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	_mem_vp.size = Vector2i(4, 4)
 	add_child(_mem_vp)
+	# Inside the memory viewport, so it is drawn before it: it holds the image of the frame
+	# before while the new one is made from it.
+	_copy_vp = SubViewport.new()
+	_copy_vp.transparent_bg = true
+	_copy_vp.disable_3d = true
+	_copy_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	_copy_vp.size = Vector2i(4, 4)
+	_mem_vp.add_child(_copy_vp)
+	var copy := Copy.new()
+	copy.texture = _mem_vp.get_texture()
+	copy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_copy_vp.add_child(copy)
+	var seen_shader := Shader.new()
+	seen_shader.code = SEEN_SHADER
+	_seen_part = SeenPart.new()
+	_seen_part.layer = self
+	_seen_part.material = ShaderMaterial.new()
+	(_seen_part.material as ShaderMaterial).shader = seen_shader
+	_seen_part.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_mem_vp.add_child(_seen_part)
+	_carried = Carried.new()
+	_carried.layer = self
+	_carried.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_mem_vp.add_child(_carried)
 	_mem = Memory.new()
 	_mem.layer = self
 	_mem.material = _mem_material
 	_mem.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_mem_vp.add_child(_mem)
 	_material.set_shader_parameter("memory", _mem_vp.get_texture())
+
+
+## The map is now [param map], a window on the same land [param by] cells further on (see
+## [LandWindow]): what is remembered moves along, and places in the new part that were seen on
+## an earlier visit come back. Call before [method refresh], in the frame it happens.
+func move_window(map: DungeonMap, by: Vector2i) -> void:
+	if _map == null or _map.width != map.width or _map.height != map.height:
+		# Not shown until now: all of it is what was seen before.
+		_map = null
+		by = Vector2i(map.width, map.height)
+	else:
+		_map = map
+	_block_key = ""
+	_moved = by
+	var rows := PackedByteArray()
+	for ty: int in range(map.height - 1, -1, -1):
+		rows.append_array(map.seen.slice(ty * map.width, (ty + 1) * map.width))
+	_seen_texture = ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, rows))
+	_copy_vp.size = _mem_vp.size
+	_copy_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
+
+
+func _draw_carried(canvas: CanvasItem) -> void:
+	if _seen_texture != null:
+		canvas.draw_texture(_copy_vp.get_texture(), Vector2(-_moved.x, _moved.y) * MEMORY_RES)
+
+
+## Only outside of what the image carried along covers.
+func _draw_seen(canvas: CanvasItem) -> void:
+	if _seen_texture == null:
+		return
+	var size := Vector2i(_seen_texture.get_size())
+	var kept := Rect2i(Vector2i(-_moved.x, _moved.y), size).intersection(Rect2i(Vector2i.ZERO, size))
+	var parts: Array[Rect2i] = [Rect2i(Vector2i.ZERO, size)]
+	if kept.has_area():
+		parts = [Rect2i(0, 0, size.x, kept.position.y), Rect2i(0, kept.end.y, size.x, size.y - kept.end.y),
+			Rect2i(0, kept.position.y, kept.position.x, kept.size.y), Rect2i(kept.end.x, kept.position.y, size.x - kept.end.x, kept.size.y)]
+	for part: Rect2i in parts:
+		if part.has_area():
+			canvas.draw_texture_rect_region(_seen_texture, Rect2(part.position * MEMORY_RES, part.size * MEMORY_RES), Rect2(part))
 
 
 ## Brings the layer up to date with [param sight] after [param dt] seconds.
@@ -278,6 +389,14 @@ func _init() -> void:
 ## [param outside]: the hero is outdoors, so the mountain covers the dungeon (see
 ## [member DungeonMap.roof]).
 func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float, memory: float, soft: bool, dark: Color, outside: bool = false) -> void:
+	if _carrying:
+		# Drawn in the last frame: once is enough.
+		_carrying = false
+		_seen_texture = null
+	elif _seen_texture != null:
+		_carrying = true
+	_carried.queue_redraw()
+	_seen_part.queue_redraw()
 	# No field of view: nothing to darken.
 	_shown = sight.radius >= 0
 	if not _shown:
@@ -321,6 +440,13 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		var bytes := _block_bytes
 		# Written into below: let go of the shared copy first.
 		_block_bytes = PackedByteArray()
+		if map.outdoor and not zoned:
+			# Few cells of open land block sight: only those need a look.
+			bytes.fill(0)
+			for i: int in map.sight_rocks:
+				if sight.blocks_at(i % w, i / w):
+					bytes[(h - 1 - i / w) * w + i % w] = 240
+			part = Vector2i.ZERO
 		for ty: int in range(part.x, part.y):
 			var row := (h - 1 - ty) * w
 			for tx: int in w:

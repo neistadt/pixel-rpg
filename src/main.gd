@@ -103,6 +103,8 @@ func _swap(next: Node) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and _current is GameView:
+		(_current as GameView).save_land()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _current is GameView:
 			if not (_current as GameView).close_map():

@@ -20,6 +20,9 @@ const TILES_PER_MINUTE := 450.0
 ## The picture is at most about this many pixels per side.
 const PICTURE := 1024
 
+## Goes for a walk in the world shown: func(plan: WorldPlan, def: WorldDef, folder: String,
+## tile: Vector2i).
+var walk: Callable = Callable()
 var plan: WorldPlan = null
 var _def: WorldDef
 var _font: PixelAssets.PixelFont
@@ -28,6 +31,9 @@ var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
 var _buttons: HBoxContainer
 var _danger_button: Button
+var _walk_button: Button
+## Where this world is stored once it is walked in.
+var _folder: String = ""
 var _danger: bool = false
 var _picked: int = WorldPlan.NO_ZONE
 var _seed: int = 0
@@ -54,6 +60,7 @@ func _init(font: PixelAssets.PixelFont, tuning: Tuning, ui_scale: float) -> void
 	add_child(_buttons)
 	_button("NEW", ui_scale, func() -> void: _make(GameView.fresh_seed()))
 	_danger_button = _button("DANGER", ui_scale, func() -> void: show_danger(not _danger))
+	_walk_button = _button("WALK", ui_scale, start_walk)
 	_button("CLOSE", ui_scale, func() -> void: visible = false)
 
 
@@ -100,6 +107,15 @@ func show_danger(on: bool) -> void:
 	queue_redraw()
 
 
+## Into the world: in the picked zone, or on the beach where a new hero wakes up.
+func start_walk() -> void:
+	if plan == null or not walk.is_valid():
+		return
+	var cell := plan.start if _picked < 0 or _picked == plan.start_zone() else plan.zones[_picked].center
+	visible = false
+	walk.call(plan, _def, _folder, plan.tile_of(cell))
+
+
 func pick(zone: int) -> void:
 	_picked = zone
 	queue_redraw()
@@ -113,8 +129,13 @@ func _make(seed_value: int) -> void:
 	plan = null
 	_pictures.clear()
 	var options := WorldPlanner.Options.from_tuning(_tuning)
+	_folder = LandStore.folder_for(seed_value, options)
+	var folder := _folder
 	_task = WorkerThreadPool.add_task(func() -> void:
-		_made = WorldPlanner.plan(_def, options, seed_value)
+		# A world that was walked in stays the way it was.
+		_made = LandStore.stored_plan(folder, _def)
+		if _made == null:
+			_made = WorldPlanner.plan(_def, options, seed_value)
 		_made_images = [paint(_def, _made, false), paint(_def, _made, true)], false, "plan world")
 	queue_redraw()
 
@@ -265,7 +286,7 @@ func _lines() -> Array[Array]:
 	if _safe.size.x > _safe.size.y:
 		lines.append([_headline(), GOLD])
 	if _picked < 0:
-		lines.append(["TAP A ZONE. WHITE: START. RED: DUNGEON.", TEXT])
+		lines.append(["TAP A ZONE. WHITE: START. RED: DUNGEON. WALK GOES TO THE ZONE YOU TAPPED, OR TO THE START.", TEXT])
 		return lines
 	var z := plan.zones[_picked]
 	lines.append([z.name, GOLD])

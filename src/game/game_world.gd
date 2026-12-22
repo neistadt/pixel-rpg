@@ -71,6 +71,9 @@ var dungeon_at: Vector2i = Vector2i.ZERO
 var outdoor_maker: Callable = Callable()
 ## How big the outdoors is, in cells (zero = the dungeon's size).
 var outdoor_size: Vector2i = Vector2i.ZERO
+## The larger world the hero walks in, of which [member map] is the part around them
+## (null: a world that is one map).
+var land: LandStream = null
 var player: Actors.Player
 ## What the hero sees (field of view) and has seen in this area.
 var sight: Sight = Sight.new()
@@ -533,6 +536,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_rng.seed = seed_value
 	dungeon = start_map
 	dungeon_at = Vector2i.ZERO
+	land = null
 	_boss_introduced.clear()
 	respawn.reset()
 	carried = Vector2.ZERO
@@ -593,6 +597,85 @@ func join(world: DungeonMap, at: Vector2i) -> void:
 	_zone = hero_zone()
 
 
+## Goes to a larger world: the hero stands on its tile [param tile] once the land there is
+## ready ([member LandStream.loading] until then).
+func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
+	_seed = seed_value
+	_rng.seed = seed_value
+	_boss_introduced.clear()
+	respawn.reset()
+	land = stream
+	land.go_to(tile)
+
+
+## Keeps the land around the hero coming. True while there is none yet: the world waits.
+func _follow_land() -> bool:
+	if land == null:
+		return false
+	var arriving := land.loading
+	var cell := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+	var next := land.update(map, cell, chart.state if not map.seen.is_empty() else PackedByteArray())
+	if next == null:
+		return land.loading
+	if arriving:
+		_arrive(next)
+	else:
+		_move_window(next)
+	return false
+
+
+## A whole new place in the larger world: nothing of the old one comes along.
+func _arrive(next: DungeonMap) -> void:
+	_reset_area(next)
+	sight.move_window(next, Vector2i.ZERO)
+	chart.move_window(next, Vector2i(LandWindow.CELLS, 0))
+	var at := LandStream.standing_spot(next, land.target)
+	player.x = _cell_center(at.x)
+	player.y = _cell_center(at.y)
+	player.vx = 0.0
+	player.vy = 0.0
+	camera = Vector2(player.x, player.y)
+	_populate()
+	_zone = hero_zone()
+	cue(zone_cue(_zone))
+
+
+## The same land a little further on: everything stays where it is in the world, which is
+## somewhere else on the new map. Enemies left behind make room for new ones ahead.
+func _move_window(next: DungeonMap) -> void:
+	var cells := next.origin - map.origin
+	var by := Vector2(-cells) * GridPhysics.TILE
+	map = next
+	sight.move_window(next, cells)
+	chart.move_window(next, cells)
+	carry_hero(by)
+	_hop_from += by
+	_hop_to += by
+	respawn.shift(by)
+	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, deaths, pickups, gains, corpses]:
+		for thing: Object in list:
+			thing.set("x", float(thing.get("x")) + by.x)
+			thing.set("y", float(thing.get("y")) + by.y)
+	if boss_fall != null:
+		boss_fall.x += by.x
+		boss_fall.y += by.y
+	var room := Rect2(Vector2.ZERO, Vector2.ONE * LandWindow.CELLS * GridPhysics.TILE).grow(-2.0 * GridPhysics.TILE)
+	var near: Array[Actors.Enemy] = []
+	for e: Actors.Enemy in enemies:
+		e.home += by
+		e.leap_from += by
+		e.leap_to += by
+		if room.has_point(Vector2(e.x, e.y)):
+			near.append(e)
+	enemies = near
+	corpses.assign(corpses.filter(func(c: Actors.Corpse) -> bool: return room.has_point(Vector2(c.x, c.y))))
+	pickups.assign(pickups.filter(func(k: Actors.Pickup) -> bool: return room.has_point(Vector2(k.x, k.y))))
+	_pending_spawns.clear()
+	_pending_zones.clear()
+	for _i: int in enemy_quota(hero_zone()) - enemies.size():
+		_spawn_enemy(hero_zone(), LandWindow.shared(cells))
+
+
 ## Which seed a new game starts from: a forced one (dev screenshots), else the last world
 ## again when the title says REPLAY and there is one, else [param fresh].
 static func start_seed(forced: int, same_world: bool, last: int, fresh: int) -> int:
@@ -626,6 +709,8 @@ func world_seed() -> int:
 ## (made by [member outdoor_maker]), then puts the hero just through the doorway, outdoors
 ## from inside or inside from outdoors.
 func travel() -> void:
+	if land != null:
+		return
 	if not joined():
 		if not outdoor_maker.is_valid():
 			return
@@ -745,7 +830,7 @@ func shield_hit(what: String) -> void:
 
 
 func update(dt: float) -> void:
-	if paused:
+	if paused or _follow_land():
 		return
 	var scale := time_scale()
 	slow_motion_left = maxf(0.0, slow_motion_left - dt)
@@ -1462,8 +1547,8 @@ func _handle_spawns(dt: float) -> void:
 			_pending_zones.append(z)
 
 
-## Spawns one enemy on zone [param z]'s floor (-1: anywhere).
-func _spawn_enemy(z: int = -1) -> void:
+## Spawns one enemy on zone [param z]'s floor (-1: anywhere), outside [param known] cells.
+func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
 	if _defs.is_empty():
 		return
 	var cells := map.floor_cells() if z < 0 else map.zone_floor(z)
@@ -1475,6 +1560,8 @@ func _spawn_enemy(z: int = -1) -> void:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
 		# The boss room is kept for the boss.
 		if map.in_boss_room(idx % map.width, idx / map.width) or map.stairwell_at(idx % map.width, idx / map.width).has_area():
+			continue
+		if known.has_point(Vector2i(idx % map.width, idx / map.width)):
 			continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)

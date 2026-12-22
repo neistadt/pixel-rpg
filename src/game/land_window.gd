@@ -1,0 +1,73 @@
+class_name LandWindow
+extends RefCounted
+## The part of a larger world that is in play: [constant CHUNKS] x [constant CHUNKS] chunks
+## around the hero as one [DungeonMap], so all rules work in it as on any map. Its
+## [member DungeonMap.origin] says where in the world it is. As the hero walks, [LandStream]
+## makes the next one, and what they share is the same cell for cell.
+
+const CHUNKS := 5
+const CELLS := CHUNKS * LandChunk.SIZE
+
+
+## The window whose lower left chunk is [param corner].
+static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
+	const S := LandChunk.SIZE
+	var ground := PackedByteArray()
+	var tiers := PackedByteArray()
+	var solid := PackedByteArray()
+	var rise := PackedByteArray()
+	var seen := PackedByteArray()
+	var heights := PackedByteArray()
+	for cy: int in CHUNKS:
+		var row: Array[LandChunk] = []
+		for cx: int in CHUNKS:
+			row.append(store.chunk(corner + Vector2i(cx, cy)))
+		for y: int in S:
+			for c: LandChunk in row:
+				ground.append_array(c.ground.slice(y * S, y * S + S))
+				tiers.append_array(c.tiers.slice(y * S, y * S + S))
+				solid.append_array(c.solid.slice(y * S, y * S + S))
+				rise.append_array(c.rise.slice(y * S, y * S + S))
+				seen.append_array(c.seen.slice(y * S, y * S + S))
+				heights.append_array(c.heights.slice(y * S, y * S + S))
+	var map := DungeonMap.new(CELLS, CELLS, solid, CELLS / 2, CELLS / 2)
+	map.origin = corner * S
+	map.outdoor = true
+	map.grounds = store.terrain.grounds
+	map.terrain = store.terrain
+	map.ground = ground
+	map.tiers = tiers
+	map.rise = rise
+	map.seen = seen
+	map.heights.resize(CELLS * CELLS)
+	for i: int in CELLS * CELLS:
+		map.heights[i] = heights[i] / 32.0
+	map.banks = Terrain._banks(store.terrain, rise, tiers, ground, CELLS, CELLS)
+	# Worked out here, on the background thread, instead of when the hero gets there.
+	map.floor_cells()
+	Sight.prepare(map)
+	return map
+
+
+## Per-cell values of a window as seen from another one [param by] cells further on: what
+## both cover comes from [param old], the rest from [param fresh].
+static func moved(old: PackedByteArray, fresh: PackedByteArray, by: Vector2i) -> PackedByteArray:
+	if absi(by.x) >= CELLS or absi(by.y) >= CELLS:
+		return fresh
+	var out := PackedByteArray()
+	for y: int in CELLS:
+		var from := (y + by.y) * CELLS
+		if y + by.y < 0 or y + by.y >= CELLS:
+			out.append_array(fresh.slice(y * CELLS, y * CELLS + CELLS))
+			continue
+		if by.x < 0:
+			out.append_array(fresh.slice(y * CELLS, y * CELLS - by.x))
+		out.append_array(old.slice(from + maxi(0, by.x), from + CELLS + mini(0, by.x)))
+		if by.x > 0:
+			out.append_array(fresh.slice(y * CELLS + CELLS - by.x, y * CELLS + CELLS))
+	return out
+
+
+## The cells both a window and the one [param by] cells further on cover, in the new one.
+static func shared(by: Vector2i) -> Rect2i:
+	return Rect2i(-by, Vector2i(CELLS, CELLS)).intersection(Rect2i(0, 0, CELLS, CELLS))

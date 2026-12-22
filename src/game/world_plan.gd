@@ -9,6 +9,8 @@ extends RefCounted
 enum { OCEAN, RIM, LAKE, MOUNTAIN, HILL, LOW }
 
 const NO_ZONE := -1
+## Goes up when plans are stored differently.
+const FORMAT := 1
 
 
 class Zone:
@@ -56,6 +58,66 @@ var zones: Array[Zone] = []
 var features: Array[Placed] = []
 ## The beach the hero washes up on.
 var start: Vector2i = Vector2i.ZERO
+
+
+## For storage: the plan stays the same for a world even when later versions plan differently.
+func to_bytes(def: WorldDef) -> PackedByteArray:
+	var zone_list: Array = []
+	for z: Zone in zones:
+		zone_list.append([z.name, def.lands[z.land].id, z.difficulty, z.pocket, z.cells, z.center, z.distance])
+	var feature_list: Array = []
+	for f: Placed in features:
+		feature_list.append([f.feature, f.zone, f.cell])
+	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list])
+	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
+
+
+## Null if [param bytes] isn't a stored plan.
+static func from_bytes(bytes: PackedByteArray, def: WorldDef) -> WorldPlan:
+	if bytes.size() < 8:
+		return null
+	var outer: Variant = bytes_to_var(bytes)
+	if not outer is Array or (outer as Array).size() != 3 or int((outer as Array)[0]) != FORMAT:
+		return null
+	var packed: Array = outer
+	var raw := (packed[2] as PackedByteArray).decompress(int(packed[1]), FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != int(packed[1]):
+		return null
+	var d: Array = bytes_to_var(raw)
+	var p := WorldPlan.new()
+	p.world_seed = int(d[0])
+	p.size = int(d[1])
+	p.cell_tiles = int(d[2])
+	p.kind = d[3]
+	p.height = d[4]
+	p.zone = d[5]
+	p.down = d[6]
+	p.flow = d[7]
+	p.river_flow = int(d[8])
+	p.river_point = d[9]
+	p.start = d[10]
+	for item: Array in d[11]:
+		var z := Zone.new()
+		z.name = str(item[0])
+		z.land = maxi(0, def.land_index(str(item[1])))
+		z.difficulty = int(item[2])
+		z.pocket = bool(item[3])
+		z.cells = int(item[4])
+		z.center = item[5]
+		z.distance = float(item[6])
+		p.zones.append(z)
+	for item: Array in d[12]:
+		var f := Placed.new()
+		f.feature = str(item[0])
+		f.zone = int(item[1])
+		f.cell = item[2]
+		p.features.append(f)
+	return p
+
+
+## The tile in the middle of plan cell [param cell].
+func tile_of(cell: Vector2i) -> Vector2i:
+	return cell * cell_tiles + Vector2i.ONE * (cell_tiles / 2)
 
 
 func index(cell: Vector2i) -> int:

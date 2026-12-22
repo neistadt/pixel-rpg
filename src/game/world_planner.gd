@@ -36,6 +36,11 @@ class Options:
 	var density: Dictionary = {}
 
 
+	## Names these choices (a stored world belongs to them, see [LandStore]).
+	func key() -> String:
+		return "%08x" % str([world_tiles, zone_tiles, smallest, largest, rivers, pockets, density]).hash()
+
+
 	static func from_tuning(t: Tuning) -> Options:
 		var o := Options.new()
 		o.world_tiles = t.world_tiles
@@ -278,6 +283,7 @@ func _drain() -> void:
 	for part: PackedInt32Array in _parts(sunk):
 		if part.size() >= _def.lake_cells:
 			_fill_lake(part, sunk)
+	_bridge_lakes()
 	_bend_rivers()
 
 
@@ -346,6 +352,53 @@ func _bend_rivers() -> void:
 	_plan.river_point.resize(_n * _n)
 	for i: int in _n * _n:
 		_plan.river_point[i] = Vector2(_plan.cell_at(i)) + Vector2(_rng.randf_range(0.12, 0.88), _rng.randf_range(0.12, 0.88))
+
+
+## Land a lake cuts off from the rest gets a strip of dry land across it, or drowns when it
+## is only an islet, so everywhere can be walked to.
+func _bridge_lakes() -> void:
+	const ISLET := 6
+	var dry := PackedByteArray()
+	dry.resize(_n * _n)
+	for i: int in _n * _n:
+		dry[i] = 1 if _plan.kind[i] > WorldPlan.LAKE else 0
+	var parts := _parts(dry)
+	var main := 0
+	for p: int in parts.size():
+		if parts[p].size() > parts[main].size():
+			main = p
+	for i: int in parts[main]:
+		dry[i] = 2
+	for p: int in parts.size():
+		if p == main:
+			continue
+		if parts[p].size() <= ISLET:
+			for i: int in parts[p]:
+				_plan.kind[i] = WorldPlan.LAKE
+				dry[i] = 0
+			continue
+		var from: Dictionary = {}
+		var open := parts[p].duplicate()
+		for i: int in open:
+			from[i] = -1
+		var k := 0
+		while k < open.size():
+			var i := open[k]
+			k += 1
+			if dry[i] == 2:
+				while i >= 0:
+					if _plan.kind[i] == WorldPlan.LAKE:
+						_plan.kind[i] = WorldPlan.LOW
+					dry[i] = 2
+					i = int(from[i])
+				break
+			for s: int in 4:
+				var j := _beside[i * 4 + s]
+				if j >= 0 and not from.has(j) and _is_land(j):
+					from[j] = i
+					open.append(j)
+		for i: int in parts[p]:
+			dry[i] = 2
 
 
 ## Fills a dip from its deepest cell outward, lowest first, up to the largest lake; the rest

@@ -91,13 +91,29 @@ func update(map: DungeonMap, key: String, look: Array, view: Rect2i, now: bool =
 			changed = true
 	if _task < 0:
 		for chunk: Vector2i in needed(view, SIZE, size, 1):
-			if not textures.has(chunk):
+			# A window's outer chunks can't be drawn right: what is past them isn't there yet.
+			var outer := not map.seen.is_empty() and (mini(chunk.x, chunk.y) == 0 or maxi(chunk.x, chunk.y) == LandWindow.CHUNKS - 1)
+			if not textures.has(chunk) and not outer:
 				_start(map, key, chunk, look)
 				break
 	_next_ahead()
 	changed = changed or _dirty
 	_dirty = false
 	return changed
+
+
+## The map drawn is now [param map], a window on the same land [param by] chunks further on
+## (see [LandWindow]): what is baked stays, at its new place.
+func move_window(map: DungeonMap, by: Vector2i) -> void:
+	if _task >= 0 and _task_map == _map:
+		_task_map = map
+		_task_chunk -= by
+	var kept: Dictionary = {}
+	for chunk: Vector2i in textures:
+		kept[chunk - by] = textures[chunk]
+	textures = kept
+	_map = map
+	_dirty = true
 
 
 ## Bakes [param chunks] of [param map] in the background, one at a time while nothing more

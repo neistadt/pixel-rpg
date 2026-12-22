@@ -83,6 +83,16 @@ var cover_tiers: PackedByteArray = PackedByteArray()
 const NO_COVER := 255
 ## The outdoor ground data this map was made from (null for dungeons).
 var terrain: TerrainDef = null
+## Where in a larger world this map's cell (0, 0) is, in tiles (see [LandWindow]).
+var origin: Vector2i = Vector2i.ZERO
+## Not 0 for cells of a larger world the hero had seen when this window was made (empty: the
+## map isn't a window).
+var seen: PackedByteArray = PackedByteArray()
+## What blocks sight, worked out ahead of time (see [method Sight.prepare]).
+var sight_flight: PackedByteArray = PackedByteArray()
+var sight_top: PackedByteArray = PackedByteArray()
+## Outdoors: the cells that block sight from low enough, so nobody has to go over them all.
+var sight_rocks: PackedInt32Array = PackedInt32Array()
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false

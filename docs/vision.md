@@ -149,7 +149,22 @@ truth; propose changes via PR, don't silently diverge.
   names, then the walkable tiles. All but the tiles are planned once per seed by `WorldPlanner`
   into a `WorldPlan` (16x16 tiles per cell); what there is to choose from is
   `assets/content/world.json`. Built so far: the plan and its preview (TUNE Worldgen, with all
-  sizes and amounts as sliders). The playable world doesn't use it yet.
+  sizes and amounts as sliders). WALK in the preview goes into that world; the usual game
+  still starts in the dungeon and its own outdoors.
+- Walking in it (David, Dec 22: it must run smoothly, everywhere must be walkable, and land you
+  come back to must be the same):
+  - `LandMaker` makes 32x32-tile chunks from the plan, the same in any order. Inside a chunk all
+    ground is joined (stairs, fords), and neighbors agree on a way over their border, so the
+    whole land is one piece without traps. How the land looks per zone is data (`walk` and
+    `lands` in `world.json`).
+  - Only a window of 5x5 chunks around the hero is in play (`LandWindow`, a `DungeonMap` with an
+    `origin`). `LandStream` makes the next one on a background thread and `GameWorld` moves over,
+    so the world's size costs nothing while playing. Never keep something for the whole world
+    in per-tile arrays or textures.
+  - Visited land is stored, compressed (`LandStore`, `user://worlds/<seed>-<settings>`, about 1 KB
+    a chunk), with the plan. David: the generator will change between updates, and a saved world
+    must not. **Raise `LandMaker.VERSION` with every change that makes different land**; new
+    chunks next to land of another version are fitted to its edges.
 - Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
   typical zone takes about a minute.
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
@@ -170,7 +185,7 @@ truth; propose changes via PR, don't silently diverge.
 - The hero will start on an ocean beach by a broken rowboat, washed ashore.
 - The map must never show unvisited zones or their borders; a debug warp shows all zones and
   teleports to the one tapped.
-- Steps left: walkable tiles streamed from the plan, warp map, shipwreck start, dungeons at their
+- Steps left: warp map, shipwreck start, dungeons at their
   spots with depth by zone difficulty, border rules. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

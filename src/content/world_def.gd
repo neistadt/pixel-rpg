@@ -20,6 +20,54 @@ class Land:
 	var first: PackedStringArray = []
 	var second: PackedStringArray = []
 	var places: PackedStringArray = []
+	## Ground ids: what it is mostly covered in ("" = the terrain's land) and what its
+	## cliffs are made of ("" = the terrain's own faces and tops).
+	var base: String = ""
+	var cliff: String = ""
+	## Ground for parts of it, as [member TerrainDef.patches] (empty = those).
+	var patches: Array[LandPatch] = []
+
+
+## Ground of its own where a noise channel is above or below a value.
+class LandPatch:
+	extends RefCounted
+	var ground: String = ""
+	var noise: String = ""
+	var above: float = 2.0
+	var below: float = -2.0
+
+
+## How the tiles you walk on are made from the plan (see [LandMaker]).
+class Walk:
+	extends RefCounted
+	## Plan height -> cliff level, as points of a line going up.
+	var levels: PackedVector2Array = []
+	## Levels the hills stray up and down, in low land, hills and mountains.
+	var rough_low: float = 0.0
+	var rough_hill: float = 0.0
+	var rough_mountain: float = 0.0
+	## How often the hills go up and down (lower = broader).
+	var hills: float = 0.02
+	## Tiles that shores and borders stray from the plan.
+	var wander: float = 0.0
+	## Half a river's width in tiles: the smallest, how much it grows, the largest.
+	var river_least: float = 1.0
+	var river_growth: float = 0.0
+	var river_most: float = 4.0
+	## This many tiles from the bank a river is too deep to wade.
+	var deep_from: float = 1.5
+	var ocean_sand: float = 0.0
+	var ocean_shallows: float = 0.0
+	var lake_sand: float = 0.0
+	var lake_shallows: float = 0.0
+	var rises: float = 0.0
+
+
+	func level(height: float) -> float:
+		for k: int in range(1, levels.size()):
+			if height <= levels[k].x or k == levels.size() - 1:
+				return remap(height, levels[k - 1].x, levels[k].x, levels[k - 1].y, levels[k].y)
+		return 0.0
 
 
 ## Something placed in the world: a dungeon today; villages, towers, mines later.
@@ -65,6 +113,7 @@ var edge_share: float = 0.0
 ## Cells of impassable rock along a mountain edge.
 var rim_cells: int = 1
 var start_land: String = ""
+var walk: Walk = null
 var difficulty_levels: int = 1
 var pocket_extra: int = 0
 var lands: Array[Land] = []
@@ -91,6 +140,9 @@ static func parse(text: String) -> WorldDef:
 	w.edge_share = float(ground.get("edgeShare", 0.0))
 	w.rim_cells = int(ground.get("rimCells", 1))
 	w.start_land = str(d.get("startLand", ""))
+	w.walk = _parse_walk(d.get("walk", {}))
+	if w.walk == null:
+		return null
 	var difficulty: Dictionary = d.get("difficulty", {})
 	w.difficulty_levels = int(difficulty.get("levels", 1))
 	w.pocket_extra = int(difficulty.get("pocketExtra", 0))
@@ -104,6 +156,15 @@ static func parse(text: String) -> WorldDef:
 		l.color = Color.html(str(item.get("color", "#ffffff")))
 		l.measure = str(item.get("measure", ""))
 		l.at_least = float(item.get("atLeast", 0.0))
+		l.base = str(item.get("base", ""))
+		l.cliff = str(item.get("cliff", ""))
+		for p: Dictionary in item.get("patches", []):
+			var patch := LandPatch.new()
+			patch.ground = str(p.get("ground", ""))
+			patch.noise = str(p.get("noise", ""))
+			patch.above = float(p.get("above", 2.0))
+			patch.below = float(p.get("below", -2.0))
+			l.patches.append(patch)
 		var words: Dictionary = names.get(l.id, {})
 		l.first = _strings(words.get("first", []))
 		l.second = _strings(words.get("second", []))
@@ -137,6 +198,33 @@ static func parse(text: String) -> WorldDef:
 		r.nearest = float(span[0])
 		r.farthest = float(span[1])
 		w.required.append(r)
+	return w
+
+
+static func _parse_walk(d: Dictionary) -> Walk:
+	var w := Walk.new()
+	for point: Array in d.get("levels", []):
+		w.levels.append(Vector2(float(point[0]), float(point[1])))
+	var rough: Dictionary = d.get("rough", {})
+	w.rough_low = float(rough.get("low", 0.0))
+	w.rough_hill = float(rough.get("hill", 0.0))
+	w.rough_mountain = float(rough.get("mountain", 0.0))
+	w.hills = float(d.get("hills", w.hills))
+	w.wander = float(d.get("wander", 0.0))
+	w.deep_from = float(d.get("deepFrom", w.deep_from))
+	w.rises = float(d.get("rises", 0.0))
+	var river: Array = d.get("river", [])
+	var shore: Array = d.get("shore", [])
+	if w.levels.size() < 2 or river.size() != 3 or shore.size() != 4:
+		_bad("walk needs levels, river and shore")
+		return null
+	w.river_least = float(river[0])
+	w.river_growth = float(river[1])
+	w.river_most = float(river[2])
+	w.ocean_sand = float(shore[0])
+	w.ocean_shallows = float(shore[1])
+	w.lake_sand = float(shore[2])
+	w.lake_shallows = float(shore[3])
 	return w
 
 

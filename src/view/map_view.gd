@@ -47,6 +47,7 @@ var _textures: Dictionary = {}
 var _painted: int = 0
 var _painted_map: DungeonMap = null
 var _painted_resets: int = -1
+var _painted_moves: int = 0
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
@@ -205,6 +206,10 @@ func _on_plan(cell: Vector2) -> Vector2:
 func _paint() -> void:
 	var map := _world.map
 	var chart := _world.chart
+	if chart.moves != _painted_moves:
+		if chart.moves == _painted_moves + 1 and _painted_resets == chart.resets and _painted_map != null and Vector2i(_painted_map.width, _painted_map.height) == Vector2i(map.width, map.height):
+			_move_picture(map, chart.moved_by)
+		_painted_moves = chart.moves
 	if _painted_map != map or _painted_resets != chart.resets:
 		_painted_map = map
 		_painted_resets = chart.resets
@@ -227,6 +232,19 @@ func _paint() -> void:
 	_painted = chart.found.size()
 	for depth: int in changed:
 		(_textures[depth] as ImageTexture).update(_images[depth])
+
+
+## The map is a window that moved [param by] cells over a larger world: so does its picture.
+func _move_picture(map: DungeonMap, by: Vector2i) -> void:
+	_painted_map = map
+	_painted = 0
+	for depth: int in _images:
+		var old: Image = _images[depth]
+		var image := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
+		image.blit_rect(old, Rect2i(0, 0, map.width, map.height), Vector2i(-by.x, by.y))
+		_images[depth] = image
+		(_textures[depth] as ImageTexture).update(image)
+	center -= Vector2(by)
 
 
 func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
