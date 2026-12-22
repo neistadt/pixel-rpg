@@ -4,11 +4,11 @@ extends RefCounted
 ## cells seen, zones entered and bosses met. Fed from [Sight] as the hero moves
 ## ([method GameWorld.update_sight]); drawing is the view's job ([MapView]).
 ##
-## The mountain hides the dungeon from outside, so dungeon cells in sight from outdoors are
-## only [constant COVERED] (mountain) until the hero sees them from inside.
+## The mountain hides the dungeon from outside, and it stays off the map (David, Dec 22:
+## it read as rooms seen through the wall): from outdoors, the mountain and the dungeon
+## under it add nothing; the dungeon shows once seen from inside.
 
 const UNKNOWN := 0
-const COVERED := 1
 const SEEN := 2
 
 
@@ -21,10 +21,9 @@ class BossMark:
 	var beaten: bool = false
 
 
-## [constant UNKNOWN], [constant COVERED] or [constant SEEN] per cell.
+## [constant UNKNOWN] or [constant SEEN] per cell.
 var state: PackedByteArray = PackedByteArray()
-## Every cell discovered, in order (again when a covered one is seen from inside), so the
-## view only paints what is new.
+## Every cell discovered, in order, so the view only paints what is new.
 var found: PackedInt32Array = PackedInt32Array()
 ## Counts resets, so the view knows to start over.
 var resets: int = 0
@@ -110,10 +109,7 @@ func _discover(map: DungeonMap, sight: Sight, range_tiles: int) -> void:
 			if visible[i] == 0 or state[i] == SEEN or (tx - from.x) * (tx - from.x) + dy2 > reach:
 				continue
 			var z := map.zone[i] if zones else map.zone_at(tx, ty)
-			if outside and z == DungeonMap.ZONE_DUNGEON and map.roof[i] == 1:
-				if state[i] == UNKNOWN:
-					state[i] = COVERED
-					found.append(i)
+			if outside and (map.roof[i] == 1 or (not map.cover_ground.is_empty() and map.cover_ground[i] != DungeonMap.NO_COVER and map._solid[i] == 1)):
 				continue
 			# With field of view off, solid rock deep behind walls is still nothing to see.
 			if z == DungeonMap.ZONE_DUNGEON and map._solid[i] == 1 and not map.touches_floor(tx, ty):

@@ -64,12 +64,12 @@ func test_zones_are_named_once_entered_and_the_mountain_hides_the_dungeon() -> v
 	var chart := world.chart
 	check(chart.entered.has(DungeonMap.ZONE_OUTDOORS), "outdoors entered")
 	check(not chart.entered.has(DungeonMap.ZONE_DUNGEON), "dungeon not entered")
-	var covered := 0
-	for i: int in chart.found:
-		if map.zone[i] == DungeonMap.ZONE_DUNGEON and map.roof[i] == 1:
-			check(chart.state[i] == WorldChart.COVERED, "the dungeon under the mountain isn't given away")
-			covered += 1
-	check(covered > 0, "the mountain itself is on the map")
+	var hidden := 0
+	for i: int in map.width * map.height:
+		if map.roof[i] == 1 or map.cover_ground[i] != DungeonMap.NO_COVER and map._solid[i] == 1:
+			check(chart.state[i] == WorldChart.UNKNOWN, "the mountain and the dungeon under it stay off the map")
+			hidden += 1
+	check(hidden > 0, "there is a mountain")
 	world.player.x = map.inside_arrival.x
 	world.player.y = map.inside_arrival.y
 	world.update_sight()
