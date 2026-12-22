@@ -82,7 +82,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	if terrain != null:
 		for g: GroundDef in terrain.grounds:
 			_colors.append(_average(g.sprites[0]))
-	land = LandMap.new(font, _colors)
+	land = LandMap.new(font, _colors, _icons.get("stairs_down"))
 	add_child(land)
 	close_button = _button("CLOSE", ui_scale, close)
 	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
@@ -115,16 +115,16 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
 	# The larger world went away under the open map, or came.
-	if open and land.visible != (world.land != null):
+	if open and land.visible != _on_land():
 		close()
 	if land.visible:
 		land.refresh(screen, safe, unit, tuning.warp_map, _hero_cell() + Vector2(world.map.origin))
 	# The level buttons sit at the bottom, in reach of a thumb, with the level's name between them.
-	level = clampi(level, 0, deepest())
+	level = clampi(level, highest(), deepest())
 	for b: Button in [up_button, down_button]:
-		b.visible = open and deepest() > 0
+		b.visible = open and deepest() > highest()
 		b.reset_size()
-	up_button.disabled = level <= 0
+	up_button.disabled = level <= highest()
 	down_button.disabled = level >= deepest()
 	var wide := maxf(up_button.size.x, down_button.size.x)
 	up_button.size.x = wide
@@ -144,8 +144,13 @@ func show_full() -> void:
 	_fingers.clear()
 	level = _world.hero_depth()
 	center = _clamped(_hero_cell())
-	if _world.land != null:
+	if _on_land():
 		land.open(_world.land.atlas, _hero_cell() + Vector2(_world.map.origin))
+
+
+## In the open of a larger world, which has its own map ([member land]).
+func _on_land() -> bool:
+	return _world.land != null and _world.below == null
 
 
 ## The deepest level the hero has been on.
@@ -156,9 +161,14 @@ func deepest() -> int:
 	return most
 
 
+## The topmost level this map has: under a larger world the ground is another map.
+func highest() -> int:
+	return 1 if _world.below != null else 0
+
+
 ## Shows level [param to] of the full map, looking at the same place.
 func show_level(to: int) -> void:
-	level = clampi(to, 0, deepest())
+	level = clampi(to, highest(), deepest())
 
 
 func close() -> void:
@@ -238,7 +248,7 @@ static func fitting_px(size: Vector2, screen: Vector2, safe: Rect2, unit: float)
 func _tap(at: Vector2) -> void:
 	if not land.visible or not _tuning.warp_map or _tap_from.distance_to(at) > _unit * 4.0:
 		return
-	var tile := land.tile_at(at)
+	var tile := land.tapped(at)
 	if land.is_place(tile) and warp.is_valid():
 		close()
 		warp.call(tile)

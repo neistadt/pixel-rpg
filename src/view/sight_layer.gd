@@ -146,6 +146,8 @@ render_mode unshaded;
 uniform sampler2D memory : filter_linear;
 // How bright remembered places show (0 = forget them).
 uniform float memory_level = 0.35;
+// How much of that counts for the open land around (0 inside a hall under it).
+uniform float land_level = 1.0;
 // The rows of the map on the hero's level: the dungeon's other floors never show.
 uniform vec2 rows = vec2(0.0, 1.0);
 %s
@@ -159,7 +161,7 @@ void fragment() {
 		// Remembered from where you stand: inside the dungeon only what was seen inside it
 		// (red), from outside only the mountain over it (green); the outdoors either way.
 		vec4 m = texture(memory, UV);
-		float seen = in_dungeon(ivec2(floor(p))) ? (roofs ? m.g : m.r) : max(m.r, m.g);
+		float seen = in_dungeon(ivec2(floor(p))) ? (roofs ? m.g : m.r) : max(m.r, m.g) * land_level;
 		float b = max(visibility(p), seen * memory_level);
 		COLOR = vec4(dark, 1.0 - b);
 	}
@@ -187,6 +189,8 @@ void fragment() {
 
 ## Remembered places, sampled MEMORY_RES pixels per tile.
 const MEMORY_RES := 4
+## Seconds for remembered land to go dark when stepping into a hall under it.
+const LAND_FADE := 0.4
 
 var _material: ShaderMaterial
 var _mem_material: ShaderMaterial
@@ -196,13 +200,14 @@ var _block_image: Image = null
 var _block_texture: ImageTexture = null
 var _block_key: String = ""
 var _block_bytes: PackedByteArray = PackedByteArray()
-var _block_door: bool = false
 var _map: DungeonMap = null
 var _origin: Vector2 = Vector2.ZERO
 var _scale: float = 1.0
 var _shown: bool = false
 var _eye: Vector2 = Vector2.ZERO
 var _reach: float = 0.0
+## How strongly remembered land shows (0 inside a hall under it, see [DungeonSite]).
+var _land_level: float = 1.0
 
 
 ## The shadows are traced into this small offscreen image, one pixel per art pixel on
@@ -426,21 +431,19 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	var roofs := outside and map.has_zones()
 	var zoned := map.has_zones()
-	var block_key := "%d,%d,%s,%s" % [sight.eye, sight.cliff_levels, map.door_locked, roofs]
+	# Only the hero's level is worked out (a deep dungeon is a big map): the others are when
+	# the hero gets there.
+	var part := map.rows_of(map.depth_at(floori(eye.y)))
+	var block_key := "%d,%d,%s,%s,%d" % [sight.eye, sight.cliff_levels, map.door_locked, roofs, part.x]
 	if block_key != _block_key:
-		# Eye level and the mountain's cover only change the hero's own level (the dungeon's
-		# other floors stay as they are).
-		var part := map.rows_of(map.depth_at(floori(eye.y)))
-		if _block_key == "" or _block_door != map.door_locked:
-			part = Vector2i(0, h)
+		if _block_key == "" or _block_bytes.size() != w * h:
 			_block_bytes = PackedByteArray()
 			_block_bytes.resize(w * h)
 		_block_key = block_key
-		_block_door = map.door_locked
 		var bytes := _block_bytes
 		# Written into below: let go of the shared copy first.
 		_block_bytes = PackedByteArray()
-		if map.outdoor and not zoned:
+		if map.outdoor and (not zoned or map.windowed):
 			# The rule of [method Sight.blocks_at], worked out ahead: this happens mid-play.
 			var least := sight.eye + sight.cliff_levels
 			if least < map.sight_blocks.size():
@@ -450,16 +453,17 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 				bytes = PackedByteArray()
 				bytes.resize(w * h)
 			part = Vector2i.ZERO
+			if zoned:
+				# Its own copy, for the halls of the dungeons in it.
+				bytes = bytes.duplicate()
+				for hall: Rect2i in map.halls:
+					for ty: int in range(hall.position.y, hall.end.y):
+						for tx: int in range(hall.position.x, hall.end.x):
+							bytes[(h - 1 - ty) * w + tx] = _block_of(map, sight, tx, ty, roofs)
 		for ty: int in range(part.x, part.y):
 			var row := (h - 1 - ty) * w
 			for tx: int in w:
-				var inside := zoned and map.zone[ty * w + tx] != DungeonMap.ZONE_OUTDOORS
-				if roofs and map.roof[ty * w + tx] == 1:
-					bytes[row + tx] = 200
-				elif sight.blocks_at(tx, ty):
-					bytes[row + tx] = 255 if inside else 240
-				else:
-					bytes[row + tx] = 40 if inside else 0
+				bytes[row + tx] = _block_of(map, sight, tx, ty, roofs)
 		_block_bytes = bytes
 		_block_image.set_data(w, h, false, Image.FORMAT_L8, bytes)
 		_block_texture.update(_block_image)
@@ -474,11 +478,25 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 	# Only the picture shows the mountain; what is remembered stays what was really seen.
 	_material.set_shader_parameter("roofs", roofs)
 	_material.set_shader_parameter("memory_level", memory)
+	_land_level = move_toward(_land_level, 0.0 if map.windowed and zoned and not outside else 1.0, dt / LAND_FADE)
+	_material.set_shader_parameter("land_level", _land_level)
 	_material.set_shader_parameter("rows", Vector2(map.rows_of(map.depth_at(floori(eye.y)))))
 	_mem_material.set_shader_parameter("from_outside", roofs)
 	_mem_material.set_shader_parameter("rate", 1.0 if fade <= 0.0 else minf(1.0, dt / fade))
 	_mem.queue_redraw()
 	queue_redraw()
+
+
+## What the shader needs to know of a cell: does it block sight, is it in a dungeon, and is
+## it covered by a mountain (with [param roofs], seen from outside)?
+static func _block_of(map: DungeonMap, sight: Sight, tx: int, ty: int, roofs: bool) -> int:
+	var inside := map.has_zones() and map.zone[ty * map.width + tx] != DungeonMap.ZONE_OUTDOORS
+	if roofs and map.roof[ty * map.width + tx] == 1:
+		return 200
+	# The hero may be a step ahead of what they see (see [member Sight.background]).
+	if sight.blocks_at(tx, ty, roofs):
+		return 255 if inside else 240
+	return 40 if inside else 0
 
 
 func place(origin: Vector2, pixel_scale: float, screen: Vector2) -> void:

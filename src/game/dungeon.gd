@@ -85,8 +85,8 @@ const NO_COVER := 255
 var terrain: TerrainDef = null
 ## Where in a larger world this map's cell (0, 0) is, in tiles (see [LandWindow]).
 var origin: Vector2i = Vector2i.ZERO
-## Not 0 for cells of a larger world the hero had seen when this window was made (empty: the
-## map isn't a window).
+## Larger world: not 0 for cells the hero had seen when this window was made, or when they
+## were last in this dungeon (empty: nothing is kept).
 var seen: PackedByteArray = PackedByteArray()
 ## What blocks sight, worked out ahead of time (see [method Sight.prepare]).
 var sight_flight: PackedByteArray = PackedByteArray()
@@ -96,6 +96,12 @@ var sight_top: PackedByteArray = PackedByteArray()
 var sight_blocks: Array[PackedByteArray] = []
 ## Outdoors: the cells that block sight from low enough, so nobody has to go over them all.
 var sight_rocks: PackedInt32Array = PackedInt32Array()
+## Part of a larger world (see [LandWindow]), with a dungeon's [DungeonSite] hall in each of
+## [member halls] (its cells, walls included), and how it looks from above with their hills
+## over them ([method Overworld.surface]; null without any).
+var windowed: bool = false
+var halls: Array[Rect2i] = []
+var surface: DungeonMap = null
 ## Things standing or lying about, back to front (their tiles are solid already).
 var props: Array[Scenery.Prop] = []
 var _solid: PackedByteArray

@@ -24,6 +24,14 @@ var read: int = 0
 ## What stands about in this world, or null for nothing (see [method start_scene]).
 var scenery: SceneryDef = null
 var _start_scene: Scenery.Placed = null
+## What the planned dungeons are like (null = there are none), how many floors all of them
+## get (0 = as many as their zone's difficulty says) and the most ways down per floor.
+var dungeon_def: DungeonDef = null
+var dungeon_floors: int = 0
+var most_stairs: int = 3
+var _levels: int
+## Plan cell -> [DungeonSite], or null where the land had no room.
+var _dungeons: Dictionary = {}
 var _maker: LandMaker
 ## "" = nothing is written (tests, screenshots).
 var _folder: String
@@ -50,6 +58,7 @@ static func stored_plan(folder: String, world: WorldDef) -> WorldPlan:
 func _init(world_plan: WorldPlan, world: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
 	plan = world_plan
 	terrain = terrain_def
+	_levels = world.difficulty_levels
 	_folder = folder
 	_maker = LandMaker.new(plan, world, terrain)
 	if _folder != "" and not FileAccess.file_exists(_folder.path_join(PLAN_FILE)):
@@ -82,6 +91,50 @@ func start_scene() -> Scenery.Placed:
 		if scenery != null and scenery.scenes.has("shipwreck"):
 			_start_scene = Scenery.on_shore(self, scenery.scenes["shipwreck"], _start_scene.hero)
 	return _start_scene
+
+
+## The dungeons whose hill reaches into [param area] (tiles).
+func dungeons_in(area: Rect2i) -> Array[DungeonSite]:
+	var out: Array[DungeonSite] = []
+	if dungeon_def == null:
+		return out
+	var near := area.grow(DungeonSite.SEARCH + maxi(DungeonSite.SIZE.x, DungeonSite.SIZE.y))
+	for f: WorldPlan.Placed in plan.features:
+		if f.feature != dungeon_def.id or not near.has_point(plan.tile_of(f.cell)):
+			continue
+		var site := _dungeon(f)
+		if site != null and site.area().intersects(area):
+			out.append(site)
+	return out
+
+
+## The planned dungeon [param f]: from storage, or made now.
+func _dungeon(f: WorldPlan.Placed) -> DungeonSite:
+	if _dungeons.has(f.cell):
+		return _dungeons[f.cell]
+	var path := _folder.path_join(_dungeon_file(f.cell))
+	var site: DungeonSite = null
+	if _folder != "" and FileAccess.file_exists(path):
+		site = DungeonSite.from_bytes(FileAccess.get_file_as_bytes(path))
+	if site == null:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([plan.world_seed, f.cell, "floors"])
+		var floors := dungeon_floors if dungeon_floors > 0 else dungeon_def.floors_in_zone(plan.zones[f.zone].difficulty, _levels, rng)
+		site = DungeonSite.make(self, f.cell, dungeon_def, floors, most_stairs)
+		if site != null:
+			write_dungeon(site, site.map.seen)
+	_dungeons[f.cell] = site
+	return site
+
+
+## Stores a dungeon with the cells of it the hero has [param seen].
+func write_dungeon(site: DungeonSite, seen: PackedByteArray) -> void:
+	if _folder != "":
+		_write(_dungeon_file(site.cell), site.to_bytes(seen))
+
+
+static func _dungeon_file(at: Vector2i) -> String:
+	return "dungeon_%d_%d.bin" % [at.x, at.y]
 
 
 ## The chunk if it exists already (in memory or stored), else null.

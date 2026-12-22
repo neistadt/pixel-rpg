@@ -105,7 +105,7 @@ static func brightness(map: DungeonMap, tx: int, ty: int, slope_strength: float,
 	# a tall mountain doesn't wash out.
 	var level := 4.0 if tier == Terrain.HIGH else float(tier)
 	# A larger world climbs higher, so there it starts a level sooner.
-	var full := MOUNTAIN_FROM - (0 if map.seen.is_empty() else 1)
+	var full := MOUNTAIN_FROM - (1 if map.windowed else 0)
 	if tier != Terrain.HIGH and tier > full:
 		level = full + (tier - full) * 0.25
 	var b := level_step * (level - 1.0)

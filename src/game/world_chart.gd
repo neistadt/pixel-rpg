@@ -56,6 +56,21 @@ func reset() -> void:
 	_looks = -1
 
 
+## The map is [param map], of which the hero had seen [member DungeonMap.seen] before.
+func recall(map: DungeonMap) -> void:
+	reset()
+	_size = Vector2i(map.width, map.height)
+	state = map.seen.duplicate()
+	for i: int in state.size():
+		if state[i] != SEEN:
+			continue
+		found.append(i)
+		var z := map.zone_at(i % map.width, i / map.width)
+		var cell := Rect2i(i % map.width, i / map.width, 1, 1)
+		areas[z] = (areas[z] as Rect2i).merge(cell) if areas.has(z) else cell
+		entered[z] = true
+
+
 ## The map is now [param map], a window on the same land [param by] cells further on (see
 ## [LandWindow]). Known land stays known, and land seen on an earlier visit comes back.
 func move_window(map: DungeonMap, by: Vector2i) -> void:
@@ -155,8 +170,8 @@ func _discover(map: DungeonMap, sight: Sight, range_tiles: int) -> void:
 	var outside := zones and map.zone_at(from.x, from.y) == DungeonMap.ZONE_OUTDOORS
 	var reach := range_tiles * range_tiles + range_tiles
 	var fresh := sight.take_fresh()
-	if not map.seen.is_empty() and sight.radius >= 0 and not sight.all_seen:
-		# Open land without zones: exactly what was seen for the first time.
+	if map.windowed and sight.radius >= 0 and not sight.all_seen:
+		# Open land: exactly what was seen for the first time.
 		var area: Rect2i = areas.get(DungeonMap.ZONE_OUTDOORS, Rect2i(from, Vector2i.ONE))
 		for i: int in fresh:
 			if state[i] != SEEN:
