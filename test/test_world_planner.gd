@@ -211,6 +211,34 @@ func test_sizes_are_adjustable() -> void:
 	check(WorldPlanner.plan(_def(), o, 5).zones.size() <= 3, "big zones, few of them")
 
 
+func test_mountains_are_entered_by_a_few_passes() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var closed := 0
+		for i: int in p.kind.size():
+			for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+				var to := p.cell_at(i) + d
+				if to.x < p.size and to.y < p.size and p.side[i] != p.side[p.index(to)] and p.is_dry(i) and p.is_dry(p.index(to)):
+					closed += 1
+		check(p.passes.size() >= 2 and p.passes.size() * 5 < closed, "seed %d: %d passes in a border of %d cells" % [s, p.passes.size(), closed])
+		for at: Vector2i in p.passes:
+			check(p.side[at.x] != p.side[at.y] and p.is_dry(at.x) and p.is_dry(at.y), "seed %d: a pass joins dry land on two sides" % s)
+			eq((p.cell_at(at.x) - p.cell_at(at.y)).length_squared(), 1, "side by side")
+		var reached := p.walkable_cells()
+		var lost := 0
+		for i: int in p.kind.size():
+			lost += 1 if p.is_dry(i) and reached[i] == 0 else 0
+		eq(lost, 0, "seed %d: land nobody can walk to" % s)
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	var key := o.key()
+	o.pass_tiles = 0
+	check(o.key() != key, "another world")
+	var free := WorldPlanner.plan(_def(), o, 42)
+	check(free.side.is_empty() and free.passes.is_empty(), "no closed borders")
+	eq(free.features.size(), _plan(42).features.size(), "but the same world otherwise")
+	eq(free.zones[2].name, _plan(42).zones[2].name, "names too")
+
+
 func test_bad_data_is_refused() -> void:
 	var d: Dictionary = PixelAssets.parse_json(asset("content/world.json"))
 	d["required"] = [{"feature": "castle", "distance": [0.5, 1.0]}]

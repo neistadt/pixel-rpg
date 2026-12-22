@@ -67,6 +67,12 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 				entrances[s.site.cell] = s.site.front()
 
 
+## Has the hero seen the land at [param tile]?
+func has_seen(tile: Vector2i) -> bool:
+	var spot := tile / SPOT + Vector2i.ONE * MARGIN
+	return spots[spot.y * size + spot.x] != 0
+
+
 ## The first tile of a spot.
 func tile_of(spot: int) -> Vector2i:
 	return (Vector2i(spot % size, spot / size) - Vector2i.ONE * MARGIN) * SPOT

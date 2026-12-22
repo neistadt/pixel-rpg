@@ -107,6 +107,29 @@ func test_everywhere_can_be_walked_to() -> void:
 		_check_walkable(plan, Whole.new(_make_all(LandMaker.new(plan, _world, _terrain)), plan.size * plan.cell_tiles / S), "seed %d" % s)
 
 
+## With every pass blocked, nobody walks or hops from the start to the far side of a ridge.
+func test_mountains_are_only_entered_by_a_pass() -> void:
+	var plan := _plan(42, 640)
+	check(plan.passes.size() >= 2, "there are passes (%d)" % plan.passes.size())
+	var land := Whole.new(_make_all(LandMaker.new(plan, _world, _terrain)), plan.size * plan.cell_tiles / S)
+	_check_walkable(plan, land, "with passes")
+	for p: Vector2i in plan.passes:
+		var way := Rect2i(plan.pass_tile(p), Vector2i.ZERO).grow(7)
+		for y: int in range(way.position.y, way.end.y):
+			for x: int in range(way.position.x, way.end.x):
+				land.solid[y * land.width + x] = 1
+	var reached := land.reached(plan.tile_of(plan.start))
+	var far := 0
+	var crossed := 0
+	for i: int in plan.kind.size():
+		if plan.is_dry(i) and plan.side[i] != plan.side[plan.index(plan.start)]:
+			var at := plan.tile_of(plan.cell_at(i))
+			far += 1
+			crossed += reached[at.y * land.width + at.x]
+	check(far > 100, "there are mountains (%d cells)" % far)
+	eq(crossed, 0, "cells reached without a pass")
+
+
 func test_a_chunk_is_the_same_in_any_order() -> void:
 	var plan := _plan(42)
 	var one := LandMaker.new(plan, _world, _terrain)
@@ -132,6 +155,14 @@ func test_a_plan_survives_storage() -> void:
 	eq(back.start, plan.start, "start")
 	eq(back.zones[1].name, plan.zones[1].name, "zone name")
 	eq(back.features.size(), plan.features.size(), "features")
+	eq(back.side, plan.side, "closed borders")
+	eq(back.passes, plan.passes, "passes")
+	# Worlds from before there were passes stay open.
+	var outer: Array = bytes_to_var(plan.to_bytes(_world))
+	var d: Array = bytes_to_var((outer[2] as PackedByteArray).decompress(int(outer[1]), FileAccess.COMPRESSION_ZSTD))
+	var raw := var_to_bytes(d.slice(0, 13))
+	var older := WorldPlan.from_bytes(var_to_bytes([WorldPlan.FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)]), _world)
+	check(older != null and older.passes.is_empty() and older.side.is_empty(), "an older plan has no closed borders")
 	check(WorldPlan.from_bytes(PackedByteArray([1, 2, 3]), _world) == null, "rubbish is no plan")
 
 
@@ -276,10 +307,10 @@ func test_changed_land_gets_a_new_version() -> void:
 	var plan := _plan(42)
 	var maker := LandMaker.new(plan, _world, _terrain)
 	var sum := 0
-	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9)]:
+	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise])
-	eq([LandMaker.VERSION, sum], [1, 1593356581], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [2, 1304964774], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:
@@ -320,6 +351,10 @@ func test_the_warp_map_points_at_the_tile_under_the_finger() -> void:
 	eq(map.tile_at(map._to_screen(tile)), Vector2i(230, 150), "there and back")
 	check(map.is_place(plan.tile_of(plan.start)), "the start is a place")
 	check(not map.is_place(Vector2i(-5, 3)), "outside the world is not")
+	var through := plan.pass_tile(plan.passes[0])
+	map.center = Vector2(through)
+	eq(map.tapped(Vector2(203, 402)), through, "a tap close to a pass goes there")
+	check(not map._atlas.has_seen(through), "not seen yet")
 	map.free()
 
 

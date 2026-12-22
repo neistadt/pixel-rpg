@@ -15,6 +15,8 @@ var _font: PixelAssets.PixelFont
 var _colors: Array[Color] = []
 ## Marks a dungeon's entrance.
 var _entrance: Texture2D = null
+## Marks a way through the rock around mountains.
+var _pass: Texture2D = null
 var _def: WorldDef
 var _atlas: WorldAtlas = null
 var _image: Image = null
@@ -34,7 +36,8 @@ var _warp: bool = false
 var _hero: Vector2 = Vector2.ZERO
 
 
-func _init(font: PixelAssets.PixelFont, colors: Array[Color], entrance: Texture2D = null) -> void:
+func _init(font: PixelAssets.PixelFont, colors: Array[Color], entrance: Texture2D = null, through: Texture2D = null) -> void:
+	_pass = through
 	_entrance = entrance
 	_font = font
 	_colors = colors
@@ -114,6 +117,11 @@ func tapped(point: Vector2) -> Vector2i:
 		if at.distance_to(point) < best:
 			best = at.distance_to(point)
 			tile = _atlas.plan.tile_of(f.cell)
+	for p: Vector2i in _atlas.plan.passes:
+		var at := _to_screen(Vector2(_atlas.plan.pass_tile(p)))
+		if at.distance_to(point) < best:
+			best = at.distance_to(point)
+			tile = _atlas.plan.pass_tile(p)
 	return tile
 
 
@@ -194,10 +202,11 @@ func _draw() -> void:
 		for f: WorldPlan.Placed in plan.features:
 			if not _atlas.entrances.has(f.cell):
 				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
-	if _entrance != null:
-		for at: Vector2i in _atlas.entrances.values():
-			var size := _entrance.get_size() * _unit
-			draw_texture_rect(_entrance, Rect2((_to_screen(Vector2(at)) - size / 2.0).round(), size), false)
+	for p: Vector2i in plan.passes:
+		if _warp or _atlas.has_seen(plan.pass_tile(p)):
+			_icon(_pass, plan.pass_tile(p))
+	for at: Vector2i in _atlas.entrances.values():
+		_icon(_entrance, at)
 	for id: int in _atlas.plan.zones.size() if _warp and _px() > _all_px() * 1.5 else 0:
 		if not _atlas.visited.has(id):
 			_name(plan, id, WorldPreview.TEXT.darkened(0.25))
@@ -219,6 +228,13 @@ func _name(plan: WorldPlan, id: int, color: Color) -> void:
 	for k: int in words.size():
 		var wide := PixelText.width(_font, words[k]) * _unit
 		_text(words[k], (at + Vector2(-wide / 2.0, (k - words.size() / 2.0) * 9.0 * _unit)).round(), _unit, color)
+
+
+func _icon(icon: Texture2D, tile: Vector2i) -> void:
+	if icon == null:
+		return
+	var size := icon.get_size() * _unit
+	draw_texture_rect(icon, Rect2((_to_screen(Vector2(tile)) - size / 2.0).round(), size), false)
 
 
 func _marker(at: Vector2, color: Color) -> void:

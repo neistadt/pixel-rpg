@@ -91,6 +91,21 @@ class Required:
 	var farthest: float = 1.0
 
 
+## Lands shut off from all others by rock, but for a few passes.
+class Borders:
+	extends RefCounted
+	## Land ids.
+	var lands: PackedStringArray = []
+	## Tiles the rock is thick on either side of the border, and strays from it.
+	var rock: float = 2.0
+	var wander: float = 4.0
+	## Levels the rock stands above the land.
+	var height: float = 1.0
+	## Tiles a pass is wide, and the ground its trail is made of.
+	var width: int = 6
+	var trail: String = ""
+
+
 ## Tiles per side of one plan cell.
 var cell_tiles: int = 16
 var sea: float = 0.0
@@ -117,6 +132,7 @@ var walk: Walk = null
 var difficulty_levels: int = 1
 var pocket_extra: int = 0
 var lands: Array[Land] = []
+var borders: Borders = Borders.new()
 var features: Array[Feature] = []
 var required: Array[Required] = []
 
@@ -176,6 +192,19 @@ static func parse(text: String) -> WorldDef:
 		return _bad("the last land must fit any zone")
 	if w.land_index(w.start_land) < 0:
 		return _bad("unknown start land '%s'" % w.start_land)
+	var closed: Dictionary = d.get("borders", {})
+	w.borders.lands = _strings(closed.get("lands", []))
+	w.borders.rock = float(closed.get("rock", w.borders.rock))
+	w.borders.wander = float(closed.get("wander", w.borders.wander))
+	w.borders.height = float(closed.get("height", w.borders.height))
+	w.borders.width = int(closed.get("width", w.borders.width))
+	w.borders.trail = str(closed.get("trail", ""))
+	for id: String in w.borders.lands:
+		if w.land_index(id) < 0:
+			return _bad("borders name unknown land '%s'" % id)
+	# The middle two tiles of a cell's side stay clear of rock, so the land can always be joined.
+	if w.borders.rock < 2.0 or w.borders.rock + w.borders.wander > w.cell_tiles / 2 - 2 or w.borders.width < 2 or w.borders.width > w.cell_tiles / 2:
+		return _bad("borders need rock 2 or more, room beside it, and a width that fits a cell")
 	for item: Dictionary in d.get("features", []):
 		var f := Feature.new()
 		f.id = str(item.get("id", ""))

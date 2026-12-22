@@ -16,6 +16,7 @@ const STEP_COST := 10
 const RIVER_COST := 90
 const KIND_COST := 45
 const CLIMB_COST := 700.0
+const PASS_TILES := 240
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
@@ -32,13 +33,19 @@ class Options:
 	var rivers: float = 1.0
 	## Chance for a zone in the near half to be a dangerous pocket.
 	var pockets: float = 0.12
+	## Tiles from one mountain pass to the next along a border; 0 = mountains are open.
+	var pass_tiles: int = PASS_TILES
 	## Feature id -> share of zones, instead of the data's.
 	var density: Dictionary = {}
 
 
 	## Names these choices (a stored world belongs to them, see [LandStore]).
 	func key() -> String:
-		return "%08x" % str([world_tiles, zone_tiles, smallest, largest, rivers, pockets, density]).hash()
+		var parts: Array = [world_tiles, zone_tiles, smallest, largest, rivers, pockets, density]
+		# Later additions only count when changed, so that worlds from before them are found.
+		if pass_tiles != PASS_TILES:
+			parts.append(pass_tiles)
+		return "%08x" % str(parts).hash()
 
 
 	static func from_tuning(t: Tuning) -> Options:
@@ -49,6 +56,7 @@ class Options:
 		o.largest = t.zone_largest
 		o.rivers = t.river_amount
 		o.pockets = t.danger_pockets
+		o.pass_tiles = t.pass_tiles
 		o.density = {"dungeon": t.dungeon_density}
 		return o
 
@@ -138,6 +146,7 @@ func _run() -> WorldPlan:
 	_set_difficulty()
 	_place_features()
 	_name_zones()
+	PassPlanner.run(_plan, _def, float(_o.pass_tiles) / _def.cell_tiles)
 	return _plan
 
 

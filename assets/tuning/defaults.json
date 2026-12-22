@@ -142,5 +142,6 @@
   "zoneLargest": 2.0,
   "riverAmount": 1.0,
   "dangerPockets": 0.12,
-  "dungeonDensity": 0.5
+  "dungeonDensity": 0.5,
+  "passTiles": 240
 }

@@ -3379,19 +3379,24 @@ func _stage_worldgen() -> void:
 
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
-## middle of zone 3, "land_map" its map, "land_map_zoom" closer.
+## middle of zone 3, "land_pass=2" in the third mountain pass, "land_map" its map, "land_map_zoom" closer.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
 		open_world_preview()
 		_preview.finish()
-		if pose.contains("="):
+		if pose.begins_with("land="):
 			_preview.pick(int(pose.get_slice("=", 1)))
 		_preview.start_walk()
 	elif pose == "land_ledge":
 		_stage_ledge(200)
 	elif pose.begins_with("land_dungeon"):
 		_stage_land_dungeon()
+	elif pose.begins_with("land_pass") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var plan := _world.land.store.plan
+		var through := plan.passes[int(pose.get_slice("=", 1)) % plan.passes.size()]
+		warp_to(plan.pass_tile(through))
 	elif _smoke_frames == 100 and pose.begins_with("land_map"):
 		if pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.

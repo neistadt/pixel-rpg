@@ -58,6 +58,11 @@ var zones: Array[Zone] = []
 var features: Array[Placed] = []
 ## The beach the hero washes up on.
 var start: Vector2i = Vector2i.ZERO
+## Which side of the closed borders each cell is on (see [PassPlanner]): rock stands between
+## cells of different sides. Empty = no closed borders.
+var side: PackedByteArray = []
+## The ways through: the two cells (indices) each one joins.
+var passes: Array[Vector2i] = []
 
 
 ## For storage: the plan stays the same for a world even when later versions plan differently.
@@ -68,7 +73,7 @@ func to_bytes(def: WorldDef) -> PackedByteArray:
 	var feature_list: Array = []
 	for f: Placed in features:
 		feature_list.append([f.feature, f.zone, f.cell])
-	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list])
+	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list, side, passes])
 	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 
 
@@ -112,6 +117,10 @@ static func from_bytes(bytes: PackedByteArray, def: WorldDef) -> WorldPlan:
 		f.zone = int(item[1])
 		f.cell = item[2]
 		p.features.append(f)
+	# Worlds from before there were closed borders have none.
+	if d.size() > 14:
+		p.side = d[13]
+		p.passes.assign(d[14])
 	return p
 
 
@@ -120,12 +129,48 @@ func tile_of(cell: Vector2i) -> Vector2i:
 	return cell * cell_tiles + Vector2i.ONE * (cell_tiles / 2)
 
 
+## The tile in the middle of pass [param p] (one of [member passes]).
+func pass_tile(p: Vector2i) -> Vector2i:
+	return (tile_of(cell_at(p.x)) + tile_of(cell_at(p.y))) / 2
+
+
 func index(cell: Vector2i) -> int:
 	return cell.y * size + cell.x
 
 
 func cell_at(i: int) -> Vector2i:
 	return Vector2i(i % size, i / size)
+
+
+## Land in a zone that isn't a lake.
+func is_dry(i: int) -> bool:
+	return zone[i] != NO_ZONE and kind[i] > LAKE
+
+
+## Can you walk from cell [param i] to cell [param j] beside it, both dry?
+func is_open(i: int, j: int) -> bool:
+	return side.is_empty() or side[i] == side[j] or passes.has(Vector2i(i, j)) or passes.has(Vector2i(j, i))
+
+
+## The dry cells that can be walked to from the start (1 = yes).
+func walkable_cells() -> PackedByteArray:
+	var reached := PackedByteArray()
+	reached.resize(kind.size())
+	var open := PackedInt32Array([index(start)])
+	reached[open[0]] = 1
+	var k := 0
+	while k < open.size():
+		var i := open[k]
+		k += 1
+		for d: Vector2i in WorldPlanner.SIDES:
+			var c := cell_at(i) + d
+			if not Rect2i(0, 0, size, size).has_point(c):
+				continue
+			var j := index(c)
+			if reached[j] == 0 and is_dry(j) and is_open(i, j):
+				reached[j] = 1
+				open.append(j)
+	return reached
 
 
 func has_river(i: int) -> bool:

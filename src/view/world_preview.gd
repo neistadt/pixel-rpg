@@ -12,6 +12,8 @@ const RIM := Color("#454b5e")
 const WATER := Color("#41a6f6")
 const FEATURE := Color("#b13e53")
 const BORDER := Color("#1a1c2c")
+const RIDGE := Color("#c4cad6")
+const PASS := Color("#ffcd75")
 const EASY := Color("#38b764")
 const MEDIUM := Color("#ffcd75")
 const HARD := Color("#b13e53")
@@ -187,7 +189,21 @@ static func paint(def: WorldDef, p: WorldPlan, danger: bool) -> Image:
 			image.fill_rect(Rect2i(at + Vector2i(d - 1, 0), Vector2i(1, d)), BORDER)
 		if south >= 0 and south != p.zone[i]:
 			image.fill_rect(Rect2i(at + Vector2i(0, d - 1), Vector2i(d, 1)), BORDER)
+	_paint_closed(image, p, d)
 	return image
+
+
+## Rock along the closed borders, and a bright gap where a pass leads through.
+static func _paint_closed(image: Image, p: WorldPlan, d: int) -> void:
+	for i: int in p.side.size():
+		var c := p.cell_at(i)
+		for step: Vector2i in [Vector2i.RIGHT, Vector2i.UP]:
+			var j := p.index(c + step) if c.x + step.x < p.size and c.y + step.y >= 0 else -1
+			if j < 0 or p.side[i] == p.side[j] or p.zone[i] < 0 or p.zone[j] < 0:
+				continue
+			var at := Vector2i(c.x * d, (p.size - 1 - c.y) * d)
+			var line := Rect2i(at + Vector2i(d - 1, 0), Vector2i(2, d)) if step.x > 0 else Rect2i(at + Vector2i(0, d - 1), Vector2i(d, 2))
+			image.fill_rect(line, PASS if p.is_open(i, j) else RIDGE)
 
 
 static func _cell_color(def: WorldDef, p: WorldPlan, i: int, danger: bool) -> Color:

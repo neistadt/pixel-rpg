@@ -197,8 +197,12 @@ truth; propose changes via PR, don't silently diverge.
 - Features (dungeons now; villages, towers, castles, ruins, mines later) are data: density per
   zone, lands they may be in, ground they like. `required` lists what every world must have and
   how far from the start; missions will rely on it. One dungeon is always near the start.
-- Crossing between zones: open by default, a few zones closed until earned, and later rules per
-  pair of lands (plains to mountains only by a pass).
+- Crossing between zones: open by default. Mountains are shut off from every other land by a
+  ridge of rock, but for a few passes (`PassPlanner`, `borders` in world.json; TUNE Worldgen sets
+  how far apart, 0 = open). A trail leads through each pass and the map marks the ones seen.
+  Rivers and deep lakes cut through the ridge, so a swimmer can get past it. Every world is
+  planned so that all land can still be walked to. Worlds from before keep their open borders.
+- Zones closed until earned wait for the missions, which will open them (David, Dec 22).
 - The hero starts on an ocean beach by a broken rowboat, washed ashore (`Scenery`; what stands
   where is data, `assets/content/scenery.json`). It is laid over the land in the window, not
   stored in it. More props and scenes go the same way.
@@ -231,7 +235,7 @@ truth; propose changes via PR, don't silently diverge.
   shows. The land and every dungeon stay as they were left (`Place`) until the game closes; a
   dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
   Entrances the hero has seen are marked on the map.
-- Steps left: border rules. Monsters by zone difficulty wait: David
+- Steps left: missions and closed zones. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
 
