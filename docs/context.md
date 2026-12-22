@@ -129,6 +129,8 @@ Keep it current when something important changes.
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
+- Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
+  in `SavedGame` (as an added entry with a fallback, so older saves still load).
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.

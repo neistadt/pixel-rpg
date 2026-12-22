@@ -29,6 +29,8 @@ var in_step: bool = false
 ## Dungeons the hero has been in since they were last stored -> the cells seen of them.
 var _explored: Dictionary = {}
 var _task: int = -1
+## Writing where the hero is ([method keep]).
+var _game_task: int = -1
 var _corner: Vector2i = Vector2i.ZERO
 var _made: DungeonMap = null
 var _made_dressed: Variant = null
@@ -106,13 +108,32 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 
 
 ## Stores everything now: the game may be about to close.
-func save(map: DungeonMap, seen: PackedByteArray) -> void:
+## [param game] is where the hero is (null: nowhere to come back to).
+func save(map: DungeonMap, seen: PackedByteArray, game: SavedGame = null) -> void:
 	finish()
+	if game != null:
+		store.write_game(game.to_bytes())
 	_remember(map.origin, seen)
 	_store_explored(_explored)
 	_explored = {}
 	store.save()
 	store.write_atlas(WorldAtlas.pack(atlas.snapshot()))
+
+
+## Stores where the hero is, in the background: often, so little is lost if the app dies.
+func keep(game: SavedGame) -> void:
+	_finish_game()
+	var bytes := game.to_bytes()
+	if in_step:
+		store.write_game(bytes)
+	else:
+		_game_task = WorkerThreadPool.add_task(func() -> void: store.write_game(bytes), false, "save game")
+
+
+func _finish_game() -> void:
+	if _game_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_game_task)
+		_game_task = -1
 
 
 ## The hero has [param seen] these cells of a dungeon: stored with the next land.
@@ -127,6 +148,11 @@ func _store_explored(dungeons: Dictionary) -> void:
 
 ## Waits for the work in the background.
 func finish() -> void:
+	_finish_game()
+	_finish_land()
+
+
+func _finish_land() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -134,7 +160,7 @@ func finish() -> void:
 
 func _collect() -> void:
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		finish()
+		_finish_land()
 
 
 func _start(corner: Vector2i, origin: Vector2i, seen: PackedByteArray) -> void:

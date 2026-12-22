@@ -173,6 +173,11 @@ var _planned: WorldPlan = null
 var _world_def: WorldDef = null
 ## A new game is on its way to the beach: nothing to see yet.
 var _starting: bool = false
+## The saved game to go on with (CONTINUE on the title), or null for a new one.
+var resume: SavedGame = null
+## Seconds until the game is saved again while playing, on top of when the app is hidden or left.
+const SAVE_EVERY := 10.0
+var _save_in: float = SAVE_EVERY
 
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
@@ -229,6 +234,10 @@ func _ready() -> void:
 	var sex := _settings.sex
 	var race := _settings.race
 	var look_seed := _settings.look_seed
+	if resume != null:
+		sex = str(resume.look.get("sex", sex))
+		race = str(resume.look.get("race", race))
+		look_seed = int(resume.look.get("seed", look_seed))
 	if hero_override != "":
 		var parts := hero_override.split(",")
 		sex = parts[0]
@@ -290,11 +299,12 @@ func _ready() -> void:
 		push_error("Bad dungeons: " + PixelAssets.last_error)
 	else:
 		_load_texture("stairs", "res://assets/sprites/stairs/%s.json" % _dungeon_defs[0].stairs_look, {})
-	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
+	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed()) if resume == null else resume.world_seed
 	_remember_seed(seed_value)
-	var beach := _starts_on_beach()
+	var beach := resume != null or _starts_on_beach()
 	_world = GameWorld.new(_waiting_room() if beach else _make_world(seed_value), tuning(), _defs, seed_value)
 	_world.sight.background = true
+	_world.look = {"sex": sex, "race": race, "seed": look_seed}
 	if beach:
 		_plan_world(seed_value)
 	else:
@@ -542,7 +552,7 @@ func _plan_world(seed_value: int) -> void:
 		return
 	var def := _world_def
 	var options := WorldPlanner.Options.from_tuning(tuning())
-	var folder := LandStore.folder_for(seed_value, options)
+	var folder := resume.folder if resume != null else LandStore.folder_for(seed_value, options)
 	_plan_folder = folder
 	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value), true, "plan world")
 
@@ -561,14 +571,21 @@ func _start_when_planned() -> void:
 		if not smoke and not WorkerThreadPool.is_task_completed(_plan_task):
 			return
 		_finish_plan()
-		walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start))
+		if resume == null:
+			walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start))
+			if not smoke:
+				LandStore.forget_worlds(tuning().worlds_kept, _plan_folder)
+		else:
+			walk_world(_planned, _world_def, _plan_folder, resume.tile(), resume)
+			# Whatever starts from here on (TUNE New map) is a new game.
+			resume = null
 	elif not _world.land.loading:
 		_starting = false
 
 
 ## Walks in the larger world [param plan], from [param tile]. Its land is made as you go and
-## stored in [param folder] (see [LandStore]).
-func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) -> void:
+## stored in [param folder] (see [LandStore]). With [param game] the hero goes on as saved.
+func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, game: SavedGame = null) -> void:
 	save_land()
 	_window = null
 	_shown_place = null
@@ -586,10 +603,14 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) 
 	_cinematic.zone_names.clear()
 	for z: WorldPlan.Zone in plan.zones:
 		_cinematic.zone_names.append(z.name)
-	_world.enter_land(stream, plan.world_seed, tile)
+	if game != null:
+		_world.resume(stream, game)
+	else:
+		_world.enter_land(stream, plan.world_seed, tile)
 	_panel.visible = false
 	_opening = null
-	if tuning().opening_scene and tile == stream.home:
+	_save_in = SAVE_EVERY
+	if game == null and tuning().opening_scene and tile == stream.home:
 		play_opening()
 
 
@@ -641,6 +662,16 @@ func save_land() -> void:
 		_world.save_land()
 
 
+## Saves where the hero is every few seconds, and at once when the rules ask for it.
+func _keep_game(dt: float) -> void:
+	if _world.paused:
+		return
+	_save_in -= dt
+	if _save_in <= 0.0 or _world.save_wanted:
+		_save_in = SAVE_EVERY
+		_world.keep_game()
+
+
 ## The larger world moved on under the hero ([method GameWorld._move_window]): what is drawn
 ## of it moves along, so nothing has to be made again.
 func _follow_window() -> void:
@@ -653,6 +684,11 @@ func _follow_window() -> void:
 		# Down into a dungeon or back up: another map, with what is remembered of it.
 		_sight.move_window(map, Vector2i(map.width, map.height))
 		return
+	if between and _window == null and _world.land.dressed is Image and _land_look == str(_shade_look()):
+		# Up from the dungeon the game was continued in: this land's shading is ready.
+		_shade_kept = ImageTexture.create_from_image(_world.land.dressed)
+		_shade_kept_for = _ground_map()
+		_shade_key = _land_look
 	var old := _window
 	var old_ground := old.surface if old != null and old.surface != null else old
 	_window = map
@@ -1018,6 +1054,7 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0
 	_step_world(dt)
+	_keep_game(dt)
 	_hide_ui_in_opening()
 	_follow_window()
 	_carry_effects()

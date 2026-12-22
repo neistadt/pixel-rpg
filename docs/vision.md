@@ -184,6 +184,15 @@ truth; propose changes via PR, don't silently diverge.
     a chunk), with the plan. David: the generator will change between updates, and a saved world
     must not. **Raise `LandMaker.VERSION` with every change that makes different land**; new
     chunks next to land of another version are fitted to its edges.
+- Continue (David, Dec 22): the title goes on where the hero left off (`SavedGame`, `game.bin` in the
+  world's folder): place, also in a dungeon or in the water, hit points, arrows, stamina, look, and
+  bosses beaten, which stay dead. Saved when the app is hidden, when you leave the game, when a boss
+  falls and every 10 seconds; the file before the newest is kept in case that one breaks. Enemies
+  and loot on the floor are new after closing the game. Gear is saved for all games together.
+  REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
+  dungeon start isn't saved. OTHER on the title looks through older games.
+- Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
+  played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
 - Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
   typical zone takes about a minute.
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
@@ -236,7 +245,7 @@ truth; propose changes via PR, don't silently diverge.
   over the land, only where it closes no way off. Inside is a hall with stairs down; the floors
   (B1 and deeper, more in harder zones, boss at the bottom) are a map of their own. The switch
   happens halfway down the stairs, where neither end is in view, so nothing loads and nothing
-  shows. The land and every dungeon stay as they were left (`Place`) until the game closes; a
+  shows. The land and every dungeon stay as they were left (`Place`) until the game closes (beaten bosses for good); a
   dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
   Entrances the hero has seen are marked on the map.
   In a dungeon the full map's LEVEL UP goes on from B1 to the map of the whole land, with the
@@ -255,7 +264,7 @@ truth; propose changes via PR, don't silently diverge.
 - A boss you have met gets a red horned face, a grey skull once beaten.
 - Zones you have entered show their whole outline (dashed) and their name. A zone is named by
   its area title in `assets/ui/moments.json`; one without a title gets no outline.
-- Discovery lasts as long as the world does: nothing is saved yet (comes with Continue).
+- Discovery lasts as long as the world does; in the larger world it is stored with it.
 - TUNE, GEAR and LOG fold into a MENU button left of the minimap.
 
 ## Controls (experimental, being tuned)

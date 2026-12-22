@@ -1,0 +1,177 @@
+class_name SavedGame
+extends RefCounted
+## Where the hero left off in a larger world, for CONTINUE on the title: where they stand (on
+## the land or in a dungeon), hit points, arrows, stamina, bosses beaten and their look. It is
+## one small file in the world's folder ([LandStore]), next to the land itself. Enemies and
+## loot on the floor aren't kept: those are new after closing the game. The gear is saved on
+## its own (see [Equipment]).
+
+const FILE := "game.bin"
+## Raise it when what is stored changes its meaning. Not for added entries: read those with
+## [method Dictionary.get] and a fallback, so older saves still load.
+const FORMAT := 1
+
+## The world's folder, its seed, and when this was saved (unix seconds).
+var folder: String = ""
+var world_seed: int = 0
+var saved_at: int = 0
+## The hero's look: {"sex", "race", "seed"} (see [method HeroSprites.roll]).
+var look: Dictionary = {}
+## Where the hero stands: in world px (tile * 16), or, in a dungeon, in px on its own map.
+var at: Vector2 = Vector2.ZERO
+var in_dungeon: bool = false
+## Plan cell of that dungeon ([member DungeonSite.cell]), its entrance (tile in the world),
+## and where the hero came onto its floors (see [Respawn]).
+var dungeon: Vector2i = Vector2i.ZERO
+var entrance: Vector2i = Vector2i.ZERO
+var floors_from: Dictionary = {}
+var aim: Vector2 = Vector2.DOWN
+var facing_left: bool = false
+var hp: int = Actors.Player.MAX_HP
+var arrows: int = 0
+var stamina: float = Stamina.MAX
+var tired: bool = false
+## Where they went into the water they are swimming in (world px), and their hit points then.
+var swim_from: Vector2 = Vector2.ZERO
+var swim_hp: int = Actors.Player.MAX_HP
+## See [member GameWorld.beaten].
+var beaten: Dictionary = {}
+
+
+## The game [param w] as it is now, or null while there is nowhere to come back to.
+static func of(w: GameWorld) -> SavedGame:
+	if w.land == null or w.land.loading or (w.below == null and not w.map.windowed):
+		return null
+	var g := SavedGame.new()
+	var p := w.player
+	var origin := Vector2(w.map.origin) * GridPhysics.TILE
+	g.world_seed = w.world_seed()
+	g.saved_at = int(Time.get_unix_time_from_system())
+	g.look = w.look.duplicate()
+	# Halfway over a ledge there is nothing to stand on: they have landed by the time they are back.
+	g.at = (w._hop_to if w.ledge_hop >= 0.0 else Vector2(p.x, p.y)) + origin
+	if w.below != null:
+		g.in_dungeon = true
+		g.dungeon = w.below.cell
+		g.entrance = w.below.front()
+		g.floors_from = w.respawn._entrances.duplicate()
+	g.aim = p.aim
+	g.facing_left = p.facing_left
+	g.hp = p.hp
+	g.arrows = w.arrows_left
+	g.stamina = w.stamina.value
+	g.tired = w.stamina.tired
+	g.swim_from = w.swim.entry + origin
+	g.swim_hp = w.swim.entry_hp
+	g.beaten = w.beaten.duplicate(true)
+	return g
+
+
+## The tile in the world whose land has to be there to go on.
+func tile() -> Vector2i:
+	return entrance if in_dungeon else Vector2i((at / GridPhysics.TILE).floor())
+
+
+## Puts the hero of [param w], who has just come to [method tile], back as they were.
+func put(w: GameWorld) -> void:
+	var p := w.player
+	p.hp = clampi(hp, 1, Actors.Player.MAX_HP)
+	p.aim = aim
+	p.facing_left = facing_left
+	p.invulnerable = Respawn.SAFE_TIME
+	w.arrows_left = clampi(arrows, 0, w.quiver_size())
+	w.stamina.value = clampf(stamina, 0.0, Stamina.MAX)
+	w.stamina.tired = tired
+	var spot := at - Vector2(w.map.origin) * GridPhysics.TILE
+	if in_dungeon:
+		var site := _site(w.map)
+		if site == null:
+			# Gone, which shouldn't happen: they stand where its entrance was.
+			return
+		w.resume_below(site, spot_in(site.map, at), floors_from)
+		return
+	# Land made anew by an update may have rock there: then beside it, where they are now.
+	if GridPhysics.overlaps(w.map, spot.x, spot.y, p.radius, p.radius, true):
+		return
+	p.x = spot.x
+	p.y = spot.y
+	w.camera = spot
+	if w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
+		w.swim.active = true
+		w.swim.entry = swim_from - Vector2(w.map.origin) * GridPhysics.TILE
+		w.swim.entry_hp = clampi(swim_hp, 1, Actors.Player.MAX_HP)
+
+
+func _site(map: DungeonMap) -> DungeonSite:
+	for s: Stairwell in map.stairs:
+		if s.site != null and s.site.cell == dungeon:
+			return s.site
+	return null
+
+
+## [param spot] on [param map] if there is room for the hero, else the bottom of the first stairs.
+static func spot_in(map: DungeonMap, spot: Vector2) -> Vector2:
+	return map.stairs[0].outside(true) if GridPhysics.overlaps(map, spot.x, spot.y, GameWorld.PLAYER_RADIUS, GameWorld.PLAYER_RADIUS) else spot
+
+
+# ------------------------------------------------------------------ storage
+
+func to_bytes() -> PackedByteArray:
+	return var_to_bytes({
+		"format": FORMAT, "seed": world_seed, "savedAt": saved_at, "look": look, "at": at,
+		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
+		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
+		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten,
+	})
+
+
+## Null if [param bytes] isn't a saved game.
+static func from_bytes(bytes: PackedByteArray) -> SavedGame:
+	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
+	if not stored is Dictionary or int((stored as Dictionary).get("format", 0)) != FORMAT:
+		return null
+	var d: Dictionary = stored
+	var g := SavedGame.new()
+	g.world_seed = int(d["seed"])
+	g.saved_at = int(d["savedAt"])
+	g.look = d["look"]
+	g.at = d["at"]
+	g.in_dungeon = bool(d["inDungeon"])
+	g.dungeon = d["dungeon"]
+	g.entrance = d["entrance"]
+	g.floors_from = d["floorsFrom"]
+	g.aim = d["aim"]
+	g.facing_left = bool(d["facingLeft"])
+	g.hp = int(d["hp"])
+	g.arrows = int(d["arrows"])
+	g.stamina = float(d["stamina"])
+	g.tired = bool(d["tired"])
+	g.swim_from = d["swimFrom"]
+	g.swim_hp = int(d["swimHp"])
+	g.beaten = d["beaten"]
+	return g
+
+
+## The game saved in the world folder [param world_folder], or null. If the newest file is
+## broken, the one before it.
+static func read(world_folder: String) -> SavedGame:
+	if not FileAccess.file_exists(world_folder.path_join(LandStore.PLAN_FILE)):
+		return null
+	for file: String in [FILE, FILE + LandStore.OLD]:
+		var path := world_folder.path_join(file)
+		var g := from_bytes(FileAccess.get_file_as_bytes(path)) if FileAccess.file_exists(path) else null
+		if g != null:
+			g.folder = world_folder
+			return g
+	return null
+
+
+## Every game that can be continued, the last one played first.
+static func all(root: String = LandStore.FOLDER) -> Array[SavedGame]:
+	var out: Array[SavedGame] = []
+	for folder_path: String in LandStore.worlds(root):
+		var g := read(folder_path)
+		if g != null:
+			out.append(g)
+	out.sort_custom(func(a: SavedGame, b: SavedGame) -> bool: return a.saved_at > b.saved_at)
+	return out
