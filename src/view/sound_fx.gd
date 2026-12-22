@@ -29,12 +29,14 @@ func _init(sfx_json: String) -> void:
 	var seed_value := 1
 	for id: String in defs:
 		var params: Dictionary = defs[id]
-		var stream := SfxSynth.stream(params, seed_value)
+		var streams: Array[AudioStreamWAV] = []
+		for i: int in clampi(int(params.get("variants", 1)), 1, VOICES):
+			streams.append(SfxSynth.stream(params, seed_value + i * 100))
 		seed_value += 1
 		var voices: Array[AudioStreamPlayer] = []
-		for _i: int in VOICES:
+		for i: int in VOICES:
 			var player := AudioStreamPlayer.new()
-			player.stream = stream
+			player.stream = streams[i % streams.size()]
 			player.bus = EFFECTS_BUS
 			add_child(player)
 			voices.append(player)

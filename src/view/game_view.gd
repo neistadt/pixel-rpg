@@ -67,6 +67,8 @@ var _cinematic: Cinematic
 ## The scene at the start of the larger world while it plays, else null.
 var _opening: Opening = null
 var _surf := Surf.new()
+var _footsteps := Footsteps.new()
+var _birds := Birds.new(PixelAssets.parse_json(PixelAssets.read_text("res://assets/audio/birds.json")))
 ## The map whose waves the ground layer shows, and whether it shows them.
 var _shore_for: DungeonMap = null
 var _shore_on: bool = false
@@ -1083,6 +1085,7 @@ func _process(delta: float) -> void:
 			Input.vibrate_handheld(20 + 10 * level)
 	_sfx.play_all(_world.sounds)
 	_update_surf(dt)
+	_update_outside_sounds(dt)
 	_update_cinematic(dt)
 	_update_eyes(dt)
 	_last_level = level
@@ -1098,6 +1101,20 @@ func _update_surf(dt: float) -> void:
 	var id := _surf.update(_world.map, Vector2(_world.player.x, _world.player.y), dt, tuning().wave_time)
 	if id != "":
 		_sfx.play(id, _surf.volume)
+
+
+## The hero's footsteps, and birds singing outside where the surf isn't heard.
+func _update_outside_sounds(dt: float) -> void:
+	if _world.paused:
+		return
+	var tune := tuning()
+	var step := _footsteps.update(_world, tune.steps_inside)
+	if step != "" and tune.step_volume > 0.0:
+		_sfx.play(step, tune.step_volume)
+	var surf := _surf.volume if tune.ocean_waves and _world.land != null else 0.0
+	var call_id := _birds.update(dt, is_outdoors(), 1.0 - surf)
+	if call_id != "" and tune.bird_volume > 0.0:
+		_sfx.play(call_id, _birds.volume * tune.bird_volume)
 
 
 ## Runs the game rules for a frame: in fixed steps (TUNE, on by default) or one step of the

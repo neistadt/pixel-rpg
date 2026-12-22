@@ -72,7 +72,7 @@ truth; propose changes via PR, don't silently diverge.
   Next step David wants: a height-aware world model that gives both outside and inside.
 - Ground types are data with attributes (`assets/content/terrain.json`, `GroundDef`):
   walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
-  blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new
+  blocksShots, layer (edge blending), step (footstep sound). Rules read the attributes, never ground ids, so new tile behaviors are new
   attributes. Built: grass, short grass, tall grass (hides feet, slower), mud (slower, slippery), dirt, sand
   (slower), pebbles, shallow water (wade, hides, slow), deep water (swim in it, see below; enemies
   can't enter, shots fly over), cliff face, cliff top, stairs, cave door.
@@ -464,6 +464,12 @@ truth; propose changes via PR, don't silently diverge.
   (David); `lowpass` softens it into water, as in the surf. Rules call
   `GameWorld.sound(id)`; `SoundFx` (view) plays the queue each frame on an "Effects" bus
   (a "Music" bus exists for later). TUNE Settings: sound on/off and effects volume.
+  A sound can be put together from `layers`, and have `variants` for what is heard over and over.
+- Sounds outside (David, Dec 22: every surface a little different, never overpowering): each ground
+  type names its footstep (`step` in terrain.json), played in time with the drawn walk
+  (`Footsteps`). Water steps are bubbles, not noise; mud must not sound like water (David). Birds sing now and then (`Birds`, data in
+  `assets/audio/birds.json`), fading out toward the surf. TUNE Juice: volume of both, and
+  footsteps inside dungeons too (off). Enemies are heard jumping, landing, fizzing and exploding.
 - Big moments (issue #54): rules call `GameWorld.cue(id)` ("area:dungeon", "area:outdoors",
   "boss:<id>" once per map on entering the boss room); `Cinematic` (view) stages them from
   `assets/ui/moments.json`: letterbox bars (boss) and large pixel text, with effects dipped

@@ -11,12 +11,20 @@ extends RefCounted
 ## lowpass (Hz: takes away what is higher, twice over, so noise becomes the soft rush of water
 ## instead of a crackle) and lowpassPeak (Hz it opens up to as the sound swells to its loudest),
 ## rate (samples per second; soft sounds need fewer, which makes them quicker to build).
+##
+## A sound can also be put together from others: layers is a list of sounds as above, each
+## with at (s, when it starts), times and every (s) to repeat it, and fade (each repeat's
+## volume as a share of the one before). The whole then only has its own volume and rate.
+## variants (read by [SoundFx]) makes that many versions with other noise, for sounds heard
+## over and over like footsteps.
 
 const MIX_RATE := 22050
 
 
 ## The sound's samples, -1..1. [param seed_value] makes the noise repeatable.
 static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
+	if p.has("layers"):
+		return _mix(p, seed_value)
 	var wave := str(p.get("wave", "square"))
 	var f0 := float(p.get("freq", 440.0))
 	var f1 := float(p.get("freqEnd", f0))
@@ -73,6 +81,28 @@ static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
 	if low > 0.0:
 		for i: int in n:
 			out[i] /= loudest
+	return out
+
+
+## The layers of [param p] on top of each other.
+static func _mix(p: Dictionary, seed_value: int) -> PackedFloat32Array:
+	var rate := mix_rate(p)
+	var volume := float(p.get("volume", 1.0))
+	var out := PackedFloat32Array()
+	var layers: Array = p["layers"]
+	for k: int in layers.size():
+		var layer: Dictionary = (layers[k] as Dictionary).duplicate()
+		layer["rate"] = rate
+		var gain := volume
+		for i: int in maxi(1, int(layer.get("times", 1))):
+			# Every repeat has noise of its own.
+			var s := samples(layer, seed_value * 1000 + k * 100 + i)
+			var from := roundi((float(layer.get("at", 0.0)) + i * float(layer.get("every", 0.0))) * rate)
+			if out.size() < from + s.size():
+				out.resize(from + s.size())
+			for j: int in s.size():
+				out[from + j] += s[j] * gain
+			gain *= float(layer.get("fade", 1.0))
 	return out
 
 

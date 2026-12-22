@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
+	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "passTiles", "beachStart", "worldsKept",
@@ -69,6 +69,12 @@ var worlds_kept: int = 5
 ## [member wave_time] seconds.
 var ocean_waves: bool = true
 var wave_time: float = 6.5
+## How loud the hero's footsteps are (0 = none; see [Footsteps]), and whether they are also
+## heard inside dungeons.
+var step_volume: float = 0.6
+var steps_inside: bool = false
+## How loud the birds outside are (0 = none; see [Birds]).
+var bird_volume: float = 0.6
 ## Going through a doorway the eyes adjust: outdoors starts washed out bright, inside starts
 ## nearly black, then each settles over [member eye_adapt_time] seconds.
 var eye_adaptation: bool = true
