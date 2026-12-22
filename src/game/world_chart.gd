@@ -25,6 +25,9 @@ class BossMark:
 var state: PackedByteArray = PackedByteArray()
 ## Every cell discovered, in order, so the view only paints what is new.
 var found: PackedInt32Array = PackedInt32Array()
+## How far down [member found] the map view has painted, and the larger world's atlas noted.
+var painted: int = 0
+var noted: int = 0
 ## Counts resets, so the view knows to start over.
 var resets: int = 0
 ## Counts moves to another part of a larger world ([method move_window]) and how far the last
@@ -43,6 +46,8 @@ var _looks: int = -1
 func reset() -> void:
 	state = PackedByteArray()
 	found = PackedInt32Array()
+	painted = 0
+	noted = 0
 	resets += 1
 	bosses.clear()
 	entered.clear()
@@ -61,7 +66,15 @@ func move_window(map: DungeonMap, by: Vector2i) -> void:
 	_size = Vector2i(map.width, map.height)
 	var known := map.seen.duplicate()
 	var shared := LandWindow.shared(by)
+	# What was found but not taken yet comes along, or it would be missing from the map.
+	var waiting := found.slice(mini(painted, noted))
 	found = PackedInt32Array()
+	painted = 0
+	noted = 0
+	for i: int in waiting:
+		var at := Vector2i(i % LandWindow.CELLS, i / LandWindow.CELLS) - by
+		if shared.has_point(at):
+			found.append(at.y * LandWindow.CELLS + at.x)
 	for y: int in LandWindow.CELLS:
 		var row := y * LandWindow.CELLS
 		var inside := y >= shared.position.y and y < shared.end.y
@@ -141,10 +154,11 @@ func _discover(map: DungeonMap, sight: Sight, range_tiles: int) -> void:
 	var zones := map.has_zones()
 	var outside := zones and map.zone_at(from.x, from.y) == DungeonMap.ZONE_OUTDOORS
 	var reach := range_tiles * range_tiles + range_tiles
+	var fresh := sight.take_fresh()
 	if not map.seen.is_empty() and sight.radius >= 0 and not sight.all_seen:
 		# Open land without zones: exactly what was seen for the first time.
 		var area: Rect2i = areas.get(DungeonMap.ZONE_OUTDOORS, Rect2i(from, Vector2i.ONE))
-		for i: int in sight.fresh:
+		for i: int in fresh:
 			if state[i] != SEEN:
 				state[i] = SEEN
 				found.append(i)

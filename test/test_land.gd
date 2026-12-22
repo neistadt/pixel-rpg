@@ -345,6 +345,16 @@ func test_looking_around_in_the_background_finds_the_same() -> void:
 		eq(later.from, cell, "caught up")
 		check(now.visible == later.visible and now.seen == later.seen and now.open == later.open, "the same at step %d" % step)
 	eq(found.size(), now.seen.count(1), "each cell reported once it was seen")
+	# A scout comes back just when the hero jumps far ahead: what it saw counts too.
+	now.take_fresh()
+	later.take_fresh()
+	later.look(map, Vector2i(82, 80), 30)
+	while later._task >= 0 and not WorkerThreadPool.is_task_completed(later._task):
+		OS.delay_msec(1)
+	var known := later.seen.count(1)
+	later.look(map, Vector2i(95, 80), 30)
+	eq(later.from, Vector2i(95, 80), "looked right away")
+	eq(later.take_fresh().size(), later.seen.count(1) - known, "nothing seen on the way is lost")
 	# The window moves on: the same land stays in sight without looking again.
 	var next := DungeonMap.new(LandWindow.CELLS, LandWindow.CELLS, map._solid, 0, 0)
 	next.seen = map.seen
@@ -353,3 +363,33 @@ func test_looking_around_in_the_background_finds_the_same() -> void:
 	eq(now.from, Vector2i(81 - S, 80), "the hero's cell on the new window")
 	eq(now.visible.count(1), before, "as much in sight as before")
 	later.reset()
+
+
+func test_land_seen_just_before_the_window_moves_still_gets_on_the_map() -> void:
+	var plan := _plan(42)
+	var store := LandStore.new(plan, _world, _terrain)
+	var corner := LandStream.corner_for(plan.tile_of(plan.zones[1].center))
+	var map := LandWindow.build(store, corner)
+	var sight := Sight.new()
+	var chart := WorldChart.new()
+	var enemies: Array[Actors.Enemy] = []
+	var atlas := WorldAtlas.new(plan)
+	sight.move_window(map, Vector2i.ZERO)
+	chart.move_window(map, Vector2i(LandWindow.CELLS, 0))
+	sight.look(map, Vector2i(96, 80), 30)
+	chart.update(map, sight, 30, enemies)
+	# Nobody has painted or noted any of it when the hero crosses over.
+	var next := LandWindow.build(store, corner + Vector2i(1, 0))
+	sight.move_window(next, Vector2i(S, 0))
+	chart.move_window(next, Vector2i(S, 0))
+	var listed: Dictionary = {}
+	for i: int in chart.found:
+		listed[i] = true
+	var missing := 0
+	for i: int in chart.state.size():
+		if chart.state[i] == WorldChart.SEEN and not listed.has(i):
+			missing += 1
+	eq(missing, 0, "seen cells nobody will paint")
+	for _i: int in 20:
+		atlas.note(next, chart)
+	check(atlas.spots.count(0) < atlas.spots.size() - 50, "and the big map has them too")
