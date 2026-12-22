@@ -345,6 +345,16 @@ func test_looking_around_in_the_background_finds_the_same() -> void:
 		eq(later.from, cell, "caught up")
 		check(now.visible == later.visible and now.seen == later.seen and now.open == later.open, "the same at step %d" % step)
 	eq(found.size(), now.seen.count(1), "each cell reported once it was seen")
+	# A scout comes back just when the hero jumps far ahead: what it saw counts too.
+	now.take_fresh()
+	later.take_fresh()
+	later.look(map, Vector2i(82, 80), 30)
+	while later._task >= 0 and not WorkerThreadPool.is_task_completed(later._task):
+		OS.delay_msec(1)
+	var known := later.seen.count(1)
+	later.look(map, Vector2i(95, 80), 30)
+	eq(later.from, Vector2i(95, 80), "looked right away")
+	eq(later.take_fresh().size(), later.seen.count(1) - known, "nothing seen on the way is lost")
 	# The window moves on: the same land stays in sight without looking again.
 	var next := DungeonMap.new(LandWindow.CELLS, LandWindow.CELLS, map._solid, 0, 0)
 	next.seen = map.seen

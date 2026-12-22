@@ -44,7 +44,8 @@ var _flight: PackedByteArray = PackedByteArray()
 ## Work out the next step's view on another thread: it shows up a frame or two later, and
 ## stepping into another cell costs the frame next to nothing. Off in tests.
 var background: bool = false
-## The cells the last [method look] saw for the first time.
+## The cells seen for the first time since [method take_fresh]: one [method look] can bring
+## in what the scout saw and look again itself, and none of it may get lost.
 var fresh: PackedInt32Array = PackedInt32Array()
 ## Everything was marked seen because there was no field of view: [member fresh] says nothing.
 var all_seen: bool = false
@@ -76,13 +77,13 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 	if map != _map:
 		seen = PackedByteArray()
 		seen.resize(n)
+		fresh = PackedInt32Array()
 		_prepare(map)
 	_map = map
 	from = cell
 	radius = r
 	visible = PackedByteArray()
 	visible.resize(n)
-	fresh = PackedInt32Array()
 	if all:
 		visible.fill(1)
 		seen.fill(1)
@@ -113,12 +114,21 @@ func look(map: DungeonMap, cell: Vector2i, range_tiles: int, all: bool = false, 
 				break
 
 
+## Hands over [member fresh].
+func take_fresh() -> PackedInt32Array:
+	var cells := fresh
+	fresh = PackedInt32Array()
+	return cells
+
+
 func _send_scout(cell: Vector2i, range_tiles: int, eye_tier: int) -> void:
 	var s := Sight.new()
 	s._map = _map
 	s._flight = _flight
 	s._top = _top
-	s.seen = seen
+	# Its own copy (arrays are shared when assigned): if the scout is called back, what it
+	# saw must not count as seen already, or it would never get on the map.
+	s.seen = seen.duplicate()
 	s.cliff_levels = cliff_levels
 	_scout = s
 	var map := _map
@@ -136,7 +146,7 @@ func _collect(map: DungeonMap) -> void:
 	looks += 1
 	visible = s.visible
 	seen = s.seen
-	fresh = s.fresh
+	fresh.append_array(s.fresh)
 	from = s.from
 	radius = s.radius
 	eye = s.eye
@@ -270,7 +280,7 @@ func switch_map(map: DungeonMap) -> void:
 func move_window(map: DungeonMap, by: Vector2i) -> void:
 	_drop_scout()
 	var along := _map != null and seen.size() == map.seen.size() and visible.size() == seen.size()
-	seen = LandWindow.moved(seen, map.seen, by) if along else map.seen
+	seen = LandWindow.moved(seen, map.seen, by) if along else map.seen.duplicate()
 	all_seen = all_seen and along
 	_map = map
 	_prepare(map)
@@ -308,6 +318,7 @@ func was_seen(tx: int, ty: int) -> bool:
 
 ## Forgets the area (a new map, or the same one made again).
 func reset() -> void:
+	fresh = PackedInt32Array()
 	all_seen = false
 	_drop_scout()
 	_map = null

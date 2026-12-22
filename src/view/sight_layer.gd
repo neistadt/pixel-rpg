@@ -446,7 +446,9 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 			if least < map.sight_blocks.size():
 				bytes = map.sight_blocks[least]
 			else:
-				bytes.fill(0)
+				# Not cleared in place: it may be one of the maps worked out ahead.
+				bytes = PackedByteArray()
+				bytes.resize(w * h)
 			part = Vector2i.ZERO
 		for ty: int in range(part.x, part.y):
 			var row := (h - 1 - ty) * w
