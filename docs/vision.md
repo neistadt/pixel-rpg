@@ -253,6 +253,13 @@ truth; propose changes via PR, don't silently diverge.
   Entrances the hero has seen are marked on the map with an arch. In a dungeon the full map's
   LEVEL UP goes on from the ground floor (the hall) to the map of the whole land, with the hero at
   the entrance (David, Dec 22).
+- Mountain dungeons (`MountainSite`, David, Dec 22): a feature of its own in mountains and hills,
+  besides the plain ones. A mountain with 2 to 4 raw cave mouths, no windows and no fitted stone,
+  some of them in its west or east side (kept short, so they look like the others). They all lead
+  into one ground floor with enemies and the stairs down; below it goes on like any dungeon. Every
+  mouth is marked on the map once seen. Density in TUNE Worldgen; worlds planned before keep
+  theirs. A dungeon can have several mouths facing any way (`DungeonSite.mouths`), which other
+  features can use. A stand-alone fort is planned separately. Not yet: caves up on a ledge.
 - Steps left: missions and closed zones. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

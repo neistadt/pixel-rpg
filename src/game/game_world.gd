@@ -529,7 +529,7 @@ func dungeon_here() -> DungeonSite:
 		return below
 	var tile := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin
 	for s: Stairwell in map.stairs:
-		if s.site.inside().has_point(tile):
+		if s.site.is_inside(tile):
 			return s.site
 	return null
 
@@ -562,9 +562,11 @@ func _update_zone() -> void:
 	if z != _zone:
 		_zone = z
 		if land != null and below == null:
-			# Back in the open its zone is announced; the hall is no place of its own.
+			# Back in the open its zone is announced; a hall is no place of its own, but the
+			# ground floor of a mountain is.
 			land.atlas.forget_place()
-			return
+			if not dungeon_here() is MountainSite:
+				return
 		log_event("hero went outdoors" if z == DungeonMap.ZONE_OUTDOORS else "hero went inside, level %d" % -DungeonMap.zone_depth(z))
 		cue(zone_cue(z))
 
@@ -761,8 +763,10 @@ func _move_window(next: DungeonMap) -> void:
 	pickups.assign(pickups.filter(func(k: Actors.Pickup) -> bool: return room.has_point(Vector2(k.x, k.y))))
 	_pending_spawns.clear()
 	_pending_zones.clear()
-	for _i: int in enemy_quota(DungeonMap.ZONE_OUTDOORS) - enemies.size():
-		_spawn_enemy(DungeonMap.ZONE_OUTDOORS, LandWindow.shared(cells))
+	var alive := _count_enemies()
+	for z: int in map.zones():
+		for _i: int in enemy_quota(z) - int(alive.get(z, 0)):
+			_spawn_enemy(z, LandWindow.shared(cells))
 
 
 ## Halfway down the stairs [param s] from the land: the hero goes on in the dungeon they lead
@@ -1735,10 +1739,7 @@ func _handle_spawns(dt: float) -> void:
 	_pending_spawns = waiting
 	_pending_zones = zones
 	# Each zone keeps its own enemy count.
-	var alive: Dictionary = {}
-	for e: Actors.Enemy in enemies:
-		var z := map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
-		alive[z] = int(alive.get(z, 0)) + 1
+	var alive := _count_enemies()
 	for z: int in ready:
 		if int(alive.get(z, 0)) < enemy_quota(z):
 			_spawn_enemy(z)
@@ -1748,6 +1749,15 @@ func _handle_spawns(dt: float) -> void:
 		for _i: int in maxi(0, deficit):
 			_pending_spawns.append(RESPAWN_DELAY)
 			_pending_zones.append(z)
+
+
+## Zone -> how many enemies are in it.
+func _count_enemies() -> Dictionary:
+	var alive: Dictionary = {}
+	for e: Actors.Enemy in enemies:
+		var z := map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
+		alive[z] = int(alive.get(z, 0)) + 1
+	return alive
 
 
 ## Spawns one enemy on zone [param z]'s floor (-1: anywhere), outside [param known] cells.

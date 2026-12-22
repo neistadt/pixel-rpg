@@ -130,6 +130,7 @@ Keep it current when something important changes.
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
+  `--seed=42 --beach --pose=land_mountain=1` shows a mountain dungeon's second cave, `land_mountain_in=1` inside it.
 - Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
   in `SavedGame` (as an added entry with a fallback, so older saves still load).
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".

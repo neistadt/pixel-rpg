@@ -17,7 +17,8 @@
     {"id": "ramp_ew", "name": "Stairs", "sprites": ["sprites/ground/ramp_ew.json"], "speed": 0.9},
     {"id": "scree", "overhang": 1, "layer": 3, "name": "Scree", "sprites": ["sprites/ground/scree_a.json", "sprites/ground/scree_b.json"], "speed": 0.8},
     {"id": "crag", "name": "Crag", "sprites": ["sprites/ground/crag_a.json"], "walkable": false, "blocksShots": true},
-    {"id": "cave_door", "name": "Cave door", "sprites": ["sprites/ground/cave_door.json"]}
+    {"id": "cave_door", "name": "Cave door", "sprites": ["sprites/ground/cave_door.json"]},
+    {"id": "cave_mouth", "name": "Cave mouth", "sprites": ["sprites/ground/cave_door.json"]}
   ],
   "generator": {
     "tiers": 3,
@@ -38,7 +39,8 @@
       "rampNS": "ramp_ns",
       "rampEW": "ramp_ew",
       "door": "cave_door",
-      "crag": "crag"
+      "crag": "crag",
+      "cave": "cave_mouth"
     },
     "mountain": {"footRows": 2, "faceRows": 2, "bandRows": 2, "wobble": 3, "archRock": 1, "ledges": ["scree", "scree", "scree", "scree", "scree", "scree"]},
     "patches": [

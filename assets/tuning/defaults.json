@@ -143,6 +143,7 @@
   "riverAmount": 1.0,
   "dangerPockets": 0.12,
   "dungeonDensity": 0.5,
+  "mountainDungeonDensity": 0.2,
   "passTiles": 240,
   "beachStart": true,
   "worldsKept": 5

@@ -447,8 +447,9 @@ func _tap(at: Vector2) -> void:
 func _tap_picture(at: Vector2) -> void:
 	var from := (at - _screen / 2.0) / _full_px()
 	var cell := center + Vector2(from.x, -from.y)
-	var door := _door()
-	var at_door := door != Vector2.INF and door.distance_to(cell) * _full_px() < _unit * NEAR
+	var at_door := false
+	for door: Vector2 in _doors():
+		at_door = at_door or door.distance_to(cell) * _full_px() < _unit * NEAR
 	if level == SURFACE:
 		if at_door:
 			_look_inside(null)
@@ -761,21 +762,23 @@ func _to_screen(cell: Vector2, view: Rect2, at: Vector2, px: float) -> Vector2:
 	return (view.get_center() + Vector2(cell.x - at.x, at.y - cell.y) * px).round()
 
 
-## The way between inside and outside in the place shown (a cell of its ground level), if it was
-## found from the side shown; else INF.
-func _door() -> Vector2:
+## The ways between inside and outside in the place shown (cells of its ground level) that were
+## found from the side shown.
+func _doors() -> Array[Vector2]:
+	var doors: Array[Vector2] = []
 	if site != null:
-		var mouth := site.front() + Vector2i(0, 3)
-		if level != 0 or not _world.land.atlas.has_seen_inside(site, mouth):
-			return Vector2.INF
-		return Vector2(site.front() + site.over_plan()) + Vector2(1.0, 2.5)
+		for mouth: DungeonSite.Mouth in site.mouths() if level == 0 else [] as Array[DungeonSite.Mouth]:
+			if _world.land.atlas.has_seen_inside(site, site.corner + mouth.cells(1)[0]):
+				doors.append(mouth.middle() + Vector2(site.corner + site.over_plan()))
+		return doors
 	var map := _world.map
 	if level > 0 or map.inside_arrival == Vector2.ZERO:
-		return Vector2.INF
+		return doors
 	var side := Vector2i(((map.arrival if level == SURFACE else map.inside_arrival) / GridPhysics.TILE).floor())
 	if _world.chart.state_at(side.x, side.y) != WorldChart.SEEN:
-		return Vector2.INF
-	return (map.arrival + map.inside_arrival) / 2.0 / GridPhysics.TILE
+		return doors
+	doors.append((map.arrival + map.inside_arrival) / 2.0 / GridPhysics.TILE)
+	return doors
 
 
 ## The discovered part of the level shown and its symbols, clipped to [param view].
@@ -791,8 +794,7 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 		_draw_entrances(view, at, px, icon_px)
 	else:
 		_draw_stairs(view, at, px, icon_px)
-	var door := _door()
-	if door != Vector2.INF:
+	for door: Vector2 in _doors():
 		_draw_icon("entrance" if level == SURFACE else "exit", _to_screen(door, view, at, px), icon_px, view)
 	if open:
 		_draw_names(px)
@@ -816,8 +818,10 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 func _draw_entrances(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 	for s: Stairwell in _world.map.stairs:
 		if s.site != null and _world.map.windowed and _world.land.atlas.entrances.has(s.site.cell):
-			var mouth := Vector2(s.site.front() - _world.map.origin) + Vector2(1.0, 2.5)
-			_draw_icon("entrance", _to_screen(mouth, view, at, px), icon_px, view)
+			for mouth: DungeonSite.Mouth in s.site.mouths():
+				if (_world.land.atlas.entrances[s.site.cell] as Array).has(s.site.front_of(mouth)):
+					var middle := mouth.middle() + Vector2(s.site.corner - _world.map.origin)
+					_draw_icon("entrance", _to_screen(middle, view, at, px), icon_px, view)
 
 
 ## Arrows at the stairs seen on the level shown.

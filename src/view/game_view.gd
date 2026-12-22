@@ -595,7 +595,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
 	if not _dungeon_defs.is_empty():
-		stream.store.dungeon_def = _dungeon_defs[0]
+		stream.store.add_dungeons(_dungeon_defs)
 		stream.store.dungeon_floors = tuning().dungeon_floors
 		stream.store.most_stairs = tuning().stairs_per_floor
 	stream.home = plan.tile_of(plan.start)
@@ -3531,6 +3531,8 @@ func _stage_land() -> void:
 		_stage_ledge(200)
 	elif pose.begins_with("land_dungeon"):
 		_stage_land_dungeon()
+	elif pose.begins_with("land_mountain"):
+		_stage_land_mountain()
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -3570,6 +3572,9 @@ func _stage_opening() -> void:
 ## "land_dungeon_mouth" just inside, "land_dungeon_hall" in the hall, "land_dungeon_below" at
 ## the foot of the stairs, "land_dungeon_back" outside again, "land_dungeon_map" and
 ## "land_dungeon_map_surface" the full map opened on B1, "land_dungeon_hall_map" in the hall.
+## "land_mountain" = the first mountain dungeon, "land_mountain=1" its second cave (and so on),
+## "land_mountain_mouth=1" and "land_mountain_in=1" just inside and further in,
+## "land_mountain_in_map" the full map there.
 func _stage_land_dungeon() -> void:
 	if _world.land == null:
 		return
@@ -3612,6 +3617,36 @@ func _stage_land_dungeon() -> void:
 		open_map()
 		if pose.ends_with("_surface"):
 			_map.show_level(MapView.SURFACE)
+	shot_ready = _smoke_frames > 480
+
+
+func _stage_land_mountain() -> void:
+	if _world.land == null:
+		return
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	if _smoke_frames == 60:
+		for f: WorldPlan.Placed in _world.land.store.plan.features:
+			if f.feature == MountainSite.SHAPE + "_dungeon":
+				warp_to(_world.land.store.plan.tile_of(f.cell))
+				break
+	if _smoke_frames < 200 or _world.land.loading:
+		return
+	_world.clear_enemies()
+	if _smoke_frames == 200:
+		for s: Stairwell in _world.map.stairs:
+			if not s.site is MountainSite:
+				continue
+			var mouth := s.site.mouths()[int(pose.get_slice("=", 1)) % s.site.mouths().size() if pose.contains("=") else 0]
+			print("SCREENSHOT caves: %d, this one %s into %s" % [s.site.mouths().size(), mouth.door, mouth.into])
+			var door := mouth.middle() + Vector2(s.site.corner - _world.map.origin)
+			_place_hero(door - Vector2(mouth.into) * 3.0)
+			for deep: int in 0 if not pose.contains("_mouth") and not pose.contains("_in") else (5 if pose.contains("_in") else 2):
+				_place_hero(door + Vector2(mouth.into) * deep)
+				_world.update_sight()
+			break
+	elif _smoke_frames == 300 and pose.contains("_map"):
+		open_map()
 	shot_ready = _smoke_frames > 480
 
 
@@ -4063,9 +4098,11 @@ func _zone_texture(outside: bool) -> ImageTexture:
 						bytes[row + tx] = 255
 				if map.windowed and not from_outside:
 					# A hall's walls are one cell thick: the rock around them stays dark for the
-					# same reason (not in front of the mouth).
+					# same reason (not in front of the mouth, nor the land beside a mountain).
 					for ty: int in range(area.position.y, mini(map.height, area.end.y + 1)):
 						for tx: int in range(maxi(0, area.position.x - 1), mini(map.width, area.end.x + 1)):
+							if map.cover_ground[ty * map.width + tx] == DungeonMap.NO_COVER:
+								continue
 							bytes[(map.height - 1 - ty) * map.width + tx] = 255
 			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
 	return _zones[1 if outside else 0]

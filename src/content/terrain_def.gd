@@ -3,7 +3,7 @@ extends RefCounted
 ## Outdoor ground types and the outdoor generator's settings (assets/content/terrain.json).
 
 ## Roles the generator needs a ground type for (the JSON's generator.roles keys).
-const ROLES: Array[String] = ["land", "beach", "shallow", "deep", "face", "top", "rampNS", "rampEW", "door", "crag"]
+const ROLES: Array[String] = ["land", "beach", "shallow", "deep", "face", "top", "rampNS", "rampEW", "door", "crag", "cave"]
 
 ## Ground for open land: the first patch whose noise channel passes wins.
 class Patch:

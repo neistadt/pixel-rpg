@@ -27,7 +27,7 @@ func _store(folder: String = FOLDER) -> LandStore:
 	o.world_tiles = 512
 	o.zone_tiles = 160
 	var store := LandStore.new(LandStore.plan_for(folder, world, o, 42), world, terrain, folder)
-	store.dungeon_def = _def
+	store.add_dungeons([_def])
 	return store
 
 

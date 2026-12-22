@@ -194,12 +194,15 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				_dress_cliff(img, map, tx, ty)
 			else:
 				_dress_stairs(img, map, tx, ty)
-	# Cave mouths cut into a rock face (the stepped mountain): an arch over each door.
+	# Cave mouths cut into a rock face (the stepped mountain): an arch over each door, or a
+	# raw hole in the rock.
 	var scan := region.grow(ARCH.y).intersection(full)
 	for ty: int in range(scan.position.y, scan.end.y):
 		for tx: int in range(scan.position.x, scan.end.x):
 			if _is_arch_door(map, tx, ty):
 				_arch(img, map, tx, ty)
+			elif map.ground[ty * w + tx] == _def.role("cave"):
+				_raw_cave(img, map, tx, ty)
 	if shadows:
 		for ty: int in range(y0, y1):
 			for tx: int in range(x0, x1):
@@ -207,11 +210,10 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 					_cast_shadow(img, map, tx, ty)
 	elif cliff_shade:
 		var face := _def.role("face")
-		var door := _def.role("door")
 		for ty: int in range(y0, mini(y1, h - 1)):
 			for tx: int in range(x0, x1):
 				var above: int = map.ground[(ty + 1) * w + tx]
-				if map.ground_at(tx, ty).walkable and (above == face or above == door):
+				if map.ground_at(tx, ty).walkable and (above == face or _is_door(above)):
 					_shade_top(img, _corner(map, tx, ty))
 	_base.clear()
 	_off = Vector2i.ZERO
@@ -293,6 +295,102 @@ func _arch(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 				img.set_pixelv(at, img.get_pixelv(at).darkened(0.25))
 
 
+## A way into the rock, of either kind.
+func _is_door(ground: int) -> bool:
+	return ground == _def.role("door") or ground == _def.role("cave")
+
+
+## Paints a natural cave mouth if ([param tx], [param ty]) is the lower left of its two door
+## cells: a ragged dark hole with a lit lip on the sun's side and fallen stones beside it. In a
+## side of the mountain you see it from the edge: as dark and as ragged, one cell deep.
+func _raw_cave(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	if _cave_dark.size() < 3 or _rock_ramp.size() < 3:
+		return
+	var cave := _def.role("cave")
+	var is_cave := func(x: int, y: int) -> bool:
+		return x >= 0 and y >= 0 and x < map.width and y < map.height and map.ground[y * map.width + x] == cave
+	if is_cave.call(tx - 1, ty) or is_cave.call(tx, ty - 1):
+		return
+	# Pixels of the larger world, so it looks the same from every window.
+	var at := Vector2i(tx + map.origin.x, map.height - 1 - ty - map.origin.y) * T
+	var to_img := _corner(map, tx, ty) - at
+	if is_cave.call(tx + 1, ty):
+		_front_cave(img, to_img, at + Vector2i(T, T - 1))
+	elif is_cave.call(tx, ty + 1):
+		var east := _is_cliff(map, tx - 1, ty)
+		_side_cave(img, to_img, at + Vector2i(T - 1 if east else 0, T - 1), -1 if east else 1)
+
+
+## Half as wide and as high as a cave in a south face is (pixels), and how deep one in a side.
+const CAVE := Vector2i(17, 38)
+const CAVE_DEEP := 25
+
+
+## [param foot] is the middle of its threshold (world pixels, y down).
+func _front_cave(img: Image, to_img: Vector2i, foot: Vector2i) -> void:
+	for v: int in range(-CAVE.y - 4, 1):
+		var up := float(-v) / CAVE.y
+		var round_off := maxf(0.0, (up - 0.45) / 0.55)
+		var half := CAVE.x * sqrt(maxf(0.0, 1.0 - round_off * round_off))
+		for u: int in range(-CAVE.x - 5, CAVE.x + 6):
+			var ragged := (_h01(floori((foot.y + v) / 4.0), foot.x + (1 if u > 0 else 0)) - 0.5) * 5.0
+			var top := CAVE.y - 3.0 * _h01(floori((foot.x + u) / 4.0), foot.y)
+			var dist := maxf(absf(u) - half - ragged, -v - top)
+			_cave_pixel(img, to_img, foot + Vector2i(u, v), dist, -v, u < 0 or -v > CAVE.y - 2)
+	for k: int in 8:
+		var side := -1 if k % 2 == 0 else 1
+		_stone(img, to_img, foot + Vector2i(side * (CAVE.x + 1 + int(_h01(k, foot.x + 6) * 8.0)), int(_h01(k, foot.x + 7) * 5.0)), 1 + int(_h01(k, foot.x + 8) * 3.0))
+
+
+## [param foot] is the lower corner of its threshold, at the mountain's edge; [param into] the
+## way in (1 = east).
+func _side_cave(img: Image, to_img: Vector2i, foot: Vector2i, into: int) -> void:
+	# From well over its upper cell, like the others, down to the lower one's foot.
+	var middle := -T - 2.5
+	var half := T + 3.0
+	for v: int in range(-2 * T - 10, 5):
+		var off := absf(v - middle) / half
+		for deep: int in CAVE_DEEP + 6:
+			var ragged := (_h01(floori((foot.y + v) / 4.0), foot.x) - 0.5) * 4.0
+			var end := CAVE_DEEP * sqrt(maxf(0.0, 1.0 - pow(minf(off, 1.0), 2.4))) + ragged
+			var edge := (absf(v - middle) - half) + (_h01(floori((foot.x + deep) / 4.0), foot.y + (1 if v > middle else 0)) - 0.5) * 3.0
+			_cave_pixel(img, to_img, foot + Vector2i(into * deep, v), maxf(deep - end, edge), deep + 3, v < middle)
+	for k: int in 6:
+		var y := 1 + int(_h01(k, foot.x + 7) * 5.0) if k % 2 == 0 else -2 * T - 7 - int(_h01(k, foot.x + 7) * 4.0)
+		_stone(img, to_img, foot + Vector2i(-into * (1 + int(_h01(k, foot.x + 6) * 7.0)), y), 1 + int(_h01(k, foot.x + 8) * 2.0))
+
+
+## One pixel of a cave mouth: [param dist] outside its edge (0 or less = the hole),
+## [param deep] pixels past its threshold.
+func _cave_pixel(img: Image, to_img: Vector2i, at: Vector2i, dist: float, deep: int, lit: bool) -> void:
+	var p := at + to_img
+	if dist > 3.5 or not Rect2i(Vector2i.ZERO, img.get_size()).has_point(p):
+		return
+	if dist > 1.2:
+		img.set_pixelv(p, img.get_pixelv(p).lightened(0.25) if lit else img.get_pixelv(p).darkened(0.3))
+	elif dist > 0.0:
+		img.set_pixelv(p, _rock_dark)
+	else:
+		var c := _cave_dark[0] if deep >= 11 else (_cave_dark[1] if deep >= 5 else _cave_dark[2])
+		if deep < 13 and _h01(at.x, at.y + 5) > 0.8:
+			c = c.lightened(0.06)
+		img.set_pixelv(p, c)
+
+
+## A stone lying on the ground, [param size] pixels in radius, with a little shadow.
+func _stone(img: Image, to_img: Vector2i, at: Vector2i, size: int) -> void:
+	var bounds := Rect2i(Vector2i.ZERO, img.get_size())
+	for v: int in range(-size, size + 2):
+		for u: int in range(-size - 1, size + 2):
+			var p := at + to_img + Vector2i(u, v)
+			if not bounds.has_point(p):
+				continue
+			if Vector2(float(u) / (size + 1), float(v) / size).length() <= 1.0:
+				img.set_pixelv(p, _rock_ramp[_rock_ramp.size() - 2] if u + v < 0 else _rock_ramp[1])
+			elif v == size + 1:
+				img.set_pixelv(p, img.get_pixelv(p).darkened(0.35))
+
+
 func _is_inner(map: DungeonMap, tx: int, ty: int) -> bool:
 	return tx >= Terrain.BORDER and ty >= Terrain.BORDER and tx < map.width - Terrain.BORDER and ty < map.height - Terrain.BORDER
 
@@ -305,7 +403,7 @@ func _side(map: DungeonMap, nx: int, ny: int, tier: int) -> int:
 	if t == Terrain.HIGH:
 		return CliffTiles.Side.HIGH_GROUND
 	var gi: int = map.ground[ny * map.width + nx]
-	if gi == _def.role("door") or gi == _def.role("rampNS") or gi == _def.role("rampEW"):
+	if _is_door(gi) or gi == _def.role("rampNS") or gi == _def.role("rampEW"):
 		return CliffTiles.Side.SAME
 	if _is_cliff(map, nx, ny):
 		if t > tier:
@@ -611,7 +709,7 @@ func _is_low(map: DungeonMap, tx: int, ty: int) -> bool:
 	if g == null or _is_cliff(map, tx, ty):
 		return false
 	var gi: int = map.ground[ty * map.width + tx]
-	return gi != _def.role("rampNS") and gi != _def.role("rampEW") and gi != _def.role("door")
+	return gi != _def.role("rampNS") and gi != _def.role("rampEW") and not _is_door(gi)
 
 
 ## Ties a cliff cell into the land: on each side that touches higher ground, that ground
