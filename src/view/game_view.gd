@@ -107,6 +107,8 @@ var _last_level: int = 0
 var _white_textures: Dictionary = {}
 ## Sprite key -> PixelAssets.Outline, so status effects fit each enemy's shape.
 var _outlines: Dictionary = {}
+## Animal id -> how many pictures it has of each name (see [AnimalLook]).
+var _frames: Dictionary = {}
 ## Sprite key -> its most common bright color, for the droplets of a death pop.
 var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
@@ -235,6 +237,7 @@ func _ready() -> void:
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
 	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json"))
+	_sfx.add_in_background(PixelAssets.read_text("res://assets/audio/animals.json"))
 	add_child(_sfx)
 	apply_sound_settings()
 	if not tuning_overrides.is_empty():
@@ -290,8 +293,11 @@ func _ready() -> void:
 	for pd: PickupDef in _pickup_defs:
 		_load_texture("pickup:" + pd.id, "res://assets/" + pd.sprite_path, {})
 	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
+	_defs.append_array(EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/animals.json")))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
+		if def.wild != null:
+			_load_frames(def)
 		if def.shell != null:
 			for i: int in def.shell.sprites.size():
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
@@ -433,6 +439,21 @@ func _load_texture(key: String, path: String, palette_override: Dictionary) -> v
 	_textures[key] = PixelAssets.make_texture(sprite, palette_override)
 	_outlines[key] = PixelAssets.outline(sprite)
 	_white_textures[key] = PixelAssets.make_texture(sprite, palette_override, true)
+
+
+## An animal's other pictures, as "enemy:<id>/<name>:<number>".
+func _load_frames(def: EnemyDef) -> void:
+	var frames := PixelAssets.parse_frames(PixelAssets.read_text("res://assets/" + def.sprite_path))
+	var counts: Dictionary = {}
+	for name: String in frames:
+		var sprites: Array[PixelAssets.IndexedSprite] = frames[name]
+		counts[name] = sprites.size()
+		for i: int in sprites.size():
+			var key := "enemy:%s/%s:%d" % [def.id, name, i]
+			_textures[key] = PixelAssets.make_texture(sprites[i], def.palette_override)
+			_outlines[key] = PixelAssets.outline(sprites[i])
+			_white_textures[key] = PixelAssets.make_texture(sprites[i], def.palette_override, true)
+	_frames[def.id] = counts
 
 
 func _load_terrain() -> void:
@@ -661,6 +682,7 @@ func _update_opening(dt: float) -> void:
 func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
 	# The HUD says that the world is being made.
+	hidden = hidden or pose.begins_with("land_animals")
 	_hud.visible = _starting or not hidden
 	_ui_layer.visible = not _starting and not hidden
 
@@ -1106,6 +1128,10 @@ func _process(delta: float) -> void:
 		if _settings.haptics:
 			Input.vibrate_handheld(20 + 10 * level)
 	_sfx.play_all(_world.sounds)
+	for id: String in _world.far_sounds:
+		if tune.animal_volume > 0.0:
+			_sfx.play(id, float(_world.far_sounds[id]) * tune.animal_volume)
+	_world.far_sounds.clear()
 	_update_surf(dt)
 	_update_outside_sounds(dt)
 	_update_cinematic(dt)
@@ -1384,6 +1410,7 @@ func _draw_world() -> void:
 	_draw_arrows()
 	_draw_aim()
 	_draw_slashes()
+	_draw_claws()
 	_draw_gains()
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
@@ -1530,8 +1557,8 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			player_drawn = true
 		_draw_props(e.y, from, false)
 		from = e.y
-		# Out of sight (field of view): hidden.
-		if _visible_at(e.x, e.y):
+		# Out of sight (field of view): hidden. High up: over everything (below).
+		if _visible_at(e.x, e.y) and not e.aloft():
 			_draw_enemy(e, origin, s)
 			_cover_enemy(e)
 	if not player_drawn:
@@ -1542,6 +1569,9 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 		_draw_clingers(false, origin, s)
 		_cover_player()
 	_draw_props(-INF, from, false)
+	for e: Actors.Enemy in sorted:
+		if e.aloft() and _visible_at(e.x, e.y):
+			_draw_enemy(e, origin, s)
 
 
 ## The props lying [param flat], or standing, whose middle is between [param low] and
@@ -2281,6 +2311,13 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var key := "enemy:" + e.def.id
 	if e.shelled():
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	if e.def.wild != null:
+		if Wildlife.is_hidden(e):
+			_draw_rustle(e)
+			return
+		var frame := AnimalLook.frame(e, _world.time, _frames[e.def.id])
+		if frame != "":
+			key += "/" + frame
 	# Shaking before a burst: it jitters and flashes.
 	var jitter := 0.0
 	if e.shaking > 0.0 and not e.held:
@@ -2320,6 +2357,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_draw_ground_shadow(e, 1.0 - 0.04 * e.hop_height)
 	elif crouching:
 		lift = -1.0
+	elif e.def.wild != null:
+		lift = roundf(e.altitude + AnimalLook.hop(e))
 	# Exploders: once dead they blink faster and faster, with the blast's reach marked.
 	if e.fusing():
 		var left := e.fuse / maxf(0.01, e.def.explode.fuse)
@@ -2339,7 +2378,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var arms := e.def.fist != null and e.in_phase(e.def.fist.phase)
 	if arms:
 		_draw_arms(e, true)
-	_draw_sprite(key, e.x + jitter, e.y + lift, e.facing_left, flash, origin, s, e.def.scale, tint)
+	var feet := AnimalLook.feet(e.def, float((_textures[key] as Texture2D).get_height()))
+	_draw_sprite(key, e.x + jitter, e.y + lift + feet, e.facing_left, flash, origin, s, e.def.scale, tint)
 	if arms:
 		_draw_arms(e, false)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
@@ -2348,6 +2388,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_status_fx.draw_front(status, shape, _world.time, remaining, seed_value)
 	if shape != null and e.bleed > 0.0:
 		_status_fx.draw_bleed_front(shape, _world.time, e.bleed, seed_value)
+	if e.mood == Actors.Enemy.Mood.WARN and shape != null:
+		_draw_warning(Vector2((shape.x0 + shape.x1) / 2.0, shape.y1 + 3.0))
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
@@ -2357,7 +2399,48 @@ func _enemy_shape(e: Actors.Enemy, key: String, lift: float = 0.0) -> StatusFx.S
 	var o: PixelAssets.Outline = _outlines[key]
 	var w := float(o.width * e.def.scale)
 	var h := float(o.height * e.def.scale)
+	lift += AnimalLook.feet(e.def, h)
 	return StatusFx.Shape.new(o, floorf(e.x - w / 2.0), floorf(e.y + lift - h / 2.0), e.def.scale, e.facing_left)
+
+
+## An animal hiding in tall grass: now and then the blades stir.
+func _draw_rustle(e: Actors.Enemy) -> void:
+	var t := fmod(_world.time + e.uid * 1.7, 3.2)
+	var cell := Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
+	var colors: Array = _ground_colors.get(_world.map.ground[cell.y * _world.map.width + cell.x] if _world.map.ground_at(cell.x, cell.y) != null else -1, [])
+	if t > 0.7 or colors.size() < 3:
+		return
+	var sway := 1.0 if int(t * 12.0) % 2 == 0 else -1.0
+	for k: int in 5:
+		var x := floorf(e.x) - 4.0 + 2.0 * k
+		var top := floorf(e.y) + 1.0 + float(k * 3 % 4)
+		draw_rect(Rect2(x, -top, 1.0, 5.0), colors[1])
+		draw_rect(Rect2(x + sway, -(top + 2.0), 1.0, 2.0), colors[colors.size() - 1])
+
+
+## A "!" over an animal warning the hero off; [param at] is its foot.
+func _draw_warning(at: Vector2) -> void:
+	var x := floorf(at.x)
+	var y := floorf(at.y) + (1.0 if int(_world.time * 6.0) % 2 == 0 else 0.0)
+	draw_rect(Rect2(x - 1.0, -(y + 8.0), 4.0, 9.0), c_outline)
+	draw_rect(Rect2(x, -(y + 7.0), 2.0, 4.0), c_gold)
+	draw_rect(Rect2(x, -(y + 2.0), 2.0, 2.0), c_gold)
+
+
+## Claws and hooves: three streaks side by side along the arc they swept.
+func _draw_claws() -> void:
+	for c: Actors.Slash in _world.claws:
+		var t := c.age / c.duration
+		var half := deg_to_rad(c.arc_degrees / 2.0)
+		var steps := maxi(4, int(c.arc_degrees / 6.0))
+		for i: int in steps + 1:
+			var f := float(i) / steps
+			if f > t * 1.6 or f < t * 1.6 - 0.8:
+				continue
+			var way := Vector2.from_angle(c.dir.angle() + half - 2.0 * half * f)
+			for r: float in [0.72, 0.86, 1.0]:
+				_pixel(Vector2(c.x, c.y) + way * c.attack_range * r, Color(c_white, 1.0 - t * 0.6))
+				_pixel(Vector2(c.x, c.y) + way * (c.attack_range * r - 1.0), Color(c_orange, 0.7 - t * 0.5))
 
 
 ## The armored front: a steel plate on the side the enemy faces, sparking after a block.
@@ -2421,7 +2504,7 @@ func _draw_deaths(origin: Vector2, s: float) -> void:
 		var tex: Texture2D = _white_textures[key] if t < 0.3 else _textures[key]
 		var w := float(tex.get_width() * d.def.scale)
 		var h := float(tex.get_height() * d.def.scale)
-		var foot := floorf(d.y - h / 2.0)
+		var foot := floorf(d.y - h / 2.0 + AnimalLook.feet(d.def, h))
 		# Stretch up first, then flatten into a puddle.
 		var sy := lerpf(1.25, 0.25, clampf((t - 0.1) / 0.5, 0.0, 1.0)) if t > 0.1 else lerpf(1.0, 1.25, t / 0.1)
 		var sx := 1.0 + maxf(0.0, 0.6 * (t - 0.1))
@@ -3645,6 +3728,8 @@ func _stage_land() -> void:
 		_stage_land_dungeon()
 	elif pose.begins_with("land_mountain"):
 		_stage_land_mountain()
+	elif pose.begins_with("land_animals"):
+		_stage_animals()
 	elif pose.begins_with("land_fort"):
 		_stage_land_fort()
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
@@ -3808,6 +3893,72 @@ func _stage_land_mountain() -> void:
 	elif _smoke_frames == 300 and pose.contains("_map"):
 		open_map()
 	shot_ready = _smoke_frames > 480
+
+
+## Screenshots of animals around the hero at the start of the larger world, "land_animals=<who>":
+## "calm" (the shy ones), "wary" (warning the hero off), "fierce" (attacking) or "run" (all the
+## four-legged ones at a run, each a bit further on in its stride).
+func _stage_animals() -> void:
+	if _world.land == null or _smoke_frames < 200 or _world.land.loading:
+		return
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 200:
+		tuning().enemy_count = 0
+		_world.clear_enemies()
+		_place_hero(_open_spot(9))
+		_world.update_sight()
+	elif _smoke_frames == 300:
+		var calm := Actors.Enemy.Mood.CALM
+		var warn := Actors.Enemy.Mood.WARN
+		var angry := Actors.Enemy.Mood.ANGRY
+		# Who, where from the hero (px), mood, speed.
+		var staged: Dictionary = {
+			"calm": [["rabbit", -34, 22, calm, 0], ["rabbit", -62, 2, calm, 120], ["field_mouse", 24, 22, calm, 0], ["field_mouse", 40, 14, calm, 90],
+				["deer", 52, 46, calm, 0], ["deer", 82, 20, calm, 140], ["grouse", -28, -30, calm, 0], ["shore_crab", 30, -28, calm, 0], ["frog", 62, -34, calm, 0],
+				["buck", -70, 52, calm, 0], ["wild_horse", -72, -52, calm, 0], ["goose", 2, 52, calm, 0], ["hawk", 34, 30, calm, 60]],
+			"wary": [["buck", -48, 30, warn, 0], ["mountain_goat", 52, 34, warn, 0], ["badger", 40, -4, warn, 0], ["goose", -40, -12, warn, 0],
+				["wild_horse", 58, -44, calm, 0], ["bee_nest", 4, 54, calm, 0], ["bee", 20, 40, angry, 60], ["bee", 26, 52, angry, 60], ["bee", -14, 42, angry, 60], ["snake", -48, -46, warn, 0]],
+			"fierce": [["wild_boar", -44, 6, angry, 200], ["wolf", 50, 38, angry, 110], ["wolf", 68, 4, angry, 110], ["wolf", 40, -34, warn, 0],
+				["bear", -56, 52, angry, 0], ["mountain_lion", -58, -40, angry, 0], ["snake", 4, -34, warn, 0], ["hawk", 24, 20, angry, 60]],
+			"run": [["deer", -60, 74, calm, 140], ["buck", 0, 74, calm, 140], ["mountain_goat", 58, 74, calm, 140], ["wild_horse", -60, 30, calm, 140], ["wild_boar", 60, 34, calm, 140],
+				["wolf", -56, -14, calm, 140], ["mountain_lion", 56, -10, calm, 140], ["bear", -50, -58, calm, 140], ["badger", 10, -40, calm, 140], ["rabbit", 60, -48, calm, 140]],
+		}
+		var p := _world.player
+		var k := 0
+		for one: Array in staged.get(pose.get_slice("=", 1), []):
+			var e := Actors.Enemy.new(_world.def_by_id(str(one[0])), p.x + float(one[1]), p.y + float(one[2]))
+			e.mood = one[3]
+			e.vx = float(one[4]) * (1.0 if float(one[1]) < 0.0 or pose.ends_with("run") else -1.0)
+			e.facing_left = e.vx < 0.0 or e.vx == 0.0 and float(one[1]) > 0.0
+			e.stride = AnimalLook.RUN * k / 8.0
+			e.altitude = e.def.wild.flies if not e.def.wild.perches else 0.0
+			if pose.ends_with("fierce") and one[0] in ["bear", "mountain_lion"]:
+				e.state = Actors.Enemy.State.WINDUP
+			_world.enemies.append(e)
+			k += 1
+		p.aim = Vector2.DOWN
+		_frozen = true
+	shot_ready = _smoke_frames > 420
+
+
+## The cell nearest the hero with nothing solid and one level of ground [param r] cells around.
+func _open_spot(r: int) -> Vector2:
+	var map := _world.map
+	var here := Vector2i(_world.player.x, _world.player.y) / GridPhysics.TILE
+	var best := here
+	var best_open := -1
+	for y: int in range(maxi(r, here.y - 60), mini(map.height - r, here.y + 60), 3):
+		for x: int in range(maxi(r, here.x - 60), mini(map.width - r, here.x + 60), 3):
+			var open := 0
+			for dy: int in range(-r, r + 1):
+				for dx: int in range(-r, r + 1):
+					var g := map.ground_at(x + dx, y + dy)
+					if g != null and g.id in ["grass", "short_grass"] and not map.is_solid(x + dx, y + dy) and map.tiers[(y + dy) * map.width + x + dx] == map.tiers[y * map.width + x]:
+						open += 1
+			if open > best_open:
+				best_open = open
+				best = Vector2i(x, y)
+	return Vector2(best) + Vector2(0.5, 0.5)
 
 
 ## Puts the hero at [param at] (cells of the map).
@@ -4129,7 +4280,11 @@ func _draw_drop_shadows() -> void:
 	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
-		if e.airborne() or e.hopping() or not _visible_at(e.x, e.y):
+		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
+			continue
+		if e.altitude > 0.0:
+			# Smaller the higher it flies.
+			_draw_drop_shadow(e.x, floorf(e.y - e.radius), e.radius * (2.4 - e.altitude * 0.015))
 			continue
 		var key := "enemy:" + e.def.id
 		if e.shelled():
@@ -4546,7 +4701,7 @@ func _cover_player() -> void:
 
 
 func _cover_enemy(e: Actors.Enemy) -> void:
-	if e.attached() or e.airborne() or e.hopping():
+	if e.attached() or e.airborne() or e.hopping() or e.altitude > 0.0 or Wildlife.is_hidden(e):
 		return
 	var key := "enemy:" + e.def.id
 	if e.shelled():
@@ -4586,7 +4741,18 @@ func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
 			if (k + ripple) % 3 != 0:
 				draw_rect(Rect2(left + k, -(bottom + cover + 1.0), 1.0, 1.0), Color(colors[2], 0.9))
 		return
+	# Wide bodies (animals): a ragged row, and only where the grass really stands.
+	var wide := w > 26
 	for k: int in w:
+		if wide:
+			var there := map.ground_at(floori((left + k) / GridPhysics.TILE), ty)
+			if there == null or there.hides <= 0.0:
+				continue
+			var roll := hash(int(left) + k) % 7
+			draw_rect(Rect2(left + k, -(bottom + cover - roll), 1.0, cover - roll), colors[roll % (colors.size() - 1)])
+			if roll % 2 == 0:
+				draw_rect(Rect2(left + k, -(bottom + cover - roll), 1.0, 1.0), colors[colors.size() - 1])
+			continue
 		var hgt := cover - float((k * 5 + int(x)) % 3)
 		var tip := colors[colors.size() - 1]
 		var blade := colors[1 + k % 2] if colors.size() > 3 else colors[1]

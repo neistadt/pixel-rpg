@@ -20,6 +20,8 @@ var _volume: float = 1.0
 var _duck: float = 0.0
 var _next: Dictionary = {}
 var _played: Dictionary = {}
+var _task: int = -1
+var _stop: bool = false
 
 
 func _init(sfx_json: String) -> void:
@@ -42,6 +44,48 @@ func _init(sfx_json: String) -> void:
 			voices.append(player)
 		_players[id] = voices
 		_next[id] = 0
+
+
+## More sounds, made one after the other on another thread so the game doesn't wait for them.
+## Until its turn has come a sound is silent.
+func add_in_background(sfx_json: String) -> void:
+	var defs: Dictionary = PixelAssets.parse_json(sfx_json)
+	for id: String in defs:
+		var voices: Array[AudioStreamPlayer] = []
+		for _i: int in VOICES:
+			var player := AudioStreamPlayer.new()
+			player.bus = EFFECTS_BUS
+			add_child(player)
+			voices.append(player)
+		_players[id] = voices
+		_next[id] = 0
+	_task = WorkerThreadPool.add_task(_make.bind(defs))
+
+
+func _make(defs: Dictionary) -> void:
+	var seed_value := 5000
+	for id: String in defs:
+		var streams: Array[AudioStreamWAV] = []
+		var params: Dictionary = defs[id]
+		for i: int in clampi(int(params.get("variants", 1)), 1, VOICES):
+			if _stop:
+				return
+			streams.append(SfxSynth.stream(params, seed_value + i * 100))
+		seed_value += 1
+		_made.call_deferred(id, streams)
+
+
+func _made(id: String, streams: Array[AudioStreamWAV]) -> void:
+	var voices: Array[AudioStreamPlayer] = _players[id]
+	for i: int in voices.size():
+		voices[i].stream = streams[i % streams.size()]
+
+
+func _exit_tree() -> void:
+	_stop = true
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
 
 
 ## Makes the Music and Effects buses (under Master) if they don't exist yet.
@@ -94,6 +138,8 @@ func play(id: String, volume: float = 1.0) -> void:
 	_played[id] = true
 	var voices: Array[AudioStreamPlayer] = _players[id]
 	var k: int = _next[id]
+	if voices[k].stream == null:
+		return
 	_next[id] = (k + 1) % voices.size()
 	var player := voices[k]
 	player.pitch_scale = 1.0 + randf_range(-PITCH_SPREAD, PITCH_SPREAD)

@@ -107,6 +107,12 @@ var blasts: Array[Actors.Blast] = []
 ## Balls enemies shot (shooter trait), and chunks of broken shells, for drawing.
 var shots: Array[Actors.Shot] = []
 var chunks: Array[Actors.Chunk] = []
+## Swipes of claws and hooves, for drawing.
+var claws: Array[Actors.Slash] = []
+## Animals let out during a step (bees from their nest); they join the others in the next one.
+var spawned: Array[Actors.Enemy] = []
+## Which animals live where (see [Habitat]).
+var habitat: Habitat = Habitat.new()
 ## Enemies dying (every one gets a death effect; none just vanishes), for drawing.
 var deaths: Array[Actors.Death] = []
 ## A boss dying (the death ceremony), or null; and the corpses bosses left behind.
@@ -148,6 +154,8 @@ var events: Array[String] = []
 ## Sounds the rules asked for since the view last played them (ids in
 ## assets/audio/sfx.json). The view empties it every frame.
 var sounds: Array[String] = []
+## The same for sounds with a place in the world: id -> how loud it is from here (0-1).
+var far_sounds: Dictionary = {}
 ## Big moments for the view to stage (letterbox, large text, zoom): "area:dungeon",
 ## "area:outdoors", "boss:<enemy id>", "zoom:<seconds>". The view empties it every frame.
 var cues: Array[String] = []
@@ -222,6 +230,18 @@ func sound(id: String) -> void:
 	sounds.append(id)
 	if sounds.size() > 32:
 		sounds.pop_front()
+
+
+## The same for something at (x, y): fainter the farther from the hero, and not at all far away.
+func sound_at(id: String, x: float, y: float) -> void:
+	var volume := Wildlife.loudness(Vector2(x - player.x, y - player.y).length())
+	if id != "" and volume > 0.0:
+		far_sounds[id] = maxf(volume, float(far_sounds.get(id, 0.0)))
+
+
+## Every kind of enemy there is.
+func enemy_defs() -> Array[EnemyDef]:
+	return _defs
 
 
 ## How fast the game runs right now (1 = normal): slow motion holds its tuned speed, then
@@ -314,7 +334,7 @@ func shot_target() -> Actors.Enemy:
 			continue
 		var to := Vector2(e.x - player.x, e.y - player.y)
 		var d := to.length()
-		if d > weapon.shot_range or d >= best_d or d < 0.01:
+		if d > weapon.shot_range or not _better_target(e, d, best, best_d) or d < 0.01:
 			continue
 		if not Movement.in_arc(base, to, weapon.aim_cone):
 			continue
@@ -412,7 +432,7 @@ func _update_arrows(dt: float) -> void:
 			a.x = nx
 			a.y = ny
 			for e: Actors.Enemy in enemies:
-				if a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
+				if e.aloft() or a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
 					continue
 				a.hits.append(e)
 				_hit(e, a.dir, a.damage, a.knockback, a.element, "arrow")
@@ -492,17 +512,19 @@ func dash(dir: Vector2, strike: bool) -> bool:
 func dash_aim(dir: Vector2) -> Vector2:
 	var reach := _tuning.dash_speed * _tuning.dash_time + _tuning.attack_range
 	var best := dir
+	var target: Actors.Enemy = null
 	var best_d := INF
 	for e: Actors.Enemy in enemies:
 		if not _targetable(e):
 			continue
 		var to := Vector2(e.x - player.x, e.y - player.y)
 		var d := to.length() - e.radius
-		if d > reach or d >= best_d or to.length() < 0.01:
+		if d > reach or not _better_target(e, d, target, best_d) or to.length() < 0.01:
 			continue
 		if not Movement.in_arc(dir, to, DASH_ASSIST_DEGREES):
 			continue
 		best_d = d
+		target = e
 		best = to.normalized()
 	return best
 
@@ -767,7 +789,7 @@ func _move_window(next: DungeonMap) -> void:
 	_hop_to += by
 	swim.shift(by)
 	respawn.shift(by)
-	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, deaths, pickups, gains, corpses]:
+	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, claws, deaths, pickups, gains, corpses]:
 		for thing: Object in list:
 			thing.set("x", float(thing.get("x")) + by.x)
 			thing.set("y", float(thing.get("y")) + by.y)
@@ -788,6 +810,7 @@ func _move_window(next: DungeonMap) -> void:
 		e.home += by
 		e.leap_from += by
 		e.leap_to += by
+		e.refuge += by
 		if room.has_point(Vector2(e.x, e.y)):
 			near.append(e)
 	enemies = near
@@ -797,8 +820,7 @@ func _move_window(next: DungeonMap) -> void:
 	_pending_zones.clear()
 	var alive := _count_enemies()
 	for z: int in map.zones():
-		for _i: int in enemy_quota(z) - int(alive.get(z, 0)):
-			_spawn_enemy(z, LandWindow.shared(cells))
+		_fill(z, enemy_quota(z) - int(alive.get(z, 0)), LandWindow.shared(cells))
 
 
 ## Halfway down the stairs [param s] from the land: the hero goes on in the dungeon they lead
@@ -859,7 +881,7 @@ func _take_stairs(area: Rect2, by: Vector2, swap: Callable) -> void:
 			stay.append(e)
 	enemies = stay
 	var fresh: bool = swap.call()
-	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, deaths, gains]:
+	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, claws, deaths, gains]:
 		# Whatever is still in the other place is gone.
 		for k: int in range(list.size() - 1, -1, -1):
 			var thing: Object = list[k]
@@ -1025,6 +1047,8 @@ func _reset_area(area: DungeonMap) -> void:
 	blasts.clear()
 	shots.clear()
 	chunks.clear()
+	claws.clear()
+	spawned.clear()
 	deaths.clear()
 	boss_fall = null
 	corpses.clear()
@@ -1036,9 +1060,22 @@ func _reset_area(area: DungeonMap) -> void:
 
 func _populate() -> void:
 	for z: int in map.zones():
-		for _i: int in enemy_quota(z):
-			_spawn_enemy(z)
+		_fill(z, enemy_quota(z))
 	_spawn_boss()
+
+
+## Puts [param count] enemies in zone [param z], outside [param known] cells.
+func _fill(z: int, count: int, known: Rect2i = Rect2i()) -> void:
+	var wild := Habitat.is_wild(self, z)
+	var full := enemies.size() + count
+	var misses := 0
+	for _i: int in count:
+		var before := enemies.size()
+		_spawn_enemy(z, known)
+		# Animals come in herds, and some land has room for only a few.
+		misses = misses + 1 if enemies.size() == before else 0
+		if wild and (enemies.size() >= full or misses >= 5):
+			return
 
 
 ## How many enemies zone [param z] holds: TUNE "Enemy count", by floor in a dungeon that
@@ -1047,6 +1084,8 @@ func enemy_quota(z: int) -> int:
 	if map.fort != null:
 		# A storey of a fort: by how much room there is.
 		return roundi(_tuning.enemy_count * map.zone_floor(z).size() / STOREY_CELLS)
+	if Habitat.is_wild(self, z):
+		return habitat.quota(self)
 	var f := _floor_of(z)
 	return _tuning.enemy_count if f == null else roundi(_tuning.enemy_count * f.enemies)
 
@@ -1135,6 +1174,12 @@ func update(dt: float) -> void:
 		if g.age < Actors.Gain.DURATION:
 			live_gains.append(g)
 	gains = live_gains
+	var live_claws: Array[Actors.Slash] = []
+	for c: Actors.Slash in claws:
+		c.age += dt
+		if c.age < c.duration:
+			live_claws.append(c)
+	claws = live_claws
 	swim.update_splashes(dt)
 	shake = maxf(0.0, shake - dt * 25.0)
 	quiver_flash -= dt
@@ -1361,16 +1406,20 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 	e.flash = 0.12
 	log_event("%s %s -%d, hp %d->%d" % [source, e.tag(), damage, hp_before, maxi(e.hp, 0)])
 	sound("hit")
-	if not e.def.immovable:
+	var stubborn := e.def.wild != null and e.def.wild.stubborn
+	if not e.def.immovable and not (stubborn and e.state == Actors.Enemy.State.DASH):
 		var push := _tuning.knockback * knock * (REFERENCE_MASS / e.def.mass)
 		# Frozen enemies barely slide.
 		if element == "ice":
 			push *= 0.4
 		e.vx = away.x * push
 		e.vy = away.y * push
-		e.stun = 0.25
-		e.state = Actors.Enemy.State.REST
-		e.timer = 0.5
+		e.stun = 0.12 if stubborn else 0.25
+		if not stubborn:
+			e.state = Actors.Enemy.State.REST
+			e.timer = 0.5
+	if e.def.wild != null:
+		Wildlife.hurt(self, e)
 	apply_element(e, element)
 
 
@@ -1479,7 +1528,7 @@ func _update_waves(dt: float) -> void:
 		w.age += dt
 		var r := w.radius()
 		for e: Actors.Enemy in enemies:
-			if w.hits.has(e) or (e.attached() and not _tuning.aoe_hits_clingers):
+			if w.hits.has(e) or e.aloft() or (e.attached() and not _tuning.aoe_hits_clingers):
 				continue
 			var to := Vector2(e.x - w.x, e.y - w.y)
 			var d := to.length()
@@ -1504,10 +1553,10 @@ func _nearest_enemy(max_dist: float) -> Actors.Enemy:
 		if not _targetable(e):
 			continue
 		var d := Vector2(e.x - player.x, e.y - player.y).length() - e.radius
-		if d < best_d:
+		if d <= max_dist and _better_target(e, d, best, best_d):
 			best_d = d
 			best = e
-	return best if best_d <= max_dist else null
+	return best
 
 
 ## Enemies farther than this from the hero (px) wait where they are: on one big world map
@@ -1524,6 +1573,8 @@ func awake(e: Actors.Enemy) -> bool:
 
 
 func _update_enemies(dt: float) -> void:
+	enemies.append_array(spawned)
+	spawned.clear()
 	for e: Actors.Enemy in enemies:
 		if not awake(e):
 			e.vx = 0.0
@@ -1557,6 +1608,8 @@ func _update_enemies(dt: float) -> void:
 			var friction := maxf(0.0, 1.0 - dt * 8.0)
 			e.vx *= friction
 			e.vy *= friction
+		elif e.def.wild != null:
+			Wildlife.update(self, e, dt)
 		elif e.def.leap != null and _leap_ground(e, dt):
 			pass
 		elif e.def.cling != null and Clingers.ground(self, e, dt):
@@ -1578,6 +1631,15 @@ func _update_enemies(dt: float) -> void:
 		# Ground and hills change how far it walks, not its velocity (so knockback doesn't
 		# shrink frame after frame); in the air nothing does.
 		var step := Vector2(e.vx, e.vy) * dt
+		if e.altitude > 0.0 or (e.airborne() and e.leap_clears):
+			# Over everything.
+			e.x += step.x
+			e.y += step.y
+			if e.airborne() and e.leap_time >= e.def.leap.air_time:
+				_land(e)
+			if absf(e.vx) > 1.0:
+				e.facing_left = e.vx < 0.0
+			continue
 		if not e.airborne() and not e.attached():
 			step = step * ground_speed(e.x, e.y, step) + slope_drift(e.x, e.y) * dt
 		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, step.x, step.y)
@@ -1593,8 +1655,11 @@ func _update_enemies(dt: float) -> void:
 				e.timer = REST_TIME
 				e.vx = 0.0
 				e.vy = 0.0
+				if e.def.wild != null:
+					Wildlife.ran_into(self, e)
 			else:
 				e.wander_timer = 0.0
+				e.steer_time = 0.0
 		if e.def.armor != null:
 			if absf(e.face.x) > 0.1:
 				e.facing_left = e.face.x < 0.0
@@ -1604,7 +1669,9 @@ func _update_enemies(dt: float) -> void:
 	var bursting: Array[Actors.Enemy] = []
 	var fallen_bosses: Array[int] = []
 	for e: Actors.Enemy in enemies:
-		if e.hp > 0 or e.hopping():
+		if e.mood == Actors.Enemy.Mood.GONE:
+			log_event("%s got away" % e.tag())
+		elif e.hp > 0 or e.hopping():
 			alive.append(e)
 		elif e.attached():
 			# Killed while stuck (burning, bleeding): it still jumps off, and dies on landing.
@@ -1697,7 +1764,7 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
-		if e.held or e.airborne() or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
+		if e.held or e.airborne() or e.aloft() or Wildlife.is_hidden(e) or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
 			continue
 		var delta := Vector2(p.x - e.x, p.y - e.y)
 		var d := delta.length()
@@ -1715,11 +1782,14 @@ func _handle_contacts() -> void:
 
 		# How fast the enemy is driving into the player, before the bump changes anything.
 		var enemy_approach := e.vx * n.x + e.vy * n.y
-		var harmless := e.fusing() or e.def.cling != null
+		var harmless := e.fusing() or e.def.cling != null or Wildlife.harmless(e)
 		var attacking := not harmless and (_tuning.touch_always_hurts or enemy_approach > _tuning.aggression_speed)
 		var blocked := shield_blocks(-n)
 		var restitution := shield.bounce if blocked else _tuning.bump_restitution
 
+		# A charging animal throws the hero harder. (The bump ends its charge.)
+		var charging := Wildlife.is_charging(e)
+		var push_back := maxf(_tuning.touch_knockback, e.def.wild.strike.knockback) if charging else _tuning.touch_knockback
 		var p_v_before := Vector2(p.vx, p.vy)
 		var impulse := Collisions.resolve(p, e, n, restitution)
 
@@ -1741,16 +1811,19 @@ func _handle_contacts() -> void:
 			if kick > 40.0:
 				p.stagger = maxf(p.stagger, _tuning.stagger_time)
 
+		var hp_before := p.hp
 		if attacking and p.dash_timer <= 0.0:
 			if blocked:
 				shield_hit(e.tag() + " bump")
 				shake = maxf(shake, 1.0)
 				_shove_off_shield(e, -n)
-				_knock_player(n, _tuning.touch_knockback * SHIELD_BLOCK_PUSH)
+				_knock_player(n, push_back * SHIELD_BLOCK_PUSH)
 			else:
-				if _hurt_player(1, e.tag() + " bump"):
+				if _hurt_player(e.def.wild.strike.damage if charging else 1, e.tag() + " bump"):
 					return
-				_knock_player(n, _tuning.touch_knockback)
+				_knock_player(n, push_back)
+		if e.def.wild != null and p.dash_timer <= 0.0:
+			Wildlife.touched(self, e, n, charging, p.hp < hp_before)
 
 
 ## Enemy vs enemy bumps: the same momentum trade as with the player, so a heavy charger
@@ -1764,11 +1837,11 @@ func _handle_enemy_contacts() -> void:
 	var count := near.size()
 	for i: int in count:
 		var a := near[i]
-		if a.held or a.airborne() or a.attached() or a.hopping():
+		if a.held or a.airborne() or a.altitude > 0.0 or a.attached() or a.hopping():
 			continue
 		for k: int in range(i + 1, count):
 			var b := near[k]
-			if b.held or b.airborne() or b.attached() or b.hopping():
+			if b.held or b.airborne() or b.altitude > 0.0 or b.attached() or b.hopping():
 				continue
 			var delta := Vector2(a.x - b.x, a.y - b.y)
 			var min_dist := a.radius + b.radius
@@ -1780,7 +1853,9 @@ func _handle_enemy_contacts() -> void:
 				delta = Vector2.RIGHT
 				d = 1.0
 			var n := delta / d
-			var impulse := Collisions.resolve(a, b, n, _tuning.bump_restitution)
+			# A herd jostles without knocking each other over.
+			var herd := a.def.wild != null and b.def.wild != null
+			var impulse := 0.0 if herd else Collisions.resolve(a, b, n, _tuning.bump_restitution)
 			var shares := Collisions.separation_shares(a, b)
 			var overlap := min_dist - d
 			if shares.x > 0.0:
@@ -1849,19 +1924,28 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
 	if cells.is_empty():
 		return
 	var level := _floor_of(z)
-	var def := _pick_def(level.tough if level != null else 0.0)
-	for _attempt: int in 60:
+	# Animals live only where they like it, so the spot decides who it is.
+	var wild := Habitat.is_wild(self, z)
+	var def: EnemyDef = null if wild else _pick_def(level.tough if level != null else 0.0)
+	for _attempt: int in 12 if wild else 60:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
 		# The boss room is kept for the boss.
 		if map.in_boss_room(idx % map.width, idx / map.width) or map.stairwell_at(idx % map.width, idx / map.width).has_area():
 			continue
 		if known.has_point(Vector2i(idx % map.width, idx / map.width)):
 			continue
+		if wild:
+			def = Habitat.pick(self, Vector2i(idx % map.width, idx / map.width))
+			if def == null:
+				continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)
-		var far_enough := Vector2(x - player.x, y - player.y).length() > MIN_SPAWN_DIST
+		var far_enough := Vector2(x - player.x, y - player.y).length() > (Habitat.OUT_OF_VIEW if wild else MIN_SPAWN_DIST)
 		if far_enough and not GridPhysics.overlaps(map, x, y, def.radius, def.radius):
-			enemies.append(Actors.Enemy.new(def, x, y))
+			var e := Actors.Enemy.new(def, x, y)
+			enemies.append(e)
+			if def.wild != null:
+				Habitat.settle(self, e)
 			if def.swarm != null and _rng.randf() < def.swarm.chance * _tuning.swarm_chance_factor:
 				_spawn_swarm(def, Vector2(x, y), _rng.randi_range(def.swarm.min_count, def.swarm.max_count) - 1)
 			return
@@ -2067,6 +2151,9 @@ func spawn_near_player(def: EnemyDef) -> Actors.Enemy:
 			e.stun = 0.6
 			e.face = (Vector2(p.x, p.y) - spot).normalized()
 			enemies.append(e)
+			# Animals too: their herd comes along.
+			if def.wild != null:
+				Habitat.settle(self, e)
 			# Swarm types come as a group, so you can test the swarm.
 			if def.swarm != null:
 				_spawn_swarm(def, spot, def.swarm.max_count - 1)
@@ -2076,6 +2163,7 @@ func spawn_near_player(def: EnemyDef) -> Actors.Enemy:
 
 func clear_enemies() -> void:
 	enemies.clear()
+	spawned.clear()
 	chart.forget_living_bosses()
 	_pending_spawns.clear()
 	_pending_zones.clear()
@@ -2139,7 +2227,7 @@ func _shove_off_shield(e: Actors.Enemy, away: Vector2) -> void:
 
 ## Jumping enemies can't be hit in the air (unless tuned so).
 func _hittable(e: Actors.Enemy) -> bool:
-	return not e.hopping() and (not e.airborne() or _tuning.hit_jumpers_midair)
+	return not e.hopping() and not e.aloft() and (not e.airborne() or _tuning.hit_jumpers_midair)
 
 
 ## True if armor takes a hit pushing the enemy along [param away] (the hit comes from the
@@ -2201,6 +2289,11 @@ func _leap_ground(e: Actors.Enemy, dt: float) -> bool:
 				e.leap_from = Vector2(e.x, e.y)
 				# Locks onto where the player is now, so moving or dashing away dodges it.
 				e.leap_to = e.leap_from + to.limit_length(lp.jump_range * 1.25)
+				if e.def.wild != null:
+					var spot := Wildlife.pounce_landing(self, e, e.leap_to)
+					e.leap_clears = spot != Vector2.INF
+					if e.leap_clears:
+						e.leap_to = spot
 	e.vx = 0.0
 	e.vy = 0.0
 	if to.length() > 0.01:
@@ -2683,7 +2776,7 @@ func carry_things(s: Stairwell, from_lower: bool, by: Vector2) -> void:
 			e.leap_from += by
 			e.leap_to += by
 	var area := s.inside(from_lower)
-	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, deaths, pickups, gains]:
+	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, claws, deaths, pickups, gains]:
 		for thing: Object in list:
 			var at := Vector2(thing.get("x"), thing.get("y"))
 			if area.has_point(at):
@@ -2726,7 +2819,15 @@ func go_to_boss_door() -> void:
 
 ## Targets for auto-aim: not mid-jump (unless tuned) and not stuck on the hero.
 func _targetable(e: Actors.Enemy) -> bool:
-	return _hittable(e) and not e.attached()
+	return _hittable(e) and not e.attached() and not Wildlife.is_hidden(e)
+
+
+## Auto-aim: is [param e] at [param d] a better target than [param best] at [param best_d]?
+## The nearest one, but whoever means no harm (a deer) only when nobody else is in reach.
+func _better_target(e: Actors.Enemy, d: float, best: Actors.Enemy, best_d: float) -> bool:
+	if best == null or Wildlife.harmless(e) == Wildlife.harmless(best):
+		return d < best_d
+	return not Wildlife.harmless(e)
 
 
 ## Packs [param count] more of a swarm around [param at], each on open floor.
@@ -2793,6 +2894,8 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 		return
 	if not _hittable(e) or e.attached():
 		return
+	if e.def.wild != null:
+		Wildlife.hurt(self, e)
 	# Too weak to hurt yet: it still flinches.
 	e.flash = 0.06
 	log_event("%s %s (%d%% of a hit)" % [source, e.tag(), roundi(e.chip * 100.0)])

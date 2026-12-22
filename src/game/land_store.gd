@@ -19,6 +19,7 @@ const OLD := ".old"
 const KEEP := 6
 
 var plan: WorldPlan
+var world: WorldDef
 var terrain: TerrainDef
 ## Chunks made and chunks read back from storage since the start (for tests and logs).
 var made: int = 0
@@ -64,8 +65,9 @@ static func plan_for(folder: String, world: WorldDef, options: WorldPlanner.Opti
 	return stored if stored != null else WorldPlanner.plan(world, options, seed_value)
 
 
-func _init(world_plan: WorldPlan, world: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
+func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
 	plan = world_plan
+	world = world_def
 	terrain = terrain_def
 	_levels = world.difficulty_levels
 	_folder = folder
