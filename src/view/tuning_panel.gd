@@ -216,6 +216,7 @@ func _tab_juice() -> void:
 	_slider("Knockback", 0.0, 400.0, 10.0, "knockback")
 	_toggle("Letterbox bars for big moments (boss intro)", "letterbox")
 	_toggle("Big text for bosses and new areas", "big_text")
+	_slider("Area names: seconds to wipe in, and away", 0.4, 3.0, 0.1, "title_wipe")
 	_slider("Zoom punch-in on big moves (pixel steps, 0 = off)", 0.0, 3.0, 1.0, "zoom_punch")
 	_toggle("Eyes adjust at doorways (glare outside, dark inside)", "eye_adaptation")
 	_slider("Eyes adjust time (s)", 0.3, 4.0, 0.1, "eye_adapt_time")

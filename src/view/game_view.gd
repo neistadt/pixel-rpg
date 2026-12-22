@@ -539,6 +539,8 @@ func play_opening() -> void:
 	if _opening == null:
 		push_error("Bad opening: " + PixelAssets.last_error)
 		return
+	# Nothing left over from where the hero was before.
+	_cinematic.stop()
 	_release_controls()
 	_world.cancel_charge()
 	_panel.visible = false
@@ -554,6 +556,10 @@ func _update_opening(dt: float) -> void:
 		if _opening.done():
 			_opening = null
 	_world.staged = _opening != null and _opening.playing()
+
+
+## Nothing of the buttons and bars shows while the opening's black bars are in.
+func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
 	_hud.visible = not hidden
 	_ui_layer.visible = not hidden
@@ -736,12 +742,13 @@ func _base_scale() -> int:
 ## Starts the newest big moment the rules asked for, and plays the current one.
 func _update_cinematic(dt: float) -> void:
 	_zoom_left = maxf(0.0, _zoom_left - dt)
+	_cinematic.place_wipe = tuning().title_wipe
 	for id: String in _world.cues:
 		if id.begins_with("zoom:"):
 			_zoom_left = maxf(_zoom_left, float(id.trim_prefix("zoom:")))
 			continue
-		# The opening brings in the first zone's name itself.
-		if _opening != null and _opening.playing() and id.begins_with("zone:"):
+		# The opening brings in the first zone's name itself, and nothing else.
+		if _opening != null and _opening.playing():
 			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
@@ -940,6 +947,7 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
 	_step_world(dt)
+	_hide_ui_in_opening()
 	_follow_window()
 	_carry_effects()
 	if _world.swap_requested:
@@ -3509,9 +3517,9 @@ func _stage_moment(boss: bool, leaving: bool) -> void:
 		var def := _world.boss_def()
 		if not _cinematic.showing():
 			_cinematic.start("boss:" + def.id if boss else ("area:dungeon/1" if pose == "moment_floor" else "area:outdoors"), def.display_name)
-		_cinematic.age = Cinematic.FADE_IN + Cinematic.BAR_FILL_TIME * 0.6
+		_cinematic.age = _cinematic.fade_in + Cinematic.BAR_FILL_TIME * 0.6
 		if leaving:
-			_cinematic.age = Cinematic.FADE_IN + _cinematic.hold + Cinematic.FADE_OUT * 0.5
+			_cinematic.age = _cinematic.fade_in + _cinematic.hold + _cinematic.fade_out * 0.5
 
 
 func _stage_boss(bare: bool) -> void:

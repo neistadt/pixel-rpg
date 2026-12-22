@@ -8,8 +8,8 @@
     [5.9, "lean"], [6.5, "lean_awake"], [7.1, "sit"], [7.9, "sit_blink"], [8.05, "sit"],
     [8.9, "crouch"], [9.5, ""]
   ],
-  "title": 5.9,
-  "titleHold": 2.8,
+  "title": 5.5,
+  "titleHold": 2.0,
   "stand": 9.5,
   "zoomOut": 2.4
 }

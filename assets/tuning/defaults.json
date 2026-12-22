@@ -117,6 +117,7 @@
   "stepRate": 120,
   "letterbox": true,
   "bigText": true,
+  "titleWipe": 1.4,
   "bossSlowMotion": true,
   "slowMotionScale": 0.25,
   "slowMotionTime": 1.2,

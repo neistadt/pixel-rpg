@@ -432,7 +432,8 @@ truth; propose changes via PR, don't silently diverge.
   "boss:<id>" once per map on entering the boss room); `Cinematic` (view) stages them from
   `assets/ui/moments.json`: letterbox bars (boss) and large pixel text, with effects dipped
   under the bars. A boss intro also fills the boss's health bar under its name (with a
-  rising sound) and flies it up to its HUD place as the name wipes away. TUNE Juice toggles each part. Screenshot poses: moment_boss, moment_area.
+  rising sound) and flies it up to its HUD place as the name wipes away. TUNE Juice toggles each part.
+  Names of places pan in and away slowly and steadily (David, Dec 22; TUNE "Area names"). Screenshot poses: moment_boss, moment_area.
 - Slow motion: `GameWorld.start_slow_motion()` (boss deaths) scales the rules' dt inside
   `update` for a real-time length, easing back over its second half; UI and input keep
   normal speed. TUNE Enemies: on/off, speed, length.

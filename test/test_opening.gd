@@ -21,7 +21,7 @@ func test_the_opening_runs_from_black_to_the_hero_standing() -> void:
 		titles += int(o.take_title())
 	eq(titles, 1, "the zone's name comes once")
 	eq(o.pose(), "", "stands")
-	check(o.title + Cinematic.FADE_IN + o.title_hold <= o.stand, "the name starts to wipe away before the hero stands")
+	check(o.title + defaults().title_wipe + o.title_hold <= o.stand, "the name starts to wipe away before the hero stands")
 	check(o.closeness() > 1.0, "the view only starts moving back now")
 	while not o.done():
 		o.advance(0.05)
