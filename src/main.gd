@@ -1,6 +1,7 @@
 extends Node
 ## Switches between the title screen and the game. Android back: game -> title -> quit.
-## Run with `-- --smoke` to skip the title and let the game play itself (CI).
+## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
+## dungeon; with `--beach` too it starts where a real game does.
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
@@ -21,7 +22,7 @@ func _ready() -> void:
 	if _screenshot_path != "":
 		_start_screenshot(args)
 	elif args.has("--smoke"):
-		_start_game(true)
+		_start_game(true, args.has("--beach"))
 	else:
 		_show_title()
 
@@ -67,6 +68,7 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.tuning_overrides[kv[0]] = kv[1].to_float()
 		elif arg.begins_with("--ui-scale="):
 			game.ui_scale_override = arg.trim_prefix("--ui-scale=").to_float()
+	game.smoke_on_beach = args.has("--beach") or game.pose.begins_with("opening")
 	game.start_outdoors = args.has("--outdoors")
 	game.open_tune = args.has("--tune")
 	game.open_gear = args.has("--gear")
@@ -91,9 +93,10 @@ func _show_title() -> void:
 	_swap(title)
 
 
-func _start_game(smoke: bool) -> void:
+func _start_game(smoke: bool, beach: bool = false) -> void:
 	var game := GameView.new()
 	game.smoke = smoke
+	game.smoke_on_beach = beach
 	_swap(game)
 
 

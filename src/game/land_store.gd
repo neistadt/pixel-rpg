@@ -55,6 +55,13 @@ static func stored_plan(folder: String, world: WorldDef) -> WorldPlan:
 	return WorldPlan.from_bytes(FileAccess.get_file_as_bytes(path), world)
 
 
+## The world [param seed_value] planned with [param options]: as it was stored in
+## [param folder] if it was ever walked in, else planned now.
+static func plan_for(folder: String, world: WorldDef, options: WorldPlanner.Options, seed_value: int) -> WorldPlan:
+	var stored := stored_plan(folder, world)
+	return stored if stored != null else WorldPlanner.plan(world, options, seed_value)
+
+
 func _init(world_plan: WorldPlan, world: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
 	plan = world_plan
 	terrain = terrain_def

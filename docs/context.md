@@ -130,6 +130,8 @@ Keep it current when something important changes.
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
+- A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
+  start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.
   `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in.
 - Swimming (Dec 22): hop into deep water, stamina drains by gear weight, going under puts you
   back at the shore (see vision "Swimming and weight"). `scripts/screenshot.sh ... --outdoors

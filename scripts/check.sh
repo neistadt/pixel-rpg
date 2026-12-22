@@ -26,9 +26,13 @@ echo "== Unit tests"
 [ "${PIPESTATUS[0]}" -eq 0 ] || fail "unit tests" "$logs/tests.log"
 grep -E "$errors" "$logs/tests.log" && fail "unit tests" "$logs/tests.log"
 
-echo "== Smoke run"
-"$GODOT" --headless --path . --quit-after 900 -- --smoke > "$logs/smoke.log" 2>&1
-grep "SMOKE OK" "$logs/smoke.log" || fail "smoke run (no SMOKE OK)" "$logs/smoke.log"
-grep -E "$errors" "$logs/smoke.log" && fail "smoke run" "$logs/smoke.log"
+echo "== Smoke runs (old dungeon, and a new game on the beach)"
+"$GODOT" --headless --path . --quit-after 900 -- --smoke > "$logs/smoke.log" 2>&1 &
+"$GODOT" --headless --path . --quit-after 900 -- --smoke --beach > "$logs/smoke_beach.log" 2>&1
+wait
+for log in "$logs/smoke.log" "$logs/smoke_beach.log"; do
+  grep "SMOKE OK" "$log" || fail "smoke run (no SMOKE OK)" "$log"
+  grep -E "$errors" "$log" && fail "smoke run" "$log"
+done
 
 echo "All checks passed."

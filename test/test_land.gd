@@ -480,3 +480,15 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 		for prop: Scenery.Prop in other.props:
 			for c: Vector2i in prop.cells():
 				check(other.is_solid(c.x - other.origin.x, c.y - other.origin.y), name + ": the same from the next window")
+
+
+func test_a_world_walked_in_keeps_its_plan() -> void:
+	_clear_folder()
+	var plan := _plan(42)
+	LandStore.new(plan, _world, _terrain, FOLDER)
+	var other := WorldPlanner.Options.new()
+	other.world_tiles = 512
+	other.zone_tiles = 160
+	eq(LandStore.plan_for(FOLDER, _world, other, 7).start, plan.start, "played before: as stored")
+	eq(LandStore.plan_for("", _world, other, 7).world_seed, 7, "never played: planned now")
+	_clear_folder()
