@@ -120,7 +120,7 @@ static func update(world: GameWorld) -> void:
 			var by := s.shift() if now_lower else -s.shift()
 			if now_lower != on_lower:
 				world.carry_hero(by)
-				world.entrances[s.depth + (1 if now_lower else 0)] = s.outside(now_lower)
+				world.respawn.arrived(s.depth + (1 if now_lower else 0), s.outside(now_lower))
 			world.carry_things(s, not now_lower, by)
 			return
 

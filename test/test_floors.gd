@@ -91,7 +91,7 @@ func test_walking_the_stairs_changes_floors_without_a_jump() -> void:
 	world.update_sight()
 	check(world.chart.entered.has(DungeonMap.ZONE_DUNGEON + 1), "B1 is on the map")
 	# Dying on B1 puts you back at these stairs.
-	eq(world.entrance(1), s.outside(true), "came in here")
+	eq(world.respawn.entrance(world.map, 1), s.outside(true), "came in here")
 
 
 func test_walking_back_up_returns_to_the_ground_floor() -> void:
@@ -137,8 +137,8 @@ func test_dying_below_returns_to_the_stairs_or_the_start() -> void:
 		world.tuning().respawn_on_floor = stay
 		var s := world.map.stairs[world.map.stairs.size() - 1]
 		_put(world, s.outside(true))
-		world.entrances[s.depth + 1] = s.outside(true)
-		world._respawn_player()
+		world.respawn.arrived(s.depth + 1, s.outside(true))
+		world.respawn.revive(world)
 		eq(world.hero_depth(), s.depth + 1 if stay else 0, "respawn")
 		check(not GridPhysics.overlaps(world.map, world.player.x, world.player.y, world.player.radius, world.player.radius), "on open floor")
 
