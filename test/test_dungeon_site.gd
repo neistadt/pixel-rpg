@@ -162,3 +162,72 @@ func test_down_the_stairs_and_back() -> void:
 	check(g.below == null and g.map.windowed, "on the land again")
 	eq(g.map.floors.size() <= 1, true, "no floors below the land")
 	_clear_folder()
+
+
+## The minimap still shows the land around once the hero comes back up, and the full map shows
+## the whole land from down there.
+func test_maps_of_the_land_and_the_dungeon_under_it() -> void:
+	var store := _store(42)
+	var site := _all(store)[0]
+	var g := _game(store)
+	g._tuning.enemy_count = 0
+	g.land.go_to(site.front())
+	g.update(0.01)
+	g.update(0.01)
+	var view := MapView.new(null, store.terrain, null, 1.0)
+	var look := func() -> void: view.refresh(g, g.tuning(), Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0)
+	# Off to the side and back, so that the window moves and only lists what is new.
+	var home := Vector2(g.player.x, g.player.y) + Vector2(g.map.origin) * GridPhysics.TILE
+	var moved := g.chart.moves
+	for k: int in 41:
+		var at := home + Vector2(minf(k, 40 - k) * 40.0, 0.0) - Vector2(g.map.origin) * GridPhysics.TILE
+		g.player.x = at.x
+		g.player.y = at.y
+		g._follow_land()
+		g.update_sight()
+		for _i: int in 200:
+			look.call()
+	check(g.chart.moves > moved, "the window moved")
+	check(g.chart.found.size() < g.chart.state.count(WorldChart.SEEN), "found is only the latest")
+	var before := (view._images[0] as Image).get_data()
+	view.show_full()
+	check(view.land.visible, "the land's own map")
+	look.call()
+	check(not view.up_button.visible, "with no levels")
+	view.close()
+	var stairs: Stairwell = null
+	for s: Stairwell in g.map.stairs:
+		if s.site == site:
+			stairs = s
+	_on_landing(g, stairs, false, 6.0)
+	Stairwell.update(g)
+	check(g.below == site, "in the dungeon")
+	look.call()
+	check(not view._images.has(0), "another picture down there")
+	view.show_full()
+	look.call()
+	eq([view.level, view.land.visible], [1, false], "opens on B1")
+	check(view.up_button.visible and not view.up_button.disabled and view.down_button.disabled, "up, but no deeper than the hero has been")
+	view.show_level(0)
+	look.call()
+	check(view.open and view.land.visible, "the surface")
+	eq(view.land._hero, Vector2(site.front()), "the hero is at the entrance there")
+	check(view.up_button.disabled and not view.down_button.disabled, "and back down")
+	view.show_level(1)
+	check(not view.land.visible, "B1 again")
+	view.close()
+	_on_landing(g, g.map.stairs[0], true, -6.0)
+	Stairwell.update(g)
+	check(g.below == null, "back outside")
+	look.call()
+	var after := (view._images[0] as Image).get_data()
+	var lost := 0
+	for i: int in range(3, before.size(), 4):
+		lost += 1 if before[i] != 0 and after[i] == 0 else 0
+	eq(lost, 0, "land gone from the minimap")
+	# Without a kept picture it is painted anew, all of it.
+	var fresh := MapView.new(null, store.terrain, null, 1.0)
+	fresh.refresh(g, g.tuning(), Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0)
+	eq((fresh._images[0] as Image).get_data() == after, true, "the same picture")
+	view.free()
+	fresh.free()

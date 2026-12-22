@@ -237,6 +237,8 @@ truth; propose changes via PR, don't silently diverge.
   shows. The land and every dungeon stay as they were left (`Place`) until the game closes; a
   dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
   Entrances the hero has seen are marked on the map.
+  In a dungeon the full map's LEVEL UP goes on from B1 to the map of the whole land, with the
+  hero at the entrance (David, Dec 22).
 - Steps left: missions and closed zones. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

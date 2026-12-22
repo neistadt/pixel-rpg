@@ -32,6 +32,7 @@ var _shown: Rect2 = Rect2()
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
+var _bottom: float = 0.0
 var _warp: bool = false
 var _hero: Vector2 = Vector2.ZERO
 
@@ -69,12 +70,14 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 	visible = true
 
 
-func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector2) -> void:
+## [param bottom]: how far down the screen is free of buttons.
+func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector2, bottom: float) -> void:
 	if not visible:
 		return
 	_screen = screen
 	_safe = safe
 	_unit = unit
+	_bottom = bottom
 	_warp = warp
 	_hero = tile
 	if _warp and _plan_texture == null:
@@ -218,7 +221,7 @@ func _draw() -> void:
 	_marker(hero, WorldPreview.TEXT)
 	_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, MapView.BORDER)
 	if _warp:
-		_text("TAP A PLACE TO GO THERE", Vector2(_safe.position.x + _unit * 3.0, _safe.end.y - _unit * 12.0), _unit, WorldPreview.TEXT)
+		_text("TAP A PLACE TO GO THERE", Vector2(_safe.position.x + _unit * 3.0, _bottom - _unit * 12.0), _unit, WorldPreview.TEXT)
 
 
 func _name(plan: WorldPlan, id: int, color: Color) -> void:
