@@ -316,6 +316,30 @@ func test_the_mountain_steps_up_over_the_dungeon() -> void:
 	check(Overworld.surface(m).is_solid(door_x, l.door_row + 1), "the mountain covers the way in")
 
 
+func test_no_ledge_hop_into_the_mountain() -> void:
+	var world := _world()
+	world.travel()
+	world.clear_enemies()
+	var m := world.map
+	var l := world.world_layout()
+	var x := l.dungeon_at.x + world.dungeon.width / 2 + 6
+	var low: int = m.tiers[l.door_row * m.width + x - 6]
+	# A raised platform against the mountain's foot, with dungeon floor just behind the rock.
+	var plat := (l.door_row - 1) * m.width + x
+	m.ground[plat] = m.terrain.role("land")
+	m.tiers[plat] = low + 1
+	m._solid[plat] = 0
+	m.ground[l.door_row * m.width + x] = m.terrain.role("face")
+	m._solid[l.door_row * m.width + x] = 1
+	var inside := (l.door_row + 2) * m.width + x
+	m._solid[inside] = 0
+	m.ground[inside] = m.terrain.role("land")
+	m.tiers[inside] = low
+	eq(m.zone[inside], DungeonMap.ZONE_DUNGEON, "behind the rock is the dungeon")
+	var at := Vector2((x + 0.5) * GridPhysics.TILE, (l.door_row - 0.5) * GridPhysics.TILE)
+	eq(world.ledge_drop(at.x, at.y, Vector2(0, 90)), Vector2.INF, "no hopping through the mountain into the dungeon")
+
+
 func test_no_outdoors_without_a_maker() -> void:
 	var world := GameWorld.new(DungeonMap.generate(SIZE, SIZE, 9, 0.35, true, true), defaults(), [], 9)
 	world.travel()

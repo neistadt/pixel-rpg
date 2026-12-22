@@ -1521,7 +1521,9 @@ func ledge_drop(x: float, y: float, desired: Vector2) -> Vector2:
 	for k: int in range(1, LEDGE_MAX_SPAN + 2):
 		var at := cell + d * k
 		var g := map.ground_at(at.x, at.y)
-		if g == null:
+		# Never over the outdoors' edge into another zone (through the mountain's foot into
+		# the dungeon behind it).
+		if g == null or map.zone_at(at.x, at.y) != DungeonMap.ZONE_OUTDOORS:
 			return Vector2.INF
 		if g.walkable:
 			# Small cliffs only: one level down.
