@@ -441,11 +441,12 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		# Written into below: let go of the shared copy first.
 		_block_bytes = PackedByteArray()
 		if map.outdoor and not zoned:
-			# Few cells of open land block sight: only those need a look.
-			bytes.fill(0)
-			for i: int in map.sight_rocks:
-				if sight.blocks_at(i % w, i / w):
-					bytes[(h - 1 - i / w) * w + i % w] = 240
+			# The rule of [method Sight.blocks_at], worked out ahead: this happens mid-play.
+			var least := sight.eye + sight.cliff_levels
+			if least < map.sight_blocks.size():
+				bytes = map.sight_blocks[least]
+			else:
+				bytes.fill(0)
 			part = Vector2i.ZERO
 		for ty: int in range(part.x, part.y):
 			var row := (h - 1 - ty) * w

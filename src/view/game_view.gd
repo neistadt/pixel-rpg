@@ -267,6 +267,7 @@ func _ready() -> void:
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
 	_remember_seed(seed_value)
 	_world = GameWorld.new(_make_world(seed_value), tuning(), _defs, seed_value)
+	_world.sight.background = true
 	_start_world()
 	_world.pickup_defs = _pickup_defs
 	if start_outdoors:
@@ -493,6 +494,9 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) 
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.home = plan.tile_of(plan.start)
 	_dress_land(stream)
+	_cinematic.zone_names.clear()
+	for z: WorldPlan.Zone in plan.zones:
+		_cinematic.zone_names.append(z.name)
 	_world.enter_land(stream, plan.world_seed, tile)
 	_panel.visible = false
 
@@ -793,6 +797,8 @@ func _join_now() -> void:
 
 func _exit_tree() -> void:
 	save_land()
+	if _world != null:
+		_world.sight.reset()
 	if _outdoor_builder != null:
 		_outdoor_builder.finish()
 	if _chunks != null:
@@ -1272,7 +1278,8 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var lift := roundf(_world.hop_height())
 	if lift > 0.0:
 		draw_set_transform(origin + Vector2(0.0, -lift * s), 0.0, Vector2(s, s))
-	_draw_player_body(origin, s)
+	# The parts turn and mirror around this origin and go back to it: it has to be lifted too.
+	_draw_player_body(origin + Vector2(0.0, -lift * s), s)
 	if lift > 0.0:
 		draw_set_transform(origin, 0.0, Vector2(s, s))
 
@@ -2439,7 +2446,7 @@ func _drive_pose() -> void:
 		_stage_door()
 		return
 	if pose == "ledge":
-		_stage_ledge()
+		_stage_ledge(60)
 		return
 	if pose.begins_with("swap_"):
 		# swap_flip_30 / swap_trade_50: that share of the swap animation.
@@ -3069,6 +3076,8 @@ func _stage_land() -> void:
 		if pose.contains("="):
 			_preview.pick(int(pose.get_slice("=", 1)))
 		_preview.start_walk()
+	elif pose == "land_ledge":
+		_stage_ledge(200)
 	elif _smoke_frames == 100 and pose.begins_with("land_map"):
 		if pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
@@ -3870,12 +3879,15 @@ func _stage_door() -> void:
 
 
 ## Screenshots of a hop down a ledge, caught near the top of the jump. Needs --outdoors.
-func _stage_ledge() -> void:
+## Mid-hop down the nearest ledge, going the way --face says (down). From frame [param at].
+func _stage_ledge(at_frame: int) -> void:
 	var map := _world.map
 	tuning().show_debug_overlay = false
 	if not map.outdoor:
 		return
-	if _smoke_frames == 60:
+	var ways: Dictionary = {"up": Vector2(0, 1), "left": Vector2.LEFT, "right": Vector2.RIGHT}
+	var way: Vector2 = ways.get(face_override, Vector2(0, -1))
+	if _smoke_frames == at_frame:
 		_world.clear_enemies()
 		tuning().enemy_count = 0
 		var start := Vector2i(map.start_x, map.start_y)
@@ -3883,16 +3895,16 @@ func _stage_ledge() -> void:
 		var best := INF
 		for i: int in map.floor_cells():
 			var at := Vector2((i % map.width + 0.5) * GridPhysics.TILE, (i / map.width + 0.5) * GridPhysics.TILE)
-			var land := _world.ledge_drop(at.x, at.y, Vector2(0, -90))
+			var land := _world.ledge_drop(at.x, at.y, way * 90.0)
 			var d := Vector2(i % map.width - start.x, i / map.width - start.y).length()
 			if land != Vector2.INF and d < best:
 				best = d
 				p.x = at.x
 				p.y = at.y
 		p.invulnerable = 0.0
-		p.aim = Vector2(0, -1)
+		p.aim = way
 		_world.camera = Vector2(p.x, p.y)
-		_world.hop_to(_world.ledge_drop(p.x, p.y, Vector2(0, -90)))
-	elif _smoke_frames > 60 and not _frozen and _world.ledge_hop >= GameWorld.LEDGE_HOP_TIME * 0.45:
+		_world.hop_to(_world.ledge_drop(p.x, p.y, way * 90.0))
+	elif _smoke_frames > at_frame and not _frozen and _world.ledge_hop >= GameWorld.LEDGE_HOP_TIME * 0.45:
 		_frozen = true
 		shot_ready = true

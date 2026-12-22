@@ -141,6 +141,16 @@ func _discover(map: DungeonMap, sight: Sight, range_tiles: int) -> void:
 	var zones := map.has_zones()
 	var outside := zones and map.zone_at(from.x, from.y) == DungeonMap.ZONE_OUTDOORS
 	var reach := range_tiles * range_tiles + range_tiles
+	if not map.seen.is_empty() and sight.radius >= 0 and not sight.all_seen:
+		# Open land without zones: exactly what was seen for the first time.
+		var area: Rect2i = areas.get(DungeonMap.ZONE_OUTDOORS, Rect2i(from, Vector2i.ONE))
+		for i: int in sight.fresh:
+			if state[i] != SEEN:
+				state[i] = SEEN
+				found.append(i)
+				area = area.merge(Rect2i(i % w, i / w, 1, 1))
+		areas[DungeonMap.ZONE_OUTDOORS] = area
+		return
 	for ty: int in range(maxi(0, from.y - range_tiles), mini(map.height, from.y + range_tiles + 1)):
 		var dy2 := (ty - from.y) * (ty - from.y)
 		for tx: int in range(maxi(0, from.x - range_tiles), mini(w, from.x + range_tiles + 1)):

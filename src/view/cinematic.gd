@@ -10,6 +10,8 @@ const FADE_OUT := 0.6
 const BAR := 0.11
 ## Letters as wide as this share of the screen at most.
 const TEXT_WIDTH := 0.8
+## The longest zone name of the world may be a little wider.
+const ZONE_WIDTH := 0.94
 ## Font pixels between the big letters.
 const GAP := 2
 ## A boss intro's health bar fills up over this many seconds once the title is in.
@@ -32,6 +34,10 @@ var screen := Vector2.ZERO
 var unit: int = 1
 var show_bars: bool = true
 var show_text: bool = true
+## The names of all zones of the larger world: their titles are all as large as fits the
+## longest of them, so none looks more important than another.
+var zone_names: Array[String] = []
+var _zone: bool = false
 var _moments: Dictionary = {}
 var _font: PixelAssets.PixelFont
 var _outline: Color
@@ -54,6 +60,7 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	subtitle = floor_name(cue_id)
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
+	_zone = key == "zone"
 	hold = float(m.get("hold", 1.5))
 	age = 0.0
 	return true
@@ -138,8 +145,7 @@ func _draw() -> void:
 	# Bold: each letter drawn twice, half a font pixel apart (strokes thicken, the holes in
 	# letters stay open), spaced wider, inside a thick dark outline with a drop shadow.
 	var w := PixelText.width(_font, text, GAP) + 1
-	var scale := float(maxi(2, mini(unit * 2, floori(size.x * TEXT_WIDTH / (w + 2)))))
-	scale = floorf(scale / 2.0) * 2.0
+	var scale := title_scale()
 	var at := Vector2(roundf((size.x - w * scale) / 2.0), roundf(size.y * 0.3 - _font.height * scale / 2.0))
 	title_bottom = at.y + (_font.height + 2) * scale
 	_draw_letters(text, at, scale, w, k)
@@ -148,6 +154,15 @@ func _draw() -> void:
 	var small := maxf(2.0, floorf(scale / 4.0) * 2.0)
 	var sub_w := PixelText.width(_font, subtitle, GAP) + 1
 	_draw_letters(subtitle, Vector2(roundf((size.x - sub_w * small) / 2.0), title_bottom + small * 2.0), small, sub_w, k)
+
+
+## Screen pixels per font pixel of the title.
+func title_scale() -> float:
+	var w := PixelText.width(_font, text, GAP) + 1
+	for other: String in zone_names if _zone else []:
+		w = maxi(w, PixelText.width(_font, other, GAP) + 1)
+	var scale := maxi(2, mini(unit * 2, floori(screen.x * (ZONE_WIDTH if _zone else TEXT_WIDTH) / (w + 2))))
+	return floorf(scale / 2.0) * 2.0
 
 
 ## One line of bold letters with its outline, [param w] font pixels wide, [param k] of the

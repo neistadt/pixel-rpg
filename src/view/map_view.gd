@@ -19,6 +19,8 @@ const STAIRS_FLOOR := Color("#b8925a")
 const LEVEL := 0.1
 ## Zone border dashes: this many tiles on, this many off.
 const DASH := 2
+## Cells painted per frame while playing, at most.
+const PAINT_AT_ONCE := 150
 ## Tiles across the screen's short side: the closest pinching gets, and the closest a map
 ## of little land opens.
 const CLOSEST := 24.0
@@ -317,7 +319,9 @@ func _paint() -> void:
 		return
 	var rows := map.ground_rows()
 	var changed: Dictionary = {}
-	for k: int in range(_painted, chart.found.size()):
+	# A few at a time while playing: land coming back from storage is a lot at once.
+	var to := chart.found.size() if open else mini(chart.found.size(), _painted + PAINT_AT_ONCE)
+	for k: int in range(_painted, to):
 		var i := chart.found[k]
 		var depth := map.depth_at(i / map.width)
 		var at := Vector2i(i % map.width, i / map.width) + map.plan_shift(depth)
@@ -326,7 +330,7 @@ func _paint() -> void:
 			_textures[depth] = ImageTexture.create_from_image(_images[depth])
 		(_images[depth] as Image).set_pixel(at.x, rows - 1 - at.y, _cell_color(map, i, chart.state[i]))
 		changed[depth] = true
-	_painted = chart.found.size()
+	_painted = to
 	for depth: int in changed:
 		(_textures[depth] as ImageTexture).update(_images[depth])
 

@@ -321,3 +321,35 @@ func test_the_warp_map_points_at_the_tile_under_the_finger() -> void:
 	check(map.is_place(plan.tile_of(plan.start)), "the start is a place")
 	check(not map.is_place(Vector2i(-5, 3)), "outside the world is not")
 	map.free()
+
+
+func test_looking_around_in_the_background_finds_the_same() -> void:
+	var plan := _plan(42)
+	var map := LandWindow.build(LandStore.new(plan, _world, _terrain), LandStream.corner_for(plan.tile_of(plan.zones[1].center)))
+	var now := Sight.new()
+	var later := Sight.new()
+	later.background = true
+	var found: Dictionary = {}
+	for step: int in 12:
+		var cell := Vector2i(70 + step, 80)
+		now.look(map, cell, 30)
+		later.look(map, cell, 30)
+		for i: int in later.fresh:
+			found[i] = true
+		if later._task >= 0:
+			while not WorkerThreadPool.is_task_completed(later._task):
+				OS.delay_msec(1)
+			later.look(map, cell, 30)
+		for i: int in later.fresh:
+			found[i] = true
+		eq(later.from, cell, "caught up")
+		check(now.visible == later.visible and now.seen == later.seen and now.open == later.open, "the same at step %d" % step)
+	eq(found.size(), now.seen.count(1), "each cell reported once it was seen")
+	# The window moves on: the same land stays in sight without looking again.
+	var next := DungeonMap.new(LandWindow.CELLS, LandWindow.CELLS, map._solid, 0, 0)
+	next.seen = map.seen
+	var before := now.visible.count(1)
+	now.move_window(next, Vector2i(S, 0))
+	eq(now.from, Vector2i(81 - S, 80), "the hero's cell on the new window")
+	eq(now.visible.count(1), before, "as much in sight as before")
+	later.reset()
