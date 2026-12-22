@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "notes": "How a whole world is planned in rough form (WorldPlanner), one plan cell being cellTiles x cellTiles tiles. World size, zone sizes, rivers, danger pockets and dungeon density are TUNE Worldgen sliders. ground: heights 0 to 1 (sea = below is ocean where it reaches an ocean edge). lands: a zone is the first land whose share of `measure` cells is at least `atLeast` (measures: mountain, hill, lake, shore, any). difficulty: levels zones get from the start to the far end; pocketExtra is added to a dangerous pocket. features: perZone = share of zones that get one, lands = only in these (empty = anywhere), likes = high, low or empty. required: features every world has, with how far from the start they may be (0 = at the start, 1 = the farthest place). names: a zone is first + second + place, picked by its land.",
+  "cellTiles": 16,
+  "ground": {"sea": 0.3, "hills": 0.55, "mountains": 0.68, "lakeDepth": 0.035, "lakeCells": 4, "lakeShare": 0.18, "tilt": 0.2, "edgeShare": 0.16, "rimCells": 2},
+  "startLand": "coast",
+  "difficulty": {"levels": 10, "pocketExtra": 4},
+  "lands": [
+    {"id": "mountains", "name": "Mountains", "color": "#8b93a3", "measure": "mountain", "atLeast": 0.42},
+    {"id": "coast", "name": "Coast", "color": "#d9c27e", "measure": "shore", "atLeast": 0.04},
+    {"id": "lakeland", "name": "Lakeland", "color": "#4fa39a", "measure": "lake", "atLeast": 0.09},
+    {"id": "hills", "name": "Hills", "color": "#8a9a4b", "measure": "hill", "atLeast": 0.45},
+    {"id": "plains", "name": "Plains", "color": "#6fae4e", "measure": "any", "atLeast": 0.0}
+  ],
+  "features": [
+    {"id": "dungeon", "name": "Dungeon", "perZone": 0.5, "lands": [], "likes": "high"}
+  ],
+  "required": [
+    {"feature": "dungeon", "distance": [0.05, 0.2]}
+  ],
+  "names": {
+    "mountains": {"first": ["Iron", "Storm", "Frost", "Raven", "Grey", "Thunder", "Stone", "Eagle", "Cinder", "Wolf"], "second": ["crown", "tooth", "horn", "spire", "back", "helm", "jaw", "brow"], "places": ["Peaks", "Heights", "Crags", "Range", "Summits"]},
+    "coast": {"first": ["Salt", "Gull", "Drift", "Foam", "Tide", "Wreck", "Pearl", "Sand", "Brine", "Kelp"], "second": ["marsh", "wind", "wash", "bell", "water", "shell", "hook", "mist"], "places": ["Reach", "Shore", "Strand", "Coast", "Sands"]},
+    "lakeland": {"first": ["Mirror", "Reed", "Heron", "Still", "Silver", "Moss", "Otter", "Dew", "Willow", "Glass"], "second": ["mere", "water", "pool", "brook", "fen", "well", "ford", "bank"], "places": ["Lakes", "Waters", "Basin", "Shallows", "Fens"]},
+    "hills": {"first": ["Bramble", "Amber", "Fox", "Thistle", "Barrow", "Copper", "Oak", "Hawk", "Heather", "Badger"], "second": ["ridge", "down", "knoll", "hollow", "side", "crest", "rise", "howe"], "places": ["Hills", "Downs", "Rise", "Slopes", "Uplands"]},
+    "plains": {"first": ["Gold", "Wind", "Long", "Lark", "Barley", "Sun", "Hare", "Clover", "Wide", "Meadow"], "second": ["field", "grass", "song", "stride", "mead", "land", "acre", "whisper"], "places": ["Plains", "Fields", "Flats", "Steppe", "Meadows"]}
+  }
+}

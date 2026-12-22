@@ -6,7 +6,7 @@ extends PanelContainer
 
 ## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
 const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash",
-		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Enemies", "Settings"]
+		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies", "Settings"]
 
 var _game: GameView
 var _ui_scale: float
@@ -289,6 +289,18 @@ func _tab_world() -> void:
 	_slider("Minimap: tiles across (zoom)", 24.0, 120.0, 8.0, "minimap_tiles")
 	_slider("World map: tiles across the short side (zoom)", 60.0, 240.0, 20.0, "map_tiles")
 	_toggle("Show debug overlay", "show_debug_overlay")
+
+
+## The larger world to come: planned and shown, not walkable yet.
+func _tab_worldgen() -> void:
+	_col.add_child(_button("Show the world preview", func() -> void: _game.open_world_preview()))
+	_slider("World size (tiles per side; 450 tiles = 1 minute's walk)", 1024.0, 8192.0, 256.0, "world_tiles")
+	_slider("Typical zone size (tiles across)", 160.0, 1200.0, 40.0, "zone_tiles")
+	_slider("Smallest zone (share of the typical area)", 0.1, 1.0, 0.05, "zone_smallest")
+	_slider("Largest zone (share of the typical area)", 1.0, 5.0, 0.25, "zone_largest")
+	_slider("Rivers (x)", 0.25, 4.0, 0.25, "river_amount")
+	_slider("Dangerous pockets near the start (chance per zone)", 0.0, 0.5, 0.02, "danger_pockets")
+	_slider("Dungeons (share of zones with one)", 0.0, 1.0, 0.05, "dungeon_density")
 
 
 func _tab_enemies() -> void:

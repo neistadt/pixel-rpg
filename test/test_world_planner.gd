@@ -1,0 +1,195 @@
+extends TestCase
+## The rough plan of a whole world: land, zones, difficulty, features and names.
+
+const SEEDS: Array[int] = [1, 7, 42, 1234]
+
+static var _made: Dictionary = {}
+
+
+func _def() -> WorldDef:
+	var def := WorldDef.parse(asset("content/world.json"))
+	check(def != null, "world.json: " + PixelAssets.last_error)
+	return def
+
+
+func _plan(seed_value: int) -> WorldPlan:
+	if not _made.has(seed_value):
+		_made[seed_value] = WorldPlanner.plan(_def(), WorldPlanner.Options.from_tuning(defaults()), seed_value)
+	return _made[seed_value]
+
+
+func test_same_seed_same_world() -> void:
+	var a := _plan(42)
+	var b := WorldPlanner.plan(_def(), WorldPlanner.Options.from_tuning(defaults()), 42)
+	eq(b.zone, a.zone, "zones")
+	eq(b.flow, a.flow, "rivers")
+	eq(b.start, a.start, "start")
+	eq(b.zones[3].name, a.zones[3].name, "names")
+	check(_plan(7).zone != a.zone, "another seed gives another world")
+
+
+func test_every_river_reaches_the_ocean() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var rivers := 0
+		for i: int in p.kind.size():
+			if not p.has_river(i):
+				continue
+			rivers += 1
+			var at := i
+			var steps := 0
+			while p.kind[at] != WorldPlan.OCEAN and p.down[at] >= 0 and steps < p.kind.size():
+				if p.flow[p.down[at]] <= p.flow[at]:
+					check(false, "seed %d: rivers only grow" % s)
+				at = p.down[at]
+				steps += 1
+			eq(p.kind[at], WorldPlan.OCEAN, "seed %d: river ends at" % s)
+		check(rivers > 20, "seed %d has rivers (%d cells)" % [s, rivers])
+
+
+func test_no_zone_is_mostly_water() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var wet := PackedInt32Array()
+		wet.resize(p.zones.size())
+		for i: int in p.kind.size():
+			if p.kind[i] == WorldPlan.LAKE:
+				wet[p.zone[i]] += 1
+		for z: int in p.zones.size():
+			check(wet[z] < p.zones[z].cells * 0.6, "seed %d: %s is %d of %d water" % [s, p.zones[z].name, wet[z], p.zones[z].cells])
+
+
+func test_edges_are_ocean_or_rock() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var oceans := 0
+		for k: int in p.size:
+			for c: Vector2i in [Vector2i(k, 0), Vector2i(k, p.size - 1), Vector2i(0, k), Vector2i(p.size - 1, k)]:
+				check(p.kind[p.index(c)] <= WorldPlan.RIM, "seed %d: nobody walks off the world at %s" % [s, c])
+		for c: Vector2i in [Vector2i(p.size / 2, 0), Vector2i(p.size / 2, p.size - 1), Vector2i(0, p.size / 2), Vector2i(p.size - 1, p.size / 2)]:
+			oceans += 1 if p.kind[p.index(c)] == WorldPlan.OCEAN else 0
+		check(oceans == 1 or oceans == 2, "seed %d: one or two ocean edges, got %d" % [s, oceans])
+
+
+func test_zones_cover_the_land_in_one_piece_each() -> void:
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var typical := pow(float(o.zone_tiles) / p.cell_tiles, 2.0)
+		var seen := PackedByteArray()
+		seen.resize(p.zone.size())
+		var pieces := 0
+		for i: int in p.zone.size():
+			if (p.zone[i] >= 0) != (p.kind[i] >= WorldPlan.LAKE):
+				check(false, "seed %d: land has a zone, the rest none (cell %d)" % [s, i])
+			if p.zone[i] < 0 or seen[i] == 1:
+				continue
+			pieces += 1
+			var open: Array[int] = [i]
+			seen[i] = 1
+			while not open.is_empty():
+				var c := p.cell_at(open.pop_back())
+				for d: Vector2i in WorldPlanner.SIDES:
+					if p.zone_at(c + d) == p.zone[i] and seen[p.index(c + d)] == 0:
+						seen[p.index(c + d)] = 1
+						open.append(p.index(c + d))
+		eq(pieces, p.zones.size(), "seed %d: pieces" % s)
+		check(p.zones.size() >= 12 and p.zones.size() <= 40, "seed %d: %d zones" % [s, p.zones.size()])
+		for z: WorldPlan.Zone in p.zones:
+			check(z.cells >= floori(typical * o.smallest), "seed %d: %s is too small (%d)" % [s, z.name, z.cells])
+			check(z.cells <= ceili(typical * (o.largest + o.smallest)), "seed %d: %s is too big (%d)" % [s, z.name, z.cells])
+			eq(p.zones[p.zone_at(z.center)], z, "a zone's center is in it")
+
+
+func test_borders_follow_the_land() -> void:
+	# Along a border the land changes (river, shore, mountain foot) far more often than elsewhere.
+	var border := Vector2.ZERO
+	var inside := Vector2.ZERO
+	for s: int in SEEDS:
+		var p := _plan(s)
+		for i: int in p.zone.size():
+			var c := p.cell_at(i)
+			if p.zone[i] < 0 or c.x + 1 >= p.size or p.zone[i + 1] < 0:
+				continue
+			var changes := p.kind[i] != p.kind[i + 1] or p.has_river(i) != p.has_river(i + 1)
+			var count := Vector2(1.0 if changes else 0.0, 1.0)
+			if p.zone[i] != p.zone[i + 1]:
+				border += count
+			else:
+				inside += count
+	check(border.x / border.y > 2.0 * inside.x / inside.y, "borders %.2f vs inside %.2f" % [border.x / border.y, inside.x / inside.y])
+
+
+func test_start_is_an_easy_beach() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var by_ocean := false
+		for d: Vector2i in WorldPlanner.SIDES:
+			by_ocean = by_ocean or p.kind[p.index(p.start + d)] == WorldPlan.OCEAN
+		check(by_ocean, "seed %d starts by the ocean" % s)
+		eq(p.zones[p.start_zone()].difficulty, 1, "seed %d: start difficulty" % s)
+
+
+func test_difficulty_rises_with_distance_but_for_pockets() -> void:
+	for s: int in SEEDS:
+		var home := _plan(s).zones[_plan(s).start_zone()]
+		for a: WorldPlan.Zone in _plan(s).zones:
+			for b: WorldPlan.Zone in _plan(s).zones:
+				# The one you start in is easy wherever its middle is.
+				if a != home and b != home and not a.pocket and not b.pocket and a.distance < b.distance:
+					check(a.difficulty <= b.difficulty, "seed %d: %s is nearer but harder than %s" % [s, a.name, b.name])
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.pockets = 1.0
+	var pockets := 0
+	for z: WorldPlan.Zone in WorldPlanner.plan(_def(), o, 7).zones:
+		pockets += 1 if z.pocket else 0
+	check(pockets > 0, "pockets appear when asked for")
+
+
+func test_dungeons_match_their_density_with_one_near_the_start() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		eq(p.features.size(), roundi(p.zones.size() * 0.5), "seed %d: dungeons" % s)
+		var zones: Dictionary = {}
+		for f: WorldPlan.Placed in p.features:
+			eq(p.zone_at(f.cell), f.zone, "a feature is in its zone")
+			check(p.kind[p.index(f.cell)] >= WorldPlan.MOUNTAIN and not p.has_river(p.index(f.cell)), "on dry land")
+			zones[f.zone] = true
+		eq(zones.size(), p.features.size(), "one per zone")
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.density = {"dungeon": 0.0}
+	var bare := WorldPlanner.plan(_def(), o, 42)
+	eq(bare.features.size(), 1, "the one near the start is always there:")
+	var to_start := Vector2(bare.features[0].cell - bare.start).length()
+	check(to_start < bare.size * 0.35, "near the start (%.0f cells)" % to_start)
+
+
+func test_names_are_unique_and_fit_the_font() -> void:
+	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
+	for s: int in SEEDS:
+		var names: Dictionary = {}
+		for z: WorldPlan.Zone in _plan(s).zones:
+			check(not names.has(z.name), "%s is there twice" % z.name)
+			names[z.name] = true
+			for ch: String in z.name.to_upper():
+				check(font.glyphs.has(ch), "no letter '%s'" % ch)
+
+
+func test_sizes_are_adjustable() -> void:
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.world_tiles = 1024
+	o.zone_tiles = 200
+	var p := WorldPlanner.plan(_def(), o, 5)
+	eq(p.size, 1024 / p.cell_tiles, "cells across")
+	check(p.zones.size() >= 12, "small zones, many of them (%d)" % p.zones.size())
+	o.zone_tiles = 1200
+	check(WorldPlanner.plan(_def(), o, 5).zones.size() <= 3, "big zones, few of them")
+
+
+func test_bad_data_is_refused() -> void:
+	var d: Dictionary = PixelAssets.parse_json(asset("content/world.json"))
+	d["required"] = [{"feature": "castle", "distance": [0.5, 1.0]}]
+	check(WorldDef.parse(JSON.stringify(d)) == null, "a required feature must exist")
+	d = PixelAssets.parse_json(asset("content/world.json"))
+	d["startLand"] = "moon"
+	check(WorldDef.parse(JSON.stringify(d)) == null, "the start land must exist")
