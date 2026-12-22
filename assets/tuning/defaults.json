@@ -103,6 +103,7 @@
   "layeredEdges": true,
   "hillPieces": true,
   "ledgeHop": true,
+  "gapHop": true,
   "fieldOfView": true,
   "sightRange": 14,
   "sightRangeOutdoors": 30,
