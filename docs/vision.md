@@ -151,6 +151,9 @@ truth; propose changes via PR, don't silently diverge.
 - Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
   typical zone takes about a minute.
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
+- Rivers (David, Dec 22: the first ones looked unnatural): a few rounds of running water carve
+  the heights first, so streams gather down valleys into rivers that bend and widen toward the
+  sea (`WorldPlan.river_curves`).
 - Zones have no fixed size or shape (only a smallest and largest) and their borders follow the
   land: rivers, shores, the feet of mountains. Each has one main land that gives its character,
   a difficulty and a generated name. Later: missions; village and castle names in made-up

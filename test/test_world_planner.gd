@@ -47,6 +47,31 @@ func test_every_river_reaches_the_ocean() -> void:
 		check(rivers > 20, "seed %d has rivers (%d cells)" % [s, rivers])
 
 
+func test_streams_join_into_smooth_rivers() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		var straight := 0
+		var longest := 0
+		for i: int in p.kind.size():
+			if not p.has_river(i):
+				continue
+			var curves := p.river_curves(i)
+			var to := p.down[i]
+			var out := (p.river_point[i] + p.river_point[to]) / 2.0
+			check(curves.size() >= 3 and curves.size() % 3 == 0, "a course in curves")
+			if p.has_river(to):
+				check(curves[2].is_equal_approx(out) and p.river_curves(to).has(out), "seed %d: the river breaks off at %s" % [s, p.cell_at(i)])
+			# How far it runs in one direction.
+			var way := p.cell_at(to) - p.cell_at(i)
+			var at := to
+			straight = 1
+			while p.has_river(at) and p.cell_at(p.down[at]) - p.cell_at(at) == way:
+				straight += 1
+				at = p.down[at]
+			longest = maxi(longest, straight)
+		check(longest < 14, "seed %d: a river runs %d cells dead straight" % [s, longest])
+
+
 func test_no_zone_is_mostly_water() -> void:
 	for s: int in SEEDS:
 		var p := _plan(s)
