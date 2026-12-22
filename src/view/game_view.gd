@@ -1390,20 +1390,20 @@ func _draw_strokes(p: Actors.Player, at: Vector2) -> void:
 	var dir := Vector2(p.aim.x, -p.aim.y)
 	var side := Vector2(-dir.y, dir.x)
 	for i: int in 2:
-		var k := fmod(_world.time * (1.5 if p.moving else 0.7) + i * 0.5, 1.0)
+		var k := Swimming.stroke_phase(_world.time, i, p.moving)
 		var out := side * (8.0 if i == 0 else -8.0)
 		out.y *= 0.5
 		if not p.moving:
 			_draw_hand(at + Vector2(-9.0 if i == 0 else 9.0, roundf(sin(k * TAU))), 2.0)
 			continue
-		if k < 0.6:
-			var f := k / 0.6
+		if k < Swimming.HAND_IN:
+			var f := k / Swimming.HAND_IN
 			_draw_hand(at + out + dir * lerpf(-4.0, 9.0, f) + Vector2(0.0, -1.0 - 3.0 * sin(f * PI)), 3.0)
 		elif k < 0.8:
 			# The hand goes in: a few drops.
 			var hit := (at + out + dir * 9.0).floor()
 			for d: Vector2 in [Vector2(-2, -1), Vector2(2, -1), Vector2(0, -3)]:
-				draw_rect(Rect2(hit + d * (1.0 + (k - 0.6) * 5.0), Vector2.ONE), Color(c_white, 0.9))
+				draw_rect(Rect2(hit + d * (1.0 + (k - Swimming.HAND_IN) * 5.0), Vector2.ONE), Color(c_white, 0.9))
 
 
 func _draw_hand(at: Vector2, size: float) -> void:

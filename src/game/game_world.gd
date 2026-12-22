@@ -978,6 +978,8 @@ func _update_player(dt: float) -> void:
 	if not swim.active and ledge_hop < 0.0:
 		_check_ledge(dt, desired, r)
 	p.moving = Vector2(p.vx, p.vy).length() > 5.0
+	if swim.active:
+		swim.paddle(self, dt)
 	if p.dash_timer > 0.0 and p.dash_strike:
 		_dash_hits()
 	# Shield and aim follow where you are steering, not where momentum is carrying you.
