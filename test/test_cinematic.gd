@@ -97,3 +97,25 @@ func _quiet() -> Tuning:
 
 func _defs() -> Array[EnemyDef]:
 	return EnemyDef.parse_all(asset("content/enemies.json"))
+
+
+func test_a_moment_can_be_cut_short() -> void:
+	var c := _cinematic()
+	c.start("area:dungeon")
+	c.advance(0.5)
+	check(c.showing(), "the dungeon's title is up")
+	c.stop()
+	check(not c.showing() and c.amount() == 0.0, "gone at once")
+	c.free()
+
+
+func test_area_names_wipe_slowly_and_boss_names_as_before() -> void:
+	var c := _cinematic()
+	c.place_wipe = 1.4
+	c.start("zone:Fen", "Fen")
+	c.advance(0.7)
+	near(c.amount(), 0.5, 0.001, "half in after half its time")
+	near(c.duration(), 2.8 + c.hold, 0.001, "in, held and away")
+	c.start("boss:stone_boss", "Stone Golem")
+	near(c.duration(), Cinematic.FADE_IN + c.hold + Cinematic.FADE_OUT, 0.001, "boss")
+	c.free()

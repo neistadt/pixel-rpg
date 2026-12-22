@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
-	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
+	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity",
@@ -53,9 +53,17 @@ var screen_shake: float = 0.0
 var letterbox: bool = true
 ## Big moments: large text for a boss's name and for entering an area.
 var big_text: bool = true
+## Seconds a place's name takes to wipe in, and again to wipe away (David, Dec 22: slowly).
+var title_wipe: float = 1.4
 ## Big moments (top charged attack, boss death) zoom the view in by this many whole pixel
 ## steps for a moment, keeping the pixel art crisp (0 = off).
 var zoom_punch: int = 1
+## The larger world starts with the hero waking on the beach, like a film (see [Opening]).
+var opening_scene: bool = true
+## The ocean draws back from its beaches and washes in again (see [ShoreWaves]), every
+## [member wave_time] seconds.
+var ocean_waves: bool = true
+var wave_time: float = 6.5
 ## Going through a doorway the eyes adjust: outdoors starts washed out bright, inside starts
 ## nearly black, then each settles over [member eye_adapt_time] seconds.
 var eye_adaptation: bool = true
