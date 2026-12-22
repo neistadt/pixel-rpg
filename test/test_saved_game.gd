@@ -213,6 +213,7 @@ func test_old_worlds_go_only_when_asked() -> void:
 		var f := FileAccess.open(folder.path_join("map.bin"), FileAccess.WRITE)
 		f.store_8(1)
 		f.close()
+	eq(defaults().worlds_kept, 5, "David's pick")
 	eq(LandStore.forget_worlds(0, ROOT + "/a", ROOT), 0, "0 keeps all")
 	eq(LandStore.worlds(ROOT).size(), 4, "all there")
 	eq(LandStore.forget_worlds(9, ROOT + "/a", ROOT), 0, "room for more")

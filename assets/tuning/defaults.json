@@ -145,5 +145,5 @@
   "dungeonDensity": 0.5,
   "passTiles": 240,
   "beachStart": true,
-  "worldsKept": 0
+  "worldsKept": 5
 }

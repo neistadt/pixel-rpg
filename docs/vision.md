@@ -191,9 +191,8 @@ truth; propose changes via PR, don't silently diverge.
   and loot on the floor are new after closing the game. Gear is saved for all games together.
   REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
   dungeon start isn't saved. OTHER on the title looks through older games.
-- Old worlds: nothing is deleted unless TUNE Worldgen "Saved worlds to keep" is set (0 = all, the
-  default until David picks a rule); then starting a new game deletes the ones played longest ago
-  (`LandStore.forget_worlds`).
+- Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
+  played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
 - Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
   typical zone takes about a minute.
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.

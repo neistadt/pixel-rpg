@@ -63,8 +63,8 @@ var opening_scene: bool = true
 ## A new game starts on the beach of a larger world; off = in the old dungeon with its outdoors.
 var beach_start: bool = true
 ## Starting a new game deletes the saved worlds played longest ago until this many are left
-## (0 = keeps all).
-var worlds_kept: int = 0
+## (0 = keeps all). David picked 5 (Dec 22).
+var worlds_kept: int = 5
 ## The ocean draws back from its beaches and washes in again (see [ShoreWaves]), every
 ## [member wave_time] seconds.
 var ocean_waves: bool = true
