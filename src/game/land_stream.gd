@@ -26,6 +26,8 @@ var target: Vector2i = Vector2i.ZERO
 var home: Vector2i = Vector2i.ZERO
 ## Tests: do the work right away instead of on another thread.
 var in_step: bool = false
+## Dungeons the hero has been in since they were last stored -> the cells seen of them.
+var _explored: Dictionary = {}
 var _task: int = -1
 var _corner: Vector2i = Vector2i.ZERO
 var _made: DungeonMap = null
@@ -93,6 +95,10 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 		home = store.start_scene().hero
 		if loading and target == store.plan.tile_of(store.plan.start):
 			target = home
+	for s: Stairwell in next.stairs:
+		# Going to where a dungeon was planned means going to its entrance.
+		if loading and target == store.plan.tile_of(s.site.cell):
+			target = s.site.front()
 	dressed = _made_dressed
 	_made = null
 	loading = false
@@ -103,8 +109,20 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 func save(map: DungeonMap, seen: PackedByteArray) -> void:
 	finish()
 	_remember(map.origin, seen)
+	_store_explored(_explored)
+	_explored = {}
 	store.save()
 	store.write_atlas(WorldAtlas.pack(atlas.snapshot()))
+
+
+## The hero has [param seen] these cells of a dungeon: stored with the next land.
+func explored(site: DungeonSite, seen: PackedByteArray) -> void:
+	_explored[site] = seen.duplicate()
+
+
+func _store_explored(dungeons: Dictionary) -> void:
+	for site: DungeonSite in dungeons:
+		store.write_dungeon(site, dungeons[site])
 
 
 ## Waits for the work in the background.
@@ -124,8 +142,11 @@ func _start(corner: Vector2i, origin: Vector2i, seen: PackedByteArray) -> void:
 	_made = null
 	var kept := seen.duplicate()
 	var known := atlas.snapshot()
+	var dungeons := _explored
+	_explored = {}
 	var work := func() -> void:
 		_remember(origin, kept)
+		_store_explored(dungeons)
 		var map := LandWindow.build(store, corner)
 		if dresser.is_valid():
 			_made_dressed = dresser.call(map)

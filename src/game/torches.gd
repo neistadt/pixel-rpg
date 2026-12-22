@@ -22,29 +22,33 @@ static func place(map: DungeonMap, spacing: int) -> Array[Vector2i]:
 	for s: Stairwell in map.stairs:
 		stairwells.append(s.rect(false).grow(STAIRS_CLEAR))
 		stairwells.append(s.rect(true).grow(STAIRS_CLEAR))
-	for ty: int in range(map.height - 1, 0, -1):
-		for tx: int in map.width:
-			# Quick look first: most of a big map is open land or solid rock.
-			var i := ty * map.width + tx
-			if map._solid[i] == 0 or map._solid[i - map.width] == 1:
-				continue
-			if not is_wall_face(map, tx, ty):
-				continue
-			var near := false
-			# The newest are the closest rows.
-			for k: int in range(placed.size() - 1, -1, -1):
-				if placed[k].y - ty >= gap:
-					break
-				if absi(placed[k].x - tx) < gap:
-					near = true
-					break
-			for r: Rect2i in stairwells:
-				near = near or r.has_point(Vector2i(tx, ty))
-			if not near:
-				placed.append(Vector2i(tx, ty))
+	# On open land only the halls in it have walls.
+	var areas: Array[Rect2i] = map.halls if map.windowed else ([Rect2i(0, 0, map.width, map.height)] as Array[Rect2i])
+	for area: Rect2i in areas:
+		for ty: int in range(area.end.y - 1, maxi(0, area.position.y - 1), -1):
+			for tx: int in range(area.position.x, area.end.x):
+				# Quick look first: most of a big map is open land or solid rock.
+				var i := ty * map.width + tx
+				if map._solid[i] == 0 or map._solid[i - map.width] == 1:
+					continue
+				if not is_wall_face(map, tx, ty):
+					continue
+				var near := false
+				# The newest are the closest rows.
+				for k: int in range(placed.size() - 1, -1, -1):
+					if placed[k].y - ty >= gap:
+						break
+					if absi(placed[k].x - tx) < gap:
+						near = true
+						break
+				for r: Rect2i in stairwells:
+					near = near or r.has_point(Vector2i(tx, ty))
+				if not near:
+					placed.append(Vector2i(tx, ty))
 	for s: Stairwell in map.stairs:
 		placed.append(s.torch(false))
-		placed.append(s.torch(true))
+		if s.site == null or not map.windowed:
+			placed.append(s.torch(true))
 	return placed
 
 

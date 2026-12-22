@@ -25,6 +25,8 @@ var spots: PackedByteArray = PackedByteArray()
 var news: PackedInt32Array = PackedInt32Array()
 ## Zone -> true.
 var visited: Dictionary = {}
+## Dungeon entrances seen: plan cell -> the tile in front of the mouth.
+var entrances: Dictionary = {}
 var _zone: int = WorldPlan.NO_ZONE
 var _next: int = WorldPlan.NO_ZONE
 var _next_time: float = 0.0
@@ -58,6 +60,11 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 			_know(at)
 	_noted = to
 	chart.noted = to
+	for s: Stairwell in map.stairs:
+		if s.site != null and not entrances.has(s.site.cell):
+			var at := s.site.front() - map.origin
+			if chart.state_at(at.x, at.y) == WorldChart.SEEN:
+				entrances[s.site.cell] = s.site.front()
 
 
 ## The first tile of a spot.
@@ -104,17 +111,17 @@ func forget_place() -> void:
 
 ## What is stored: safe to turn into bytes on another thread.
 func snapshot() -> Array:
-	return [FORMAT, size, visited.keys(), spots.duplicate()]
+	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate()]
 
 
 static func pack(shot: Array) -> PackedByteArray:
-	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD)])
+	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD), shot[4]])
 
 
 ## Takes over what was stored by [method pack] for the same world (anything else is ignored).
 func restore(bytes: PackedByteArray) -> void:
 	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
-	if not stored is Array or (stored as Array).size() != 4:
+	if not stored is Array or (stored as Array).size() < 4:
 		return
 	var d: Array = stored
 	# Build 1178 stored it without margins.
@@ -130,6 +137,9 @@ func restore(bytes: PackedByteArray) -> void:
 			var at := (i / side + skip) * size + i % side + skip
 			spots[at] = raw[i]
 			_know(at)
+	# Added with the dungeons.
+	if d.size() > 4:
+		entrances = d[4]
 	for z: int in d[2]:
 		if z >= 0 and z < plan.zones.size():
 			visited[z] = true

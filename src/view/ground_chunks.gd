@@ -92,7 +92,7 @@ func update(map: DungeonMap, key: String, look: Array, view: Rect2i, now: bool =
 	if _task < 0:
 		for chunk: Vector2i in needed(view, SIZE, size, 1):
 			# A window's outer chunks can't be drawn right: what is past them isn't there yet.
-			var outer := not map.seen.is_empty() and (mini(chunk.x, chunk.y) == 0 or maxi(chunk.x, chunk.y) == LandWindow.CHUNKS - 1)
+			var outer := map.windowed and (mini(chunk.x, chunk.y) == 0 or maxi(chunk.x, chunk.y) == LandWindow.CHUNKS - 1)
 			if not textures.has(chunk) and not outer:
 				_start(map, key, chunk, look)
 				break

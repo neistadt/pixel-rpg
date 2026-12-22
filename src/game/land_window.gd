@@ -45,6 +45,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 			if area.has_point(c):
 				solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
 	var map := DungeonMap.new(CELLS, CELLS, solid, CELLS / 2, CELLS / 2)
+	map.windowed = true
 	map.origin = corner * S
 	map.outdoor = true
 	map.props = props
@@ -57,11 +58,17 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	map.heights.resize(CELLS * CELLS)
 	for i: int in CELLS * CELLS:
 		map.heights[i] = heights[i] / 32.0
-	map.banks = Terrain._banks(store.terrain, rise, tiers, ground, CELLS, CELLS)
+	for site: DungeonSite in store.dungeons_in(area):
+		site.stamp(map)
+	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return Scenery._by_ocean(store.plan, tile))
 	# Worked out here, on the background thread, instead of when the hero gets there.
 	map.floor_cells()
 	Sight.prepare(map)
+	if map.has_zones():
+		map.surface = Overworld.surface(map)
+		# No outlines on the map around the halls.
+		map._borders_ready = true
 	return map
 
 

@@ -143,6 +143,8 @@ var _surface: DungeonMap = null
 var _surface_of: DungeonMap = null
 ## The window on a larger world drawn last (see [method _follow_window]).
 var _window: DungeonMap = null
+## The map drawn last in a larger world: the window, or a dungeon under it.
+var _shown_place: DungeonMap = null
 var _land_look: String = ""
 var _zones_for: DungeonMap = null
 ## The map the eyes last adjusted on.
@@ -154,6 +156,9 @@ var _source: DungeonMap = null
 var _world_layout: Overworld.Layout = null
 var _ground: GroundLayer
 var _shade_for: DungeonMap = null
+## The newest hill shading, and the ground it is of, for coming back up from a dungeon.
+var _shade_kept: ImageTexture = null
+var _shade_kept_for: DungeonMap = null
 var _shade_key: String = ""
 ## Dev screenshots: tuning values to use ("cliffStyle" -> "2"; numbers only), not saved.
 var tuning_overrides: Dictionary = {}
@@ -504,11 +509,16 @@ func open_world_preview() -> void:
 func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) -> void:
 	save_land()
 	_window = null
+	_shown_place = null
 	_world_layout = null
 	if _outdoor_builder != null:
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
+	if not _dungeon_defs.is_empty():
+		stream.store.dungeon_def = _dungeon_defs[0]
+		stream.store.dungeon_floors = tuning().dungeon_floors
+		stream.store.most_stairs = tuning().stairs_per_floor
 	stream.home = plan.tile_of(plan.start)
 	_dress_land(stream)
 	_cinematic.zone_names.clear()
@@ -523,7 +533,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) 
 
 ## Plays the start of the larger world where the hero is (once the land there is ready).
 func play_opening() -> void:
-	if _world.land == null:
+	if _world.land == null or not _world.land.loading and (not _world.map.windowed or _world.swim.active):
 		return
 	_opening = Opening.parse(PixelAssets.read_text("res://assets/ui/opening.json"))
 	if _opening == null:
@@ -553,36 +563,43 @@ func _update_opening(dt: float) -> void:
 func _dress_land(stream: LandStream) -> void:
 	var look := _shade_look()
 	_land_look = str(look)
-	stream.dresser = func(map: DungeonMap) -> Variant: return GroundBaker.shade_map(map, look[0], look[1], look[2])
+	stream.dresser = func(map: DungeonMap) -> Variant: return GroundBaker.shade_map(map.surface if map.surface != null else map, look[0], look[1], look[2])
 
 
 ## Stores the land walked so far (the app may be about to close).
 func save_land() -> void:
-	if _world != null and _world.land != null and not _world.land.loading:
-		_world.land.save(_world.map, _world.chart.state)
-	elif _world != null and _world.land != null:
-		_world.land.finish()
+	if _world != null:
+		_world.save_land()
 
 
 ## The larger world moved on under the hero ([method GameWorld._move_window]): what is drawn
 ## of it moves along, so nothing has to be made again.
 func _follow_window() -> void:
 	var map := _world.map
-	if _world.land == null or map == _window or _world.land.loading:
+	if _world.land == null or map == _shown_place or _world.land.loading:
+		return
+	var between := not map.windowed or (_shown_place != null and not _shown_place.windowed)
+	_shown_place = map
+	if between and (not map.windowed or map == _window):
+		# Down into a dungeon or back up: another map, with what is remembered of it.
+		_sight.move_window(map, Vector2i(map.width, map.height))
 		return
 	var old := _window
+	var old_ground := old.surface if old != null and old.surface != null else old
 	_window = map
 	var by := map.origin - old.origin if old != null else Vector2i.ONE * LandWindow.CELLS
-	if maxi(absi(by.x), absi(by.y)) >= LandWindow.CELLS or _shade_for != old:
+	if between or maxi(absi(by.x), absi(by.y)) >= LandWindow.CELLS or _shade_for != old_ground:
 		_sight.move_window(map, by)
 		return
 	_sight.move_window(map, by)
-	_chunks.move_window(map, by / LandChunk.SIZE)
+	_chunks.move_window(_ground_map(), by / LandChunk.SIZE)
 	if _land_look != str(_shade_look()):
 		_dress_land(_world.land)
 	elif _world.land.dressed is Image:
-		_ground.set_shade(ImageTexture.create_from_image(_world.land.dressed), Vector2i(map.width, map.height), _backdrop_color())
-		_shade_for = map
+		_shade_kept = ImageTexture.create_from_image(_world.land.dressed)
+		_ground.set_shade(_shade_kept, Vector2i(map.width, map.height), _backdrop_color())
+		_shade_for = _ground_map()
+		_shade_kept_for = _shade_for
 
 
 ## Closes the world preview or the world map if one is open (Android back). True if it was.
@@ -755,7 +772,7 @@ func _update_eyes(dt: float) -> void:
 	var outside := is_outdoors()
 	var t := tuning()
 	# A new world, or the effect off: the eyes are already used to where you are.
-	if _eyes_map == null or (map != _eyes_map and not map.has_zones()) or not t.eye_adaptation:
+	if _eyes_map == null or (map != _eyes_map and not map.has_zones() and _world.land == null) or not t.eye_adaptation:
 		_eyes.settle(outside)
 	else:
 		_eyes.advance(outside, dt, t.eye_adapt_time)
@@ -799,6 +816,7 @@ func new_map() -> void:
 	save_land()
 	_window = null
 	_opening = null
+	_shown_place = null
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
 	_world.regenerate(_make_world(seed_value), seed_value)
@@ -1223,7 +1241,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	if _tile_kinds_for != map:
 		_tile_kinds = PackedByteArray()
 		_tile_kinds.resize(map.width * map.height)
-		var open_land := map.outdoor and not map.has_zones()
+		var open_land := map.outdoor and (map.windowed or not map.has_zones())
 		if open_land:
 			_tile_kinds.fill(FLOOR)
 		# Outdoors every cell is drawn (nothing is void).
@@ -1235,7 +1253,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 				continue
 			# The rock around the lower floors is void: no mountain down there.
 			_tile_kinds[i] = MOUNTAIN if map.has_zones() and i < map.ground_rows() * map.width else 0
-		if open_land:
+		if open_land and not map.has_zones():
 			_steps.clear()
 		else:
 			_mark_tiles(map)
@@ -1260,6 +1278,8 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 			return
 		# Tiles only where the dungeon is.
 		var d := Rect2i(_world.dungeon_at, Vector2i(_world.dungeon.width, _world.dungeon.height))
+		if map.windowed:
+			d = Rect2i(0, 0, map.width, map.height)
 		x0 = maxi(x0, d.position.x)
 		x1 = mini(x1, d.end.x - 1)
 		y0 = maxi(y0, d.position.y)
@@ -1295,7 +1315,17 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 ## Marks the dungeon's floor and the walls around it in [member _tile_kinds], and the steps
 ## of its stairs: each flight gets darker toward the landing between the floors.
 func _mark_tiles(map: DungeonMap) -> void:
-	for i: int in map.floor_cells():
+	var floor_cells := map.floor_cells()
+	if map.windowed:
+		# Only the halls: the rest is ground.
+		floor_cells = PackedInt32Array()
+		for hall: Rect2i in map.halls:
+			for ty: int in range(hall.position.y, hall.end.y):
+				for tx: int in range(hall.position.x, hall.end.x):
+					_tile_kinds[ty * map.width + tx] = MOUNTAIN
+					if map._solid[ty * map.width + tx] == 0:
+						floor_cells.append(ty * map.width + tx)
+	for i: int in floor_cells:
 		if map.zone_at(i % map.width, i / map.width) == DungeonMap.ZONE_OUTDOORS:
 			continue
 		_tile_kinds[i] = FLOOR
@@ -3352,6 +3382,8 @@ func _stage_land() -> void:
 		_preview.start_walk()
 	elif pose == "land_ledge":
 		_stage_ledge(200)
+	elif pose.begins_with("land_dungeon"):
+		_stage_land_dungeon()
 	elif _smoke_frames == 100 and pose.begins_with("land_map"):
 		if pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
@@ -3379,6 +3411,54 @@ func _stage_opening() -> void:
 	elif _smoke_frames > 30 and not _world.land.loading and (_opening == null or _opening.age >= to):
 		_frozen = true
 		shot_ready = true
+
+
+## Screenshots of the world's first dungeon: "land_dungeon" in front of its hill,
+## "land_dungeon_mouth" just inside, "land_dungeon_hall" in the hall, "land_dungeon_below" at
+## the foot of the stairs, "land_dungeon_back" outside again.
+func _stage_land_dungeon() -> void:
+	if _world.land == null:
+		return
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	var plan := _world.land.store.plan
+	if _smoke_frames == 60:
+		warp_to(plan.tile_of(plan.features[0].cell))
+	if _smoke_frames < 200 or _world.land.loading:
+		return
+	_world.clear_enemies()
+	if _smoke_frames == 200 and not _world.map.stairs.is_empty():
+		var s := _world.map.stairs[0]
+		var to := Vector2(s.site.front() - _world.map.origin) + Vector2(1.0, -0.5)
+		var path: Array[Vector2] = [to]
+		if pose != "land_dungeon":
+			path.append(to + Vector2(0.1, 5.2))
+		if pose.ends_with("_hall") or pose.ends_with("_below") or pose.ends_with("_back"):
+			path.append(Vector2(s.outside(false) / GridPhysics.TILE))
+		for at: Vector2 in path:
+			_place_hero(at)
+			_world.update_sight()
+		if pose.ends_with("_below") or pose.ends_with("_back"):
+			var middle := Vector2(s.rect(false).position) + Vector2(Stairwell.SIZE.x / 2.0, Stairwell.LANDING_ROW + 1.0)
+			_place_hero(middle + Vector2(-0.5 if s.flip else 0.5, 0.0))
+			Stairwell.update(_world)
+	elif _smoke_frames == 210 and pose.ends_with("_below"):
+		_place_hero(_world.map.stairs[0].outside(true) / GridPhysics.TILE + Vector2(0.0, 0.5))
+	elif _smoke_frames == 210 and pose.ends_with("_back"):
+		var up := _world.map.stairs[0]
+		var middle := Vector2(up.rect(true).position) + Vector2(Stairwell.SIZE.x / 2.0, Stairwell.LANDING_ROW + 1.0)
+		_place_hero(middle - Vector2(-0.5 if up.flip else 0.5, 0.0))
+		Stairwell.update(_world)
+	elif _smoke_frames == 220 and pose.ends_with("_back"):
+		_place_hero(Vector2(_world.map.stairs[0].site.front() - _world.map.origin) + Vector2(1.0, -0.5))
+	shot_ready = _smoke_frames > 480
+
+
+## Puts the hero at [param at] (cells of the map).
+func _place_hero(at: Vector2) -> void:
+	_world.player.x = at.x * GridPhysics.TILE
+	_world.player.y = at.y * GridPhysics.TILE
+	_world.camera = at * GridPhysics.TILE
 
 
 ## Screenshots of the first stairs down, after walking the hero through them: "stairs_down"
@@ -3806,18 +3886,26 @@ func _zone_texture(outside: bool) -> ImageTexture:
 		for from_outside: bool in [false, true]:
 			var bytes := PackedByteArray()
 			bytes.resize(map.width * map.height)
-			for ty: int in map.height:
-				var row := (map.height - 1 - ty) * map.width
-				for tx: int in map.width:
-					var i := ty * map.width + tx
-					if map.zone[i] == DungeonMap.ZONE_OUTDOORS:
-						continue
-					# Seen from outside, the mountain over the dungeon is in the sun. From inside,
-					# the rock behind the walls stays dark too, or its sunlight bleeds onto the
-					# walls' outer edges (the zone map is smoothed between cells).
-					if from_outside and (map.roof[i] == 1 or terraced or not map.touches_floor(tx, ty)):
-						continue
-					bytes[row + tx] = 255
+			var areas: Array[Rect2i] = map.halls if map.windowed else ([Rect2i(0, 0, map.width, map.height)] as Array[Rect2i])
+			for area: Rect2i in areas:
+				for ty: int in range(area.position.y, area.end.y):
+					var row := (map.height - 1 - ty) * map.width
+					for tx: int in range(area.position.x, area.end.x):
+						var i := ty * map.width + tx
+						if map.zone[i] == DungeonMap.ZONE_OUTDOORS:
+							continue
+						# Seen from outside, the mountain over the dungeon is in the sun. From inside,
+						# the rock behind the walls stays dark too, or its sunlight bleeds onto the
+						# walls' outer edges (the zone map is smoothed between cells).
+						if from_outside and (map.roof[i] == 1 or terraced or not map.touches_floor(tx, ty)):
+							continue
+						bytes[row + tx] = 255
+				if map.windowed and not from_outside:
+					# A hall's walls are one cell thick: the rock around them stays dark for the
+					# same reason (not in front of the mouth).
+					for ty: int in range(area.position.y, mini(map.height, area.end.y + 1)):
+						for tx: int in range(maxi(0, area.position.x - 1), mini(map.width, area.end.x + 1)):
+							bytes[(map.height - 1 - ty) * map.width + tx] = 255
 			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
 	return _zones[1 if outside else 0]
 
@@ -3953,8 +4041,10 @@ func _update_ground() -> void:
 	# Back from the dungeon (which cleared the ground layer): show the kept chunks again.
 	var reshow := _shade_for != map
 	if _shade_for != map or _shade_key != shade_key:
-		var shade := ImageTexture.create_from_image(GroundBaker.shade_map(map, shading[0], shading[1], shading[2]))
-		_ground.set_shade(shade, Vector2i(map.width, map.height), _backdrop_color())
+		if _shade_kept_for != map or _shade_key != shade_key:
+			_shade_kept = ImageTexture.create_from_image(GroundBaker.shade_map(map, shading[0], shading[1], shading[2]))
+			_shade_kept_for = map
+		_ground.set_shade(_shade_kept, Vector2i(map.width, map.height), _backdrop_color())
 		_shade_for = map
 		_shade_key = shade_key
 	if _shore_for != map or _shore_on != tune.ocean_waves:
@@ -3996,7 +4086,7 @@ func _ground_map() -> DungeonMap:
 		return map
 	if _surface_of != map:
 		_surface_of = map
-		_surface = Overworld.surface(map)
+		_surface = map.surface if map.surface != null else Overworld.surface(map)
 	return _surface
 
 

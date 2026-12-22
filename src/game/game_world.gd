@@ -74,6 +74,11 @@ var outdoor_size: Vector2i = Vector2i.ZERO
 ## The larger world the hero walks in, of which [member map] is the part around them
 ## (null: a world that is one map).
 var land: LandStream = null
+## The dungeon under the land the hero is in: [member map] is its floors (null = up on the
+## land). The other places they have been to wait in [member _places]: the land under null, each
+## dungeon under its [DungeonSite].
+var below: DungeonSite = null
+var _places: Dictionary = {}
 var player: Actors.Player
 ## What the hero sees (field of view) and has seen in this area.
 var sight: Sight = Sight.new()
@@ -502,7 +507,7 @@ func update_sight() -> void:
 	var reach := _tuning.sight_range_outdoors if outside else _tuning.sight_range
 	sight.look(map, cell, reach, not _tuning.field_of_view or (outside and not _tuning.sight_outdoors), eye)
 	chart.update(map, sight, reach, enemies)
-	if land != null and not map.seen.is_empty():
+	if land != null and map.windowed:
 		land.atlas.note(map, chart)
 
 
@@ -525,6 +530,10 @@ func _update_zone() -> void:
 	var z := hero_zone()
 	if z != _zone:
 		_zone = z
+		if land != null and below == null:
+			# Back in the open its zone is announced; the hall is no place of its own.
+			land.atlas.forget_place()
+			return
 		log_event("hero went outdoors" if z == DungeonMap.ZONE_OUTDOORS else "hero went inside, level %d" % -DungeonMap.zone_depth(z))
 		cue(zone_cue(z))
 
@@ -549,6 +558,8 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	dungeon = start_map
 	dungeon_at = Vector2i.ZERO
 	land = null
+	below = null
+	_places.clear()
 	_boss_introduced.clear()
 	respawn.reset()
 	carried = Vector2.ZERO
@@ -616,17 +627,22 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	_rng.seed = seed_value
 	_boss_introduced.clear()
 	respawn.reset()
+	below = null
+	_places.clear()
 	land = stream
 	land.go_to(tile)
 
 
 ## Keeps the land around the hero coming. True while there is none yet: the world waits.
 func _follow_land() -> bool:
-	if land == null:
+	if land == null or (below != null and not land.loading):
 		return false
+	if below != null:
+		# Going far away from in here.
+		_swap_place(null)
 	var arriving := land.loading
 	var cell := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
-	var next := land.update(map, cell, chart.state if not map.seen.is_empty() else PackedByteArray())
+	var next := land.update(map, cell, chart.state if map.windowed else PackedByteArray())
 	if next == null:
 		return land.loading
 	if arriving:
@@ -685,8 +701,89 @@ func _move_window(next: DungeonMap) -> void:
 	pickups.assign(pickups.filter(func(k: Actors.Pickup) -> bool: return room.has_point(Vector2(k.x, k.y))))
 	_pending_spawns.clear()
 	_pending_zones.clear()
-	for _i: int in enemy_quota(hero_zone()) - enemies.size():
-		_spawn_enemy(hero_zone(), LandWindow.shared(cells))
+	for _i: int in enemy_quota(DungeonMap.ZONE_OUTDOORS) - enemies.size():
+		_spawn_enemy(DungeonMap.ZONE_OUTDOORS, LandWindow.shared(cells))
+
+
+## Halfway down the stairs [param s] from the land: the hero goes on in the dungeon they lead
+## to, with whatever is on the stairs.
+func go_below(s: Stairwell) -> void:
+	_take_stairs(s, s.site, s.site.way_down(map))
+	respawn.reset()
+	respawn.arrived(1, map.stairs[0].outside(true))
+
+
+## Halfway up the stairs [param s] to the land.
+func go_above(s: Stairwell) -> void:
+	_take_stairs(s, null, -s.site.way_down((_places[null] as Place).map))
+
+
+func _take_stairs(s: Stairwell, to: DungeonSite, by: Vector2) -> void:
+	var lower := below != null
+	var area := s.inside(lower)
+	var along: Array[Actors.Enemy] = []
+	var stay: Array[Actors.Enemy] = []
+	for e: Actors.Enemy in enemies:
+		if e.attached() or s.inside(lower, e.radius).has_point(Vector2(e.x, e.y)):
+			along.append(e)
+		else:
+			stay.append(e)
+	enemies = stay
+	var fresh := _swap_place(to)
+	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, deaths, gains]:
+		# Whatever is still in the other place is gone.
+		for k: int in range(list.size() - 1, -1, -1):
+			var thing: Object = list[k]
+			var at := Vector2(thing.get("x"), thing.get("y"))
+			if area.has_point(at):
+				thing.set("x", at.x + by.x)
+				thing.set("y", at.y + by.y)
+			else:
+				list.remove_at(k)
+	carry_hero(by)
+	if fresh:
+		_populate()
+	for e: Actors.Enemy in along:
+		e.x += by.x
+		e.y += by.y
+		e.home += by
+		e.leap_from += by
+		e.leap_to += by
+		enemies.append(e)
+	update_sight()
+
+
+## Makes the dungeon [param to] the current place (null: the land), everything here staying as
+## it is until the hero comes back. True if nobody has been there yet.
+func _swap_place(to: DungeonSite) -> bool:
+	if below != null:
+		land.explored(below, chart.state)
+	_places[below] = Place.of(self)
+	below = to
+	boss_fall = null
+	ledge_hop = -1.0
+	var next: Place = _places.get(to)
+	_places.erase(to)
+	if next == null:
+		next = Place.entered(to.map, sight)
+	next.enter(self)
+	return next.fresh
+
+
+## Stores a larger world as the hero has it now (the app may be about to close).
+func save_land() -> void:
+	if land == null:
+		return
+	if land.loading:
+		land.finish()
+		return
+	var above := map
+	var seen := chart.state
+	if below != null:
+		land.explored(below, chart.state)
+		above = (_places[null] as Place).map
+		seen = (_places[null] as Place).chart.state
+	land.save(above, seen)
 
 
 ## Which seed a new game starts from: a forced one (dev screenshots), else the last world
@@ -858,7 +955,7 @@ func update(dt: float) -> void:
 	time += dt
 	_attack_buffer -= dt
 	_update_zone()
-	if land != null:
+	if land != null and below == null and hero_zone() == DungeonMap.ZONE_OUTDOORS:
 		var came_to := land.atlas.walk(Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin, dt)
 		if came_to != WorldPlan.NO_ZONE:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
@@ -2397,7 +2494,7 @@ func go_to_stairs() -> void:
 		if s.depth == hero_depth() and hero_zone() != DungeonMap.ZONE_OUTDOORS:
 			to = s
 			break
-	var at := to.outside(false)
+	var at := to.outside(below != null and to.site != null)
 	player.x = at.x
 	player.y = at.y
 	player.vx = 0.0

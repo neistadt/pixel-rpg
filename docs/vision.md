@@ -224,8 +224,14 @@ truth; propose changes via PR, don't silently diverge.
   plus outline and name of zones the hero has been in. TUNE "Warp map" (testing, on by default)
   shows the whole plan and a tap goes there; turn its default off for real play. Coming to
   another zone shows its name.
-- Steps left: dungeons at their
-  spots with depth by zone difficulty, border rules. Monsters by zone difficulty wait: David
+- Dungeons (`DungeonSite`): near each planned spot a rocky hill with an arched cave mouth is laid
+  over the land, only where it closes no way off. Inside is a hall with stairs down; the floors
+  (B1 and deeper, more in harder zones, boss at the bottom) are a map of their own. The switch
+  happens halfway down the stairs, where neither end is in view, so nothing loads and nothing
+  shows. The land and every dungeon stay as they were left (`Place`) until the game closes; a
+  dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
+  Entrances the hero has seen are marked on the map.
+- Steps left: border rules. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
 

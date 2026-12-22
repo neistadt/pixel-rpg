@@ -14,6 +14,8 @@ const MIDDLE := 4
 ## ...and at least this far from each other.
 const APART := 3
 const TRIES := 60
+## Under a larger world: how wide a floor with the full number of enemies would be.
+const FULL_SIZE := 96
 
 
 ## A dungeon [param size] cells wide with [param floors] floors, made from
@@ -26,7 +28,26 @@ static func build(def: DungeonDef, size: int, floors: int, most_stairs: int, see
 	var sizes: Array[int] = [size]
 	for _k: int in range(1, floors):
 		sizes.append(mini(size, def.basement_size))
-	var plan := _place_stairs(sizes, def.stairs, most_stairs, rng)
+	return _stack(def, sizes, _place_stairs(sizes, def.stairs, most_stairs, rng), seed_value, true, size)
+
+
+## The [param floors] floors under a dungeon's entrance in a larger world (see
+## [DungeonSite]). The entrance is in the land, so the ground floor is left solid; the first
+## stairs come down from it.
+static func build_below(def: DungeonDef, floors: int, most_stairs: int, seed_value: int) -> DungeonMap:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value + 31337
+	var sizes: Array[int] = []
+	for _k: int in floors + 1:
+		sizes.append(def.basement_size)
+	return _stack(def, sizes, _place_stairs(sizes, def.stairs, most_stairs, rng, true), seed_value, false, FULL_SIZE)
+
+
+## All floors, [param sizes] cells wide, joined by the stairs in [param plan], as one map. A floor
+## [param full_size] cells wide holds the full number of enemies.
+static func _stack(def: DungeonDef, sizes: Array[int], plan: Array[Stairwell], seed_value: int, ground_floor: bool, full_size: int) -> DungeonMap:
+	var size := sizes[0]
+	var floors := sizes.size()
 	var height := size
 	for k: int in range(1, floors):
 		height += GAP + sizes[k]
@@ -38,6 +59,13 @@ static func build(def: DungeonDef, size: int, floors: int, most_stairs: int, see
 	for k: int in floors:
 		var n := sizes[k]
 		var over := _over(size, n)
+		if k == 0 and not ground_floor:
+			var none := DungeonMap.Floor.new()
+			none.rect = Rect2i(0, 0, n, n)
+			none.enemies = 0.0
+			out.floors.append(none)
+			y += n + GAP
+			continue
 		# This floor's stairs, on its own grid.
 		var taken: Array[Rect2i] = []
 		for s: Stairwell in plan:
@@ -51,7 +79,7 @@ static func build(def: DungeonDef, size: int, floors: int, most_stairs: int, see
 		f.depth = k
 		f.rect = Rect2i(over.x, y, n, n)
 		f.over = over
-		f.enemies = float(n * n) / (size * size) * (1.0 + def.enemies_per_floor * k)
+		f.enemies = float(n * n) / (full_size * full_size) * (1.0 + def.enemies_per_floor * k)
 		f.tough = def.tough_per_floor * k
 		out.floors.append(f)
 		_stamp(part, f.rect.position, out)
@@ -73,7 +101,8 @@ static func _over(size: int, n: int) -> Vector2i:
 ## Picks where the stairs between each pair of floors go, in cells of the ground floor's plan:
 ## inside both floors, clear of the middle and the boss room, far from the other stairs of
 ## those floors so there is something to explore between them.
-static func _place_stairs(sizes: Array[int], count: Vector2i, most: int, rng: RandomNumberGenerator) -> Array[Stairwell]:
+## [param one_in]: only one way down from the ground level.
+static func _place_stairs(sizes: Array[int], count: Vector2i, most: int, rng: RandomNumberGenerator, one_in: bool = false) -> Array[Stairwell]:
 	var placed: Array[Stairwell] = []
 	var middle := sizes[0] / 2
 	for k: int in sizes.size() - 1:
@@ -83,7 +112,7 @@ static func _place_stairs(sizes: Array[int], count: Vector2i, most: int, rng: Ra
 		var area := Rect2i(_over(sizes[0], n), Vector2i(n, n)).grow(-4)
 		if k + 1 == sizes.size() - 1:
 			area.size.y -= DungeonMap.BOSS_BAND
-		var want := rng.randi_range(mini(count.x, most), mini(count.y, most))
+		var want := 1 if one_in and k == 0 else rng.randi_range(mini(count.x, most), mini(count.y, most))
 		for number: int in maxi(1, want):
 			var best: Stairwell = null
 			var best_room := -1.0
