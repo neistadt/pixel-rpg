@@ -138,6 +138,22 @@ func melee_shield_free() -> bool:
 	return not melee_weapon().two_handed
 
 
+## What both weapon sets weigh, in kg, without the arrows (all of it is carried; armor will
+## add to it).
+func weight() -> float:
+	var kg := melee_weapon().weight
+	if melee_shield_free() and shield_equipped():
+		kg += shield().weight
+	if ranged_weapon() != null:
+		kg += ranged_weapon().weight
+	return kg
+
+
+## What one arrow weighs, in kg (0 when none are carried).
+func arrow_weight() -> float:
+	return quiver().weight if ranged_weapon() != null and arrows_equipped() else 0.0
+
+
 ## What a slot holds, for the gear screen.
 func slot_item(slot: String) -> String:
 	match slot:

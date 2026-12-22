@@ -37,6 +37,8 @@ var swing: Move = Move.new()
 ## What a held attack releases at charge level 1, 2, 3...
 var charged: Array[Move] = []
 var dash_strike: Move = Move.new()
+## Kilograms: the more the hero carries, the faster swimming tires them.
+var weight: float = 0.0
 ## Recolors the sprites (palette letter -> color), so variants share art.
 var palette_override: Dictionary = {}
 ## One of [constant ELEMENTS]. An element's area attack hits with extra effects, and a
@@ -76,7 +78,7 @@ func duplicate_def() -> WeaponDef:
 	var w := WeaponDef.new()
 	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "icon_path", "diagonal_grip",
 			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels", "two_handed", "reach",
-			"ranged", "unarmed", "arrow_speed", "momentum", "shot_range", "aim_cone"]:
+			"ranged", "unarmed", "arrow_speed", "momentum", "shot_range", "aim_cone", "weight"]:
 		w.set(prop, get(prop))
 	w.charged = charged.duplicate()
 	w.palette_override = palette_override.duplicate()
@@ -104,6 +106,7 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.diagonal_sprite_path = str(item.get("diagonalSprite", ""))
 		w.icon_path = str(item.get("icon", ""))
 		w.diagonal_grip = _vec(item.get("diagonalGrip", []))
+		w.weight = maxf(0.0, float(item.get("weight", 0.0)))
 		w.palette_override = PixelAssets.parse_palette(item.get("palette", {}))
 		w.element = str(item.get("element", "none"))
 		w.aoe_radius = float(item.get("aoeRadius", 64.0))

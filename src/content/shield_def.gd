@@ -5,6 +5,8 @@ extends RefCounted
 var id: String = ""
 var display_name: String = ""
 var sprite_path: String = ""
+## Kilograms: the more the hero carries, the faster swimming tires them.
+var weight: float = 0.0
 var palette_override: Dictionary = {}
 ## How wide the shield covers, centered on where you steer.
 var arc_degrees: float = 120.0
@@ -22,7 +24,7 @@ static func basic() -> ShieldDef:
 
 func duplicate_def() -> ShieldDef:
 	var s := ShieldDef.new()
-	for prop: String in ["id", "display_name", "sprite_path", "arc_degrees", "bounce"]:
+	for prop: String in ["id", "display_name", "sprite_path", "arc_degrees", "bounce", "weight"]:
 		s.set(prop, get(prop))
 	s.palette_override = palette_override.duplicate()
 	return s
@@ -38,6 +40,7 @@ static func parse_all(text: String) -> Array[ShieldDef]:
 		s.id = str(item.get("id", ""))
 		s.display_name = str(item.get("name", s.id))
 		s.sprite_path = str(item.get("sprite", ""))
+		s.weight = maxf(0.0, float(item.get("weight", 0.0)))
 		s.palette_override = PixelAssets.parse_palette(item.get("palette", {}))
 		s.arc_degrees = float(item.get("blockArcDegrees", 120.0))
 		s.bounce = float(item.get("bounce", 0.9))

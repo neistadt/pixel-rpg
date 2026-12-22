@@ -53,6 +53,8 @@ func rebuild() -> void:
 
 	var melee := eq.melee_weapon()
 	var ranged := eq.ranged_weapon()
+	var carried := _game.world().carried_weight()
+	_col.add_child(_label("Weight carried: %.1f kg (swims for about %.0f s)" % [carried, Stamina.MAX / maxf(0.1, Swimming.drain(carried, _game.tuning()))]))
 	_header("Weapon sets")
 	var in_use := "Ranged set" if eq.ranged_active else "Melee set"
 	if eq.can_swap():
@@ -64,10 +66,10 @@ func rebuild() -> void:
 		_col.add_child(_label("In use: " + in_use))
 
 	_header("Melee set" + (" (in use)" if not eq.ranged_active else ""))
-	_row("Right hand: " + melee.display_name + (" (both hands)" if melee.two_handed else ""), "<", ">",
+	_row("Right hand: " + melee.display_name + (" (both hands)" if melee.two_handed else "") + _kg(melee.weight), "<", ">",
 		func(step: int) -> void: eq.cycle_melee(step), true)
 	if eq.melee_shield_free():
-		_row("Left hand: " + (eq.shield().display_name if eq.shield_equipped() else "(empty)"), "<", ">",
+		_row("Left hand: " + (eq.shield().display_name + _kg(eq.shield().weight) if eq.shield_equipped() else "(empty)"), "<", ">",
 			func(step: int) -> void: eq.cycle_shield(step), true)
 	else:
 		_dim("Left hand: (held by the %s)" % melee.display_name)
@@ -78,10 +80,10 @@ func rebuild() -> void:
 			_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
 
 	_header("Ranged set" + (" (in use)" if eq.ranged_active else ""))
-	_row("Both hands: " + (ranged.display_name if ranged != null else "(empty)"), "<", ">",
+	_row("Both hands: " + (ranged.display_name + _kg(ranged.weight) if ranged != null else "(empty)"), "<", ">",
 		func(step: int) -> void: eq.cycle_ranged(step), true)
 	if ranged != null:
-		_row("Quiver: " + (eq.quiver().display_name if eq.arrows_equipped() else "(empty)"), "<", ">",
+		_row("Quiver: " + (eq.quiver().display_name + _kg(eq.quiver().weight * _game.world().arrows_left) if eq.arrows_equipped() else "(empty)"), "<", ">",
 			func(step: int) -> void: eq.cycle_arrows(step), true)
 		var world := _game.world()
 		_button_row("Arrows in the quiver: %d/%d" % [world.arrows_left, world.quiver_size()], "Fill", func() -> void:
@@ -105,6 +107,10 @@ func rebuild() -> void:
 	))
 	buttons.add_child(_wide_button("Close", func() -> void: visible = false))
 	_col.add_child(buttons)
+
+
+func _kg(weight: float) -> String:
+	return ", %.1f kg" % weight if weight > 0.0 else ""
 
 
 func _header(title: String) -> void:

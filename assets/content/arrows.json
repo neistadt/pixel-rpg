@@ -1,10 +1,11 @@
 {
   "formatVersion": 1,
-  "notes": "Arrows go in the quiver and are fired by a ranged weapon. element: none, electric, fire or ice; direct hits carry it, and a level 2 shot bursts into its area attack where it lands, aoeRadius wide (world px). pierce: how many enemies an arrow passes through before stopping; arrows with pierce make every enemy they hit bleed. damage per hit. palette recolors the arrow sprite (4 = head).",
+  "notes": "weight: kg per arrow, the heavier the hero's gear the faster swimming tires them. Arrows go in the quiver and are fired by a ranged weapon. element: none, electric, fire or ice; direct hits carry it, and a level 2 shot bursts into its area attack where it lands, aoeRadius wide (world px). pierce: how many enemies an arrow passes through before stopping; arrows with pierce make every enemy they hit bleed. damage per hit. palette recolors the arrow sprite (4 = head).",
   "arrows": [
     {
       "id": "arrows",
       "name": "Arrows",
+      "weight": 0.1,
       "element": "none",
       "aoeRadius": 40,
       "pierce": 0,
@@ -14,6 +15,7 @@
     {
       "id": "storm_arrows",
       "name": "Storm Arrows",
+      "weight": 0.1,
       "element": "electric",
       "aoeRadius": 48,
       "pierce": 0,
@@ -25,6 +27,7 @@
     {
       "id": "fire_arrows",
       "name": "Fire Arrows",
+      "weight": 0.1,
       "element": "fire",
       "aoeRadius": 40,
       "pierce": 0,
@@ -36,6 +39,7 @@
     {
       "id": "frost_arrows",
       "name": "Frost Arrows",
+      "weight": 0.1,
       "element": "ice",
       "aoeRadius": 44,
       "pierce": 0,
@@ -47,6 +51,7 @@
     {
       "id": "piercing_arrows",
       "name": "Piercing Arrows",
+      "weight": 0.15,
       "element": "none",
       "aoeRadius": 40,
       "pierce": 2,

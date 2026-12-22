@@ -116,6 +116,12 @@ func is_solid(tx: int, ty: int) -> bool:
 	return _solid[i] == 1 or (door_locked and door_cells.has(i))
 
 
+## Deep water the hero can swim in (solid to everything else).
+func is_swim(tx: int, ty: int) -> bool:
+	var g := ground_at(tx, ty)
+	return g != null and g.swim
+
+
 ## The zone of a cell (off the map: the nearest edge's).
 func zone_at(tx: int, ty: int) -> int:
 	if zone.is_empty():
