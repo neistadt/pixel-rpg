@@ -1,0 +1,120 @@
+extends TestCase
+## What the minimap and world map know: only discovered cells, entered zones, met bosses.
+
+
+func test_only_places_in_sight_are_discovered_and_stay_discovered() -> void:
+	var world := _dungeon_world()
+	world.update_sight()
+	var chart := world.chart
+	var here := Vector2i(world.map.start_x, world.map.start_y)
+	eq(chart.state_at(here.x, here.y), WorldChart.SEEN, "the hero's own cell")
+	var room := world.map.boss_room.get_center()
+	eq(chart.state_at(room.x, room.y), WorldChart.UNKNOWN, "boss room not seen yet")
+	check(chart.found.size() < world.map.width * world.map.height / 4, "not the whole map")
+	world.go_to_boss_door()
+	world.update_sight()
+	eq(chart.state_at(here.x, here.y), WorldChart.SEEN, "still on the map after leaving")
+
+
+func test_field_of_view_off_does_not_reveal_the_map() -> void:
+	var world := _dungeon_world()
+	world.tuning().field_of_view = false
+	world.update_sight()
+	var room := world.map.boss_room.get_center()
+	eq(world.chart.state_at(room.x, room.y), WorldChart.UNKNOWN, "far places stay unknown")
+
+
+func test_boss_is_marked_when_met_and_changes_when_beaten() -> void:
+	for ceremony: bool in [true, false]:
+		var world := _dungeon_world()
+		world.tuning().boss_death_ceremony = ceremony
+		world.update_sight()
+		eq(world.chart.bosses.size(), 0, "no mark before meeting it")
+		var room := world.map.boss_room
+		world.player.x = (room.position.x + room.size.x / 2.0) * GridPhysics.TILE
+		world.player.y = (room.position.y + 4.0) * GridPhysics.TILE
+		world.update_sight()
+		eq(world.chart.bosses.size(), 1, "met")
+		check(not world.chart.bosses[0].beaten, "alive")
+		check(room.has_point(world.chart.bosses[0].cell), "marked in its room")
+		for e: Actors.Enemy in world.enemies:
+			e.hp = 0
+			e.shell_hp = 0
+		world.update(1.0 / 120.0)
+		world.update_sight()
+		eq(world.chart.bosses.size(), 1, "same mark")
+		check(world.chart.bosses[0].beaten, "beaten")
+
+
+func test_new_world_starts_with_an_empty_map() -> void:
+	var world := _dungeon_world()
+	world.update_sight()
+	var resets := world.chart.resets
+	world.regenerate(DungeonMap.generate(96, 96, 8, 0.35, true, true), 8)
+	eq(world.chart.found.size(), 0, "nothing discovered")
+	check(world.chart.resets > resets, "the view starts over")
+
+
+func test_zones_are_named_once_entered_and_the_mountain_hides_the_dungeon() -> void:
+	var world := _merged_world()
+	var map := world.map
+	world.player.x = map.arrival.x
+	world.player.y = map.arrival.y
+	world.update_sight()
+	var chart := world.chart
+	check(chart.entered.has(DungeonMap.ZONE_OUTDOORS), "outdoors entered")
+	check(not chart.entered.has(DungeonMap.ZONE_DUNGEON), "dungeon not entered")
+	var covered := 0
+	for i: int in chart.found:
+		if map.zone[i] == DungeonMap.ZONE_DUNGEON and map.roof[i] == 1:
+			check(chart.state[i] == WorldChart.COVERED, "the dungeon under the mountain isn't given away")
+			covered += 1
+	check(covered > 0, "the mountain itself is on the map")
+	world.player.x = map.inside_arrival.x
+	world.player.y = map.inside_arrival.y
+	world.update_sight()
+	check(chart.entered.has(DungeonMap.ZONE_DUNGEON), "dungeon entered")
+	var at := map.inside_arrival / GridPhysics.TILE
+	eq(chart.state_at(floori(at.x), floori(at.y)), WorldChart.SEEN, "seen from inside")
+	for z: int in [DungeonMap.ZONE_OUTDOORS, DungeonMap.ZONE_DUNGEON]:
+		var spot := chart.label_spot(map, z, 4.0)
+		eq(map.zone_at(floori(spot.x), floori(spot.y)), z, "name sits in its own zone")
+
+
+func test_zone_borders_outline_each_zone() -> void:
+	var solid := PackedByteArray()
+	solid.resize(12)
+	var map := DungeonMap.new(4, 3, solid, 0, 0)
+	eq(map.zone_borders().size(), 0, "one zone: no borders")
+	# A 2x1 dungeon in the middle of the top row.
+	map.zone = PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0])
+	var runs: PackedInt32Array = map.zone_borders()[1]
+	eq(runs, PackedInt32Array([1, 2, 3, 2, 1, 3, 3, 3, 1, 2, 1, 3, 3, 2, 3, 3]), "its four sides")
+	eq((map.zone_borders()[0] as PackedInt32Array).size(), 4 * 8, "the land's outline goes around it")
+
+
+func test_full_map_pans_only_as_far_as_the_world() -> void:
+	var world := Vector2(200, 300)
+	var view := Vector2(100, 400)
+	eq(MapView.clamp_center(Vector2(0, 0), world, view), Vector2(50, 150), "left edge; fits top to bottom")
+	eq(MapView.clamp_center(Vector2(120, 9), world, view), Vector2(120, 150), "free in the middle")
+	eq(MapView.clamp_center(Vector2(999, 9), world, view), Vector2(150, 150), "right edge")
+	eq(MapView.clamp_center(Vector2(999, 9), world, view, 10.0), Vector2(160, 150), "a little past it with a margin")
+
+
+func _dungeon_world() -> GameWorld:
+	var t := defaults()
+	t.enemy_count = 0
+	return GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true, true), t, _defs(), 7)
+
+
+func _merged_world() -> GameWorld:
+	var world := _dungeon_world()
+	var def := TerrainDef.parse(asset("content/terrain.json"))
+	world.outdoor_maker = func(s: int, w: int, h: int) -> DungeonMap: return Terrain.generate(def, w, h, s)
+	world.travel()
+	return world
+
+
+func _defs() -> Array[EnemyDef]:
+	return EnemyDef.parse_all(asset("content/enemies.json"))

@@ -115,6 +115,19 @@ truth; propose changes via PR, don't silently diverge.
   brighter. Dust puffs
   when you climb a bank, mud streaks while sliding. Off = the old smooth hills.
 
+## Map (Dec 22, David)
+
+- A minimap in the top right corner shows the land around the hero; tapping it opens a
+  full-screen world map (game paused) that you drag to look around. CLOSE, Android back or M
+  closes it. TUNE World has the minimap on/off and size, and the zoom of both maps.
+- Both show only what has been discovered (`WorldChart`, fed by `Sight`; one map pixel per
+  tile). From outdoors the dungeon under the mountain shows as mountain, until seen inside.
+- A boss you have met gets a red horned face, a grey skull once beaten.
+- Zones you have entered show their whole outline (dashed) and their name. A zone is named by
+  its area title in `assets/ui/moments.json`; one without a title gets no outline.
+- Discovery lasts as long as the world does: nothing is saved yet (comes with Continue).
+- TUNE, GEAR and LOG fold into a MENU button left of the minimap.
+
 ## Controls (experimental, being tuned)
 
 - The dungeon fills the screen; the camera follows the hero in every direction.

@@ -119,5 +119,9 @@
   "slowMotionTime": 1.2,
   "zoomPunch": 1,
   "eyeAdaptation": true,
-  "eyeAdaptTime": 1.6
+  "eyeAdaptTime": 1.6,
+  "minimap": true,
+  "minimapSize": 0.24,
+  "minimapTiles": 48,
+  "mapTiles": 120
 }
