@@ -80,6 +80,12 @@ var _plan: WorldPlan
 var _n: int
 ## Cells next to each cell (4 sides), -1 past the world's edge.
 var _beside: PackedInt32Array = []
+## The same for all 8 neighbors, in the order of [constant AROUND].
+var _around: PackedInt32Array = []
+## Height each cell's water stands at on its way out, in [constant STEPS], and the cells from
+## the lowest up.
+var _level: PackedInt32Array = []
+var _order: PackedInt32Array = []
 ## Zone areas in cells.
 var _typical: int
 var _min_area: int
@@ -107,10 +113,14 @@ func _init(def: WorldDef, options: Options, seed_value: int) -> void:
 	_min_area = maxi(4, roundi(_typical * options.smallest))
 	_max_area = maxi(_min_area * 2, roundi(_typical * options.largest))
 	_beside.resize(_n * _n * 4)
+	_around.resize(_n * _n * 8)
 	for i: int in _n * _n:
 		for s: int in 4:
 			var c := _plan.cell_at(i) + SIDES[s]
 			_beside[i * 4 + s] = _plan.index(c) if Rect2i(0, 0, _n, _n).has_point(c) else -1
+		for a: int in 8:
+			var c := _plan.cell_at(i) + AROUND[a]
+			_around[i * 8 + a] = _plan.index(c) if Rect2i(0, 0, _n, _n).has_point(c) else -1
 
 
 func _run() -> WorldPlan:
@@ -245,49 +255,21 @@ func _parts(of: PackedByteArray) -> Array[PackedInt32Array]:
 	return parts
 
 
-## Finds every cell's way down to the ocean, rising out of dips over their lowest rim. Dips
-## fill into lakes, and what drains through a cell makes the rivers, so every river ends in
-## the ocean.
+## Lets water shape the land, then fills the lakes and marks the rivers. A few rounds of
+## running water carve valleys, so streams gather into rivers the way real ones do.
 func _drain() -> void:
-	var total := _n * _n
-	var level := PackedInt32Array()
-	level.resize(total)
-	level.fill(-1)
-	_plan.down.resize(total)
-	_plan.down.fill(-1)
-	_plan.flow.resize(total)
-	_plan.flow.fill(1)
-	var queue := CostQueue.new()
-	for i: int in total:
-		if _plan.kind[i] == WorldPlan.OCEAN:
-			level[i] = 0
-			queue.push(0, i)
-	var order := PackedInt32Array()
-	var world := Rect2i(0, 0, _n, _n)
-	while true:
-		var i := queue.pop()
-		if i < 0:
-			break
-		order.append(i)
-		var c := _plan.cell_at(i)
-		for step: Vector2i in AROUND:
-			var to := c + step
-			if not world.has_point(to):
-				continue
-			var j := _plan.index(to)
-			if level[j] >= 0:
-				continue
-			# The random creep keeps rivers from crossing filled dips in straight lines.
-			level[j] = maxi(level[i] + _rng.randi_range(0, 3), int(_plan.height[j] * STEPS))
-			_plan.down[j] = i
-			queue.push(level[j], j)
+	for round_of: int in _def.erosion_rounds:
+		_find_ways_down()
+		_erode()
+	_find_ways_down()
+	_plan.river_flow = maxi(6, roundi(_typical * 0.12 / maxf(0.05, _o.rivers)))
 	var sunk := PackedByteArray()
-	sunk.resize(total)
-	for i: int in total:
+	sunk.resize(_n * _n)
+	for i: int in _n * _n:
 		if _plan.kind[i] != WorldPlan.LOW:
 			continue
 		var h := _plan.height[i]
-		if level[i] / float(STEPS) - h > _def.lake_depth:
+		if _level[i] / float(STEPS) - h > _def.lake_depth:
 			sunk[i] = 1
 		elif h >= _def.mountains:
 			_plan.kind[i] = WorldPlan.MOUNTAIN
@@ -296,11 +278,74 @@ func _drain() -> void:
 	for part: PackedInt32Array in _parts(sunk):
 		if part.size() >= _def.lake_cells:
 			_fill_lake(part, sunk)
-	for k: int in range(order.size() - 1, -1, -1):
-		var i := order[k]
+	_bend_rivers()
+
+
+## Every cell's way down to the ocean (about its steepest neighbor, once dips are filled to their
+## lowest rim) and how much land drains through it, so every river ends in the ocean.
+func _find_ways_down() -> void:
+	var total := _n * _n
+	_level.resize(total)
+	_level.fill(-1)
+	_plan.down.resize(total)
+	_plan.down.fill(-1)
+	_plan.flow.resize(total)
+	_plan.flow.fill(1)
+	var queue := CostQueue.new()
+	for i: int in total:
+		if _plan.kind[i] == WorldPlan.OCEAN:
+			_level[i] = 0
+			queue.push(0, i)
+	_order.clear()
+	while true:
+		var i := queue.pop()
+		if i < 0:
+			break
+		_order.append(i)
+		for a: int in 8:
+			var j := _around[i * 8 + a]
+			if j < 0 or _level[j] >= 0:
+				continue
+			# Always a little higher than the way out, unevenly, so that water crossing a filled
+			# dip wanders.
+			_level[j] = maxi(_level[i] + _rng.randi_range(1, 12), int(_plan.height[j] * STEPS))
+			queue.push(_level[j], j)
+	for i: int in _order:
+		if _plan.kind[i] == WorldPlan.OCEAN:
+			continue
+		var steepest := 0.0
+		for a: int in 8:
+			var j := _around[i * 8 + a]
+			if j < 0:
+				continue
+			var drop := (_level[i] - _level[j]) * (1.0 if a < 4 else 0.7071) * _rng.randf_range(0.55, 1.0)
+			if drop > steepest:
+				steepest = drop
+				_plan.down[i] = j
+	# Lower cells come first in the order, so going back through it adds up all that is above.
+	for k: int in range(_order.size() - 1, -1, -1):
+		var i := _order[k]
 		if _plan.down[i] >= 0:
 			_plan.flow[_plan.down[i]] += _plan.flow[i]
-	_plan.river_flow = maxi(6, roundi(_typical * 0.3 / maxf(0.05, _o.rivers)))
+
+
+## One round of running water: each cell sinks toward the one it drains to, the more water
+## the further; dips silt up part of the way.
+func _erode() -> void:
+	for i: int in _order:
+		var to := _plan.down[i]
+		if to < 0 or _plan.kind[i] == WorldPlan.RIM:
+			continue
+		var h := lerpf(_plan.height[i], _level[i] / float(STEPS), _def.silting)
+		var pull := _def.erosion * sqrt(_plan.flow[i])
+		_plan.height[i] = (h + pull * minf(h, _plan.height[to])) / (1.0 + pull)
+
+
+## Where in its cell each river runs: off the middle, so that rivers bend.
+func _bend_rivers() -> void:
+	_plan.river_point.resize(_n * _n)
+	for i: int in _n * _n:
+		_plan.river_point[i] = Vector2(_plan.cell_at(i)) + Vector2(_rng.randf_range(0.12, 0.88), _rng.randf_range(0.12, 0.88))
 
 
 ## Fills a dip from its deepest cell outward, lowest first, up to the largest lake; the rest

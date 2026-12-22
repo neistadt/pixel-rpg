@@ -55,6 +55,11 @@ var lake_cells: int = 1
 var lake_share: float = 0.0
 ## How much higher the side across from an ocean lies.
 var tilt: float = 0.0
+## Rounds of running water shaping the land, how strongly each carves, and how much of a dip
+## each fills in.
+var erosion_rounds: int = 0
+var erosion: float = 0.0
+var silting: float = 0.0
 ## The world's edges shape the land (coast or mountains) this far in, as a share of its size.
 var edge_share: float = 0.0
 ## Cells of impassable rock along a mountain edge.
@@ -80,6 +85,9 @@ static func parse(text: String) -> WorldDef:
 	w.lake_cells = int(ground.get("lakeCells", 1))
 	w.lake_share = float(ground.get("lakeShare", 0.0))
 	w.tilt = float(ground.get("tilt", 0.0))
+	w.erosion_rounds = int(ground.get("erosionRounds", 0))
+	w.erosion = float(ground.get("erosion", 0.0))
+	w.silting = float(ground.get("silting", 0.0))
 	w.edge_share = float(ground.get("edgeShare", 0.0))
 	w.rim_cells = int(ground.get("rimCells", 1))
 	w.start_land = str(d.get("startLand", ""))

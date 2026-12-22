@@ -18,7 +18,7 @@ const HARD := Color("#b13e53")
 ## Tiles the hero walks in a minute (move speed 120 px/s, 16 px tiles).
 const TILES_PER_MINUTE := 450.0
 ## The picture is at most about this many pixels per side.
-const PICTURE := 768
+const PICTURE := 1024
 
 var plan: WorldPlan = null
 var _def: WorldDef
@@ -43,7 +43,8 @@ var _made_images: Array[Image] = []
 func _init(font: PixelAssets.PixelFont, tuning: Tuning, ui_scale: float) -> void:
 	_font = font
 	_tuning = tuning
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	# The picture hardly ever fits the screen pixel for pixel: smooth keeps thin rivers whole.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
 	if _def == null:
@@ -139,7 +140,7 @@ func finish() -> void:
 # ------------------------------------------------------------------ the picture
 
 static func detail(cells: int) -> int:
-	return clampi(PICTURE / cells, 1, 6)
+	return clampi(PICTURE / cells, 1, 8)
 
 
 ## The plan as a picture, [method detail] pixels per cell, north up.
@@ -193,17 +194,17 @@ static func _cell_color(def: WorldDef, p: WorldPlan, i: int, danger: bool) -> Co
 	return Color(c * clampf(0.95 + (p.height[i] - p.height[behind]) * 5.0, 0.7, 1.25), 1.0).clamp()
 
 
-## A river's piece from the middle of cell [param i] to the middle of the next one down.
+## The river through cell [param i], wider the more land drains into it.
 static func _paint_river(image: Image, p: WorldPlan, i: int, d: int) -> void:
-	if p.down[i] < 0:
-		return
-	var from := p.cell_at(i)
-	var to := p.cell_at(p.down[i])
-	var wide := 1 if d < 3 else (2 if d < 5 or p.flow[i] < p.river_flow * 4 else 3)
-	for k: int in d + 1:
-		var at := Vector2(from).lerp(Vector2(to), float(k) / d)
-		var px := Vector2i(int((at.x + 0.5) * d), int((p.size - 0.5 - at.y) * d))
-		image.fill_rect(Rect2i(px, Vector2i(wide, wide)), WATER)
+	var wide := clampi(roundi(d * 0.17 * pow(float(p.flow[i]) / p.river_flow, 0.4)), 1, maxi(1, d * 3 / 4))
+	var curves := p.river_curves(i)
+	for k: int in range(0, curves.size(), 3):
+		var steps := d * 2
+		for step: int in steps + 1:
+			var t := float(step) / steps
+			var at := curves[k].lerp(curves[k + 1], t).lerp(curves[k + 1].lerp(curves[k + 2], t), t)
+			var px := Vector2i(int(at.x * d - wide / 2.0), int((p.size - at.y) * d - wide / 2.0))
+			image.fill_rect(Rect2i(px, Vector2i(wide, wide)), WATER)
 
 
 # ------------------------------------------------------------------ the screen
