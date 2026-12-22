@@ -169,6 +169,11 @@ func zone_at(cell: Vector2i) -> int:
 	return zone[index(cell)]
 
 
+## Is that cell the rim around the world, or past it?
+func is_rim(cell: Vector2i) -> bool:
+	return not Rect2i(0, 0, size, size).has_point(cell) or kind[index(cell)] == RIM
+
+
 ## Roughly how many tiles across a zone is.
 func zone_width_tiles(id: int) -> int:
 	return roundi(sqrt(zones[id].cells) * cell_tiles)
