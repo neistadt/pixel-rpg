@@ -305,6 +305,7 @@ func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:
 	var again := LandStream.new(LandStore.new(LandStore.stored_plan(FOLDER, _world), _world, _terrain, FOLDER))
 	eq(again.atlas.visited.keys(), atlas.visited.keys(), "zones after a restart")
 	check(again.atlas.spots == atlas.spots, "land after a restart")
+	check(again.atlas.known.has_area() and again.atlas.known == atlas.known, "how far it reaches")
 	_clear_folder()
 
 
@@ -313,7 +314,7 @@ func test_the_warp_map_points_at_the_tile_under_the_finger() -> void:
 	var map := LandMap.new(null, [])
 	map._atlas = WorldAtlas.new(plan)
 	map._screen = Vector2(400, 800)
-	map.zoom = 1
+	map.px = 2.0
 	map.center = Vector2(200, 180)
 	var tile := Vector2(230.5, 150.5)
 	eq(map.tile_at(map._to_screen(tile)), Vector2i(230, 150), "there and back")

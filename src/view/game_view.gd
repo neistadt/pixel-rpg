@@ -3071,8 +3071,12 @@ func _stage_land() -> void:
 		_preview.start_walk()
 	elif _smoke_frames == 100 and pose.begins_with("land_map"):
 		if pose == "land_map_zoom":
-			_map.land.zoom = 1
-		open_map()
+			# Pinched out to three times as large around the hero.
+			open_map()
+			_refresh_map()
+			_map.zoom_at(_size / 2.0, 3.0)
+		else:
+			open_map()
 	elif _smoke_frames > 105 and not _world.land.loading:
 		shot_ready = true
 

@@ -94,12 +94,59 @@ func test_zone_borders_outline_each_zone() -> void:
 
 
 func test_full_map_pans_only_as_far_as_the_world() -> void:
-	var world := Vector2(200, 300)
+	var world := Rect2(0, 0, 200, 300)
 	var view := Vector2(100, 400)
 	eq(MapView.clamp_center(Vector2(0, 0), world, view), Vector2(50, 150), "left edge; fits top to bottom")
 	eq(MapView.clamp_center(Vector2(120, 9), world, view), Vector2(120, 150), "free in the middle")
 	eq(MapView.clamp_center(Vector2(999, 9), world, view), Vector2(150, 150), "right edge")
 	eq(MapView.clamp_center(Vector2(999, 9), world, view, 10.0), Vector2(160, 150), "a little past it with a margin")
+	eq(MapView.clamp_center(Vector2(0, 0), Rect2(500, 0, 200, 300), view), Vector2(550, 150), "around what is known, wherever that is")
+
+
+func test_pinching_keeps_the_place_under_the_fingers() -> void:
+	var middle := Vector2(100, 100)
+	var from := Vector2(60, -40)
+	var next := MapView.zoomed_center(middle, from, 2.0, 5.0)
+	var before := middle + Vector2(from.x, -from.y) / 2.0
+	var after := next + Vector2(from.x, -from.y) / 5.0
+	check(before.distance_to(after) < 0.001, "%s stays at %s" % [before, after])
+
+
+func test_two_fingers_zoom_the_map_and_one_drags_it() -> void:
+	var map := MapView.new(null, null, null, 1.0)
+	map._world = _dungeon_world()
+	map._tuning = defaults()
+	map._screen = Vector2(400, 800)
+	map.center = Vector2(48, 48)
+	var before := map._full_px()
+	map.handle(_touch(0, Vector2(150, 400), true))
+	map.handle(_touch(1, Vector2(250, 400), true))
+	map.handle(_drag(1, Vector2(350, 400), Vector2(100, 0)))
+	check(is_equal_approx(map._full_px(), before * 2.0), "twice as far apart, twice as large: %s, %s" % [before, map._full_px()])
+	check(map._tap_from == Vector2.INF, "a pinch is no tap")
+	map.handle(_touch(1, Vector2(350, 400), false))
+	map.handle(_drag(0, Vector2(100, 400), Vector2(-50, 0)))
+	check(is_equal_approx(map._full_px(), before * 2.0), "one finger only drags")
+	for _i: int in 40:
+		map.zoom_at(Vector2(200, 400), 0.5)
+	check(map._full_px() > 0.5, "zooming out ends: %s" % map._full_px())
+	map.free()
+
+
+func _touch(index: int, at: Vector2, down: bool) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.index = index
+	e.position = at
+	e.pressed = down
+	return e
+
+
+func _drag(index: int, at: Vector2, by: Vector2) -> InputEventScreenDrag:
+	var e := InputEventScreenDrag.new()
+	e.index = index
+	e.position = at
+	e.relative = by
+	return e
 
 
 func _dungeon_world() -> GameWorld:
