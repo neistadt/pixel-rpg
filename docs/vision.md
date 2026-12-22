@@ -133,7 +133,8 @@ truth; propose changes via PR, don't silently diverge.
 - Map: each floor is a level, drawn where it is under the ground floor. The full map has LEVEL
   UP / LEVEL DOWN for the levels you have been on; arrows mark discovered stairs.
 - Open question, TUNE toggle: dying on a lower floor puts you back at the stairs you came down
-  by (on) or at the start (off).
+  by (on) or at the start (off). Everything about coming back after a death is in
+  `src/game/respawn.gd`, on its own because David will revisit it.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
 ## Map (Dec 22, David)

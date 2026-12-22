@@ -148,8 +148,8 @@ var _ledge_push: float = 0.0
 ## Respawn countdowns, and the zone each one fills.
 var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
-## Where the hero last came onto each floor by the stairs (depth -> world px).
-var entrances: Dictionary = {}
+## What happens after the hero dies (see [Respawn]).
+var respawn: Respawn = Respawn.new()
 ## How far the stairs carried the hero since the view last looked (world px), so what the view
 ## itself keeps at world positions (trails) comes along. The view zeroes it.
 var carried: Vector2 = Vector2.ZERO
@@ -534,13 +534,13 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	dungeon = start_map
 	dungeon_at = Vector2i.ZERO
 	_boss_introduced.clear()
-	entrances.clear()
+	respawn.reset()
 	carried = Vector2.ZERO
 	_reset_area(start_map)
 	# Not wherever the last world ended: respawning looks at the floor you are on.
 	player.x = _cell_center(map.start_x)
 	player.y = _cell_center(map.start_y)
-	_respawn_player()
+	respawn.revive(self)
 	_populate()
 	_zone = hero_zone()
 	cue(zone_cue(_zone))
@@ -569,8 +569,7 @@ func join(world: DungeonMap, at: Vector2i) -> void:
 			e.x += shift.x
 			e.y += shift.y
 			e.home += shift
-		for depth: int in entrances:
-			entrances[depth] += shift
+		respawn.shift(shift)
 		for c: Actors.Corpse in corpses:
 			c.x += shift.x
 			c.y += shift.y
@@ -1434,43 +1433,6 @@ func _take_bump(e: Actors.Enemy, impulse: float) -> void:
 			e.timer = REST_TIME
 
 
-## Back to the start of the dungeon, or in its lower floors to the stairs you came down by
-## (TUNE "Respawn on the floor you died on").
-func _respawn_point() -> Vector2:
-	var depth := hero_depth()
-	if depth > 0 and _tuning.respawn_on_floor:
-		return entrance(depth)
-	return Vector2(_cell_center(map.start_x), _cell_center(map.start_y))
-
-
-## Where the hero last came onto level [param depth], or the first stairs leading down to it.
-func entrance(depth: int) -> Vector2:
-	if entrances.has(depth):
-		return entrances[depth]
-	for s: Stairwell in map.stairs:
-		if s.depth == depth - 1:
-			return s.outside(true)
-	return Vector2(_cell_center(map.start_x), _cell_center(map.start_y))
-
-
-func _respawn_player() -> void:
-	var p := player
-	for e: Actors.Enemy in enemies:
-		if e.attached():
-			Clingers.unstick(self, e)
-	p.hp = Actors.Player.MAX_HP
-	arrows_left = quiver_size()
-	stamina.refill()
-	var at := _respawn_point()
-	p.x = at.x
-	p.y = at.y
-	p.vx = 0.0
-	p.vy = 0.0
-	p.stagger = 0.0
-	p.invulnerable = 1.5
-	camera = Vector2(p.x, p.y)
-
-
 func _handle_spawns(dt: float) -> void:
 	var waiting: Array[float] = []
 	var zones: Array[int] = []
@@ -1706,7 +1668,7 @@ func clear_enemies() -> void:
 
 
 ## Hurts the player unless they are dashing or still invulnerable. True if that killed them
-## (they respawn at the start).
+## (they come back, see [Respawn]).
 ## [param source] names the attacker in the event log.
 func _hurt_player(damage: int, source: String = "hit") -> bool:
 	var p := player
@@ -1721,7 +1683,7 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 	shake = maxf(shake, 3.0)
 	if p.hp <= 0:
 		log_event("hero dies, respawns")
-		_respawn_player()
+		respawn.revive(self)
 		return true
 	return false
 
