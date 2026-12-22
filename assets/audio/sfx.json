@@ -12,7 +12,23 @@
   "empty": {"wave": "square", "freq": 180, "duty": 0.3, "sustain": 0.03, "decay": 0.04, "volume": 0.2},
   "charge": {"wave": "triangle", "freq": 660, "freqEnd": 990, "sustain": 0.04, "decay": 0.08, "volume": 0.25},
   "wave": {"wave": "noise", "freq": 300, "freqEnd": 80, "sustain": 0.08, "decay": 0.3, "volume": 0.4},
-  "boom": {"wave": "noise", "freq": 220, "freqEnd": 40, "sustain": 0.06, "decay": 0.4, "volume": 0.5},
+  "boom": {"rate": 11025, "volume": 0.9, "layers": [
+    {"wave": "noise", "freq": 2600, "freqEnd": 300, "sustain": 0.02, "decay": 0.12, "volume": 0.3},
+    {"wave": "noise", "freq": 5000, "attack": 0.005, "sustain": 0.08, "decay": 0.6, "volume": 0.45, "lowpass": 350, "lowpassPeak": 1100},
+    {"wave": "triangle", "freq": 240, "freqEnd": 45, "sustain": 0.05, "decay": 0.35, "volume": 0.3}]},
+  "pop": {"variants": 3, "rate": 11025, "layers": [
+    {"wave": "noise", "freq": 5000, "attack": 0.004, "sustain": 0.03, "decay": 0.2, "volume": 0.24, "lowpass": 400, "lowpassPeak": 1300},
+    {"wave": "triangle", "freq": 300, "freqEnd": 80, "sustain": 0.02, "decay": 0.12, "volume": 0.18}]},
+  "fuse": {"layers": [
+    {"wave": "square", "freq": 520, "freqEnd": 620, "duty": 0.3, "sustain": 0.02, "decay": 0.04, "volume": 0.13, "times": 3, "every": 0.14},
+    {"wave": "square", "freq": 700, "freqEnd": 820, "duty": 0.3, "sustain": 0.02, "decay": 0.03, "volume": 0.15, "at": 0.42, "times": 4, "every": 0.07}]},
+  "leap": {"layers": [
+    {"wave": "triangle", "freq": 260, "freqEnd": 780, "attack": 0.005, "sustain": 0.05, "decay": 0.13, "volume": 0.34},
+    {"wave": "noise", "freq": 5000, "attack": 0.03, "sustain": 0.02, "decay": 0.14, "volume": 0.12, "lowpass": 700, "lowpassPeak": 2200}]},
+  "land": {"layers": [
+    {"wave": "triangle", "freq": 480, "freqEnd": 130, "sustain": 0.02, "decay": 0.13, "volume": 0.4},
+    {"wave": "noise", "freq": 5000, "attack": 0.004, "sustain": 0.02, "decay": 0.16, "volume": 0.28, "lowpass": 400, "lowpassPeak": 1300}]},
+  "hop": {"wave": "triangle", "freq": 480, "freqEnd": 1000, "attack": 0.004, "sustain": 0.02, "decay": 0.06, "volume": 0.17},
   "door": {"wave": "triangle", "freq": 220, "freqEnd": 330, "attack": 0.05, "sustain": 0.1, "decay": 0.25, "volume": 0.3, "vibrato": 0.03, "vibratoRate": 6},
   "splash": {"wave": "noise", "freq": 5200, "freqEnd": 900, "attack": 0.01, "sustain": 0.05, "decay": 0.32, "volume": 0.34},
   "stroke": {"wave": "sine", "freq": 420, "freqEnd": 820, "attack": 0.01, "sustain": 0.02, "decay": 0.07, "volume": 0.15},
@@ -24,5 +40,41 @@
   "surfIn": {"wave": "noise", "freq": 5400, "attack": 1.05, "sustain": 0.15, "decay": 1.9, "volume": 0.5, "lowpass": 260, "lowpassPeak": 1500, "rate": 11025},
   "surfOut": {"wave": "noise", "freq": 5400, "attack": 0.9, "sustain": 0.2, "decay": 1.9, "volume": 0.14, "lowpass": 900, "lowpassPeak": 2300, "rate": 11025},
   "bossBar": {"wave": "square", "freq": 110, "freqEnd": 880, "duty": 0.35, "attack": 0.05, "sustain": 0.9, "decay": 0.25, "volume": 0.3, "vibrato": 0.04, "vibratoRate": 18, "noise": 0.08},
-  "bossFall": {"wave": "saw", "freq": 160, "freqEnd": 40, "attack": 0.02, "sustain": 0.4, "decay": 0.8, "volume": 0.45, "noise": 0.25, "vibrato": 0.08, "vibratoRate": 9}
+  "bossFall": {"wave": "saw", "freq": 160, "freqEnd": 40, "attack": 0.02, "sustain": 0.4, "decay": 0.8, "volume": 0.45, "noise": 0.25, "vibrato": 0.08, "vibratoRate": 9},
+  "stepGrass": {"variants": 3, "wave": "noise", "freq": 6000, "attack": 0.018, "sustain": 0.01, "decay": 0.09, "volume": 0.2, "lowpass": 700, "lowpassPeak": 2100, "rate": 11025},
+  "stepShortGrass": {"variants": 3, "wave": "noise", "freq": 6000, "attack": 0.01, "sustain": 0.01, "decay": 0.06, "volume": 0.17, "lowpass": 500, "lowpassPeak": 1500, "rate": 11025},
+  "stepTallGrass": {"variants": 3, "rate": 11025, "layers": [
+    {"wave": "noise", "freq": 6000, "attack": 0.03, "sustain": 0.02, "decay": 0.09, "volume": 0.17, "lowpass": 900, "lowpassPeak": 2900},
+    {"wave": "noise", "freq": 6000, "attack": 0.03, "sustain": 0.01, "decay": 0.1, "volume": 0.12, "lowpass": 900, "lowpassPeak": 3400, "at": 0.085}]},
+  "stepDirt": {"variants": 3, "rate": 11025, "layers": [
+    {"wave": "triangle", "freq": 430, "freqEnd": 200, "attack": 0.003, "sustain": 0.01, "decay": 0.05, "volume": 0.16},
+    {"wave": "noise", "freq": 5000, "attack": 0.004, "sustain": 0.01, "decay": 0.045, "volume": 0.14, "lowpass": 350, "lowpassPeak": 1000}]},
+  "stepSand": {"variants": 3, "wave": "noise", "freq": 6000, "attack": 0.03, "sustain": 0.02, "decay": 0.08, "volume": 0.14, "lowpass": 400, "lowpassPeak": 1000, "rate": 11025},
+  "stepPebbles": {"variants": 3, "layers": [
+    {"wave": "noise", "freq": 3200, "attack": 0.001, "sustain": 0.004, "decay": 0.014, "volume": 0.13, "times": 3, "every": 0.023, "fade": 0.75},
+    {"wave": "noise", "freq": 1900, "attack": 0.001, "sustain": 0.004, "decay": 0.018, "volume": 0.12, "at": 0.011, "times": 2, "every": 0.037, "fade": 0.7},
+    {"wave": "noise", "freq": 5000, "attack": 0.004, "sustain": 0.01, "decay": 0.05, "volume": 0.08, "lowpass": 400, "lowpassPeak": 1100}]},
+  "stepStone": {"variants": 3, "layers": [
+    {"wave": "triangle", "freq": 640, "freqEnd": 380, "attack": 0.001, "sustain": 0.004, "decay": 0.03, "volume": 0.16},
+    {"wave": "noise", "freq": 2600, "freqEnd": 1500, "attack": 0.001, "sustain": 0.003, "decay": 0.015, "volume": 0.1}]},
+  "stepMud": {"rate": 11025, "layers": [
+    {"wave": "sine", "freq": 380, "freqEnd": 210, "attack": 0.01, "sustain": 0.02, "decay": 0.05, "volume": 0.16},
+    {"wave": "sine", "freq": 340, "freqEnd": 760, "attack": 0.01, "sustain": 0.01, "decay": 0.04, "volume": 0.13, "at": 0.075}]},
+  "stepWater": {"rate": 11025, "layers": [
+    {"wave": "sine", "freq": 460, "freqEnd": 880, "attack": 0.008, "sustain": 0.01, "decay": 0.05, "volume": 0.14},
+    {"wave": "sine", "freq": 700, "freqEnd": 1250, "attack": 0.008, "sustain": 0.01, "decay": 0.04, "volume": 0.09, "at": 0.06}]},
+  "birdTweet": {"rate": 16000, "layers": [
+    {"wave": "sine", "freq": 3000, "freqEnd": 4200, "attack": 0.015, "sustain": 0.03, "decay": 0.04, "volume": 0.16},
+    {"wave": "sine", "freq": 4300, "freqEnd": 2900, "attack": 0.01, "sustain": 0.04, "decay": 0.07, "volume": 0.18, "at": 0.12}]},
+  "birdChirp": {"wave": "sine", "freq": 4600, "freqEnd": 3100, "attack": 0.01, "sustain": 0.02, "decay": 0.06, "volume": 0.15},
+  "birdTrill": {"rate": 16000, "layers": [
+    {"wave": "sine", "freq": 3300, "attack": 0.02, "sustain": 0.08, "decay": 0.04, "volume": 0.12},
+    {"wave": "sine", "freq": 4100, "freqEnd": 3400, "attack": 0.008, "sustain": 0.015, "decay": 0.03, "volume": 0.15, "at": 0.18, "times": 9, "every": 0.068, "fade": 0.92}]},
+  "birdWhistle": {"rate": 16000, "layers": [
+    {"wave": "sine", "freq": 3250, "freqEnd": 3150, "attack": 0.05, "sustain": 0.16, "decay": 0.1, "volume": 0.13},
+    {"wave": "sine", "freq": 2700, "freqEnd": 2620, "attack": 0.04, "sustain": 0.1, "decay": 0.07, "volume": 0.13, "at": 0.36},
+    {"wave": "sine", "freq": 2700, "freqEnd": 2600, "attack": 0.04, "sustain": 0.12, "decay": 0.14, "volume": 0.12, "at": 0.6}]},
+  "birdWarble": {"rate": 16000, "layers": [
+    {"wave": "sine", "freq": 2900, "freqEnd": 3500, "attack": 0.03, "sustain": 0.16, "decay": 0.06, "volume": 0.14, "vibrato": 0.09, "vibratoRate": 24},
+    {"wave": "sine", "freq": 3900, "freqEnd": 2700, "attack": 0.02, "sustain": 0.12, "decay": 0.12, "volume": 0.14, "vibrato": 0.06, "vibratoRate": 17, "at": 0.28}]}
 }

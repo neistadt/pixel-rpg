@@ -224,6 +224,9 @@ func _tab_juice() -> void:
 	_col.add_child(_button("Play the opening again (in the larger world)", func() -> void: _game.play_opening()))
 	_toggle("Ocean waves wash over the beach", "ocean_waves")
 	_slider("Ocean: seconds per wave", 4.0, 12.0, 0.5, "wave_time")
+	_slider("Footsteps volume (0 = off)", 0.0, 1.0, 0.05, "step_volume")
+	_toggle("Footsteps inside dungeons too", "steps_inside")
+	_slider("Birds volume (0 = off)", 0.0, 1.0, 0.05, "bird_volume")
 
 
 func _tab_lighting() -> void:

@@ -48,6 +48,7 @@ static func ground(w: GameWorld, e: Actors.Enemy, dt: float) -> bool:
 			e.vy = 0.0
 			if e.cling_time >= c.aim:
 				e.cling_state = Actors.Enemy.ClingState.FLY
+				w.sound("hop")
 				e.cling_time = 0.0
 				e.cling_dir = to.normalized() if to.length() > 0.01 else Vector2.RIGHT
 		Actors.Enemy.ClingState.FLY:
@@ -181,6 +182,7 @@ static func hit(w: GameWorld, damage: int, every_clinger: bool = false) -> bool:
 static func jump_off(w: GameWorld, e: Actors.Enemy, away: Vector2) -> void:
 	var out := away.normalized() if away.length() > 0.01 else Vector2.RIGHT
 	e.cling_state = Actors.Enemy.ClingState.HOP
+	w.sound("hop")
 	e.hop_time = 0.0
 	e.vx = out.x * HOP_SPEED
 	e.vy = out.y * HOP_SPEED

@@ -1548,6 +1548,7 @@ func _update_enemies(dt: float) -> void:
 			if not e.fusing():
 				e.fuse = e.def.explode.fuse
 				e.leap_state = Actors.Enemy.LeapState.READY
+				sound("fuse")
 				alive.append(e)
 			elif e.fuse > 0.0:
 				alive.append(e)
@@ -2085,6 +2086,7 @@ func _leap_ground(e: Actors.Enemy, dt: float) -> bool:
 			if e.leap_time >= lp.windup:
 				e.leap_state = Actors.Enemy.LeapState.AIR
 				e.leap_time = 0.0
+				sound("leap")
 				e.leap_from = Vector2(e.x, e.y)
 				# Locks onto where the player is now, so moving or dashing away dodges it.
 				e.leap_to = e.leap_from + to.limit_length(lp.jump_range * 1.25)
@@ -2108,6 +2110,7 @@ func _land(e: Actors.Enemy) -> void:
 	var lp := e.def.leap
 	e.leap_state = Actors.Enemy.LeapState.READY
 	e.leap_cooldown = lp.cooldown
+	sound("land")
 	e.vx = 0.0
 	e.vy = 0.0
 	shake = maxf(shake, _tuning.screen_shake)
@@ -2528,6 +2531,7 @@ func _boss_pop(bf: Actors.BossFall) -> void:
 	var at := Vector2(bf.x + _rng.randf_range(-r, r) * 0.85, bf.y + _rng.randf_range(-r * 0.8, r * 0.5))
 	var pop := Actors.Blast.new(at.x, at.y, _rng.randf_range(r * 0.3, r * 0.55))
 	pop.light = 0.35
+	sound("pop")
 	blasts.append(pop)
 	bf.flash = 0.04
 	shake = maxf(shake, _tuning.screen_shake * 2.0)

@@ -1,0 +1,12 @@
+{
+  "notes": "Birds heard outside. sound: the call (sfx.json). weight: how often this bird is the one singing. times: it sings its call this many times (from, to), with a pause of this many seconds (from, to) counted from the start of one call to the next. quiet: seconds from the last call until another bird sings. farthest: how loud the farthest bird is (1 = the nearest).",
+  "quiet": [2.5, 6.5],
+  "farthest": 0.3,
+  "calls": [
+    {"sound": "birdTweet", "weight": 3, "times": [2, 4], "pause": [0.55, 0.9]},
+    {"sound": "birdChirp", "weight": 3, "times": [3, 6], "pause": [0.28, 0.5]},
+    {"sound": "birdTrill", "weight": 2, "times": [1, 2], "pause": [1.3, 2.0]},
+    {"sound": "birdWhistle", "weight": 2, "times": [1, 3], "pause": [1.6, 2.4]},
+    {"sound": "birdWarble", "weight": 2, "times": [1, 2], "pause": [1.2, 1.9]}
+  ]
+}
