@@ -62,7 +62,7 @@ class Settings:
 	## Sound effects on, and their volume (0-1).
 	var sound: bool = true
 	var sfx_volume: float = 0.8
-	## The hero picked on the title screen: sex and race ids from
+	## The hero last made for a new game ([HeroView]): sex and race ids from
 	## assets/characters/creation.json, and the seed that rolled the rest of the look.
 	var sex: String = "male"
 	var race: String = "human"
@@ -72,8 +72,8 @@ class Settings:
 	var edge_margin: float = 0.03
 	## The TUNE panel tab last opened (its title).
 	var tune_tab: String = ""
-	## The seed of the last world played (0 = none yet), and whether the title starts that
-	## world again (REPLAY) instead of a new one.
+	## The seed of the last world played (0 = none yet), and whether a new game starts in
+	## that world again (REPLAY) instead of a new one.
 	var world_seed: int = 0
 	var same_world: bool = false
 	## When the newest crash already copied from the title screen happened (unix msec).
