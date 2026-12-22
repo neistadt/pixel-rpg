@@ -67,8 +67,6 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	Sight.prepare(map)
 	if map.has_zones():
 		map.surface = Overworld.surface(map)
-		# No outlines on the map around the halls.
-		map._borders_ready = true
 	return map
 
 

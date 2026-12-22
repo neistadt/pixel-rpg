@@ -158,8 +158,6 @@ func test_the_whole_world_keeps_the_floors() -> void:
 	eq(map.zone_at(floori(at.x / 16.0), floori(at.y / 16.0)), DungeonMap.ZONE_DUNGEON + 1, "B1 moved along")
 	eq(map.stairs[0].outside(true), at, "and its stairs")
 	eq(Overworld.surface(map).height, map.ground_rows(), "no floors under the sky")
-	for z: int in [1, 2, 3]:
-		check(map.zone_borders().has(z), "every floor has an outline")
 	for i: int in map.width * map.height:
 		if map.zone[i] == DungeonMap.ZONE_OUTDOORS and i / map.width >= map.ground_rows():
 			check(false, "no outdoors down there")

@@ -2709,7 +2709,7 @@ func _drive_smoke(dt: float) -> void:
 		_world.player.y = below.y
 	if _smoke_frames == 292:
 		open_map()
-		_map.show_level(0)
+		_map.show_level(MapView.SURFACE)
 	if _smoke_frames == 295:
 		close_map()
 		_move_index = 0
@@ -3469,7 +3469,7 @@ func _draw_boss_bar(u: float) -> void:
 ## Slime cracked and punching, or (bare) shooting with minions bursting out.
 ## Screenshots of the map after exploring part of the dungeon, the boss room and some of the
 ## outdoors: "map" full screen, "map_beaten" with the boss beaten, "map_mini" the minimap in
-## play, "map_menu" the same with MENU open.
+## play, "map_menu" the same with MENU open, "map_surface" and "map_mini_surface" from outside.
 func _stage_map() -> void:
 	var p := _world.player
 	if _smoke_frames == 60:
@@ -3493,7 +3493,9 @@ func _stage_map() -> void:
 				m.beaten = true
 	elif _smoke_frames == 90:
 		_menu_open = pose == "map_menu"
-		if pose == "map" or pose == "map_beaten" or pose == "map_below":
+		if pose.ends_with("_surface"):
+			_place_hero(_world.map.arrival / GridPhysics.TILE)
+		if pose == "map" or pose == "map_surface" or pose == "map_beaten" or pose == "map_below":
 			open_map()
 		if pose == "map_below":
 			_map.show_level(1)
@@ -3567,14 +3569,15 @@ func _stage_opening() -> void:
 ## Screenshots of the world's first dungeon: "land_dungeon" in front of its hill,
 ## "land_dungeon_mouth" just inside, "land_dungeon_hall" in the hall, "land_dungeon_below" at
 ## the foot of the stairs, "land_dungeon_back" outside again, "land_dungeon_map" and
-## "land_dungeon_map_surface" the full map opened on B1.
+## "land_dungeon_map_surface" the full map opened on B1, "land_dungeon_hall_map" in the hall.
 func _stage_land_dungeon() -> void:
 	if _world.land == null:
 		return
 	tuning().show_debug_overlay = false
 	tuning().enemy_count = 0
+	var in_hall := pose.ends_with("_hall") or pose.ends_with("_hall_map")
 	var on_map := pose.ends_with("_map") or pose.ends_with("_map_surface")
-	var below := pose.ends_with("_below") or on_map
+	var below := pose.ends_with("_below") or on_map and not in_hall
 	var plan := _world.land.store.plan
 	if _smoke_frames == 60:
 		warp_to(plan.tile_of(plan.features[0].cell))
@@ -3587,7 +3590,7 @@ func _stage_land_dungeon() -> void:
 		var path: Array[Vector2] = [to]
 		if pose != "land_dungeon":
 			path.append(to + Vector2(0.1, 5.2))
-		if pose.ends_with("_hall") or below or pose.ends_with("_back"):
+		if in_hall or below or pose.ends_with("_back"):
 			path.append(Vector2(s.outside(false) / GridPhysics.TILE))
 		for at: Vector2 in path:
 			_place_hero(at)
@@ -3608,7 +3611,7 @@ func _stage_land_dungeon() -> void:
 	elif _smoke_frames == 300 and on_map:
 		open_map()
 		if pose.ends_with("_surface"):
-			_map.show_level(0)
+			_map.show_level(MapView.SURFACE)
 	shot_ready = _smoke_frames > 480
 
 

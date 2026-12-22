@@ -146,6 +146,13 @@ func _store_explored(dungeons: Dictionary) -> void:
 		store.write_dungeon(site, dungeons[site])
 
 
+## The dungeon planned in [param cell] of the plan, wherever the hero is.
+func dungeon_at(cell: Vector2i) -> DungeonSite:
+	# The background work uses the store too.
+	_finish_land()
+	return store.dungeon_in(cell)
+
+
 ## Waits for the work in the background.
 func finish() -> void:
 	_finish_game()

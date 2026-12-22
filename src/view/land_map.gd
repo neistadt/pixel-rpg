@@ -10,6 +10,8 @@ const DIM := Color(0.55, 0.55, 0.62)
 const NEAR := 7.0
 ## On the debug map zone names show from this much closer than all of it at once.
 const NAMES_FROM := 1.5
+## No dungeon there (see [method entrance_near]).
+const NOWHERE := Vector2i(-1, -1)
 
 
 ## Somewhere to go to on the debug map.
@@ -18,6 +20,8 @@ class Destination:
 	var name: String
 	## In the world. Where a dungeon was planned stands for its entrance.
 	var tile: Vector2i
+	## Not a place to go to, but the dungeon (its plan cell) whose map to show.
+	var inside: Vector2i = NOWHERE
 	## Screen pixels from the finger.
 	var far: float = 0.0
 
@@ -168,6 +172,18 @@ func places_at(point: Vector2) -> Array[Destination]:
 			place.name = "%s %d" % [kind, int(given[kind])]
 	places.append_array(marked)
 	return places
+
+
+## The plan cell of the dungeon whose arch is at [param point], or [constant NOWHERE].
+func entrance_near(point: Vector2) -> Vector2i:
+	var best := NOWHERE
+	var least := _unit * NEAR
+	for cell: Vector2i in _atlas.entrances:
+		var far := _to_screen(Vector2(_atlas.entrances[cell] as Vector2i)).distance_to(point)
+		if far < least:
+			least = far
+			best = cell
+	return best
 
 
 func _feature_name(f: WorldPlan.Placed) -> String:

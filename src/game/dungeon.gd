@@ -74,9 +74,6 @@ var plan_rows: int = 0
 ## Where you appear inside the dungeon coming in from outdoors (world px, dev shortcut).
 var inside_arrival: Vector2 = Vector2.ZERO
 var _zone_floor: Dictionary = {}
-## See [method zone_borders].
-var _borders: Dictionary = {}
-var _borders_ready: bool = false
 ## One world map: 1 on the dungeon's cells that the mountain covers when seen from outside
 ## (all but the floor just inside the cave mouth).
 var roof: PackedByteArray = PackedByteArray()
@@ -213,46 +210,6 @@ func zones() -> Array[int]:
 	for k: int in range(1, floors.size()):
 		out.append(ZONE_DUNGEON + k)
 	return out
-
-
-## Each zone's outline for the world map: zone -> straight runs as x0, y0, x1, y1 (cell
-## corners, y up), four numbers each. Empty on a map with a single zone. Computed once
-## ([method Overworld.merge] does it in the background).
-func zone_borders() -> Dictionary:
-	if _borders_ready or zone.is_empty():
-		return _borders
-	for y: int in height + 1:
-		_border_line(y, true)
-	for x: int in width + 1:
-		_border_line(x, false)
-	_borders_ready = true
-	return _borders
-
-
-## The border runs along one grid line: row line [param at] (between cells at - 1 and at)
-## or column line.
-func _border_line(at: int, row: bool) -> void:
-	var length := width if row else height
-	var start := 0
-	var was := Vector2i(-1, -1)
-	for k: int in length + 1:
-		var now := Vector2i(-1, -1)
-		if k < length:
-			if at > 0:
-				now.x = zone[(at - 1) * width + k] if row else zone[k * width + at - 1]
-			if at < (height if row else width):
-				now.y = zone[at * width + k] if row else zone[k * width + at]
-		if now == was:
-			continue
-		if was.x != was.y:
-			for z: int in [was.x, was.y]:
-				if z < 0:
-					continue
-				var runs: PackedInt32Array = _borders.get(z, PackedInt32Array())
-				runs.append_array(PackedInt32Array([start, at, k, at] if row else [at, start, at, k]))
-				_borders[z] = runs
-		was = now
-		start = k
 
 
 ## The ground type at a cell, or null (indoors, or off the map).

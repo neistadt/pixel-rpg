@@ -52,6 +52,21 @@ func area() -> Rect2i:
 	return Rect2i(corner, SIZE)
 
 
+## The hall, corridor and stairs with their walls, in tiles of the world.
+func inside() -> Rect2i:
+	return Rect2i(corner + _inside().position, INSIDE.size)
+
+
+func _inside() -> Rect2i:
+	return Rect2i(Vector2i(SIZE.x - INSIDE.end.x if flip else INSIDE.position.x, INSIDE.position.y), INSIDE.size)
+
+
+## From a tile of the world to the cell of [member map]'s ground level at the same place over
+## its floors.
+func over_plan() -> Vector2i:
+	return map.stairs[0].lower - stairs().upper + map.plan_shift(1)
+
+
 func _turned(x: int) -> int:
 	return SIZE.x - 1 - x if flip else x
 
@@ -230,10 +245,8 @@ func stamp(window: DungeonMap) -> void:
 		window.floors = [hall]
 	var room := Rect2i(0, 0, window.width, window.height)
 	var at := corner - window.origin
-	var inside := INSIDE
-	if flip:
-		inside.position.x = SIZE.x - inside.end.x
-	window.halls.append(Rect2i(inside.position + at, inside.size).intersection(room))
+	var hall_area := _inside()
+	window.halls.append(Rect2i(hall_area.position + at, hall_area.size).intersection(room))
 	var s := stairs()
 	window.stairs.append(s.moved(-window.origin))
 	var open := open_cells()
@@ -256,7 +269,7 @@ func stamp(window: DungeonMap) -> void:
 				continue
 			window.cover_ground[i] = _rock(def, c)
 			window.cover_tiers[i] = level + up
-			if inside.has_point(c):
+			if hall_area.has_point(c):
 				window.zone[i] = DungeonMap.ZONE_DUNGEON
 				window.roof[i] = 0 if is_open and y <= Overworld.MOUTH else 1
 				window.heights[i] = level + 0.5
