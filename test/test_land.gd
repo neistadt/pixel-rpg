@@ -353,3 +353,46 @@ func test_looking_around_in_the_background_finds_the_same() -> void:
 	eq(now.from, Vector2i(81 - S, 80), "the hero's cell on the new window")
 	eq(now.visible.count(1), before, "as much in sight as before")
 	later.reset()
+
+
+func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
+	var scenery := SceneryDef.parse(asset("content/scenery.json"))
+	check(scenery != null, "scenery: " + PixelAssets.last_error)
+	for seed_value: int in [42, 5, 7, 11]:
+		var plan := _plan(seed_value)
+		var store := LandStore.new(plan, _world, _terrain)
+		store.scenery = scenery
+		var stream := LandStream.new(store)
+		stream.home = plan.tile_of(plan.start)
+		var w := _game(stream, stream.home)
+		var name := "seed %d" % seed_value
+		eq(w.map.props.size(), scenery.scenes["shipwreck"].items.size(), name + ": the wreck is there")
+		eq(_tile(w), store.start_scene().hero, name + ": the hero is beside it")
+		eq(stream.home, _tile(w), name + ": and comes back there")
+		var here := _tile(w) - w.map.origin
+		eq(w.map.ground_at(here.x, here.y).id, "sand", name + ": on sand")
+		var water := 0
+		for dy: int in range(-14, 15):
+			for dx: int in range(-14, 15):
+				var g := w.map.ground_at(here.x + dx, here.y + dy)
+				water += 1 if g != null and (g.wade or not g.walkable) else 0
+		check(water > 20, "%s: by the water (%d tiles)" % [name, water])
+		# Nobody walks through it, everybody gets around it, and arrows fly over it.
+		var solid := PackedByteArray()
+		for y: int in w.map.height:
+			for x: int in w.map.width:
+				solid.append(1 if w.map.is_solid(x, y) else 0)
+		var reached := Terrain._reach(solid, w.map.width, w.map.height, here)
+		for prop: Scenery.Prop in w.map.props:
+			for c: Vector2i in prop.cells():
+				var at := c - w.map.origin
+				check(w.map.is_solid(at.x, at.y), name + ": solid")
+				check(not w.map.blocks_flight(at.x, at.y), name + ": low")
+				for side: Vector2i in LandMaker.SIDES:
+					var n := at + side
+					check(w.map.is_solid(n.x, n.y) or reached[n.y * w.map.width + n.x] == 1, name + ": open around it")
+		# The next window has it in the same place.
+		var other := LandWindow.build(store, w.map.origin / S + Vector2i(1, 0))
+		for prop: Scenery.Prop in other.props:
+			for c: Vector2i in prop.cells():
+				check(other.is_solid(c.x - other.origin.x, c.y - other.origin.y), name + ": the same from the next window")

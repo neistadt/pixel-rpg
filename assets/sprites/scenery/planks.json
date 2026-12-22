@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "name": "planks",
+  "width": 31,
+  "height": 10,
+  "palette": {
+    "h": "#C08E5C",
+    "l": "#9C6A42",
+    "m": "#7A4E33",
+    "o": "#2A1B1E"
+  },
+  "pixels": [
+    "..................o............",
+    ".oo..............ohoo..........",
+    "ohhoooo..........omhhoo........",
+    "ollhhhhoooo.......ommhhoo......",
+    "ommllllhhhhooo.....oommhhoo....",
+    ".oommmmllllhhhoo.....oommhhoo..",
+    "...ooommmmmlllhho......oommhho.",
+    "......oooommmmllo........oommho",
+    "..........oooommo..........oomo",
+    "..............oo.............o."
+  ]
+}

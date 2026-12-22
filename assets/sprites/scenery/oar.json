@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "name": "oar",
+  "width": 29,
+  "height": 10,
+  "palette": {
+    "h": "#C08E5C",
+    "l": "#9C6A42",
+    "m": "#7A4E33",
+    "o": "#2A1B1E",
+    "w": "#DDB583"
+  },
+  "pixels": [
+    ".......................oooo..",
+    ".....................oowwwwo.",
+    "...................oowwwwwwwo",
+    "................ooowwwwhhhhho",
+    "..........oooooohhhhhhhhhhhho",
+    "....oooooohhhhhhmmmhhhlllllo.",
+    ".ooohhhhhhmmmmmmmoooolooooo..",
+    "ohhhmmmmmmmoooooo....o.......",
+    "ommmmoooooo..................",
+    ".oooo........................"
+  ]
+}

@@ -96,6 +96,8 @@ var sight_top: PackedByteArray = PackedByteArray()
 var sight_blocks: Array[PackedByteArray] = []
 ## Outdoors: the cells that block sight from low enough, so nobody has to go over them all.
 var sight_rocks: PackedInt32Array = PackedInt32Array()
+## Things standing or lying about, back to front (their tiles are solid already).
+var props: Array[Scenery.Prop] = []
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
