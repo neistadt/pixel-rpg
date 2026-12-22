@@ -24,12 +24,12 @@ const SEARCH := 24
 ## Land looked at around the hill, to see that it closes no way off.
 const AROUND := 8
 ## Places tried, best first, before giving up.
-const TRIES := 150
+const TRIES := 800
 const FORMAT := 1
 
 ## The plan cell it was planned in (names it: one per cell).
 var cell: Vector2i = Vector2i.ZERO
-## The hill's lower left tile in the world, and the level of the land at its foot.
+## The rock's lower left tile in the world, and the level of the land at its foot.
 var corner: Vector2i = Vector2i.ZERO
 var level: int = 0
 var flip: bool = false
@@ -37,9 +37,53 @@ var flip: bool = false
 var map: DungeonMap = null
 
 
-## The tile in front of the mouth's left half.
+## A way in from the land: two tiles wide, straight into the rock.
+class Mouth:
+	extends RefCounted
+	## The lower left of its two door cells (from [member DungeonSite.corner]), and the way in.
+	var door: Vector2i
+	var into: Vector2i
+
+	func _init(at: Vector2i, way: Vector2i) -> void:
+		door = at
+		into = way
+
+	## From one of its two cells to the other.
+	func across() -> Vector2i:
+		return Vector2i(absi(into.y), absi(into.x))
+
+	## The two cells [param deep] cells further in (negative = in front of it).
+	func cells(deep: int) -> Array[Vector2i]:
+		return [door + into * deep, door + into * deep + across()]
+
+	## The middle of its door.
+	func middle() -> Vector2:
+		return Vector2(door) + Vector2(0.5, 0.5) + Vector2(across()) / 2.0
+
+
+## The ways in, the main one first.
+func mouths() -> Array[Mouth]:
+	return [Mouth.new(Vector2i(_mouth(), 0), Vector2i(0, 1))]
+
+
+## The tile in front of the main mouth's left half.
 func front() -> Vector2i:
-	return corner + Vector2i(_mouth(), -2)
+	return front_of(mouths()[0])
+
+
+## The tile in front of [param mouth].
+func front_of(mouth: Mouth) -> Vector2i:
+	return corner + mouth.door - mouth.into * 2
+
+
+## How far (tiles) from the planned place it can end up.
+func search() -> int:
+	return SEARCH
+
+
+## What it covers, in tiles.
+func size() -> Vector2i:
+	return SIZE
 
 
 ## The mouth's left column.
@@ -47,14 +91,24 @@ func _mouth() -> int:
 	return mini(_turned(DOOR), _turned(DOOR + 1))
 
 
-## The hill's tiles in the world.
+## Its tiles in the world.
 func area() -> Rect2i:
-	return Rect2i(corner, SIZE)
+	return Rect2i(corner, size())
 
 
 ## The hall, corridor and stairs with their walls, in tiles of the world.
 func inside() -> Rect2i:
-	return Rect2i(corner + _inside().position, INSIDE.size)
+	return Rect2i(corner + _inside().position, _inside().size)
+
+
+## Is that tile of the world inside the rock, walls included?
+func is_inside(tile: Vector2i) -> bool:
+	return _within(tile - corner)
+
+
+## The same for a cell from [member corner].
+func _within(c: Vector2i) -> bool:
+	return _inside().has_point(c)
 
 
 func _inside() -> Rect2i:
@@ -105,22 +159,30 @@ class Around:
 ## any, never closing off a way. False if there is none. The same land always gives the same
 ## place.
 func find_place(store: LandStore, tile: Vector2i) -> bool:
-	var land := Around.new(store, tile - Vector2i.ONE * (SEARCH + AROUND) - SIZE / 2, SEARCH * 2 + AROUND * 2 + maxi(SIZE.x, SIZE.y))
+	var far := search()
+	var land := Around.new(store, tile - Vector2i.ONE * (far + AROUND) - size() / 2, far * 2 + AROUND * 2 + maxi(size().x, size().y))
 	var options: Array[Vector3i] = []
-	for dy: int in range(0, SEARCH * 2 + 1, 2):
-		for dx: int in range(0, SEARCH * 2 + 1, 2):
+	for dy: int in range(0, far * 2 + 1, 2):
+		for dx: int in range(0, far * 2 + 1, 2):
 			var at := Vector2i(AROUND + dx, AROUND + dy)
 			var cost := _cost(land, at)
 			if cost >= 0:
-				options.append(Vector3i(cost + int(Vector2(dx - SEARCH, dy - SEARCH).length() * 3.0), at.x, at.y))
+				options.append(Vector3i(cost + int(Vector2(dx - far, dy - far).length() * 3.0), at.x, at.y))
 	options.sort()
 	for k: int in mini(options.size(), TRIES):
 		var at := Vector2i(options[k].y, options[k].z)
 		if _keeps_ways(land, at):
 			corner = land.corner + at
-			level = land.tier[(at.y - 1) * land.side + at.x + _turned(DOOR)]
+			var foot := at + mouths()[0].cells(-1)[0]
+			level = land.tier[foot.y * land.side + foot.x]
+			_settle(land, at)
 			return true
 	return false
+
+
+## The place is found: whatever depends on it can be decided now.
+func _settle(_land: Around, _at: Vector2i) -> void:
+	pass
 
 
 ## How badly the hill fits at [param at] (0 = level open land); -1 = not at all, because you
@@ -143,28 +205,57 @@ func _cost(land: Around, at: Vector2i) -> int:
 
 ## Can you still walk everywhere around the hill that you could before?
 func _keeps_ways(land: Around, at: Vector2i) -> bool:
-	var region := Rect2i(at, SIZE).grow(AROUND).intersection(Rect2i(0, 0, land.side, land.side))
-	var from := at + Vector2i(_turned(DOOR), -1)
-	var before := _reach(land, region, from, Vector2i(-1000, 0))
-	var after := _reach(land, region, from, at)
-	for c: Vector2i in before:
-		if not after.has(c) and not covers(c - at):
-			return false
+	var region := Rect2i(at, size()).grow(AROUND).intersection(Rect2i(0, 0, land.side, land.side))
+	var from := at + mouths()[0].cells(-1)[0]
+	# From the mouth, and then from wherever you can come in from farther away, which finds
+	# corners of other levels that only the way over the rock's place led to.
+	for from_edges: bool in [false, true]:
+		var before := _reach(land, region, from, Vector2i(-1000, 0), from_edges)
+		var after := _reach(land, region, from, at, from_edges)
+		for i: int in before.size():
+			if before[i] == 1 and after[i] == 0 and not covers(Vector2i(i % region.size.x, i / region.size.x) + region.position - at):
+				return false
 	return true
 
 
-func _reach(land: Around, region: Rect2i, from: Vector2i, hill: Vector2i) -> Dictionary:
-	var came: Dictionary = {from: true}
-	var queue: Array[Vector2i] = [from]
+## 1 for each cell of [param region] (row by row) that can be walked to from [param from] with
+## the rock at [param hill], or also from all around ([param from_edges]).
+func _reach(land: Around, region: Rect2i, from: Vector2i, hill: Vector2i, from_edges: bool) -> PackedByteArray:
+	var w := region.size.x
+	# 2 = not to be walked on; so are the sides, which saves looking for them.
+	var came := PackedByteArray()
+	came.resize(w * region.size.y)
+	var standing := Rect2i(hill, size()).intersects(region)
+	for y: int in region.size.y:
+		for x: int in w:
+			var c := region.position + Vector2i(x, y)
+			if land.open[c.y * land.side + c.x] == 0 or (standing and covers(c - hill)):
+				came[y * w + x] = 2
+	var start := (from.y - region.position.y) * w + from.x - region.position.x
+	came[start] = 1
+	var queue := PackedInt32Array([start])
+	if from_edges:
+		for i: int in came.size():
+			if came[i] == 0 and (i % w == 0 or i % w == w - 1 or i < w or i + w >= came.size()):
+				came[i] = 1
+				queue.append(i)
 	var k := 0
 	while k < queue.size():
-		for side: Vector2i in LandMaker.SIDES:
-			var c := queue[k] + side
-			if came.has(c) or not region.has_point(c) or land.open[c.y * land.side + c.x] == 0 or covers(c - hill):
-				continue
-			came[c] = true
-			queue.append(c)
+		var i := queue[k]
 		k += 1
+		var x := i % w
+		if x > 0 and came[i - 1] == 0:
+			came[i - 1] = 1
+			queue.append(i - 1)
+		if x < w - 1 and came[i + 1] == 0:
+			came[i + 1] = 1
+			queue.append(i + 1)
+		if i >= w and came[i - w] == 0:
+			came[i - w] = 1
+			queue.append(i - w)
+		if i + w < came.size() and came[i + w] == 0:
+			came[i + w] = 1
+			queue.append(i + w)
 	return came
 
 
@@ -177,8 +268,8 @@ static func _depth(x: int, y: int) -> float:
 	return ROUND - q.max(Vector2.ZERO).length() - minf(maxf(q.x, q.y), 0.0)
 
 
-## Is that cell (from [member corner]) part of the hill?
-static func covers(c: Vector2i) -> bool:
+## Is that cell (from [member corner]) part of the rock?
+func covers(c: Vector2i) -> bool:
 	return Rect2i(Vector2i.ZERO, SIZE).has_point(c) and _depth(c.x, c.y) > 0.2
 
 
@@ -243,6 +334,7 @@ func stamp(window: DungeonMap) -> void:
 		var hall := DungeonMap.Floor.new()
 		hall.enemies = 0.0
 		window.floors = [hall]
+	window.floors[0].enemies += _enemies()
 	var room := Rect2i(0, 0, window.width, window.height)
 	var at := corner - window.origin
 	var hall_area := _inside()
@@ -251,8 +343,17 @@ func stamp(window: DungeonMap) -> void:
 	window.stairs.append(s.moved(-window.origin))
 	var open := open_cells()
 	var crag := def.role("crag")
-	for y: int in SIZE.y:
-		for x: int in SIZE.x:
+	# Doors are part of the land; the first steps behind them can be looked into from there.
+	var doors: Dictionary = {}
+	var shown: Dictionary = {}
+	for mouth: Mouth in mouths():
+		for deep: int in Overworld.MOUTH + 1:
+			for c: Vector2i in mouth.cells(deep):
+				shown[c] = true
+				if deep == 0:
+					doors[c] = true
+	for y: int in size().y:
+		for x: int in size().x:
 			var c := Vector2i(x, y)
 			if not room.has_point(at + c) or not covers(c):
 				continue
@@ -262,20 +363,30 @@ func stamp(window: DungeonMap) -> void:
 			window._solid[i] = 0 if is_open else 1
 			window.rise[i] = 0
 			window.tiers[i] = level + up
-			window.ground[i] = def.role("door") if is_open else _rock(def, c)
+			window.ground[i] = def.role(_door_role() if doors.has(c) else "door") if is_open else _rock(def, c)
 			if up > 0:
 				window.heights[i] = level + up + 0.5
-			if y == 0 and is_open:
+			if doors.has(c):
 				continue
 			window.cover_ground[i] = _rock(def, c)
 			window.cover_tiers[i] = level + up
-			if hall_area.has_point(c):
+			if _within(c):
 				window.zone[i] = DungeonMap.ZONE_DUNGEON
-				window.roof[i] = 0 if is_open and y <= Overworld.MOUTH else 1
+				window.roof[i] = 0 if shown.has(c) else 1
 				window.heights[i] = level + 0.5
 				window.tiers[i] = level if is_open else Terrain.HIGH
 				if not is_open:
 					window.ground[i] = crag
+
+
+## The ground of its doors (decides how they are painted, see [GroundBaker]).
+func _door_role() -> String:
+	return "door"
+
+
+## How many enemies live on its ground floor (1 = TUNE "Enemy count"): nobody in the hall.
+func _enemies() -> float:
+	return 0.0
 
 
 ## The hill's ground at a cell: rock where it rises, fitted stone around the mouth, loose
@@ -304,12 +415,23 @@ func to_bytes(seen: PackedByteArray) -> PackedByteArray:
 	var ways: Array[Array] = []
 	for s: Stairwell in map.stairs:
 		ways.append([s.depth, s.upper, s.lower, s.flip])
-	return var_to_bytes({
+	var out := {
 		"format": FORMAT, "cell": cell, "corner": corner, "level": level, "flip": flip,
 		"size": Vector2i(map.width, map.height), "rows": map.plan_rows, "floors": floors, "stairs": ways,
 		"boss": map.boss_room, "doors": map.door_cells,
 		"solid": map._solid.compress(FileAccess.COMPRESSION_ZSTD), "seen": seen.compress(FileAccess.COMPRESSION_ZSTD),
-	})
+	}
+	_store_shape(out)
+	return var_to_bytes(out)
+
+
+## Adds what else has to be stored to know its shape, and takes it back.
+func _store_shape(_out: Dictionary) -> void:
+	pass
+
+
+func _restore_shape(_stored: Dictionary) -> bool:
+	return true
 
 
 ## Null if [param bytes] isn't a stored dungeon.
@@ -318,18 +440,20 @@ static func from_bytes(bytes: PackedByteArray) -> DungeonSite:
 	if not stored is Dictionary or int((stored as Dictionary).get("format", 0)) != FORMAT:
 		return null
 	var d: Dictionary = stored
-	var site := DungeonSite.new()
+	var site := MountainSite.new() if str(d.get("shape", "")) == MountainSite.SHAPE else DungeonSite.new()
 	site.cell = d["cell"]
 	site.corner = d["corner"]
 	site.level = int(d["level"])
 	site.flip = bool(d["flip"])
-	var size: Vector2i = d["size"]
-	var n := size.x * size.y
+	if not site._restore_shape(d):
+		return null
+	var grid: Vector2i = d["size"]
+	var n := grid.x * grid.y
 	var solid := (d["solid"] as PackedByteArray).decompress(n, FileAccess.COMPRESSION_ZSTD)
 	var seen := (d["seen"] as PackedByteArray).decompress(n, FileAccess.COMPRESSION_ZSTD)
 	if solid.size() != n or seen.size() != n:
 		return null
-	var m := DungeonMap.new(size.x, size.y, solid, size.x / 2, size.x / 2)
+	var m := DungeonMap.new(grid.x, grid.y, solid, grid.x / 2, grid.x / 2)
 	m.plan_rows = int(d["rows"])
 	m.boss_room = d["boss"]
 	m.door_cells = d["doors"]
@@ -353,6 +477,16 @@ static func from_bytes(bytes: PackedByteArray) -> DungeonSite:
 	return site
 
 
+## Decides its shape, before a place is looked for, and what is inside once it has one (false:
+## that can't be done).
+func _plan(_def: DungeonDef, _seed_value: int) -> void:
+	pass
+
+
+func _build(_def: DungeonDef, _seed_value: int) -> bool:
+	return true
+
+
 ## Takes [param below] as its floors and gets them ready to walk into.
 func _own(below: DungeonMap) -> void:
 	map = below
@@ -365,15 +499,16 @@ func _own(below: DungeonMap) -> void:
 	Sight.prepare(map)
 
 
-## The dungeon planned at [param at], made now: null if the land has no room for its hill.
+## The dungeon planned at [param at], made now: null if the land has no room for its rock.
 static func make(store: LandStore, at: Vector2i, def: DungeonDef, floors: int, most_stairs: int) -> DungeonSite:
-	var site := DungeonSite.new()
+	var site := MountainSite.new() if def.shape == MountainSite.SHAPE else DungeonSite.new()
 	site.cell = at
 	var seed_value := absi(hash([store.plan.world_seed, at])) % 1_000_000_007
 	var below := DungeonBuilder.build_below(def, floors, most_stairs, seed_value)
 	# The hall is mirrored the way its stairs are.
 	site.flip = below.stairs[0].flip
-	if not site.find_place(store, store.plan.tile_of(at)):
+	site._plan(def, seed_value)
+	if not site.find_place(store, store.plan.tile_of(at)) or not site._build(def, seed_value):
 		return null
 	site._own(below)
 	return site

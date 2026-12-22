@@ -143,13 +143,19 @@ static func _place_stairs(sizes: Array[int], count: Vector2i, most: int, rng: Ra
 ## Builds one copy of a stairwell into its floor's own map and digs a way from its opening
 ## to the nearest open floor.
 static func _add_stairs(part: DungeonMap, s: Stairwell, on_lower: bool, taken: Array[Rect2i]) -> void:
-	var w := part.width
 	var corner := s.rect(on_lower).position
 	for at: Vector2i in Stairwell.steps(s.flip):
 		part.dig(corner.x + at.x, corner.y + at.y)
 	var door := s.opening(on_lower)
-	# Diggers are two cells wide and tall, named by their lower left cell.
-	var start := door[0] + (Vector2i(0, -2) if on_lower else Vector2i(0, 1))
+	dig_way(part, door[0] + (Vector2i(0, -2) if on_lower else Vector2i(0, 1)), taken)
+	for cell: Vector2i in door:
+		part.dig(cell.x, cell.y)
+
+
+## Digs from [param start] to the nearest open floor of [param part], through nothing that is
+## [param taken]. Diggers are two cells wide and tall, named by their lower left cell.
+static func dig_way(part: DungeonMap, start: Vector2i, taken: Array[Rect2i]) -> void:
+	var w := part.width
 	var came: Dictionary = {start: start}
 	var queue: Array[Vector2i] = [start]
 	var head := 0
@@ -168,8 +174,6 @@ static func _add_stairs(part: DungeonMap, s: Stairwell, on_lower: bool, taken: A
 				continue
 			came[next] = c
 			queue.append(next)
-	for cell: Vector2i in door:
-		part.dig(cell.x, cell.y)
 	while true:
 		for dy: int in 2:
 			for dx: int in 2:

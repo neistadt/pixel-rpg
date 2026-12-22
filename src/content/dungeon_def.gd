@@ -5,6 +5,13 @@ extends RefCounted
 ## way down. [DungeonBuilder] makes the floors.
 
 var id: String = ""
+## What it looks like in a larger world: "hill" (a small hall in a hill, see [DungeonSite]) or
+## "mountain" (a whole ground floor with several caves, see [MountainSite]).
+var shape: String = "hill"
+## Mountains: fewest and most ways in, and how many enemies the ground floor holds (1 = TUNE
+## "Enemy count").
+var mouths: Vector2i = Vector2i(1, 1)
+var ground_enemies: float = 0.0
 ## Fewest and most floors for difficulty 1, 2, ...
 var difficulties: Array[Vector2i] = []
 ## Fewest and most stairs down from each floor.
@@ -35,6 +42,10 @@ static func parse_all(text: String) -> Array[DungeonDef]:
 			valid = valid and z.difficulties[-1].x >= 1
 		z.stairs = _range(item.get("stairs", [1, 1]))
 		z.stairs_look = str(item.get("stairsLook", "worn"))
+		z.shape = str(item.get("shape", "hill"))
+		z.mouths = _range(item.get("mouths", [1, 1]))
+		z.ground_enemies = float(item.get("groundEnemies", 0.0))
+		valid = valid and ["hill", MountainSite.SHAPE].has(z.shape) and z.mouths.x >= 1 and z.ground_enemies >= 0.0
 		z.basement_size = int(item.get("basementSize", 72))
 		z.enemies_per_floor = float(item.get("enemiesPerFloor", 0.0))
 		z.tough_per_floor = float(item.get("toughPerFloor", 0.0))

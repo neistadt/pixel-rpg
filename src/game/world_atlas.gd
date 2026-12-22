@@ -25,7 +25,7 @@ var spots: PackedByteArray = PackedByteArray()
 var news: PackedInt32Array = PackedInt32Array()
 ## Zone -> true.
 var visited: Dictionary = {}
-## Dungeon entrances seen: plan cell -> the tile in front of the mouth.
+## Dungeon entrances seen: plan cell -> the tiles in front of them (Array[Vector2i]).
 var entrances: Dictionary = {}
 ## What was seen in the halls of dungeons: plan cell -> 1 per cell of [method DungeonSite.inside]
 ## that was, row by row.
@@ -35,6 +35,8 @@ var _next: int = WorldPlan.NO_ZONE
 var _next_time: float = 0.0
 ## How much of [member WorldChart.found] was noted, and for which window.
 var _noted: int = 0
+## What [method note_inside] was last called with: nothing new, nothing to do.
+var _inside_noted: Array = []
 var _moves: int = -1
 
 
@@ -67,19 +69,32 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 	_noted = to
 	chart.noted = to
 	for s: Stairwell in map.stairs:
-		if s.site != null and not entrances.has(s.site.cell):
-			var at := s.site.front() - map.origin
-			if chart.state_at(at.x, at.y) == WorldChart.SEEN:
-				entrances[s.site.cell] = s.site.front()
+		if s.site == null:
+			continue
+		var found: Array = entrances.get(s.site.cell, [])
+		if found.size() == s.site.mouths().size():
+			continue
+		for mouth: DungeonSite.Mouth in s.site.mouths():
+			var tile := s.site.front_of(mouth)
+			var at := tile - map.origin
+			if chart.state_at(at.x, at.y) == WorldChart.SEEN and not found.has(tile):
+				found.append(tile)
+				entrances[s.site.cell] = found
 
 
 ## The hero is in the hall of [param site]: notes what [param chart] shows of it.
 func note_inside(site: DungeonSite, map: DungeonMap, chart: WorldChart) -> void:
+	var now := [site, chart.found.size(), chart.moves, chart.resets]
+	if now == _inside_noted:
+		return
+	_inside_noted = now
 	var area := site.inside()
 	var seen: PackedByteArray = insides.get(site.cell, PackedByteArray())
 	seen.resize(area.size.x * area.size.y)
 	for y: int in area.size.y:
 		for x: int in area.size.x:
+			if seen[y * area.size.x + x] == 1 or not site.is_inside(area.position + Vector2i(x, y)):
+				continue
 			var at := area.position + Vector2i(x, y) - map.origin
 			if chart.state_at(at.x, at.y) == WorldChart.SEEN:
 				seen[y * area.size.x + x] = 1
@@ -152,7 +167,7 @@ func forget_place() -> void:
 
 ## What is stored: safe to turn into bytes on another thread.
 func snapshot() -> Array:
-	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(), insides.duplicate(true)]
+	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(true), insides.duplicate(true)]
 
 
 static func pack(shot: Array) -> PackedByteArray:
@@ -181,6 +196,10 @@ func restore(bytes: PackedByteArray) -> void:
 	# Added with the dungeons.
 	if d.size() > 4:
 		entrances = d[4]
+		for cell: Vector2i in entrances:
+			# One each, before there were dungeons with several.
+			if entrances[cell] is Vector2i:
+				entrances[cell] = [entrances[cell]]
 	# Added when the map got an inside for them.
 	if d.size() > 5:
 		insides = d[5]

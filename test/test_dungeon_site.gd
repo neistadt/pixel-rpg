@@ -15,7 +15,7 @@ func _store(seed_value: int, folder: String = "") -> LandStore:
 	o.world_tiles = 512
 	o.zone_tiles = 160
 	var store := LandStore.new(WorldPlanner.plan(world, o, seed_value), world, terrain, folder)
-	store.dungeon_def = _def
+	store.add_dungeons([_def])
 	return store
 
 
@@ -257,7 +257,7 @@ func test_the_map_shows_the_outside_or_the_inside() -> void:
 		look.call()
 	look.call()
 	var atlas := g.land.atlas
-	check(atlas.entrances.has(site.cell), "entrance found")
+	eq(atlas.entrances[site.cell], [site.front()], "entrance found")
 	eq(atlas.inside_seen(site.cell), 0, "nothing of the inside")
 	view.show_full()
 	look.call()
@@ -275,7 +275,7 @@ func test_the_map_shows_the_outside_or_the_inside() -> void:
 	view.show_full()
 	look.call()
 	eq([view.level, view.site, view.land.visible], [0, site, false], "opens on the ground floor")
-	check(view._door() != Vector2.INF, "with the way out")
+	check(not view._doors().is_empty(), "with the way out")
 	check(site.inside().has_point(Vector2i((view._hero_cell() - Vector2(site.over_plan())).floor())), "the hero is in it")
 	check(view._known().size.x <= DungeonSite.INSIDE.size.x, "and no land around: %s" % view._known())
 	tap.call(Vector2(200, 400))

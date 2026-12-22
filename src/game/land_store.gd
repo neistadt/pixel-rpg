@@ -26,9 +26,9 @@ var read: int = 0
 ## What stands about in this world, or null for nothing (see [method start_scene]).
 var scenery: SceneryDef = null
 var _start_scene: Scenery.Placed = null
-## What the planned dungeons are like (null = there are none), how many floors all of them
+## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
 ## get (0 = as many as their zone's difficulty says) and the most ways down per floor.
-var dungeon_def: DungeonDef = null
+var dungeon_defs: Dictionary = {}
 var dungeon_floors: int = 0
 var most_stairs: int = 3
 var _levels: int
@@ -102,14 +102,18 @@ func start_scene() -> Scenery.Placed:
 	return _start_scene
 
 
-## The dungeons whose hill reaches into [param area] (tiles).
+## There are dungeons like [param defs] in this world.
+func add_dungeons(defs: Array[DungeonDef]) -> void:
+	for def: DungeonDef in defs:
+		dungeon_defs[def.id] = def
+
+
+## The dungeons whose rock reaches into [param area] (tiles).
 func dungeons_in(area: Rect2i) -> Array[DungeonSite]:
 	var out: Array[DungeonSite] = []
-	if dungeon_def == null:
-		return out
-	var near := area.grow(DungeonSite.SEARCH + maxi(DungeonSite.SIZE.x, DungeonSite.SIZE.y))
+	var near := area.grow(MountainSite.FAR + MountainSite.SIDE)
 	for f: WorldPlan.Placed in plan.features:
-		if f.feature != dungeon_def.id or not near.has_point(plan.tile_of(f.cell)):
+		if not dungeon_defs.has(f.feature) or not near.has_point(plan.tile_of(f.cell)):
 			continue
 		var site := _dungeon(f)
 		if site != null and site.area().intersects(area):
@@ -120,7 +124,7 @@ func dungeons_in(area: Rect2i) -> Array[DungeonSite]:
 ## The dungeon planned in [param cell], or null.
 func dungeon_in(cell: Vector2i) -> DungeonSite:
 	for f: WorldPlan.Placed in plan.features:
-		if f.cell == cell and dungeon_def != null and f.feature == dungeon_def.id:
+		if f.cell == cell and dungeon_defs.has(f.feature):
 			return _dungeon(f)
 	return null
 
@@ -134,10 +138,11 @@ func _dungeon(f: WorldPlan.Placed) -> DungeonSite:
 	if _folder != "" and FileAccess.file_exists(path):
 		site = DungeonSite.from_bytes(FileAccess.get_file_as_bytes(path))
 	if site == null:
+		var def: DungeonDef = dungeon_defs[f.feature]
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([plan.world_seed, f.cell, "floors"])
-		var floors := dungeon_floors if dungeon_floors > 0 else dungeon_def.floors_in_zone(plan.zones[f.zone].difficulty, _levels, rng)
-		site = DungeonSite.make(self, f.cell, dungeon_def, floors, most_stairs)
+		var floors := dungeon_floors if dungeon_floors > 0 else def.floors_in_zone(plan.zones[f.zone].difficulty, _levels, rng)
+		site = DungeonSite.make(self, f.cell, def, floors, most_stairs)
 		if site != null:
 			write_dungeon(site, site.map.seen)
 	_dungeons[f.cell] = site

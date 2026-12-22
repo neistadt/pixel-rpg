@@ -216,7 +216,11 @@ static func prepare(map: DungeonMap) -> void:
 					else:
 						_mark_walls(map, tx, ty, top_of)
 					continue
-				if map._solid[i] == 0 and i + w < map.zone.size() and map.zone[i + w] != DungeonMap.ZONE_OUTDOORS:
+				if map._solid[i] == 0 and (
+						(i + w < map.zone.size() and map.zone[i + w] != DungeonMap.ZONE_OUTDOORS)
+						or (tx > 0 and map.zone[i - 1] != DungeonMap.ZONE_OUTDOORS)
+						or (tx < w - 1 and map.zone[i + 1] != DungeonMap.ZONE_OUTDOORS)):
+					# In a doorway.
 					_mark_walls(map, tx, ty, top_of)
 			# Without the boss door: blocks_at checks it, since it opens and closes.
 			var g := map.ground_at(tx, ty)

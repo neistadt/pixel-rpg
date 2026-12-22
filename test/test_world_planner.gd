@@ -174,19 +174,49 @@ func test_difficulty_rises_with_distance_but_for_pockets() -> void:
 func test_dungeons_match_their_density_with_one_near_the_start() -> void:
 	for s: int in SEEDS:
 		var p := _plan(s)
-		eq(p.features.size(), roundi(p.zones.size() * 0.5), "seed %d: dungeons" % s)
+		eq(_count(p, "dungeon"), roundi(p.zones.size() * 0.5), "seed %d: dungeons" % s)
 		var zones: Dictionary = {}
 		for f: WorldPlan.Placed in p.features:
 			eq(p.zone_at(f.cell), f.zone, "a feature is in its zone")
 			check(p.kind[p.index(f.cell)] >= WorldPlan.MOUNTAIN and not p.has_river(p.index(f.cell)), "on dry land")
-			zones[f.zone] = true
-		eq(zones.size(), p.features.size(), "one per zone")
+			zones[[f.feature, f.zone]] = true
+		eq(zones.size(), p.features.size(), "one of a kind per zone")
 	var o := WorldPlanner.Options.from_tuning(defaults())
-	o.density = {"dungeon": 0.0}
+	o.density = {"dungeon": 0.0, "mountain_dungeon": 0.0}
 	var bare := WorldPlanner.plan(_def(), o, 42)
 	eq(bare.features.size(), 1, "the one near the start is always there:")
 	var to_start := Vector2(bare.features[0].cell - bare.start).length()
 	check(to_start < bare.size * 0.35, "near the start (%.0f cells)" % to_start)
+
+
+func _count(p: WorldPlan, id: String) -> int:
+	return p.features.filter(func(f: WorldPlan.Placed) -> bool: return f.feature == id).size()
+
+
+func test_mountain_dungeons_are_in_high_land_with_room_around() -> void:
+	var def := _def()
+	var kind := def.feature("mountain_dungeon")
+	near(kind.per_zone, WorldPlanner.MOUNTAIN_DUNGEONS, 0.0001, "the same share in the data and the code")
+	near(defaults().mountain_dungeon_density, WorldPlanner.MOUNTAIN_DUNGEONS, 0.0001, "and in TUNE")
+	var all := 0
+	for s: int in SEEDS:
+		var p := _plan(s)
+		all += _count(p, "mountain_dungeon")
+		for f: WorldPlan.Placed in p.features:
+			if f.feature != "mountain_dungeon":
+				continue
+			check(kind.lands.has(def.lands[p.zones[f.zone].land].id), "seed %d: in %s" % [s, def.lands[p.zones[f.zone].land].id])
+			for other: WorldPlan.Placed in p.features:
+				var off := (other.cell - f.cell).abs()
+				check(other == f or maxi(off.x, off.y) >= kind.room, "seed %d: too close to a %s" % [s, other.feature])
+	check(all >= SEEDS.size(), "there are some (%d)" % all)
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	var key := o.key()
+	var t := defaults()
+	t.mountain_dungeon_density = 0.0
+	o = WorldPlanner.Options.from_tuning(t)
+	check(o.key() != key, "another world without them")
+	eq(_count(WorldPlanner.plan(def, o, 42), "mountain_dungeon"), 0, "none when turned off")
 
 
 func test_names_are_unique_and_fit_the_font() -> void:

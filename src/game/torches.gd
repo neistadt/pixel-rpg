@@ -31,6 +31,9 @@ static func place(map: DungeonMap, spacing: int) -> Array[Vector2i]:
 				var i := ty * map.width + tx
 				if map._solid[i] == 0 or map._solid[i - map.width] == 1:
 					continue
+				if map.windowed and map.zone[i] == DungeonMap.ZONE_OUTDOORS:
+					# A mountain's outside, seen past its corners.
+					continue
 				if not is_wall_face(map, tx, ty):
 					continue
 				var near := false

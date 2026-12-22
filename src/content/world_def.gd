@@ -81,6 +81,8 @@ class Feature:
 	var lands: PackedStringArray = []
 	## "high", "low" or "" (no preference) ground.
 	var likes: String = ""
+	## No other feature is this close (cells).
+	var room: int = 1
 
 
 ## A feature every world has, this far from the start (shares of the farthest walk).
@@ -212,10 +214,11 @@ static func parse(text: String) -> WorldDef:
 		f.per_zone = float(item.get("perZone", 0.0))
 		f.lands = _strings(item.get("lands", []))
 		f.likes = str(item.get("likes", ""))
+		f.room = int(item.get("room", 1))
 		for id: String in f.lands:
 			if w.land_index(id) < 0:
 				return _bad("feature '%s' wants unknown land '%s'" % [f.id, id])
-		if f.id == "" or f.per_zone < 0.0 or not ["", "high", "low"].has(f.likes):
+		if f.id == "" or f.per_zone < 0.0 or f.room < 1 or not ["", "high", "low"].has(f.likes):
 			return _bad("feature '%s' is invalid" % f.id)
 		w.features.append(f)
 	for item: Dictionary in d.get("required", []):

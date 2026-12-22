@@ -17,6 +17,8 @@ const RIVER_COST := 90
 const KIND_COST := 45
 const CLIMB_COST := 700.0
 const PASS_TILES := 240
+## Share of the zones with a mountain dungeon, unless TUNE says otherwise (as in world.json).
+const MOUNTAIN_DUNGEONS := 0.2
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
@@ -58,6 +60,8 @@ class Options:
 		o.pockets = t.danger_pockets
 		o.pass_tiles = t.pass_tiles
 		o.density = {"dungeon": t.dungeon_density}
+		if not is_equal_approx(t.mountain_dungeon_density, MOUNTAIN_DUNGEONS):
+			o.density["mountain_dungeon"] = t.mountain_dungeon_density
 		return o
 
 
@@ -763,7 +767,8 @@ func _fits(f: WorldDef.Feature, i: int) -> bool:
 		if j < 0 or _plan.zone[j] != z:
 			return false
 	for p: WorldPlan.Placed in _plan.features:
-		if p.cell == _plan.cell_at(i) or (p.zone == z and p.feature == f.id):
+		var off := (p.cell - _plan.cell_at(i)).abs()
+		if maxi(off.x, off.y) < maxi(f.room, _def.feature(p.feature).room) or (p.zone == z and p.feature == f.id):
 			return false
 	return true
 

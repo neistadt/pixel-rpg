@@ -148,7 +148,9 @@ func places_at(point: Vector2) -> Array[Destination]:
 	var marked: Array[Destination] = []
 	for f: WorldPlan.Placed in plan.features:
 		var place := Destination.new(_feature_name(f), plan.tile_of(f.cell))
-		place.far = _to_screen(Vector2(_atlas.entrances.get(f.cell, place.tile))).distance_to(point)
+		place.far = INF
+		for at: Vector2i in _atlas.entrances.get(f.cell, [place.tile]):
+			place.far = minf(place.far, _to_screen(Vector2(at)).distance_to(point))
 		if f.zone == zone or place.far < _unit * NEAR:
 			marked.append(place)
 	for p: Vector2i in plan.passes:
@@ -179,10 +181,11 @@ func entrance_near(point: Vector2) -> Vector2i:
 	var best := NOWHERE
 	var least := _unit * NEAR
 	for cell: Vector2i in _atlas.entrances:
-		var far := _to_screen(Vector2(_atlas.entrances[cell] as Vector2i)).distance_to(point)
-		if far < least:
-			least = far
-			best = cell
+		for at: Vector2i in _atlas.entrances[cell]:
+			var far := _to_screen(Vector2(at)).distance_to(point)
+			if far < least:
+				least = far
+				best = cell
 	return best
 
 
@@ -296,8 +299,9 @@ func _draw() -> void:
 	for p: Vector2i in plan.passes:
 		if _warp or _atlas.has_seen(plan.pass_tile(p)):
 			_icon(_pass, plan.pass_tile(p))
-	for at: Vector2i in _atlas.entrances.values():
-		_icon(_entrance, at)
+	for found: Array in _atlas.entrances.values():
+		for at: Vector2i in found:
+			_icon(_entrance, at)
 	_named.clear()
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
