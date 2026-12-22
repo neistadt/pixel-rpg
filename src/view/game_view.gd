@@ -3240,8 +3240,10 @@ func _zone_texture(outside: bool) -> ImageTexture:
 					var i := ty * map.width + tx
 					if map.zone[i] != DungeonMap.ZONE_DUNGEON:
 						continue
-					# The rock around the dungeon is the mountain outside, in the sun.
-					if (from_outside and (map.roof[i] == 1 or terraced)) or (not map.touches_floor(tx, ty)):
+					# Seen from outside, the mountain over the dungeon is in the sun. From inside,
+					# the rock behind the walls stays dark too, or its sunlight bleeds onto the
+					# walls' outer edges (the zone map is smoothed between cells).
+					if from_outside and (map.roof[i] == 1 or terraced or not map.touches_floor(tx, ty)):
 						continue
 					bytes[row + tx] = 255
 			_zones.append(ImageTexture.create_from_image(Image.create_from_data(map.width, map.height, false, Image.FORMAT_L8, bytes)))
