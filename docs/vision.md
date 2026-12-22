@@ -462,7 +462,7 @@ truth; propose changes via PR, don't silently diverge.
   A sound can be put together from `layers`, and have `variants` for what is heard over and over.
 - Sounds outside (David, Dec 22: every surface a little different, never overpowering): each ground
   type names its footstep (`step` in terrain.json), played in time with the drawn walk
-  (`Footsteps`). Water steps are bubbles, not noise. Birds sing now and then (`Birds`, data in
+  (`Footsteps`). Water steps are bubbles, not noise; mud must not sound like water (David). Birds sing now and then (`Birds`, data in
   `assets/audio/birds.json`), fading out toward the surf. TUNE Juice: volume of both, and
   footsteps inside dungeons too (off). Enemies are heard jumping, landing, fizzing and exploding.
 - Big moments (issue #54): rules call `GameWorld.cue(id)` ("area:dungeon", "area:outdoors",
