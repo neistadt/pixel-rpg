@@ -32,7 +32,20 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
 
     private val worker = Executors.newSingleThreadExecutor()
 
+    /** Records how the app gets opened, hidden, closed and killed (dev-only, like the updater). */
+    private val report = AppReport(godot.context).apply { start() }
+
     override fun getPluginName() = "PixelUpdater"
+
+    override fun onGodotTerminating() = report.note("game engine ending")
+
+    /** How the app last ended, as JSON (see [AppReport.toJson]). */
+    @UsedByGodot
+    fun appReport(): String = report.toJson()
+
+    /** Android's trace of one of those endings, by its index in the list. */
+    @UsedByGodot
+    fun exitTrace(index: Int): ByteArray = report.trace(index)
 
     override fun getPluginSignals(): Set<SignalInfo> = setOf(SignalInfo(STATUS_SIGNAL, String::class.java))
 
