@@ -140,6 +140,36 @@ truth; propose changes via PR, don't silently diverge.
   `src/game/respawn.gd`, on its own because David will revisit it.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
+## The larger world (Dec 22, David)
+
+- A much larger world made in layers, each reading only the ones before it, so any can grow
+  without touching the others: land (height, coast, rivers, lakes), zones, difficulty, features,
+  names, then the walkable tiles. All but the tiles are planned once per seed by `WorldPlanner`
+  into a `WorldPlan` (16x16 tiles per cell); what there is to choose from is
+  `assets/content/world.json`. Built so far: the plan and its preview (TUNE Worldgen, with all
+  sizes and amounts as sliders). The playable world doesn't use it yet.
+- Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
+  typical zone takes about a minute.
+- Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
+- Zones have no fixed size or shape (only a smallest and largest) and their borders follow the
+  land: rivers, shores, the feet of mountains. Each has one main land that gives its character,
+  a difficulty and a generated name. Later: missions; village and castle names in made-up
+  local languages; biomes.
+- Difficulty rises with the walk from the start, but for the odd dangerous pocket. To be
+  adjusted once heroes and monsters have levels.
+- Features (dungeons now; villages, towers, castles, ruins, mines later) are data: density per
+  zone, lands they may be in, ground they like. `required` lists what every world must have and
+  how far from the start; missions will rely on it. One dungeon is always near the start.
+- Crossing between zones: open by default, a few zones closed until earned, and later rules per
+  pair of lands (plains to mountains only by a pass).
+- The hero will start on an ocean beach by a broken rowboat, washed ashore.
+- The map must never show unvisited zones or their borders; a debug warp shows all zones and
+  teleports to the one tapped.
+- Steps left: walkable tiles streamed from the plan, warp map, shipwreck start, dungeons at their
+  spots with depth by zone difficulty, border rules. Monsters by zone difficulty wait: David
+  wants to design monster types at length first.
+- David adds content through Claude for now; everything being data keeps player-made zones possible.
+
 ## Map (Dec 22, David)
 
 - A minimap in the top right corner shows the land around the hero; tapping it opens a

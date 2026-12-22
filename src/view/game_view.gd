@@ -166,6 +166,8 @@ var _gear_button: Button
 ## The minimap and world map, and the small button left of the minimap that TUNE, GEAR and
 ## LOG fold into (David, Dec 22).
 var _map: MapView
+## The larger world's plan, full screen over TUNE (made when first opened).
+var _preview: WorldPreview
 var _menu_button: Button
 var _menu_open: bool = false
 ## A finger that went down on the minimap; lifting it there opens the map.
@@ -388,8 +390,13 @@ func _load_terrain() -> void:
 		_ground_colors[i] = colors
 
 
+## Screen pixels per layout unit of buttons and panels.
+func button_scale() -> float:
+	return ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+
+
 func _build_ui() -> void:
-	var ui_scale := ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	var ui_scale := button_scale()
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
 	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
@@ -456,8 +463,19 @@ func open_map() -> void:
 	_map.show_full()
 
 
-## Closes the world map if it is open (Android back). True if it was.
+## TUNE Worldgen: the plan of the larger world for this world's seed.
+func open_world_preview() -> void:
+	if _preview == null:
+		_preview = WorldPreview.new(_font, tuning(), button_scale())
+		_ui_layer.add_child(_preview)
+	_preview.open(world_seed(), Rect2(_safe), _unit())
+
+
+## Closes the world preview or the world map if one is open (Android back). True if it was.
 func close_map() -> bool:
+	if _preview != null and _preview.visible:
+		_preview.visible = false
+		return true
 	var was_open := _map.open
 	_map.close()
 	return was_open
@@ -526,6 +544,8 @@ func relayout() -> void:
 		_log.button.reset_size()
 		_menu_button.reset_size()
 		_refresh_map()
+	if _preview != null:
+		_preview.layout(Rect2(_safe), _unit())
 	_scale = _pixel_scale()
 	queue_redraw()
 
@@ -2315,6 +2335,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("stairs"):
 		_stage_stairs()
 		return
+	if pose.begins_with("worldgen"):
+		_stage_worldgen()
+		return
 	if pose.begins_with("map"):
 		_stage_map()
 		return
@@ -2939,6 +2962,19 @@ func _stage_map() -> void:
 		if pose == "map_below":
 			_map.show_level(1)
 	elif _smoke_frames == 96:
+		shot_ready = true
+
+
+## Screenshots of the world preview (TUNE Worldgen) with the start zone picked: "worldgen" by
+## land, "worldgen_danger" by difficulty.
+func _stage_worldgen() -> void:
+	if _smoke_frames == 60:
+		_panel.visible = true
+		open_world_preview()
+		_preview.finish()
+		_preview.show_danger(pose == "worldgen_danger")
+		_preview.pick(_preview.plan.start_zone())
+	elif _smoke_frames == 70:
 		shot_ready = true
 
 

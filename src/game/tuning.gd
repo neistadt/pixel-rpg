@@ -30,6 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
 	"minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity",
 ]
 
 var move_speed: float = 0.0
@@ -73,6 +74,18 @@ var dungeon_difficulty: int = 3
 var dungeon_floors: int = 0
 ## At most this many stairs down from each floor.
 var stairs_per_floor: int = 3
+## The planned larger world ([WorldPlanner]): tiles per side (2048 = about 4.5 minutes' walk).
+var world_tiles: int = 2048
+## A typical zone is this many tiles across; the smallest and largest are shares of its area.
+var zone_tiles: int = 400
+var zone_smallest: float = 0.35
+var zone_largest: float = 2.0
+## How many rivers (1 = normal).
+var river_amount: float = 1.0
+## Chance for a zone in the half near the start to be much harder than those around it.
+var danger_pockets: float = 0.12
+## Share of the zones that have a dungeon (there is always one near the start).
+var dungeon_density: float = 0.5
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
 var respawn_on_floor: bool = true
 var knockback: float = 0.0
