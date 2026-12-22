@@ -44,7 +44,7 @@ var open: bool = false
 var close_button: Button
 ## The map of a larger world, shown instead of the full map while the hero is in one.
 var land: LandMap
-## The hero wants to go to a place tapped on the warp map: func(tile: Vector2i).
+## The hero wants to go to a place tapped on the debug map: func(tile: Vector2i).
 var warp: Callable = Callable()
 var _tap_from: Vector2 = Vector2.INF
 ## Where the minimap is on screen (no area: turned off).
@@ -57,6 +57,10 @@ var _tuning: Tuning
 ## The level shown on the full map: 0 = ground, 1 = B1, ...
 var level: int = 0
 var up_button: Button
+## Turns the debug map on or off, and tells whoever saves that: func().
+var debug_button: Button
+var debug_changed: Callable = Callable()
+var _menu: WarpMenu
 var down_button: Button
 ## Names the zones and floors; zones without a name get no border.
 var _moments: Cinematic
@@ -109,8 +113,11 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	_level_bar.draw.connect(_draw_level_bar)
 	add_child(_level_bar)
 	close_button = _button("CLOSE", ui_scale, close)
+	debug_button = _button("DEBUG MAP: OFF", ui_scale, _toggle_debug)
 	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
 	down_button = _button("LEVEL DOWN", ui_scale, func() -> void: show_level(level + 1))
+	_menu = WarpMenu.new(ui_scale)
+	add_child(_menu)
 
 
 func _button(title: String, ui_scale: float, action: Callable) -> Button:
@@ -138,6 +145,10 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		mini_rect = Rect2(roundf(safe.end.x - side - unit), safe.position.y + unit, side, side)
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
+	debug_button.visible = open and land.visible
+	debug_button.text = "DEBUG MAP: ON" if tuning.warp_map else "DEBUG MAP: OFF"
+	debug_button.reset_size()
+	debug_button.position = Vector2(safe.end.x - debug_button.size.x, close_button.position.y + close_button.size.y + unit * 3.0)
 	# The larger world went away under the open map, or came.
 	if open and _opened_on_land != _on_land():
 		close()
@@ -177,6 +188,13 @@ func _on_land() -> bool:
 	return _world.land != null and _world.below == null
 
 
+func _toggle_debug() -> void:
+	_tuning.warp_map = not _tuning.warp_map
+	_menu.visible = false
+	if debug_changed.is_valid():
+		debug_changed.call()
+
+
 ## Where the hero is in the larger world; in a dungeon, its entrance.
 func _land_tile() -> Vector2:
 	if _world.below != null:
@@ -200,6 +218,7 @@ func show_level(to: int) -> void:
 	if on_land and not land.visible:
 		land.open(_world.land.atlas, _land_tile())
 	land.visible = on_land
+	_menu.visible = false
 
 
 func close() -> void:
@@ -207,18 +226,26 @@ func close() -> void:
 	close_button.visible = false
 	land.visible = false
 	up_button.visible = false
+	debug_button.visible = false
+	_menu.visible = false
 	down_button.visible = false
 	_fingers.clear()
 
 
 ## Dragging pans the full map, two fingers zoom it too.
 func handle(event: InputEvent) -> void:
+	if _menu.visible:
+		# A touch beside the question closes it.
+		var beside := event as InputEventScreenTouch
+		if beside != null and beside.pressed and not _menu.get_rect().has_point(beside.position):
+			_menu.visible = false
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			_fingers[touch.index] = touch.position
 			var tap := _fingers.size() == 1
-			for b: Button in [close_button, up_button, down_button]:
+			for b: Button in [close_button, debug_button, up_button, down_button]:
 				tap = tap and not (b.visible and b.get_rect().has_point(touch.position))
 			_tap_from = touch.position if tap else Vector2.INF
 		elif _fingers.erase(touch.index) and _fingers.is_empty():
@@ -277,12 +304,28 @@ static func fitting_px(size: Vector2, screen: Vector2, safe: Rect2, unit: float)
 	return minf(fit, minf(screen.x, screen.y) / OPENING)
 
 
-## A finger came up at [param at] without having moved the map: the warp map goes there.
+## A finger came up at [param at] without having moved the map: the debug map goes there, or
+## asks where to if there is more than one place.
 func _tap(at: Vector2) -> void:
 	if not land.visible or not _tuning.warp_map or _tap_from.distance_to(at) > _unit * 4.0:
 		return
-	var tile := land.tapped(at)
-	if land.is_place(tile) and warp.is_valid():
+	var places := land.places_at(at)
+	if places.size() == 1:
+		_go(places[0].tile)
+	elif places.size() > 1:
+		_menu.ask(places, at, _safe.grow(-_unit * 4.0), _go)
+
+
+## Screenshots: brings [param tile] to the middle and taps it.
+func tap_tile(tile: Vector2i) -> void:
+	land.center = Vector2(tile)
+	refresh(_world, _tuning, _screen, _safe, _unit)
+	_tap_from = land._to_screen(Vector2(tile))
+	_tap(_tap_from)
+
+
+func _go(tile: Vector2i) -> void:
+	if warp.is_valid():
 		close()
 		warp.call(tile)
 

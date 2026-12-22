@@ -2,9 +2,28 @@ class_name LandMap
 extends Node2D
 ## The map of a larger world: what the hero has seen of it ([WorldAtlas]), and the outlines and
 ## names of the zones they have been in. Zones they haven't been in stay hidden, borders too.
-## With TUNE "Warp map" on (for testing) the whole plan shows through, and a tap goes there.
+## With the debug map on (its button, for testing) the whole plan shows through, and a tap goes
+## there.
 
 const DIM := Color(0.55, 0.55, 0.62)
+## Marks this close to a tap (HUD pixels) are meant by it.
+const NEAR := 7.0
+## On the debug map zone names show from this much closer than all of it at once.
+const NAMES_FROM := 1.5
+
+
+## Somewhere to go to on the debug map.
+class Destination:
+	extends RefCounted
+	var name: String
+	## In the world. Where a dungeon was planned stands for its entrance.
+	var tile: Vector2i
+	## Screen pixels from the finger.
+	var far: float = 0.0
+
+	func _init(title: String, at: Vector2i) -> void:
+		name = title
+		tile = at
 
 ## Tile (fractional, y up) in the middle of the screen.
 var center: Vector2 = Vector2.ZERO
@@ -22,7 +41,7 @@ var _atlas: WorldAtlas = null
 var _image: Image = null
 var _texture: ImageTexture = null
 var _painted: int = 0
-## The whole plan, made the first time the warp map is shown.
+## The whole plan, made the first time the debug map is shown.
 var _plan_texture: ImageTexture = null
 ## Outlines (cells, y up) of the zones in [member _outlined].
 var _outlines: PackedVector2Array = PackedVector2Array()
@@ -81,9 +100,7 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	_warp = warp
 	_hero = tile
 	if _warp and _plan_texture == null:
-		if _def == null:
-			_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
-		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_def, _atlas.plan, false))
+		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, false))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
 	if not _warp:
 		for p: Vector2 in _outlines:
@@ -111,26 +128,50 @@ func tile_at(point: Vector2) -> Vector2i:
 	return Vector2i((center + Vector2(from.x, -from.y)).floor())
 
 
-## Where a tap at [param point] goes: a marked place if it is close to one, else that tile.
-func tapped(point: Vector2) -> Vector2i:
-	var best := _unit * 7.0
+## Where a tap at [param point] can take the hero: that spot first, then every feature of its
+## zone and whatever is marked close to the finger, nearest first.
+func places_at(point: Vector2) -> Array[Destination]:
+	var plan := _atlas.plan
 	var tile := tile_at(point)
-	for f: WorldPlan.Placed in _atlas.plan.features:
-		var at := _to_screen(Vector2(_atlas.entrances.get(f.cell, _atlas.plan.tile_of(f.cell))))
-		if at.distance_to(point) < best:
-			best = at.distance_to(point)
-			tile = _atlas.plan.tile_of(f.cell)
-	for p: Vector2i in _atlas.plan.passes:
-		var at := _to_screen(Vector2(_atlas.plan.pass_tile(p)))
-		if at.distance_to(point) < best:
-			best = at.distance_to(point)
-			tile = _atlas.plan.pass_tile(p)
-	return tile
+	var zone := plan.zone_at(Vector2i((Vector2(tile) / plan.cell_tiles).floor()))
+	var marked: Array[Destination] = []
+	for f: WorldPlan.Placed in plan.features:
+		var place := Destination.new(_feature_name(f), plan.tile_of(f.cell))
+		place.far = _to_screen(Vector2(_atlas.entrances.get(f.cell, place.tile))).distance_to(point)
+		if f.zone == zone or place.far < _unit * NEAR:
+			marked.append(place)
+	for p: Vector2i in plan.passes:
+		var place := Destination.new("Mountain pass", plan.pass_tile(p))
+		place.far = _to_screen(Vector2(place.tile)).distance_to(point)
+		if place.far < _unit * NEAR:
+			marked.append(place)
+	marked.sort_custom(func(x: Destination, y: Destination) -> bool: return x.far < y.far)
+	var places: Array[Destination] = []
+	if zone != WorldPlan.NO_ZONE:
+		places.append(Destination.new("Here in " + plan.zones[zone].name, tile))
+	# More of a kind are told apart by a number.
+	var count: Dictionary = {}
+	for place: Destination in marked:
+		count[place.name] = int(count.get(place.name, 0)) + 1
+	var given: Dictionary = {}
+	for place: Destination in marked:
+		var kind := place.name
+		if int(count[kind]) > 1:
+			given[kind] = int(given.get(kind, 0)) + 1
+			place.name = "%s %d" % [kind, int(given[kind])]
+	places.append_array(marked)
+	return places
 
 
-## Can the hero go to that tile (a place in some zone)?
-func is_place(tile: Vector2i) -> bool:
-	return _atlas.plan.zone_at(Vector2i((Vector2(tile) / _atlas.plan.cell_tiles).floor())) != WorldPlan.NO_ZONE
+func _feature_name(f: WorldPlan.Placed) -> String:
+	var def := _world_def().feature(f.feature)
+	return def.name if def != null else f.feature
+
+
+func _world_def() -> WorldDef:
+	if _def == null:
+		_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
+	return _def
 
 
 ## The lines (pairs of points, in cells, y up) around each of [param zones], except along the
@@ -210,11 +251,9 @@ func _draw() -> void:
 			_icon(_pass, plan.pass_tile(p))
 	for at: Vector2i in _atlas.entrances.values():
 		_icon(_entrance, at)
-	for id: int in _atlas.plan.zones.size() if _warp and _px() > _all_px() * 1.5 else 0:
-		if not _atlas.visited.has(id):
-			_name(plan, id, WorldPreview.TEXT.darkened(0.25))
-	for id: int in _atlas.visited:
-		_name(plan, id, MapView.BORDER)
+	for id: int in plan.zones.size():
+		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
+			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
 	var hero := _to_screen(_hero)
 	var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
 	draw_arc(hero, _unit * (4.0 + 8.0 * beat), 0.0, TAU, 32, Color(MapView.BORDER, 1.0 - beat), _unit)
@@ -222,6 +261,16 @@ func _draw() -> void:
 	_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, MapView.BORDER)
 	if _warp:
 		_text("TAP A PLACE TO GO THERE", Vector2(_safe.position.x + _unit * 3.0, _bottom - _unit * 12.0), _unit, WorldPreview.TEXT)
+
+
+## Zone names come in when zoomed in far enough that they don't cover the map.
+func _name_fits(id: int) -> bool:
+	if _warp and _px() < _all_px() * NAMES_FROM:
+		return false
+	var wide := 0
+	for word: String in _atlas.plan.zones[id].name.split(" "):
+		wide = maxi(wide, PixelText.width(_font, word))
+	return wide * _unit <= _atlas.plan.zone_width_tiles(id) * _px()
 
 
 func _name(plan: WorldPlan, id: int, color: Color) -> void:
