@@ -127,5 +127,6 @@
   "dungeonDifficulty": 3,
   "dungeonFloors": 0,
   "stairsPerFloor": 3,
+  "stairsStyle": 3,
   "respawnOnFloor": true
 }

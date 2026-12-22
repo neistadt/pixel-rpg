@@ -29,7 +29,7 @@ const FIELDS: Array[String] = [
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
 	"minimap", "minimapSize", "minimapTiles", "mapTiles",
-	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
+	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "stairsStyle", "respawnOnFloor",
 ]
 
 var move_speed: float = 0.0
@@ -73,6 +73,8 @@ var dungeon_difficulty: int = 3
 var dungeon_floors: int = 0
 ## At most this many stairs down from each floor.
 var stairs_per_floor: int = 3
+## How stairs look: 0 side rails, 1 stone slabs, 2 worn stone, 3 narrowing stone, 4 red carpet.
+var stairs_style: int = 3
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
 var respawn_on_floor: bool = true
 var knockback: float = 0.0

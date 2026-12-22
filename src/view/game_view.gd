@@ -6,6 +6,9 @@ extends Node2D
 ## Tap to swing, hold to charge (release for the charged move), swipe off it to dash-attack.
 ## Everything is drawn in _draw() from the world state, at a whole-number pixel scale.
 
+## Looks of a flight of stairs, by TUNE "Stairs style": `assets/sprites/stairs/<name>.json`,
+## the flight below you (2 x 4 tiles) and beside it the flight above you.
+const STAIR_STYLES: Array[String] = ["rails", "slabs", "worn", "narrowing", "carpet"]
 const MAP_SIZE := 96
 ## How high a jumping enemy flies at the top of its leap (world px, times its scale).
 const LEAP_HEIGHT := 18.0
@@ -104,8 +107,8 @@ var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
-## Cell -> how bright its stair steps are, on every stairwell's flights (see [Stairwell]);
-## negative on the right half of a flight.
+## Cell -> its part of the flight's picture (column, row from the top) and how bright it is,
+## on every stairwell's flights (see [Stairwell]).
 var _steps: Dictionary = {}
 var _shake_rng := RandomNumberGenerator.new()
 var _world_origin: Vector2 = Vector2.ZERO
@@ -211,7 +214,8 @@ func _ready() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
-	_load_texture("stairs", "res://assets/sprites/stairs.json", {})
+	for style: String in STAIR_STYLES:
+		_load_texture("stairs_" + style, "res://assets/sprites/stairs/%s.json" % style, {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
@@ -1081,6 +1085,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 		y1 = mini(y1, d.end.y - 1)
 	var floor_tex: Texture2D = _textures["floor"]
 	var wall_tex: Texture2D = _textures["wall"]
+	var stairs_tex: Texture2D = _textures["stairs_" + STAIR_STYLES[clampi(tuning().stairs_style, 0, STAIR_STYLES.size() - 1)]]
 	var shade := tuning().wall_shade
 	# From outside the mountain covers the dungeon (see [member DungeonMap.roof]).
 	var outside := is_outdoors()
@@ -1092,11 +1097,10 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 			if kind == FLOOR:
 				# The boss arena's floor is tinted so you know where you are.
 				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
-				var step: float = _steps.get(ty * map.width + tx, 0.0)
-				if step != 0.0:
-					# The rail runs along the outer side: mirrored on the right half of a flight.
-					var lit := absf(step)
-					draw_texture_rect(_textures["stairs"], Rect2(tx * t, -(ty * t + t), t if step > 0.0 else -t, t), false, Color(lit, lit, lit))
+				var step: Vector3 = _steps.get(ty * map.width + tx, Vector3.ZERO)
+				if step.z > 0.0:
+					var part := Rect2(Vector2(step.x, step.y) * GridPhysics.TILE, Vector2.ONE * GridPhysics.TILE)
+					draw_texture_rect_region(stairs_tex, Rect2(tx * t, -(ty * t + t), t, t), part, Color(step.z, step.z, step.z))
 					continue
 				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false, tint)
 				if shade and ty + 1 < map.height and _tile_kinds[(ty + 1) * map.width + tx] != FLOOR:
@@ -1128,7 +1132,9 @@ func _mark_tiles(map: DungeonMap) -> void:
 				if from_landing > 0:
 					var c := s.rect(on_lower).position + at
 					var right := at.x == 2 or at.x == Stairwell.SIZE.x - 2
-					_steps[c.y * map.width + c.x] = (0.5 + 0.5 * from_landing / Stairwell.FLIGHT) * (-1.0 if right else 1.0)
+					var row := (int(steps[at]) - 1) % (Stairwell.FLIGHT + 1)
+					var above := 2.0 if int(steps[at]) > Stairwell.FLIGHT else 0.0
+					_steps[c.y * map.width + c.x] = Vector3(above + (1.0 if right else 0.0), row, 0.5 + 0.5 * from_landing / Stairwell.FLIGHT)
 
 
 func _draw_entities(origin: Vector2, s: float) -> void:

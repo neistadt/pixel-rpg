@@ -245,3 +245,11 @@ func _world(seed_value: int, floors: int) -> GameWorld:
 
 func _defs() -> Array[EnemyDef]:
 	return EnemyDef.parse_all(asset("content/enemies.json"))
+
+
+func test_every_stairs_style_has_a_picture_of_both_flights() -> void:
+	for style: String in GameView.STAIR_STYLES:
+		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/stairs/%s.json" % style))
+		check(sprite != null, "%s: %s" % [style, PixelAssets.last_error])
+		if sprite != null:
+			check(sprite.width == 4 * GridPhysics.TILE and sprite.height == Stairwell.FLIGHT * GridPhysics.TILE, "%s covers both flights" % style)
