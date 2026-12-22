@@ -147,6 +147,12 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   landscape). PR titles are therefore what David reads on his phone: write them as short,
   plain descriptions of what changes in the game. `scripts/screenshot.sh ... --title
   --manifest=<latest.json> --build=<installed>` stages it.
+- App report (Dec 22): the title screen's top left button copies how the app last ended
+  (Android's exit list with native crash traces, a diary of the app being opened, hidden and
+  closed, the last Java crash) for David to paste in a thread; it turns gold after a crash.
+  `AppReport.kt` in the updater plugin collects, `AppCrashReport` and `Tombstone` format.
+  Built to find a crash when reopening after standby. `scripts/screenshot.sh ... --title
+  --report=<json>` stages it.
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
   `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before

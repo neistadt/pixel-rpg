@@ -6,6 +6,8 @@ extends Node2D
 ## (the last seed again), and COPY puts that seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
+## On the phone the top left corner copies a report of how the app last ended (see
+## [AppCrashReport]); it turns gold after a crash that wasn't copied yet.
 
 signal start_requested
 
@@ -20,6 +22,8 @@ const MAX_NOTE_LINES := 9
 ## this build (-1 keeps build_info.json's number).
 var manifest_override: String = ""
 var build_override: int = -1
+## Dev screenshots: read the app report from this JSON file (see AppReport.kt).
+var report_override: String = ""
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -51,6 +55,9 @@ var _taps := TouchControls.TapFilter.new(16.0)
 ## NEW WORLD / REPLAY choices, and until when (msec) COPY shows it copied.
 var _worlds: Dictionary = {}
 var _copied_until: int = 0
+## How the app last ended (null off the phone), and until when (msec) it shows as copied.
+var _report: AppCrashReport = null
+var _report_copied_until: int = 0
 ## Hero frame size in art pixels (from assets/characters/parts.json).
 var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
@@ -74,6 +81,7 @@ func _ready() -> void:
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
+	_load_report()
 	_http = HTTPRequest.new()
 	add_child(_http)
 	_http.request_completed.connect(_on_releases)
@@ -86,6 +94,26 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
+
+
+func _load_report() -> void:
+	if report_override != "":
+		_report = AppCrashReport.parse(PixelAssets.read_text(report_override))
+	elif Engine.has_singleton(UPDATER):
+		_report = AppCrashReport.parse(str(Engine.get_singleton(UPDATER).call("appReport")))
+
+
+## Puts the report on the clipboard, to paste in a chat.
+func _copy_report() -> void:
+	var trace_of := func(index: int) -> PackedByteArray:
+		if not Engine.has_singleton(UPDATER):
+			return PackedByteArray()
+		var bytes: Variant = Engine.get_singleton(UPDATER).call("exitTrace", index)
+		return bytes if bytes is PackedByteArray else PackedByteArray()
+	DisplayServer.clipboard_set(_report.text(_build_number, trace_of))
+	_settings.crash_seen = maxi(_settings.crash_seen, _report.latest_crash())
+	_settings.save()
+	_report_copied_until = Time.get_ticks_msec() + 1500
 
 
 func _check_for_update() -> void:
@@ -284,6 +312,9 @@ func _draw() -> void:
 		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), tiny, c_gold if bool(line[1]) else c_white)
 		notes_y += note_line_h
 
+	if _report != null:
+		_draw_report_button(size)
+
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
 
@@ -317,6 +348,21 @@ func _note_lines(max_chars: int) -> Array[Array]:
 	return lines
 
 
+## Top left, clear of the notch and of the edge strips where taps don't count.
+func _draw_report_button(size: Vector2) -> void:
+	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
+	var crashed := _report.latest_crash() > _settings.crash_seen
+	var label := "CRASHED - COPY REPORT" if crashed else "APP REPORT"
+	if Time.get_ticks_msec() < _report_copied_until:
+		label = "COPIED"
+	var safe := DisplayServer.get_display_safe_area().position if OS.has_feature("mobile") else Vector2i.ZERO
+	var at := Vector2(maxf(40.0 * dp, safe.x + 8.0 * dp), maxf(40.0 * dp, safe.y + 8.0 * dp))
+	var rect := Rect2(at, Vector2(PixelText.width(_font, label) + 8.0, float(_font.height) + 6.0) * unit)
+	_draw_box(rect, label, unit, crashed)
+	_choice_rects["report"] = rect.grow(6.0 * dp)
+
+
 func _rebuild_hero() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(_settings.sex, _settings.race, _settings.look_seed))
 	if _hero.width > 0:
@@ -327,6 +373,9 @@ func _choose(key: String) -> void:
 	if key == "copy":
 		DisplayServer.clipboard_set(str(_settings.world_seed))
 		_copied_until = Time.get_ticks_msec() + 1500
+		return
+	if key == "report":
+		_copy_report()
 		return
 	if key.begins_with("world:"):
 		_settings.same_world = key == "world:same"
