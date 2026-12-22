@@ -120,6 +120,7 @@
   "zoomPunch": 1,
   "eyeAdaptation": true,
   "eyeAdaptTime": 1.6,
+  "warpMap": true,
   "minimap": true,
   "minimapSize": 0.24,
   "minimapTiles": 48,

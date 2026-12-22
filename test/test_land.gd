@@ -280,3 +280,43 @@ func test_changed_land_gets_a_new_version() -> void:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise])
 	eq([LandMaker.VERSION, sum], [1, 1593356581], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+
+
+func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:
+	_clear_folder()
+	var plan := _plan(42)
+	var stream := LandStream.new(LandStore.new(plan, _world, _terrain, FOLDER))
+	var w := _game(stream, plan.tile_of(plan.start))
+	for _i: int in 200:
+		w.player.hp = Actors.Player.MAX_HP
+		w.update(0.01)
+	var atlas := stream.atlas
+	eq(atlas.visited.keys(), [plan.start_zone()], "only the zone the hero woke up in")
+	check(w.cues.has("zone:" + plan.zones[plan.start_zone()].name), "its name is announced: %s" % str(w.cues))
+	var known := atlas.spots.size() - atlas.spots.count(0)
+	check(known > 5 and known < atlas.spots.size() / 4, "only the land around: %d spots" % known)
+	for line: Vector2 in LandMap.outlines(plan, atlas.visited):
+		var beside := false
+		for d: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+			beside = beside or plan.zone_at(Vector2i(line) + d) == plan.start_zone()
+		check(beside, "no line away from the visited zone")
+	# A closed and reopened game still knows them.
+	w.land.save(w.map, w.chart.state)
+	var again := LandStream.new(LandStore.new(LandStore.stored_plan(FOLDER, _world), _world, _terrain, FOLDER))
+	eq(again.atlas.visited.keys(), atlas.visited.keys(), "zones after a restart")
+	check(again.atlas.spots == atlas.spots, "land after a restart")
+	_clear_folder()
+
+
+func test_the_warp_map_points_at_the_tile_under_the_finger() -> void:
+	var plan := _plan(42)
+	var map := LandMap.new(null, [])
+	map._atlas = WorldAtlas.new(plan)
+	map._screen = Vector2(400, 800)
+	map.zoom = 1
+	map.center = Vector2(200, 180)
+	var tile := Vector2(230.5, 150.5)
+	eq(map.tile_at(map._to_screen(tile)), Vector2i(230, 150), "there and back")
+	check(map.is_place(plan.tile_of(plan.start)), "the start is a place")
+	check(not map.is_place(Vector2i(-5, 3)), "outside the world is not")
+	map.free()

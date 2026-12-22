@@ -46,7 +46,7 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 ## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>"); [param boss_name]
 ## fills {name}. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
-	var key := "boss" if cue_id.begins_with("boss:") else cue_id.get_slice("/", 0)
+	var key := cue_id.get_slice(":", 0) if cue_id.begins_with("boss:") or cue_id.begins_with("zone:") else cue_id.get_slice("/", 0)
 	if not _moments.has(key):
 		return false
 	var m: Dictionary = _moments[key]
