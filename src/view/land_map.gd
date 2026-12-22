@@ -5,12 +5,11 @@ extends Node2D
 ## With TUNE "Warp map" on (for testing) the whole plan shows through, and a tap goes there.
 
 const DIM := Color(0.55, 0.55, 0.62)
-## Steps of the ZOOM button: how many times larger than the whole world on the screen.
-const ZOOMS: Array[float] = [1.0, 2.5, 6.0]
 
 ## Tile (fractional, y up) in the middle of the screen.
 var center: Vector2 = Vector2.ZERO
-var zoom: int = 0
+## Screen pixels per tile; 0 = whatever shows all there is to see.
+var px: float = 0.0
 var _font: PixelAssets.PixelFont
 ## Ground index -> its color on the map.
 var _colors: Array[Color] = []
@@ -24,6 +23,8 @@ var _plan_texture: ImageTexture = null
 ## Outlines (cells, y up) of the zones in [member _outlined].
 var _outlines: PackedVector2Array = PackedVector2Array()
 var _outlined: int = -1
+## The land and zones to show (tiles): the map can be looked around in as far as this.
+var _shown: Rect2 = Rect2()
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
@@ -74,17 +75,25 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 		if _def == null:
 			_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
 		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_def, _atlas.plan, false))
+	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
+	if not _warp:
+		for p: Vector2 in _outlines:
+			_shown = _shown.expand(p * _atlas.plan.cell_tiles)
 	center = _clamped(center)
 	queue_redraw()
 
 
-func next_zoom() -> void:
-	zoom = (zoom + 1) % ZOOMS.size()
-	center = _hero
-
-
 func pan(pixels: Vector2) -> void:
 	center = _clamped(center + Vector2(-pixels.x, pixels.y) / _px())
+
+
+## Makes everything [param by] times larger, keeping what is at [param point] there.
+func zoom_at(point: Vector2, by: float) -> void:
+	var least := _all_px()
+	var next := clampf(_px() * by, least, maxf(least, minf(_screen.x, _screen.y) / MapView.CLOSEST))
+	center = MapView.zoomed_center(center, point - _screen / 2.0, _px(), next)
+	px = next
+	center = _clamped(center)
 
 
 ## The world tile at a point on the screen.
@@ -98,7 +107,8 @@ func is_place(tile: Vector2i) -> bool:
 	return _atlas.plan.zone_at(Vector2i((Vector2(tile) / _atlas.plan.cell_tiles).floor())) != WorldPlan.NO_ZONE
 
 
-## The lines (pairs of points, in cells, y up) around each of [param zones].
+## The lines (pairs of points, in cells, y up) around each of [param zones], except along the
+## rim of the world: nothing says where that is.
 static func outlines(plan: WorldPlan, zones: Dictionary) -> PackedVector2Array:
 	var lines := PackedVector2Array()
 	for y: int in plan.size:
@@ -109,6 +119,8 @@ static func outlines(plan: WorldPlan, zones: Dictionary) -> PackedVector2Array:
 			# Between two visited zones one line is enough.
 			for side: Vector2i in LandMaker.SIDES:
 				var other := plan.zone_at(Vector2i(x, y) + side)
+				if other == WorldPlan.NO_ZONE and plan.is_rim(Vector2i(x, y) + side):
+					continue
 				if other == z or (zones.has(other) and (side.x < 0 or side.y < 0)):
 					continue
 				var a := Vector2(x + maxi(side.x, 0), y + maxi(side.y, 0))
@@ -121,13 +133,18 @@ func _tiles() -> float:
 	return float(_atlas.plan.size * _atlas.plan.cell_tiles)
 
 
-## Screen pixels per tile.
 func _px() -> float:
-	return minf(_screen.x, _screen.y) / _tiles() * ZOOMS[zoom]
+	return maxf(px, _all_px()) if px > 0.0 else _all_px()
+
+
+## Screen pixels per tile that show everything there is (but no closer than
+## [constant MapView.OPENING] tiles across when that is little).
+func _all_px() -> float:
+	return MapView.fitting_px(_shown.size, _screen, _safe, _unit)
 
 
 func _clamped(at: Vector2) -> Vector2:
-	return MapView.clamp_center(at, Vector2.ONE * _tiles(), _screen / _px(), (_safe.position.y + _unit * 30.0) / _px())
+	return MapView.clamp_center(at, _shown, _screen / _px(), MapView.edge_room(_safe, _unit) / _px())
 
 
 func _paint(i: int) -> void:
@@ -150,7 +167,8 @@ func _draw() -> void:
 	var world := Rect2(_to_screen(Vector2(0.0, _tiles())), Vector2.ONE * _tiles() * _px())
 	if _warp:
 		draw_texture_rect(_plan_texture, world, false, DIM)
-	draw_texture_rect(_texture, world, false)
+	# The picture reaches past the world's edges.
+	draw_texture_rect(_texture, world.grow(WorldAtlas.MARGIN * WorldAtlas.SPOT * _px()), false)
 	var cell := float(plan.cell_tiles)
 	if not _outlines.is_empty():
 		var lines := PackedVector2Array()
@@ -160,7 +178,7 @@ func _draw() -> void:
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
 			_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
-	for id: int in _atlas.plan.zones.size() if _warp and zoom > 0 else 0:
+	for id: int in _atlas.plan.zones.size() if _warp and _px() > _all_px() * 1.5 else 0:
 		if not _atlas.visited.has(id):
 			_name(plan, id, WorldPreview.TEXT.darkened(0.25))
 	for id: int in _atlas.visited:

@@ -6,14 +6,20 @@ extends RefCounted
 
 const SPOT := 4
 const FORMAT := 1
+## Spots noted past the world's edges, so what is seen there isn't cut off along a line.
+const MARGIN := 16
 ## Seconds in another zone before it counts as gone to (walking along a border would
 ## announce both over and over).
 const SETTLE := 1.2
+## Cells noted per call, at most: land coming back from storage is a lot at once.
+const AT_ONCE := 600
 
 var plan: WorldPlan
-## Spots per side.
+## Spots per side, margins included.
 var size: int
-## Per spot (y * size + x, y up): 0 = not seen, else see [method ground_of], [method level_of].
+## The land seen, in tiles of the world.
+var known: Rect2i = Rect2i()
+## Per spot (y * size + x, y up; the first one is [constant MARGIN] out from the corner): 0 = not seen, else see [method ground_of], [method level_of].
 var spots: PackedByteArray = PackedByteArray()
 ## Spots seen since the start, in order, so the view only paints what is new.
 var news: PackedInt32Array = PackedInt32Array()
@@ -29,7 +35,7 @@ var _moves: int = -1
 
 func _init(world_plan: WorldPlan) -> void:
 	plan = world_plan
-	size = ceili(float(plan.size * plan.cell_tiles) / SPOT)
+	size = ceili(float(plan.size * plan.cell_tiles) / SPOT) + MARGIN * 2
 	spots.resize(size * size)
 
 
@@ -38,17 +44,29 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 	if chart.moves != _moves:
 		_moves = chart.moves
 		_noted = 0
-	for k: int in range(_noted, chart.found.size()):
+	var to := mini(chart.found.size(), _noted + AT_ONCE)
+	for k: int in range(_noted, to):
 		var i := chart.found[k]
-		var tx := i % map.width + map.origin.x
-		var ty := i / map.width + map.origin.y
+		var tx := i % map.width + map.origin.x + MARGIN * SPOT
+		var ty := i / map.width + map.origin.y + MARGIN * SPOT
 		if tx % SPOT != SPOT / 2 or ty % SPOT != SPOT / 2 or tx < 0 or ty < 0 or tx >= size * SPOT or ty >= size * SPOT:
 			continue
 		var at := ty / SPOT * size + tx / SPOT
 		if spots[at] == 0:
 			spots[at] = 1 + mini(30, map.ground[i]) * 8 + mini(7, map.tiers[i])
 			news.append(at)
-	_noted = chart.found.size()
+			_know(at)
+	_noted = to
+
+
+## The first tile of a spot.
+func tile_of(spot: int) -> Vector2i:
+	return (Vector2i(spot % size, spot / size) - Vector2i.ONE * MARGIN) * SPOT
+
+
+func _know(spot: int) -> void:
+	var area := Rect2i(tile_of(spot), Vector2i.ONE * SPOT)
+	known = known.merge(area) if known.has_area() else area
 
 
 static func ground_of(spot: int) -> int:
@@ -98,12 +116,19 @@ func restore(bytes: PackedByteArray) -> void:
 	if not stored is Array or (stored as Array).size() != 4:
 		return
 	var d: Array = stored
-	if int(d[0]) != FORMAT or int(d[1]) != size:
+	# Build 1178 stored it without margins.
+	var side := int(d[1])
+	var skip := (size - side) / 2
+	if int(d[0]) != FORMAT or (skip != 0 and skip != MARGIN):
 		return
-	var raw := (d[3] as PackedByteArray).decompress(size * size, FileAccess.COMPRESSION_ZSTD)
-	if raw.size() != size * size:
+	var raw := (d[3] as PackedByteArray).decompress(side * side, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != side * side:
 		return
-	spots = raw
+	for i: int in raw.size():
+		if raw[i] != 0:
+			var at := (i / side + skip) * size + i % side + skip
+			spots[at] = raw[i]
+			_know(at)
 	for z: int in d[2]:
 		if z >= 0 and z < plan.zones.size():
 			visited[z] = true

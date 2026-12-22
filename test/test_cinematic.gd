@@ -71,6 +71,19 @@ func test_areas_get_text_without_bars_and_unknown_cues_are_ignored() -> void:
 	c.free()
 
 
+func test_all_zone_titles_are_the_same_size() -> void:
+	var c := _cinematic()
+	c.screen = Vector2(1080, 2400)
+	c.unit = 6
+	c.zone_names = ["Fen", "Sandwash Coast", "Meadowstride Plains"]
+	var sizes: Array[float] = []
+	for name: String in c.zone_names:
+		check(c.start("zone:" + name, name), "has a title")
+		sizes.append(c.title_scale())
+	check(sizes[0] == sizes[1] and sizes[1] == sizes[2], "sizes %s" % [sizes])
+	c.free()
+
+
 func _cinematic() -> Cinematic:
 	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
 	return Cinematic.new(asset("ui/moments.json"), font, Color.BLACK)

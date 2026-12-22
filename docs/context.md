@@ -125,7 +125,9 @@ Keep it current when something important changes.
   first step is `WorldPlanner` and its preview in TUNE Worldgen.
   `scripts/screenshot.sh ... --pose=worldgen|worldgen_danger [--set=worldTiles=4096]` stages it.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
-  `--pose=land=10` (zone 10). `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
+  `--pose=land=10` (zone 10). `--pose=land_ledge --face=left` hops down a ledge there. `Sight` looks around on another thread
+  while playing (`background`; tests look right away), because doing it in the frame made every
+  tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
 - Swimming (Dec 22): hop into deep water, stamina drains by gear weight, going under puts you
   back at the shore (see vision "Swimming and weight"). `scripts/screenshot.sh ... --outdoors

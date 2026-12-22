@@ -91,6 +91,9 @@ var seen: PackedByteArray = PackedByteArray()
 ## What blocks sight, worked out ahead of time (see [method Sight.prepare]).
 var sight_flight: PackedByteArray = PackedByteArray()
 var sight_top: PackedByteArray = PackedByteArray()
+## Open land: level -> the cells that rise at least that high and block sight (240 = yes, top
+## row first).
+var sight_blocks: Array[PackedByteArray] = []
 ## Outdoors: the cells that block sight from low enough, so nobody has to go over them all.
 var sight_rocks: PackedInt32Array = PackedInt32Array()
 var _solid: PackedByteArray

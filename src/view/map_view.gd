@@ -1,15 +1,13 @@
 class_name MapView
 extends Node2D
 ## The minimap in the top right corner and the full-screen world map it opens into (tap it;
-## drag to look around). Both show the same picture, one pixel per tile, painted from what
+## drag to look around, pinch to zoom). Both show the same picture, one pixel per tile, painted from what
 ## [WorldChart] has discovered, with zone borders, boss symbols and the hero on top.
 ##
 ## A dungeon's floors are levels of the map: each is its own picture, drawn where it really is
 ## under the ground floor. The full map's arrows step through the levels you have been on.
 
 const BACK := Color("#1a1c2c")
-## Undiscovered land inside the world's edges, on the full map.
-const UNKNOWN_LAND := Color("#212438")
 const FRAME := Color("#566c86")
 const BORDER := Color("#ffcd75")
 const NAME_COLOR := Color("#f4f4f4")
@@ -21,13 +19,18 @@ const STAIRS_FLOOR := Color("#b8925a")
 const LEVEL := 0.1
 ## Zone border dashes: this many tiles on, this many off.
 const DASH := 2
+## Cells painted per frame while playing, at most.
+const PAINT_AT_ONCE := 150
+## Tiles across the screen's short side: the closest pinching gets, and the closest a map
+## of little land opens.
+const CLOSEST := 24.0
+const OPENING := 96.0
 
 ## The full-screen map is open (the game pauses).
 var open: bool = false
 var close_button: Button
 ## The map of a larger world, shown instead of the full map while the hero is in one.
 var land: LandMap
-var zoom_button: Button
 ## The hero wants to go to a place tapped on the warp map: func(tile: Vector2i).
 var warp: Callable = Callable()
 var _tap_from: Vector2 = Vector2.INF
@@ -51,13 +54,19 @@ var _colors: Array[Color] = []
 var _images: Dictionary = {}
 var _textures: Dictionary = {}
 var _painted: int = 0
+## [method _known] when that many cells were painted.
+var _known_area: Rect2 = Rect2()
+var _known_for: int = -1
 var _painted_map: DungeonMap = null
 var _painted_resets: int = -1
 var _painted_moves: int = 0
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
-var _drag_index: int = -1
+## Fingers on the full map: index -> where.
+var _fingers: Dictionary = {}
+## Screen pixels per tile of the full map once pinched (0 = TUNE's).
+var _px: float = 0.0
 
 
 func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic, ui_scale: float) -> void:
@@ -75,7 +84,6 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 			_colors.append(_average(g.sprites[0]))
 	land = LandMap.new(font, _colors)
 	add_child(land)
-	zoom_button = _button("ZOOM", ui_scale, func() -> void: land.next_zoom())
 	close_button = _button("CLOSE", ui_scale, close)
 	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
 	down_button = _button("LEVEL DOWN", ui_scale, func() -> void: show_level(level + 1))
@@ -106,8 +114,6 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		mini_rect = Rect2(roundf(safe.end.x - side - unit), safe.position.y + unit, side, side)
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
-	zoom_button.reset_size()
-	zoom_button.position = close_button.position - Vector2(zoom_button.size.x + unit * 2.0, 0.0)
 	# The larger world went away under the open map, or came.
 	if open and land.visible != (world.land != null):
 		close()
@@ -135,12 +141,11 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 func show_full() -> void:
 	open = true
 	close_button.visible = true
-	_drag_index = -1
+	_fingers.clear()
 	level = _world.hero_depth()
 	center = _clamped(_hero_cell())
 	if _world.land != null:
 		land.open(_world.land.atlas, _hero_cell() + Vector2(_world.map.origin))
-		zoom_button.visible = true
 
 
 ## The deepest level the hero has been on.
@@ -160,27 +165,73 @@ func close() -> void:
 	open = false
 	close_button.visible = false
 	land.visible = false
-	zoom_button.visible = false
 	up_button.visible = false
 	down_button.visible = false
-	_drag_index = -1
+	_fingers.clear()
 
 
-## Dragging with one finger pans the full map.
+## Dragging pans the full map, two fingers zoom it too.
 func handle(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if touch.pressed and _drag_index < 0:
-			_drag_index = touch.index
-			var on_button := close_button.get_rect().has_point(touch.position) or zoom_button.get_rect().has_point(touch.position)
-			_tap_from = Vector2.INF if on_button else touch.position
-		elif not touch.pressed and touch.index == _drag_index:
-			_drag_index = -1
+		if touch.pressed:
+			_fingers[touch.index] = touch.position
+			var tap := _fingers.size() == 1 and not close_button.get_rect().has_point(touch.position)
+			_tap_from = touch.position if tap else Vector2.INF
+		elif _fingers.erase(touch.index) and _fingers.is_empty():
 			_tap(touch.position)
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
-		if drag.index == _drag_index:
-			pan(drag.relative)
+		if not _fingers.has(drag.index):
+			return
+		# With two fingers down the map follows both: their middle, and how far apart they are.
+		var pair: Array = _fingers.keys().slice(0, 2)
+		if not pair.has(drag.index):
+			return
+		var before := _span(pair)
+		_fingers[drag.index] = drag.position
+		var after := _span(pair)
+		pan(after.position - before.position)
+		if pair.size() == 2 and before.size.x > 1.0 and after.size.x > 1.0:
+			zoom_at(after.position, after.size.x / before.size.x)
+
+
+## The middle of fingers [param pair] (position) and how far apart they are (size.x).
+func _span(pair: Array) -> Rect2:
+	var a: Vector2 = _fingers[pair[0]]
+	var b: Vector2 = _fingers[pair[-1]]
+	return Rect2((a + b) / 2.0, Vector2(a.distance_to(b), 0.0))
+
+
+## Makes the full map [param by] times larger, keeping what is at [param point] there.
+func zoom_at(point: Vector2, by: float) -> void:
+	if land.visible:
+		land.zoom_at(point, by)
+		return
+	var usual := pixels_per_tile(minf(_screen.x, _screen.y), _tuning.map_tiles)
+	var least := minf(usual, fitting_px(_known().size, _screen, _safe, _unit))
+	var next := clampf(_full_px() * by, least, maxf(usual, minf(_screen.x, _screen.y) / CLOSEST))
+	center = zoomed_center(center, point - _screen / 2.0, _full_px(), next)
+	_px = next
+	center = _clamped(center)
+
+
+## The cell in the middle once the scale goes from [param px] to [param next] while the cell
+## [param from] pixels off the middle stays under the fingers.
+static func zoomed_center(at: Vector2, from: Vector2, px: float, next: float) -> Vector2:
+	return at + Vector2(from.x, -from.y) * (1.0 / px - 1.0 / next)
+
+
+## Screen pixels kept free around the map, so nothing hides under the notch, title or CLOSE.
+static func edge_room(safe: Rect2, unit: float) -> float:
+	return safe.position.y + unit * 30.0
+
+
+## Screen pixels per tile that show [param size] tiles at once.
+static func fitting_px(size: Vector2, screen: Vector2, safe: Rect2, unit: float) -> float:
+	var room := screen - Vector2(unit * 8.0, edge_room(safe, unit) * 2.0)
+	var fit := minf(room.x / maxf(1.0, size.x), room.y / maxf(1.0, size.y))
+	return minf(fit, minf(screen.x, screen.y) / OPENING)
 
 
 ## A finger came up at [param at] without having moved the map: the warp map goes there.
@@ -193,7 +244,7 @@ func _tap(at: Vector2) -> void:
 		warp.call(tile)
 
 
-## Moves the full map by [param pixels] on screen, as far as the world's edges.
+## Moves the full map by [param pixels] on screen, as far as there is something on it.
 func pan(pixels: Vector2) -> void:
 	if land.visible:
 		land.pan(pixels)
@@ -203,7 +254,7 @@ func pan(pixels: Vector2) -> void:
 
 ## Screen pixels per tile on the full map.
 func _full_px() -> float:
-	return pixels_per_tile(minf(_screen.x, _screen.y), _tuning.map_tiles)
+	return _px if _px > 0.0 else pixels_per_tile(minf(_screen.x, _screen.y), _tuning.map_tiles)
 
 
 static func pixels_per_tile(length: float, tiles: int) -> float:
@@ -211,21 +262,32 @@ static func pixels_per_tile(length: float, tiles: int) -> float:
 
 
 func _clamped(at: Vector2) -> Vector2:
-	var map := _world.map
-	# Room past the world's edges, so nothing hides under the notch, title or CLOSE button.
-	var margin := (_safe.position.y + _unit * 30.0) / _full_px()
-	return clamp_center(at, Vector2(map.width, map.ground_rows()), _screen / _full_px(), margin)
+	return clamp_center(at, _known(), _screen / _full_px(), edge_room(_safe, _unit) / _full_px())
 
 
-## Keeps a [param view]-sized window (cells) around [param at] inside a [param world]-sized
-## map plus [param margin] cells all around; an axis the whole world fits on is centered
-## instead.
-static func clamp_center(at: Vector2, world: Vector2, view: Vector2, margin: float = 0.0) -> Vector2:
-	var c := world / 2.0
-	if world.x > view.x:
-		c.x = clampf(at.x, view.x / 2.0 - margin, world.x - view.x / 2.0 + margin)
-	if world.y > view.y:
-		c.y = clampf(at.y, view.y / 2.0 - margin, world.y - view.y / 2.0 + margin)
+## What the full map shows (cells of the ground level): everything discovered, on any level.
+## Not the world: how large that is stays unknown.
+func _known() -> Rect2:
+	if _known_for == _painted and _known_area.has_area():
+		return _known_area
+	var area := Rect2i(Vector2i(_hero_cell()), Vector2i.ONE)
+	for depth: int in _images:
+		var used := (_images[depth] as Image).get_used_rect()
+		if used.has_area():
+			area = area.merge(Rect2i(used.position.x, _world.map.ground_rows() - used.end.y, used.size.x, used.size.y))
+	_known_for = _painted
+	_known_area = Rect2(area)
+	return _known_area
+
+
+## Keeps a [param view]-sized window (cells) around [param at] inside [param area] plus
+## [param margin] cells all around; an axis all of it fits on is centered instead.
+static func clamp_center(at: Vector2, area: Rect2, view: Vector2, margin: float = 0.0) -> Vector2:
+	var c := area.get_center()
+	if area.size.x > view.x:
+		c.x = clampf(at.x, area.position.x + view.x / 2.0 - margin, area.end.x - view.x / 2.0 + margin)
+	if area.size.y > view.y:
+		c.y = clampf(at.y, area.position.y + view.y / 2.0 - margin, area.end.y - view.y / 2.0 + margin)
 	return c
 
 
@@ -257,7 +319,9 @@ func _paint() -> void:
 		return
 	var rows := map.ground_rows()
 	var changed: Dictionary = {}
-	for k: int in range(_painted, chart.found.size()):
+	# A few at a time while playing: land coming back from storage is a lot at once.
+	var to := chart.found.size() if open else mini(chart.found.size(), _painted + PAINT_AT_ONCE)
+	for k: int in range(_painted, to):
 		var i := chart.found[k]
 		var depth := map.depth_at(i / map.width)
 		var at := Vector2i(i % map.width, i / map.width) + map.plan_shift(depth)
@@ -266,7 +330,7 @@ func _paint() -> void:
 			_textures[depth] = ImageTexture.create_from_image(_images[depth])
 		(_images[depth] as Image).set_pixel(at.x, rows - 1 - at.y, _cell_color(map, i, chart.state[i]))
 		changed[depth] = true
-	_painted = chart.found.size()
+	_painted = to
 	for depth: int in changed:
 		(_textures[depth] as ImageTexture).update(_images[depth])
 
@@ -347,10 +411,6 @@ func _draw_full() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _screen), BACK)
 	var px := _full_px()
 	center = _clamped(center)
-	var map := _world.map
-	var rows := map.ground_rows()
-	var corner := _to_screen(Vector2(0, rows), Rect2(Vector2.ZERO, _screen), center, px)
-	draw_rect(Rect2(corner, Vector2(map.width, rows) * px), UNKNOWN_LAND)
 	_draw_map(Rect2(Vector2.ZERO, _screen), center, px, _unit * 1.5, level)
 	_draw_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, BORDER)
 	if up_button.visible:
@@ -417,6 +477,9 @@ func _draw_border(runs: PackedInt32Array, shift: Vector2i, view: Rect2, at: Vect
 	for k: int in range(0, runs.size(), 4):
 		var a := Vector2i(runs[k], runs[k + 1]) + shift
 		var b := Vector2i(runs[k + 2], runs[k + 3]) + shift
+		# Nothing says where the world ends.
+		if a.x == b.x and (a.x <= 0 or a.x >= _world.map.width) or a.y == b.y and (a.y <= 0 or a.y >= _world.map.ground_rows()):
+			continue
 		var along := Vector2i.RIGHT if a.y == b.y else Vector2i.DOWN
 		var length := absi(b.x - a.x) + absi(b.y - a.y)
 		for d: int in range(0, length, DASH * 2):
