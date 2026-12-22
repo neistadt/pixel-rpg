@@ -111,7 +111,7 @@ func add_dungeons(defs: Array[DungeonDef]) -> void:
 ## The dungeons whose rock reaches into [param area] (tiles).
 func dungeons_in(area: Rect2i) -> Array[DungeonSite]:
 	var out: Array[DungeonSite] = []
-	var near := area.grow(MountainSite.FAR + MountainSite.SIDE)
+	var near := area.grow(FortSite.FAR + FortPlan.MOST)
 	for f: WorldPlan.Placed in plan.features:
 		if not dungeon_defs.has(f.feature) or not near.has_point(plan.tile_of(f.cell)):
 			continue
@@ -136,7 +136,7 @@ func _dungeon(f: WorldPlan.Placed) -> DungeonSite:
 	var path := _folder.path_join(_dungeon_file(f.cell))
 	var site: DungeonSite = null
 	if _folder != "" and FileAccess.file_exists(path):
-		site = DungeonSite.from_bytes(FileAccess.get_file_as_bytes(path))
+		site = DungeonSite.from_bytes(FileAccess.get_file_as_bytes(path), (dungeon_defs[f.feature] as DungeonDef).fort)
 	if site == null:
 		var def: DungeonDef = dungeon_defs[f.feature]
 		var rng := RandomNumberGenerator.new()

@@ -182,7 +182,7 @@ func test_dungeons_match_their_density_with_one_near_the_start() -> void:
 			zones[[f.feature, f.zone]] = true
 		eq(zones.size(), p.features.size(), "one of a kind per zone")
 	var o := WorldPlanner.Options.from_tuning(defaults())
-	o.density = {"dungeon": 0.0, "mountain_dungeon": 0.0}
+	o.density = {"dungeon": 0.0, "mountain_dungeon": 0.0, "fort": 0.0}
 	var bare := WorldPlanner.plan(_def(), o, 42)
 	eq(bare.features.size(), 1, "the one near the start is always there:")
 	var to_start := Vector2(bare.features[0].cell - bare.start).length()

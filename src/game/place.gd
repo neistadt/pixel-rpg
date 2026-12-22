@@ -46,6 +46,23 @@ static func of(w: GameWorld) -> Place:
 	return p
 
 
+## Its land is now [param next], a window [param by] cells further on (a storey of a fort, which
+## waits while the hero walks about below).
+func move_window(next: DungeonMap, by: Vector2i) -> void:
+	map = next
+	sight.move_window(next, by)
+	chart.move_window(next, by)
+	var off := -Vector2(by) * GridPhysics.TILE
+	for list: Array in [enemies, corpses, pickups]:
+		for thing: Object in list:
+			thing.set("x", float(thing.get("x")) + off.x)
+			thing.set("y", float(thing.get("y")) + off.y)
+	for e: Actors.Enemy in enemies:
+		e.home += off
+		e.leap_from += off
+		e.leap_to += off
+
+
 ## Puts [param w] in it.
 func enter(w: GameWorld) -> void:
 	w.map = map

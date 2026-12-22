@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "passTiles", "beachStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
 ]
 
 var move_speed: float = 0.0
@@ -103,6 +103,8 @@ var danger_pockets: float = 0.12
 var dungeon_density: float = 0.5
 ## The same for mountain dungeons, which only stand in mountains and hills.
 var mountain_dungeon_density: float = WorldPlanner.MOUNTAIN_DUNGEONS
+## The same for forts, which stand anywhere but in mountains.
+var fort_density: float = WorldPlanner.FORTS
 ## Tiles from one mountain pass to the next along a border (0 = no rock around mountains).
 var pass_tiles: int = 240
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).

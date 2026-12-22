@@ -25,6 +25,8 @@ var in_dungeon: bool = false
 var dungeon: Vector2i = Vector2i.ZERO
 var entrance: Vector2i = Vector2i.ZERO
 var floors_from: Dictionary = {}
+## Up in a fort: its plan cell ([member dungeon]) and which storey (0 = not).
+var storey: int = 0
 var aim: Vector2 = Vector2.DOWN
 var facing_left: bool = false
 var hp: int = Actors.Player.MAX_HP
@@ -55,6 +57,9 @@ static func of(w: GameWorld) -> SavedGame:
 		g.dungeon = w.below.cell
 		g.entrance = w.below.front()
 		g.floors_from = w.respawn._entrances.duplicate()
+	if w.map.fort != null:
+		g.dungeon = w.map.fort.cell
+		g.storey = w.map.storey
 	g.aim = p.aim
 	g.facing_left = p.facing_left
 	g.hp = p.hp
@@ -90,6 +95,12 @@ func put(w: GameWorld) -> void:
 			return
 		w.resume_below(site, spot_in(site.map, at), floors_from)
 		return
+	if storey > 0:
+		for site: FortSite in w.map.forts:
+			if site.cell == dungeon:
+				w.resume_storey(site, storey, spot)
+				if w.map.fort != null:
+					return
 	# Land made anew by an update may have rock there: then beside it, where they are now.
 	if GridPhysics.overlaps(w.map, spot.x, spot.y, p.radius, p.radius, true):
 		return
@@ -121,7 +132,7 @@ func to_bytes() -> PackedByteArray:
 		"format": FORMAT, "seed": world_seed, "savedAt": saved_at, "look": look, "at": at,
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
-		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten,
+		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
 	})
 
 
@@ -149,6 +160,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.swim_from = d["swimFrom"]
 	g.swim_hp = int(d["swimHp"])
 	g.beaten = d["beaten"]
+	g.storey = int(d.get("storey", 0))
 	return g
 
 

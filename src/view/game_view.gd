@@ -294,7 +294,10 @@ func _ready() -> void:
 		push_error("Bad scenery: " + PixelAssets.last_error)
 	for prop: SceneryDef.PropDef in _scenery.props if _scenery != null else []:
 		_load_texture("prop:" + prop.id, "res://assets/" + prop.sprite_path, {})
-	_dungeon_defs = DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json"))
+	var forts := FortDef.parse(PixelAssets.read_text("res://assets/content/fort.json"))
+	if forts == null:
+		push_error("Bad forts: " + PixelAssets.last_error)
+	_dungeon_defs = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
 	if _dungeon_defs.is_empty():
 		push_error("Bad dungeons: " + PixelAssets.last_error)
 	else:

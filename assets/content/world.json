@@ -42,7 +42,8 @@
   ],
   "features": [
     {"id": "dungeon", "name": "Dungeon", "perZone": 0.5, "lands": [], "likes": "high"},
-    {"id": "mountain_dungeon", "name": "Mountain dungeon", "perZone": 0.2, "lands": ["mountains", "hills"], "likes": "high", "room": 8}
+    {"id": "mountain_dungeon", "name": "Mountain dungeon", "perZone": 0.2, "lands": ["mountains", "hills"], "likes": "high", "room": 8},
+    {"id": "fort", "name": "Fort", "perZone": 0.25, "lands": ["plains", "coast", "hills", "lakeland"], "likes": "", "room": 8}
   ],
   "borders": {"lands": ["mountains"], "rock": 2.0, "wander": 4.0, "height": 1.0, "width": 6, "trail": "dirt"},
   "required": [

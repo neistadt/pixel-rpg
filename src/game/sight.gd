@@ -211,7 +211,7 @@ static func prepare(map: DungeonMap) -> void:
 			if zoned:
 				if map.zone[i] != DungeonMap.ZONE_OUTDOORS:
 					# The dungeon: all rock blocks; the floor marks the walls around it.
-					if map._solid[i] == 1:
+					if map._solid[i] == 1 and map.blocks_flight(tx, ty):
 						flight[i] = 1
 					else:
 						_mark_walls(map, tx, ty, top_of)
@@ -257,6 +257,27 @@ static func prepare(map: DungeonMap) -> void:
 	map.sight_flight = flight
 	map.sight_top = top_of
 	map.sight_rocks = rocks
+
+
+## The same for [param map], a storey over [param land] that differs from it only in [param area]:
+## up there nothing outside stands in the way but what is taller still.
+static func prepare_storey(map: DungeonMap, land: DungeonMap, area: Rect2i) -> void:
+	var flight := land.sight_flight.duplicate()
+	var top_of := land.sight_top.duplicate()
+	var w := map.width
+	for ty: int in range(area.position.y, area.end.y):
+		for tx: int in range(area.position.x, area.end.x):
+			var i := ty * w + tx
+			top_of[i] = 0
+			flight[i] = 1 if map.zone[i] != DungeonMap.ZONE_OUTDOORS and map.blocks_flight(tx, ty) else 0
+	for ty: int in range(area.position.y, area.end.y):
+		for tx: int in range(area.position.x, area.end.x):
+			if flight[ty * w + tx] == 0:
+				_mark_walls(map, tx, ty, top_of)
+	map.sight_flight = flight
+	map.sight_top = top_of
+	map.sight_blocks = land.sight_blocks
+	map.sight_rocks = land.sight_rocks
 
 
 ## The dungeon's walls: rock with floor next to it (the rock deeper in is just mountain).
