@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "passTiles",
 ]
 
 var move_speed: float = 0.0
@@ -88,6 +88,8 @@ var river_amount: float = 1.0
 var danger_pockets: float = 0.12
 ## Share of the zones that have a dungeon (there is always one near the start).
 var dungeon_density: float = 0.5
+## Tiles from one mountain pass to the next along a border (0 = no rock around mountains).
+var pass_tiles: int = 240
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
 var respawn_on_floor: bool = true
 var knockback: float = 0.0

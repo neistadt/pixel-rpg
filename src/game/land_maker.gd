@@ -9,11 +9,16 @@ extends RefCounted
 ## deep water. A border with no open spot gets one both sides agree on ([method _gate]),
 ## unless there is only open water or the world's rim along it.
 ##
+## Along the plan's closed borders ([PassPlanner]) stands a ridge nothing is cut through but
+## the passes. In the chunks it touches the middle of each plan cell and of the sides it
+## shares with the next is always clear of it, and those are what gets joined
+## ([method _join_beside_ridge]): so whatever the plan says can be walked, can be.
+##
 ## When a neighbor was stored by another version of this class, the new chunk grows out of
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 1
+const VERSION := 2
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
@@ -55,6 +60,9 @@ var _water_level: PackedFloat32Array = []
 var _base: PackedInt32Array = []
 var _cliff_ground: PackedInt32Array = []
 var _patches: Array[Array] = []
+## Per chunk with a ridge in it or close by: true.
+var _ridged: Dictionary = {}
+var _trail: int
 ## Ground roles used all the time.
 var _shallow: int
 var _deep: int
@@ -78,6 +86,12 @@ class Draft:
 	var cliff: PackedByteArray = []
 	var solid: PackedByteArray = []
 	var land: PackedByteArray = []
+	## The plan cell each cell is in, and what no way may be cut through (rock, or water too
+	## deep to wade, between two sides of a closed border).
+	var cell: PackedInt32Array = []
+	var ridge: PackedByteArray = []
+	## Cells on the way through a pass.
+	var trail: PackedByteArray = []
 
 
 	func _init(corner: Vector2i) -> void:
@@ -91,6 +105,9 @@ class Draft:
 		cliff.resize(W * W)
 		solid.resize(W * W)
 		land.resize(W * W)
+		cell.resize(W * W)
+		ridge.resize(W * W)
+		trail.resize(W * W)
 
 
 func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
@@ -123,7 +140,21 @@ func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
 			if not _patch_noise.has(patch.noise):
 				# Seeded by name, so a new channel doesn't move the others.
 				_patch_noise[patch.noise] = _noise(patch.noise.hash() % 100000 + 10, terrain.patch_frequency, 2)
+	_trail = terrain.ground_index(world.borders.trail) if world.borders.trail != "" else -1
 	_set_levels()
+	_find_ridges()
+
+
+## Notes the chunks that have a closed border in them or within a plan cell of them.
+func _find_ridges() -> void:
+	for i: int in _plan.side.size():
+		var c := _plan.cell_at(i)
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			if not _in_plan(c + d) or _plan.side[i] == _plan.side[_plan.index(c + d)]:
+				continue
+			for y: int in range(c.y - 1, c.y + d.y + 2):
+				for x: int in range(c.x - 1, c.x + d.x + 2):
+					_ridged[Vector2i((Vector2(x, y) * _plan.cell_tiles / SIZE).floor())] = true
 
 
 func _noise(channel: int, frequency: float, octaves: int) -> FastNoiseLite:
@@ -206,6 +237,8 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	_lay_land(d)
 	if not beside.is_empty():
 		_grow_from(d, beside)
+	if _ridged.has(chunk):
+		_raise_ridge(d)
 	_smooth(d)
 	if not beside.is_empty():
 		_keep_below(d, beside)
@@ -213,7 +246,7 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	if not beside.is_empty():
 		_copy_edges(d, beside)
 	var ground := _lay_ground(d)
-	_join(d, ground, beside)
+	_join(d, ground, chunk, beside)
 	var made := _finish(d, ground)
 	# Its neighbors to come can't guess these edges, so they have to be fitted to it too.
 	made.version = VERSION if beside.is_empty() else FITTED
@@ -264,7 +297,8 @@ func _lay_land(d: Draft) -> void:
 					WorldPlan.RIM:
 						rim += share
 			var c := Vector2i(clampi(roundi(u), 0, n - 1), clampi(roundi(v), 0, n - 1))
-			var zone := _plan.zone[c.y * n + c.x]
+			d.cell[i] = c.y * n + c.x
+			var zone := _plan.zone[d.cell[i]]
 			d.land[i] = _plan.zones[zone].land if zone >= 0 else (255 if rim < ocean else 254)
 			var wet := ocean + lake
 			# Hills flatten out toward the shore.
@@ -369,6 +403,74 @@ func _draw_river(d: Draft, far: PackedFloat32Array, level: PackedFloat32Array, c
 		a = b
 
 
+## Rock along the closed borders in the draft, but for the passes. Water too deep to wade
+## stays as it is there, and rivers get deep.
+func _raise_ridge(d: Draft) -> void:
+	var rules := _world.borders
+	var tiles := float(_plan.cell_tiles)
+	var reach := ceili(rules.rock)
+	var wide := W + reach * 2
+	var from := d.at - Vector2i(reach, reach)
+	# The plan cell each cell is in as the ridge sees it: it strays less than the land does.
+	var cells := PackedInt32Array()
+	cells.resize(wide * wide)
+	for y: int in wide:
+		for x: int in wide:
+			var tx := from.x + x
+			var ty := from.y + y
+			var cx := floori((tx + 0.5 + clampf(_bend_x.get_noise_2d(tx, ty) * 2.0, -1.0, 1.0) * rules.wander) / tiles)
+			var cy := floori((ty + 0.5 + clampf(_bend_y.get_noise_2d(tx, ty) * 2.0, -1.0, 1.0) * rules.wander) / tiles)
+			cells[y * wide + x] = clampi(cy, 0, _plan.size - 1) * _plan.size + clampi(cx, 0, _plan.size - 1)
+	_mark_trails(d)
+	var near := PackedInt32Array()
+	for dy: int in range(-reach, reach + 1):
+		for dx: int in range(-reach, reach + 1):
+			if Vector2(dx, dy).length() <= rules.rock + 0.3 and (dx != 0 or dy != 0):
+				near.append(dy * wide + dx)
+	for y: int in W:
+		for x: int in W:
+			var i := y * W + x
+			var k := (y + reach) * wide + x + reach
+			var side := _plan.side[cells[k]]
+			# The land's own border follows the ridge.
+			if _plan.side[d.cell[i]] != side and _plan.zone[cells[k]] >= 0 and d.land[i] < 254:
+				d.land[i] = _plan.zones[_plan.zone[cells[k]]].land
+			if d.trail[i] == 1:
+				continue
+			for o: int in near:
+				if _plan.side[cells[k + o]] != side:
+					d.ridge[i] = 1
+					break
+			if d.ridge[i] == 0 or d.rim[i] == 1 or (d.water[i] >= LAKE and d.deep[i] == 1):
+				continue
+			if d.water[i] == RIVER:
+				d.deep[i] = 1
+				continue
+			d.water[i] = DRY
+			d.sandy[i] = 0
+			d.deep[i] = 0
+			d.height[i] = clampf(d.height[i] + rules.height, 0.0, 7.9)
+			d.tier[i] = int(d.height[i])
+
+
+## Trodden or not: the trail's sides are ragged.
+func _on_trail(tx: int, ty: int) -> bool:
+	return _rises.get_noise_2d(tx * 3.0, ty * 3.0) > -0.35
+
+
+## The ways through the passes: straight from the middle of one plan cell to the next.
+func _mark_trails(d: Draft) -> void:
+	var half := _world.borders.width / 2
+	var whole := Rect2i(d.at, Vector2i(W, W))
+	for p: Vector2i in _plan.passes:
+		var a := _plan.tile_of(_plan.cell_at(p.x))
+		var b := _plan.tile_of(_plan.cell_at(p.y))
+		var way := Rect2i(a.min(b), (b - a).abs()).grow_individual(half, half, half, half).intersection(whole)
+		for y: int in range(way.position.y, way.end.y):
+			for x: int in range(way.position.x, way.end.x):
+				d.trail[(y - d.at.y) * W + x - d.at.x] = 1
+
+
 ## Clears specks: a land cell with fewer than 3 neighbors on its level joins the lowest
 ## level next to it.
 func _smooth(d: Draft) -> void:
@@ -402,6 +504,10 @@ func _raise_cliffs(d: Draft) -> void:
 				d.cliff[i] = 1
 				d.solid[i] = 1
 				continue
+			if d.ridge[i] == 1:
+				d.cliff[i] = 1 - d.deep[i]
+				d.solid[i] = 1
+				continue
 			var t := d.tier[i]
 			var higher := false
 			for j: int in [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]:
@@ -427,7 +533,7 @@ func _lay_ground(d: Draft) -> PackedByteArray:
 			var known := land < _base.size()
 			if d.cliff[i] == 1:
 				var rock := _cliff_ground[land] if known else -1
-				if land == 254 or d.rim[i] == 1:
+				if land == 254 or d.rim[i] == 1 or _by_ridge(d, i):
 					rock = _terrain.role("crag")
 				if rock < 0:
 					# A face when the higher ground is north (or diagonally north past a corner).
@@ -437,6 +543,8 @@ func _lay_ground(d: Draft) -> PackedByteArray:
 				ground[i] = rock
 			elif d.water[i] != DRY:
 				ground[i] = _deep if d.deep[i] == 1 else _shallow
+			elif d.trail[i] == 1 and _trail >= 0 and _on_trail(d.at.x + x, d.at.y + y):
+				ground[i] = _trail
 			elif d.sandy[i] == 1:
 				ground[i] = _sand
 			elif not known:
@@ -450,13 +558,33 @@ func _lay_ground(d: Draft) -> PackedByteArray:
 	return ground
 
 
+## Is that cell rock of a ridge, or a cliff at its foot?
+func _by_ridge(d: Draft, i: int) -> bool:
+	for j: int in [i, i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]:
+		if d.ridge[j] == 1:
+			return true
+	return false
+
+
 # ------------------------------------------------------------------ joining
 
 ## Makes sure of a way over each border, then joins all pieces of ground in the chunk.
-func _join(d: Draft, ground: PackedByteArray, beside: Dictionary) -> void:
+func _join(d: Draft, ground: PackedByteArray, chunk: Vector2i, beside: Dictionary) -> void:
 	var doors := PackedInt32Array()
+	# Past a side with a ridge about, only the doors are sure to lead anywhere.
+	var sure := PackedByteArray()
+	sure.resize(W * W)
+	sure.fill(1)
 	for side: Vector2i in SIDES:
-		doors.append_array(_gate(d, ground, side, beside.has(side)))
+		if _ridged.has(chunk) or _ridged.has(chunk + side):
+			doors.append_array(_doors(d, ground, side, beside.has(side)))
+			for k: int in SIZE:
+				sure[_edge(side, k) + side.y * W + side.x] = 0
+		else:
+			doors.append_array(_gate(d, ground, side, beside.has(side)))
+	if _ridged.has(chunk):
+		_join_beside_ridge(d, ground, doors)
+		return
 	# Pieces of ground: which one each cell is in (-1 = none).
 	var piece := PackedInt32Array()
 	piece.resize(W * W)
@@ -481,7 +609,7 @@ func _join(d: Draft, ground: PackedByteArray, beside: Dictionary) -> void:
 					if d.solid[j] == 1:
 						continue
 					if not _inside(j):
-						leads = true
+						leads = leads or sure[j] == 1
 					elif piece[j] < 0:
 						piece[j] = id
 						cells.append(j)
@@ -519,6 +647,117 @@ static func _inside(i: int) -> bool:
 	var x := i % W
 	var y := i / W
 	return x >= PAD and y >= PAD and x < PAD + SIZE and y < PAD + SIZE
+
+
+## Draft cell [param k] along the chunk's own edge on [param side].
+static func _edge(side: Vector2i, k: int) -> int:
+	var x := k if side.x == 0 else (PAD if side.x < 0 else PAD + SIZE - 1) - PAD
+	var y := k if side.y == 0 else (PAD if side.y < 0 else PAD + SIZE - 1) - PAD
+	return (y + PAD) * W + x + PAD
+
+
+## The ways over a border with a ridge about, the same seen from either side: in the middle
+## of each side two dry plan cells share, if the plan lets you walk there. Returns the
+## chunk's own cells in them.
+func _doors(d: Draft, ground: PackedByteArray, side: Vector2i, stored: bool) -> PackedInt32Array:
+	var cells := PackedInt32Array()
+	var tiles := _plan.cell_tiles
+	var step := side.y * W + side.x
+	for part: int in SIZE / tiles:
+		var middle := part * tiles + tiles / 2 - 1
+		var i := _edge(side, middle)
+		var here := (d.at + Vector2i(i % W, i / W)) / tiles
+		if not _in_plan(here) or not _in_plan(here + side):
+			continue
+		var a := _plan.index(here)
+		var b := _plan.index(here + side)
+		if not _plan.is_dry(a) or not _plan.is_dry(b) or not _plan.is_open(a, b):
+			continue
+		if stored and d.solid[i + step] == 1:
+			# Can't be opened any further: the closest open spot instead.
+			var best := -1
+			for k: int in range(part * tiles, (part + 1) * tiles):
+				var m := _edge(side, k)
+				if d.solid[m + step] == 0 and d.ridge[m] == 0 and (best < 0 or absi(k - middle) < absi(best - middle)):
+					best = k
+			if best < 0:
+				continue
+			middle = best
+		for k: int in 2:
+			var m := _edge(side, mini(middle + k, SIZE - 1))
+			if d.ridge[m] == 1 or (stored and d.solid[m + step] == 1):
+				continue
+			cells.append(m)
+			_open(d, ground, m, side.y != 0)
+			_open(d, ground, m + step, side.y != 0)
+	return cells
+
+
+## Joins the ground in a chunk with a ridge: all that can be without cutting through it. A
+## piece with no way to the middle of a plan cell or to a door goes; the plan makes sure that
+## those can all be walked to.
+func _join_beside_ridge(d: Draft, ground: PackedByteArray, doors: PackedInt32Array) -> void:
+	var sure := PackedByteArray()
+	sure.resize(W * W)
+	for i: int in doors:
+		sure[i] = 1
+	var tiles := _plan.cell_tiles
+	for y: int in range(PAD + tiles / 2 - 1, PAD + SIZE, tiles):
+		for x: int in range(PAD + tiles / 2 - 1, PAD + SIZE, tiles):
+			var cell := (d.at + Vector2i(x, y)) / tiles
+			if not _in_plan(cell) or not _plan.is_dry(_plan.index(cell)):
+				continue
+			for i: int in [y * W + x, y * W + x + 1, (y + 1) * W + x, (y + 1) * W + x + 1]:
+				_open(d, ground, i, true)
+				sure[i] = 1
+	var piece := PackedInt32Array()
+	piece.resize(W * W)
+	piece.fill(-1)
+	var pieces: Array[PackedInt32Array] = []
+	for y: int in range(PAD, PAD + SIZE):
+		for x: int in range(PAD, PAD + SIZE):
+			var from := y * W + x
+			if d.solid[from] == 1 or piece[from] >= 0:
+				continue
+			var cells := PackedInt32Array([from])
+			piece[from] = pieces.size()
+			var leads := sure[from] == 1
+			var k := 0
+			while k < cells.size():
+				for s: Vector2i in SIDES:
+					var j := cells[k] + s.y * W + s.x
+					if _inside(j) and d.solid[j] == 0 and piece[j] < 0:
+						piece[j] = pieces.size()
+						cells.append(j)
+						leads = leads or sure[j] == 1
+				k += 1
+			if not leads and cells.size() < MIN_PIECE:
+				_fill(d, ground, cells)
+				for i: int in cells:
+					piece[i] = -1
+				cells = PackedInt32Array()
+			pieces.append(cells)
+	while true:
+		var main := -1
+		for id: int in pieces.size():
+			if not pieces[id].is_empty() and (main < 0 or pieces[id].size() > pieces[main].size()):
+				main = id
+		if main < 0:
+			return
+		var joined := pieces[main].duplicate()
+		pieces[main] = PackedInt32Array()
+		while true:
+			var reached := _cut_way(d, ground, piece, joined, main, true)
+			if reached < 0:
+				break
+			pieces[reached] = PackedInt32Array()
+		var leads := false
+		for i: int in joined:
+			leads = leads or sure[i] == 1
+			# Done with these: no other piece can get to them.
+			piece[i] = -1
+		if not leads:
+			_fill(d, ground, joined)
 
 
 ## The way over one border, the same seen from either side: nothing to do where there is an
@@ -594,8 +833,9 @@ func _fill(d: Draft, ground: PackedByteArray, cells: PackedInt32Array) -> void:
 
 
 ## Opens the cheapest way, two cells wide, from the ground joined so far to any other piece,
-## and adds that piece. Returns which one (-1 = none left).
-func _cut_way(d: Draft, ground: PackedByteArray, piece: PackedInt32Array, joined: PackedInt32Array, main: int) -> int:
+## and adds that piece. Returns which one (-1 = none left, or only one across a lot of water,
+## unless [param far_too]).
+func _cut_way(d: Draft, ground: PackedByteArray, piece: PackedInt32Array, joined: PackedInt32Array, main: int, far_too: bool = false) -> int:
 	var queue := WorldPlanner.CostQueue.new()
 	var best := PackedInt32Array()
 	best.resize(W * W)
@@ -619,14 +859,14 @@ func _cut_way(d: Draft, ground: PackedByteArray, piece: PackedInt32Array, joined
 			continue
 		done[i] = 1
 		if piece[i] >= 0 and piece[i] != main:
-			if best[i] > FAR_BY_WATER and d.water[from[i]] >= LAKE:
+			if not far_too and best[i] > FAR_BY_WATER and d.water[from[i]] >= LAKE:
 				return -1
 			goal = i
 			break
 		for s: Vector2i in SIDES:
 			var step := s.y * W + s.x
 			var j := i + step
-			if not _inside(j) or done[j] == 1:
+			if not _inside(j) or done[j] == 1 or d.ridge[j] == 1:
 				continue
 			var cost := OPEN_COST
 			if d.rim[j] == 1:
@@ -649,6 +889,8 @@ func _cut_way(d: Draft, ground: PackedByteArray, piece: PackedInt32Array, joined
 		var other := 1 if up_down else W
 		for i: int in [from[at], at]:
 			var twin: int = i + other if _inside(i + other) else i - other
+			if d.ridge[twin] == 1:
+				twin = i
 			for m: int in [i, twin]:
 				_open(d, ground, m, up_down)
 				way.append(m)

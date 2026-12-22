@@ -305,6 +305,7 @@ func _tab_worldgen() -> void:
 	_slider("Rivers (x)", 0.25, 4.0, 0.25, "river_amount")
 	_slider("Dangerous pockets near the start (chance per zone)", 0.0, 0.5, 0.02, "danger_pockets")
 	_slider("Dungeons (share of zones with one)", 0.0, 1.0, 0.05, "dungeon_density")
+	_slider("Mountain passes: tiles from one to the next (0 = no rock around mountains)", 0.0, 800.0, 40.0, "pass_tiles")
 
 
 func _tab_enemies() -> void:
