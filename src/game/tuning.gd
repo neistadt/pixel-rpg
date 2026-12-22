@@ -29,6 +29,7 @@ const FIELDS: Array[String] = [
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime",
 	"minimap", "minimapSize", "minimapTiles", "mapTiles",
+	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 ]
 
 var move_speed: float = 0.0
@@ -66,6 +67,14 @@ var minimap_size: float = 0.24
 ## snap to whole pixels per tile).
 var minimap_tiles: int = 48
 var map_tiles: int = 120
+## How hard the dungeon is, 1 to 5: harder ones go deeper (assets/content/dungeons.json).
+var dungeon_difficulty: int = 3
+## Exactly this many floors instead (0 = by difficulty).
+var dungeon_floors: int = 0
+## At most this many stairs down from each floor.
+var stairs_per_floor: int = 3
+## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
+var respawn_on_floor: bool = true
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

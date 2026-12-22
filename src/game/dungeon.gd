@@ -35,10 +35,37 @@ const BANK_SLOPE := 0.4
 ## Zones: parts of one world map with their own look, light and sight range (see
 ## [Overworld]). Later villages, castles and houses get their own.
 const ZONE_OUTDOORS := 0
+## The dungeon's ground floor; its floors further down follow (B1 is 2, B2 is 3, ...).
 const ZONE_DUNGEON := 1
+## Solid rock between the dungeon's lower floors, part of no place.
+const ZONE_ROCK := 255
 ## Zone per cell (one world map holding several). Empty: the whole map is one zone, the
 ## dungeon, or the outdoors when it has ground types ([member tiers]).
 var zone: PackedByteArray = PackedByteArray()
+
+
+## One floor of a dungeon. All floors are on the same map: the ground floor in its real place,
+## the ones below it as blocks of rows past everything else (see [DungeonBuilder]).
+class Floor:
+	extends RefCounted
+	## 0 = ground floor, 1 = B1, ...
+	var depth: int = 0
+	## Its cells on the map, and where its corner really is: over (under) which cell of the
+	## ground floor's level.
+	var rect: Rect2i = Rect2i()
+	var over: Vector2i = Vector2i.ZERO
+	## How many enemies live here (1 = TUNE "Enemy count"), and how strongly spawns favor
+	## tough ones.
+	var enemies: float = 1.0
+	var tough: float = 0.0
+
+
+## The dungeon's floors, ground floor first (empty = just a ground floor), and the stairs
+## joining them.
+var floors: Array[Floor] = []
+var stairs: Array[Stairwell] = []
+## Rows of the map at ground level; the floors below come after them (0 = all of them).
+var plan_rows: int = 0
 ## Where you appear inside the dungeon coming in from outdoors (world px, dev shortcut).
 var inside_arrival: Vector2 = Vector2.ZERO
 var _zone_floor: Dictionary = {}
@@ -79,8 +106,51 @@ func is_solid(tx: int, ty: int) -> bool:
 ## The zone of a cell (off the map: the nearest edge's).
 func zone_at(tx: int, ty: int) -> int:
 	if zone.is_empty():
-		return ZONE_DUNGEON if tiers.is_empty() else ZONE_OUTDOORS
+		return ZONE_DUNGEON + depth_at(ty) if tiers.is_empty() else ZONE_OUTDOORS
 	return zone[clampi(ty, 0, height - 1) * width + clampi(tx, 0, width - 1)]
+
+
+## Which level the map's row [param ty] belongs to: 0 = ground (outdoors too), 1 = B1, ...
+func depth_at(ty: int) -> int:
+	if plan_rows == 0 or ty < plan_rows:
+		return 0
+	for k: int in range(1, floors.size()):
+		if ty < floors[k].rect.end.y:
+			return k
+	return maxi(0, floors.size() - 1)
+
+
+## The rows of the map that belong to level [param depth], first and one past the last.
+func rows_of(depth: int) -> Vector2i:
+	if depth <= 0 or depth >= floors.size():
+		return Vector2i(0, ground_rows())
+	return Vector2i(floors[depth].rect.position.y, floors[depth].rect.end.y)
+
+
+## How many rows of the map are ground level (all of them without floors below).
+func ground_rows() -> int:
+	return plan_rows if plan_rows > 0 else height
+
+
+## From a cell of level [param depth] to the cell at ground level right above it.
+func plan_shift(depth: int) -> Vector2i:
+	if depth <= 0 or depth >= floors.size():
+		return Vector2i.ZERO
+	return floors[depth].over - floors[depth].rect.position
+
+
+## The level of zone [param z] (see [method depth_at]).
+static func zone_depth(z: int) -> int:
+	return maxi(0, z - ZONE_DUNGEON) if z != ZONE_ROCK else 0
+
+
+## The copy of a stairwell that cell is in (walls included): its cells, or an empty rect.
+func stairwell_at(tx: int, ty: int) -> Rect2i:
+	for s: Stairwell in stairs:
+		for on_lower: bool in [false, true]:
+			if s.rect(on_lower).has_point(Vector2i(tx, ty)):
+				return s.rect(on_lower)
+	return Rect2i()
 
 
 ## True when the map holds more than one zone.
@@ -90,12 +160,12 @@ func has_zones() -> bool:
 
 ## The floor cells (see [method floor_cells]) of one zone.
 func zone_floor(z: int) -> PackedInt32Array:
-	if zone.is_empty():
+	if zone.is_empty() and floors.is_empty():
 		return floor_cells() if z == zone_at(0, 0) else PackedInt32Array()
 	if not _zone_floor.has(z):
 		var cells := PackedInt32Array()
 		for i: int in floor_cells():
-			if zone[i] == z:
+			if (zone_at(0, i / width) if zone.is_empty() else zone[i]) == z:
 				cells.append(i)
 		_zone_floor[z] = cells
 	return _zone_floor[z]
@@ -103,9 +173,14 @@ func zone_floor(z: int) -> PackedInt32Array:
 
 ## The zones on this map.
 func zones() -> Array[int]:
-	if zone.is_empty():
+	if zone.is_empty() and floors.is_empty():
 		return [zone_at(0, 0)]
-	return [ZONE_OUTDOORS, ZONE_DUNGEON]
+	var out: Array[int] = [ZONE_DUNGEON]
+	if not zone.is_empty():
+		out = [ZONE_OUTDOORS, ZONE_DUNGEON]
+	for k: int in range(1, floors.size()):
+		out.append(ZONE_DUNGEON + k)
+	return out
 
 
 ## Each zone's outline for the world map: zone -> straight runs as x0, y0, x1, y1 (cell
@@ -197,6 +272,14 @@ func bank_slope(tx: int, ty: int) -> Vector2:
 	return up.normalized() * BANK_SLOPE
 
 
+## Opens a cell while a map is being built.
+func dig(tx: int, ty: int) -> void:
+	_solid[ty * width + tx] = 0
+	_floor_cached = false
+	_floor_cells = PackedInt32Array()
+	_zone_floor.clear()
+
+
 ## Replaces the cells enemies may spawn on (outdoors: only the ones you can reach).
 func set_floor_cells(cells: PackedInt32Array) -> void:
 	_floor_cells = cells
@@ -236,11 +319,16 @@ func touches_floor(tx: int, ty: int) -> bool:
 ## With [param boss_arena] it also builds the boss room: a walled arena (see
 ## [method _add_boss_room]) at the far end, reached through one door.
 ## With [param way_out] a corridor runs from the cave down to a door to the outdoors in
-## the bottom wall (see [method _add_way_out]).
-static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.35, boss_arena: bool = false, way_out: bool = false) -> DungeonMap:
+## the bottom wall (see [method _add_way_out]). The cave stays out of [param reserved] (stairs
+## built in later, see [DungeonBuilder]); the walker goes around, so the floor still connects.
+static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.35, boss_arena: bool = false, way_out: bool = false, reserved: Array[Rect2i] = []) -> DungeonMap:
 	var solid := PackedByteArray()
 	solid.resize(w * h)
 	solid.fill(1)
+	for r: Rect2i in reserved:
+		for ty: int in range(r.position.y, r.end.y):
+			for tx: int in range(r.position.x, r.end.x):
+				solid[ty * w + tx] = RESERVED
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	# The cave stays out of the top band, which the boss room uses.
@@ -257,6 +345,7 @@ static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.
 	var steps := 0
 	while floors < target and steps < w * h * 50:
 		steps += 1
+		var from := Vector2i(x, y)
 		match rng.randi_range(0, 3):
 			0:
 				x += 1
@@ -268,6 +357,10 @@ static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.
 				y -= 1
 		x = clampi(x, 2, w - 3)
 		y = clampi(y, 2, top)
+		if solid[y * w + x] == RESERVED:
+			x = from.x
+			y = from.y
+			continue
 		# Two-wide paths so the player and enemies never squeeze through single cells.
 		floors += _carve(solid, w, h, x, y)
 		floors += _carve(solid, w, h, x + 1, y)
@@ -281,6 +374,9 @@ static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.
 					var cy := y + ry - rh / 2
 					if cy <= top + 1:
 						floors += _carve(solid, w, h, x + rx - rw / 2, cy)
+	for i: int in w * h if not reserved.is_empty() else 0:
+		if solid[i] == RESERVED:
+			solid[i] = 1
 	var map := DungeonMap.new(w, h, solid, w / 2, h / 2)
 	if boss_arena:
 		map._add_boss_room()
@@ -288,6 +384,9 @@ static func generate(w: int, h: int, seed_value: int, floor_fraction: float = 0.
 		map._add_way_out()
 	return map
 
+
+## Marks cells the cave may not dig while it is being made.
+const RESERVED := 2
 
 ## Arena size in tiles (floor), and the band at the top of the map kept for it.
 const ARENA_W := 20
@@ -354,7 +453,7 @@ static func _carve(solid: PackedByteArray, w: int, h: int, cx: int, cy: int) -> 
 	if cx < 1 or cy < 1 or cx >= w - 1 or cy >= h - 1:
 		return 0
 	var i := cy * w + cx
-	if solid[i] == 0:
+	if solid[i] != 1:
 		return 0
 	solid[i] = 0
 	return 1

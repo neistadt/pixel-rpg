@@ -275,6 +275,14 @@ func _tab_outdoors() -> void:
 
 func _tab_world() -> void:
 	_seed_button()
+	_slider("Dungeon difficulty: harder goes deeper (takes effect on New map)", 1.0, 5.0, 1.0, "dungeon_difficulty")
+	_slider("Dungeon floors (0 = by difficulty; takes effect on New map)", 0.0, 8.0, 1.0, "dungeon_floors")
+	_slider("Stairs down per floor, at most (takes effect on New map)", 1.0, 4.0, 1.0, "stairs_per_floor")
+	_col.add_child(_button("Go to the stairs down", func() -> void:
+		_game.go_to_stairs()
+		visible = false
+	))
+	_toggle("Respawn on the floor you died on (off = at the start)", "respawn_on_floor")
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Minimap in the corner (tap it for the world map)", "minimap")
 	_slider("Minimap size (share of the screen's short side)", 0.14, 0.4, 0.02, "minimap_size")

@@ -16,6 +16,8 @@ const GAP := 2
 const BAR_FILL_TIME := 1.1
 
 var text: String = ""
+## Smaller letters under the text (a dungeon's floor).
+var subtitle: String = ""
 var letterbox: bool = false
 var hold: float = 0.0
 ## Seconds since the moment started (negative = nothing showing).
@@ -44,11 +46,12 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 ## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>"); [param boss_name]
 ## fills {name}. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
-	var key := "boss" if cue_id.begins_with("boss:") else cue_id
+	var key := "boss" if cue_id.begins_with("boss:") else cue_id.get_slice("/", 0)
 	if not _moments.has(key):
 		return false
 	var m: Dictionary = _moments[key]
 	text = str(m.get("text", "")).replace("{name}", boss_name)
+	subtitle = floor_name(cue_id)
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
 	hold = float(m.get("hold", 1.5))
@@ -58,8 +61,17 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 
 ## The words a moment shows ("" if there is none for [param cue_id]).
 func title(cue_id: String) -> String:
-	var m: Dictionary = _moments.get(cue_id, {})
+	var m: Dictionary = _moments.get(cue_id.get_slice("/", 0), {})
 	return str(m.get("text", ""))
+
+
+## The floor a cue names, "Ground floor" or "B1" ("" for places without floors). A number
+## after a slash is how many floors down it is: "area:dungeon/2".
+func floor_name(cue_id: String) -> String:
+	var m: Dictionary = _moments.get(cue_id.get_slice("/", 0), {})
+	if not cue_id.contains("/"):
+		return str(m.get("subtitle", ""))
+	return str(m.get("subtitleBelow", "")).replace("{n}", cue_id.get_slice("/", 1))
 
 
 func advance(dt: float) -> void:
@@ -130,6 +142,17 @@ func _draw() -> void:
 	scale = floorf(scale / 2.0) * 2.0
 	var at := Vector2(roundf((size.x - w * scale) / 2.0), roundf(size.y * 0.3 - _font.height * scale / 2.0))
 	title_bottom = at.y + (_font.height + 2) * scale
+	_draw_letters(text, at, scale, w, k)
+	if subtitle.is_empty():
+		return
+	var small := maxf(2.0, floorf(scale / 4.0) * 2.0)
+	var sub_w := PixelText.width(_font, subtitle, GAP) + 1
+	_draw_letters(subtitle, Vector2(roundf((size.x - sub_w * small) / 2.0), title_bottom + small * 2.0), small, sub_w, k)
+
+
+## One line of bold letters with its outline, [param w] font pixels wide, [param k] of the
+## way in or out.
+func _draw_letters(line: String, at: Vector2, scale: float, w: int, k: float) -> void:
 	# Wiped in from the left, and wiped away to the right as the bars slide out.
 	var left := at.x - scale
 	var span := (w + 2) * scale
@@ -142,6 +165,6 @@ func _draw() -> void:
 	for oy: float in [-1.0, 0.0, 1.0, 2.0]:
 		for ox: float in [-1.0, 0.0, 1.0, 1.5]:
 			var shade := _outline if oy < 2.0 else Color(_outline, 0.6)
-			PixelText.draw(self, _font, text, at + Vector2(ox, oy) * scale, scale, shade, from_x, to_x, GAP)
+			PixelText.draw(self, _font, line, at + Vector2(ox, oy) * scale, scale, shade, from_x, to_x, GAP)
 	for ox: float in [0.0, 0.5]:
-		PixelText.draw(self, _font, text, at + Vector2(ox, 0.0) * scale, scale, Color(1.0, 0.95, 0.8), from_x, to_x, GAP)
+		PixelText.draw(self, _font, line, at + Vector2(ox, 0.0) * scale, scale, Color(1.0, 0.95, 0.8), from_x, to_x, GAP)

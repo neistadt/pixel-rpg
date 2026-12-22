@@ -118,15 +118,24 @@ func _prepare(map: DungeonMap) -> void:
 	var outdoor := not map.tiers.is_empty()
 	if outdoor:
 		_top.resize(w * h)
+	var zoned := outdoor and map.has_zones()
 	for ty: int in h:
 		for tx: int in w:
 			var i := ty * w + tx
+			if zoned:
+				if map.zone[i] != DungeonMap.ZONE_OUTDOORS:
+					# The dungeon: all rock blocks; the floor marks the walls around it.
+					if map._solid[i] == 1:
+						_flight[i] = 1
+					else:
+						_mark_walls(map, tx, ty)
+					continue
+				if map._solid[i] == 0 and i + w < map.zone.size() and map.zone[i + w] != DungeonMap.ZONE_OUTDOORS:
+					_mark_walls(map, tx, ty)
 			# Without the boss door: blocks_at checks it, since it opens and closes.
 			var g := map.ground_at(tx, ty)
 			_flight[i] = 1 if map._solid[i] == 1 and (g == null or g.blocks_shots) else 0
-			if outdoor and _flight[i] == 1 and map.has_zones() and map.zone[i] != DungeonMap.ZONE_OUTDOORS:
-				_top[i] = 254 if map.touches_floor(tx, ty) else 0
-			elif outdoor and _flight[i] == 1:
+			if outdoor and _flight[i] == 1:
 				var top := int(map.tiers[i])
 				for dy: int in range(-1, 2):
 					for dx: int in range(-1, 2):
@@ -137,6 +146,15 @@ func _prepare(map: DungeonMap) -> void:
 							if t != Terrain.HIGH:
 								top = maxi(top, t)
 				_top[i] = mini(top, 254)
+
+
+## The dungeon's walls: rock with floor next to it (the rock deeper in is just mountain).
+func _mark_walls(map: DungeonMap, tx: int, ty: int) -> void:
+	for y: int in range(maxi(0, ty - 1), mini(map.height, ty + 2)):
+		for x: int in range(maxi(0, tx - 1), mini(map.width, tx + 2)):
+			var n := y * map.width + x
+			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS:
+				_top[n] = 254
 
 
 ## Moves to [param map], a bigger version of the current one (the outdoors joined in, see

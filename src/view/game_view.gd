@@ -104,6 +104,8 @@ var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
 var _tile_kinds: PackedByteArray = PackedByteArray()
 var _tile_kinds_for: DungeonMap = null
+## Cell -> how bright its stair step is, on every stairwell's flights (see [Stairwell]).
+var _steps: Dictionary = {}
 var _shake_rng := RandomNumberGenerator.new()
 var _world_origin: Vector2 = Vector2.ZERO
 ## Lighting passes over the world and the HUD drawn above them (children draw after us).
@@ -120,6 +122,8 @@ var _torches_for: DungeonMap = null
 var _torches_spacing: int = 0
 ## Outdoor ground types (drawn by [GroundBaker]).
 var _terrain: TerrainDef = null
+## Zone types with floors (assets/content/dungeons.json).
+var _dungeon_defs: Array[DungeonDef] = []
 ## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
@@ -206,6 +210,7 @@ func _ready() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
+	_load_texture("stairs", "res://assets/sprites/stairs.json", {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
@@ -249,6 +254,9 @@ func _ready() -> void:
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	_load_terrain()
+	_dungeon_defs = DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json"))
+	if _dungeon_defs.is_empty():
+		push_error("Bad dungeons: " + PixelAssets.last_error)
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
 	_remember_seed(seed_value)
 	_world = GameWorld.new(_make_world(seed_value), tuning(), _defs, seed_value)
@@ -382,12 +390,7 @@ func _build_ui() -> void:
 	var ui_scale := ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	_ui_layer = CanvasLayer.new()
 	add_child(_ui_layer)
-	var names: Dictionary = {}
-	for z: int in [DungeonMap.ZONE_OUTDOORS, DungeonMap.ZONE_DUNGEON]:
-		var title := _cinematic.title(GameWorld.zone_cue(z))
-		if title != "":
-			names[z] = title
-	_map = MapView.new(_font, _terrain, names, ui_scale)
+	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
 	_panel = TuningPanel.new(self, ui_scale)
 	_panel.visible = false
 	_ui_layer.add_child(_panel)
@@ -651,7 +654,7 @@ func new_map() -> void:
 ## A new world from [param seed_value]: returns the map to start on, the dungeon at its
 ## place in the world (see [Overworld]), and gets the whole world ready to build.
 func _make_world(seed_value: int) -> DungeonMap:
-	var src := DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true)
+	var src := _make_dungeon(seed_value)
 	_source = src
 	if _terrain == null:
 		_world_layout = null
@@ -663,6 +666,19 @@ func _make_world(seed_value: int) -> DungeonMap:
 	var def := _terrain
 	_outdoor_builder = BackgroundMaker.new(func(s: int, w: int, h: int) -> DungeonMap: return Overworld.merge(src, Terrain.generate(def, w, h, s), l))
 	return Overworld.placeholder(src, l)
+
+
+## The dungeon of a new world, as deep as TUNE's difficulty (or floor count) says.
+func _make_dungeon(seed_value: int) -> DungeonMap:
+	if _dungeon_defs.is_empty():
+		return DungeonMap.generate(MAP_SIZE, MAP_SIZE, seed_value, 0.35, true, true)
+	var def := _dungeon_defs[0]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var floors := tuning().dungeon_floors
+	if floors <= 0:
+		floors = def.floors_for(tuning().dungeon_difficulty, rng)
+	return DungeonBuilder.build(def, MAP_SIZE, floors, tuning().stairs_per_floor, seed_value)
 
 
 ## Builds the whole world (the outdoors joined to the dungeon) in the background while you
@@ -726,6 +742,11 @@ func go_to_exit() -> void:
 	_world.go_to_exit()
 
 
+## TUNE: jumps to the next stairs down.
+func go_to_stairs() -> void:
+	_world.go_to_stairs()
+
+
 func is_outdoors() -> bool:
 	return _world.hero_zone() == DungeonMap.ZONE_OUTDOORS
 
@@ -741,6 +762,7 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
 	_step_world(dt)
+	_carry_effects()
 	if _world.swap_requested:
 		_world.swap_requested = false
 		if _equipment.ranged_active:
@@ -753,7 +775,7 @@ func _process(delta: float) -> void:
 	_refresh_map()
 	var tune := tuning()
 	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
-	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
+	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness * Stairwell.memory_level(_world) if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
 	_update_camera_base()
 	if not _world.paused:
 		_update_trail(dt)
@@ -820,6 +842,16 @@ func _draw_hill_fx() -> void:
 		else:
 			# Mud: a dark smear left behind.
 			draw_rect(Rect2(floorf(f.x) - 1.0, -(floorf(f.y) + 1.0), 3.0, 1.0), Color(0.24, 0.17, 0.1, 0.7 * (1.0 - k)))
+
+
+## The stairs moved the hero to another floor's copy of them: what trails behind comes along.
+func _carry_effects() -> void:
+	var by := _world.carried
+	if by == Vector2.ZERO:
+		return
+	_world.carried = Vector2.ZERO
+	for i: int in _trail.size():
+		_trail[i] += Vector3(by.x, by.y, 0.0)
 
 
 func _update_trail(dt: float) -> void:
@@ -1018,14 +1050,9 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 			if map.outdoor and (not map.has_zones() or map.zone[i] == DungeonMap.ZONE_OUTDOORS):
 				_tile_kinds[i] = FLOOR
 				continue
-			var tx := i % map.width
-			var ty := i / map.width
-			if not map.is_solid(tx, ty):
-				_tile_kinds[i] = FLOOR
-			elif map.touches_floor(tx, ty):
-				_tile_kinds[i] = WALL
-			else:
-				_tile_kinds[i] = MOUNTAIN if map.has_zones() else 0
+			# The rock around the lower floors is void: no mountain down there.
+			_tile_kinds[i] = MOUNTAIN if map.has_zones() and i < map.ground_rows() * map.width else 0
+		_mark_tiles(map)
 		_tile_kinds_for = map
 	var t := float(GridPhysics.TILE)
 	# Covers the screen even when the view center sits off the screen's middle.
@@ -1035,8 +1062,14 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 	var y0 := maxi(0, floori((cam.y - half.y) / t) - 1)
 	var y1 := mini(map.height - 1, ceili((cam.y + half.y) / t) + 1)
 	_visible_tiles = Rect2i(x0, y0, x1 - x0 + 1, y1 - y0 + 1)
+	# Only the hero's level: the rows past it are other floors.
+	var rows := map.rows_of(_world.hero_depth())
+	y0 = maxi(y0, rows.x)
+	y1 = mini(y1, rows.y - 1)
 	if map.outdoor:
-		_draw_ground(x0, x1, y0, y1)
+		_ground.place(_world_origin, float(_scale), _size)
+		if _world.hero_depth() == 0:
+			_draw_ground(x0, x1, y0, y1)
 		if not map.has_zones():
 			return
 		# Tiles only where the dungeon is.
@@ -1058,6 +1091,10 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 			if kind == FLOOR:
 				# The boss arena's floor is tinted so you know where you are.
 				var tint := c_arena if map.in_boss_room(tx, ty) else Color.WHITE
+				var step: float = _steps.get(ty * map.width + tx, 0.0)
+				if step > 0.0:
+					draw_texture_rect(_textures["stairs"], Rect2(tx * t, -(ty * t + t), t, t), false, Color(step, step, step))
+					continue
 				draw_texture_rect(floor_tex, Rect2(tx * t, -(ty * t + t), t, t), false, tint)
 				if shade and ty + 1 < map.height and _tile_kinds[(ty + 1) * map.width + tx] != FLOOR:
 					_draw_wall_shade(tx, ty, t)
@@ -1065,6 +1102,29 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 				draw_texture_rect(wall_tex, Rect2(tx * t, -(ty * t + t), t, t), false)
 	_draw_way_out(x0, x1, y0, y1)
 	_draw_torches(x0, x1, y0, y1)
+
+
+## Marks the dungeon's floor and the walls around it in [member _tile_kinds], and the steps
+## of its stairs: each flight gets darker toward the landing between the floors.
+func _mark_tiles(map: DungeonMap) -> void:
+	for i: int in map.floor_cells():
+		if map.zone_at(i % map.width, i / map.width) == DungeonMap.ZONE_OUTDOORS:
+			continue
+		_tile_kinds[i] = FLOOR
+		for dy: int in range(maxi(0, i / map.width - 1), mini(map.height, i / map.width + 2)):
+			for dx: int in range(maxi(0, i % map.width - 1), mini(map.width, i % map.width + 2)):
+				var n := dy * map.width + dx
+				if map._solid[n] == 1 and (map.zone.is_empty() or map.zone[n] != DungeonMap.ZONE_OUTDOORS):
+					_tile_kinds[n] = WALL
+	_steps.clear()
+	for s: Stairwell in map.stairs:
+		var steps := Stairwell.steps(s.flip)
+		for on_lower: bool in [false, true]:
+			for at: Vector2i in steps:
+				var from_landing := absi(int(steps[at]) - Stairwell.FLIGHT - 1)
+				if from_landing > 0:
+					var c := s.rect(on_lower).position + at
+					_steps[c.y * map.width + c.x] = 0.5 + 0.5 * from_landing / Stairwell.FLIGHT
 
 
 func _draw_entities(origin: Vector2, s: float) -> void:
@@ -2110,6 +2170,19 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 280:
 		close_map()
 		_move_index = 0
+	# Down the stairs, a look at the map from there, and back up on the new map.
+	if _smoke_frames == 285:
+		go_to_stairs()
+	if _smoke_frames == 288 and not _world.map.stairs.is_empty():
+		var below := _world.map.stairs[0].inside(true).get_center()
+		_world.player.x = below.x
+		_world.player.y = below.y
+	if _smoke_frames == 292:
+		open_map()
+		_map.show_level(0)
+	if _smoke_frames == 295:
+		close_map()
+		_move_index = 0
 	if _smoke_frames == 300:
 		new_map()
 	# Every enemy type from the TUNE spawner, with one exploder set off.
@@ -2231,6 +2304,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "unstick":
 		_stage_unstick()
+		return
+	if pose.begins_with("stairs"):
+		_stage_stairs()
 		return
 	if pose.begins_with("map"):
 		_stage_map()
@@ -2851,10 +2927,51 @@ func _stage_map() -> void:
 				m.beaten = true
 	elif _smoke_frames == 90:
 		_menu_open = pose == "map_menu"
-		if pose == "map" or pose == "map_beaten":
+		if pose == "map" or pose == "map_beaten" or pose == "map_below":
 			open_map()
+		if pose == "map_below":
+			_map.show_level(1)
 	elif _smoke_frames == 96:
 		shot_ready = true
+
+
+## Screenshots of the first stairs down, after walking the hero through them: "stairs_down"
+## at the top, "stairs_first" on the first flight, "stairs_middle" and "stairs_middle_below" the
+## same spot of the landing just before and just after the floors change, "stairs_second" on the
+## second flight, "stairs_up" at the bottom.
+func _stage_stairs() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames != 60 or _world.map.stairs.is_empty():
+		shot_ready = _smoke_frames == 100
+		return
+	_world.clear_enemies()
+	tuning().enemy_count = 0
+	var s := _world.map.stairs[0]
+	var spots: Dictionary = {"stairs_down": -1.0, "stairs_first": 2.0, "stairs_second": 13.0, "stairs_up": 16.0}
+	# Steps down the stairwell, in cells: 1 per row, then along the landing.
+	var to: float = spots.get(pose, 7.85)
+	var p := _world.player
+	_world.go_to_stairs()
+	var walked := -1.0
+	while walked < to:
+		walked = minf(to, walked + 0.1)
+		var x := clampf(walked - 4.5, 0.0, 6.0) + 2.0
+		var y := 11.5 - minf(walked + 1.0, 5.5) - maxf(0.0, walked - 10.5)
+		if s.flip:
+			x = Stairwell.SIZE.x - x
+		var at := (Vector2(s.rect(_world.hero_depth() == 1).position) + Vector2(x, y)) * GridPhysics.TILE
+		p.x = at.x
+		p.y = at.y
+		if pose != "stairs_middle":
+			Stairwell.update(_world)
+		_world.update_sight()
+	if pose.begins_with("stairs_middle"):
+		# Right on the line, where neither copy hands over to the other.
+		p.x -= 8.0 if not s.flip else -8.0
+	_world.camera = Vector2(p.x, p.y)
+	_world.cues.clear()
+	_world._zone = _world.hero_zone()
+	p.aim = Vector2(0, -1)
 
 
 ## Screenshots: a big moment held fully in (boss intro over the boss pose, or the outdoors
@@ -2865,7 +2982,7 @@ func _stage_moment(boss: bool, leaving: bool) -> void:
 	if _smoke_frames >= 60:
 		var def := _world.boss_def()
 		if not _cinematic.showing():
-			_cinematic.start("boss:" + def.id if boss else "area:outdoors", def.display_name)
+			_cinematic.start("boss:" + def.id if boss else ("area:dungeon/1" if pose == "moment_floor" else "area:outdoors"), def.display_name)
 		_cinematic.age = Cinematic.FADE_IN + Cinematic.BAR_FILL_TIME * 0.6
 		if leaving:
 			_cinematic.age = Cinematic.FADE_IN + _cinematic.hold + Cinematic.FADE_OUT * 0.5
@@ -3000,10 +3117,13 @@ func _draw_void(canvas: CanvasItem) -> void:
 		return
 	var t := float(GridPhysics.TILE)
 	canvas.draw_set_transform(_world_origin, 0.0, Vector2(_scale, _scale))
+	# In the dungeon the rows past the hero's floor are void too.
+	var rows := map.rows_of(_world.hero_depth()) if not is_outdoors() else Vector2i(0, map.height)
 	for ty: int in range(_visible_tiles.position.y, _visible_tiles.end.y):
 		var run_start := -1
+		var elsewhere := ty < rows.x or ty >= rows.y
 		for tx: int in range(_visible_tiles.position.x, _visible_tiles.end.x + 1):
-			var is_void := tx < _visible_tiles.end.x and _tile_kinds[ty * map.width + tx] == 0
+			var is_void := tx < _visible_tiles.end.x and (elsewhere or _tile_kinds[ty * map.width + tx] == 0)
 			if is_void and run_start < 0:
 				run_start = tx
 			elif not is_void and run_start >= 0:
@@ -3036,7 +3156,7 @@ func _torch_tiles() -> Array[Vector2i]:
 		if _world.map.has_zones():
 			var inside: Array[Vector2i] = []
 			for tile: Vector2i in _torches:
-				if _world.map.zone_at(tile.x, tile.y) == DungeonMap.ZONE_DUNGEON:
+				if _world.map.zone_at(tile.x, tile.y) != DungeonMap.ZONE_OUTDOORS:
 					inside.append(tile)
 			_torches = inside
 		_torches_for = _world.map
@@ -3053,6 +3173,11 @@ func _torch_hidden(tile: Vector2i) -> bool:
 func _torch_flame(tile: Vector2i) -> Vector2:
 	var t := float(GridPhysics.TILE)
 	return Vector2(tile.x * t + 8.0, tile.y * t + 11.0)
+
+
+## Every torch flickers in its own rhythm, but the same one on both copies of a stairwell.
+func _torch_phase(tile: Vector2i) -> float:
+	return Torches.phase_of(tile + _world.map.plan_shift(_world.map.depth_at(tile.y)))
 
 
 ## Torches in the boss arena burn slime green.
@@ -3072,7 +3197,7 @@ func _draw_torches(x0: int, x1: int, y0: int, y1: int) -> void:
 			continue
 		var bottom := tile.y * t + 3.0
 		draw_texture_rect(tex, Rect2(tile.x * t + 5.0, -(bottom + 8.0), 7.0, 8.0), false)
-		_draw_flame(_torch_flame(tile), Torches.phase_of(tile), _torch_in_arena(tile))
+		_draw_flame(_torch_flame(tile), _torch_phase(tile), _torch_in_arena(tile))
 
 
 func _draw_flame(base: Vector2, phase: float, arena: bool) -> void:
@@ -3191,7 +3316,7 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		for tile: Vector2i in _torch_tiles():
 			if _torch_hidden(tile):
 				continue
-			var f := Torches.flicker(_world.time, Torches.phase_of(tile))
+			var f := Torches.flicker(_world.time, _torch_phase(tile))
 			var warm := Color(0.45, 1.0, 0.5) if _torch_in_arena(tile) else Color(1.05, 0.7, 0.35)
 			_add_light(lights, _torch_flame(tile) - Vector2(0.0, 10.0), t.torch_radius * (0.9 + 0.1 * f), warm * f, origin, s)
 	if t.hero_light and not is_outdoors():
@@ -3238,7 +3363,7 @@ func _zone_texture(outside: bool) -> ImageTexture:
 				var row := (map.height - 1 - ty) * map.width
 				for tx: int in map.width:
 					var i := ty * map.width + tx
-					if map.zone[i] != DungeonMap.ZONE_DUNGEON:
+					if map.zone[i] == DungeonMap.ZONE_OUTDOORS:
 						continue
 					# Seen from outside, the mountain over the dungeon is in the sun. From inside,
 					# the rock behind the walls stays dark too, or its sunlight bleeds onto the
@@ -3368,7 +3493,8 @@ func _stage_unstick() -> void:
 ## hill shading current. Runs before drawing, so new chunks show the same frame.
 func _update_ground() -> void:
 	var map := _ground_map()
-	if not map.outdoor or _terrain == null:
+	# On the dungeon's lower floors no ground is in view.
+	if not map.outdoor or _terrain == null or _world.hero_depth() > 0:
 		if _chunks != null:
 			_chunks.pump()
 		return
@@ -3419,7 +3545,7 @@ func _covered(i: int) -> bool:
 	var map := _world.map
 	if not map.has_zones() or not is_outdoors():
 		return false
-	return map.roof[i] == 1 or (_terraced() and map.zone[i] == DungeonMap.ZONE_DUNGEON)
+	return map.roof[i] == 1 or (_terraced() and map.zone[i] != DungeonMap.ZONE_OUTDOORS)
 
 
 func _terraced() -> bool:
@@ -3435,7 +3561,6 @@ func _sunlit() -> bool:
 ## behind this view, shaded by hills; then glints on visible water.
 func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	var map := _world.map
-	_ground.place(_world_origin, float(_scale), _size)
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			var g := map.ground_at(tx, ty)

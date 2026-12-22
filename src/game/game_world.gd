@@ -148,6 +148,11 @@ var _ledge_push: float = 0.0
 ## Respawn countdowns, and the zone each one fills.
 var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
+## Where the hero last came onto each floor by the stairs (depth -> world px).
+var entrances: Dictionary = {}
+## How far the stairs carried the hero since the view last looked (world px), so what the view
+## itself keeps at world positions (trails) comes along. The view zeroes it.
+var carried: Vector2 = Vector2.ZERO
 ## The zone the hero was last in (a new one cues its title).
 var _zone: int = -1
 var _attack_buffer: float = 0.0
@@ -492,8 +497,12 @@ func hero_zone() -> int:
 
 
 ## The big-moment cue for entering zone [param z] (its title names the zone on the map too).
+## A dungeon's lower floors add how deep they are: "area:dungeon/2".
 static func zone_cue(z: int) -> String:
-	return "area:outdoors" if z == DungeonMap.ZONE_OUTDOORS else "area:dungeon"
+	if z == DungeonMap.ZONE_OUTDOORS:
+		return "area:outdoors"
+	var depth := DungeonMap.zone_depth(z)
+	return "area:dungeon" if depth == 0 else "area:dungeon/%d" % depth
 
 
 ## Walking into another zone cues its title (and the view's eyes adjust).
@@ -501,13 +510,19 @@ func _update_zone() -> void:
 	var z := hero_zone()
 	if z != _zone:
 		_zone = z
-		log_event("hero went " + ("outdoors" if z == DungeonMap.ZONE_OUTDOORS else "inside"))
+		log_event("hero went outdoors" if z == DungeonMap.ZONE_OUTDOORS else "hero went inside, level %d" % -DungeonMap.zone_depth(z))
 		cue(zone_cue(z))
 
 
-## True if the hero can see world point [param x], [param y] (always, with field of view off).
+## The level the hero is on: 0 = ground, 1 = B1, ...
+func hero_depth() -> int:
+	return map.depth_at(floori(player.y / GridPhysics.TILE))
+
+
+## True if the hero can see world point [param x], [param y] (with field of view off:
+## anything on their level).
 func in_sight(x: float, y: float) -> bool:
-	return sight.sees(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+	return map.depth_at(floori(y / GridPhysics.TILE)) == hero_depth() and sight.sees(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
 
 
 ## Starts a new world from [param seed_value] on [param start_map]: the dungeon made from
@@ -519,7 +534,12 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	dungeon = start_map
 	dungeon_at = Vector2i.ZERO
 	_boss_introduced.clear()
+	entrances.clear()
+	carried = Vector2.ZERO
 	_reset_area(start_map)
+	# Not wherever the last world ended: respawning looks at the floor you are on.
+	player.x = _cell_center(map.start_x)
+	player.y = _cell_center(map.start_y)
 	_respawn_player()
 	_populate()
 	_zone = hero_zone()
@@ -549,6 +569,8 @@ func join(world: DungeonMap, at: Vector2i) -> void:
 			e.x += shift.x
 			e.y += shift.y
 			e.home += shift
+		for depth: int in entrances:
+			entrances[depth] += shift
 		for c: Actors.Corpse in corpses:
 			c.x += shift.x
 			c.y += shift.y
@@ -588,7 +610,7 @@ func outdoor_seed() -> int:
 
 
 func outdoor_dims() -> Vector2i:
-	return outdoor_size if outdoor_size.x > 0 else Vector2i(dungeon.width, dungeon.height)
+	return outdoor_size if outdoor_size.x > 0 else Vector2i(dungeon.width, dungeon.ground_rows())
 
 
 ## Where the dungeon and the outdoors go in this world (see [Overworld]).
@@ -671,9 +693,22 @@ func _reset_area(area: DungeonMap) -> void:
 
 func _populate() -> void:
 	for z: int in map.zones():
-		for _i: int in _tuning.enemy_count:
+		for _i: int in enemy_quota(z):
 			_spawn_enemy(z)
 	_spawn_boss()
+
+
+## How many enemies zone [param z] holds: TUNE "Enemy count", by floor in a dungeon that
+## has several.
+func enemy_quota(z: int) -> int:
+	var f := _floor_of(z)
+	return _tuning.enemy_count if f == null else roundi(_tuning.enemy_count * f.enemies)
+
+
+## The dungeon floor zone [param z] is, or null.
+func _floor_of(z: int) -> DungeonMap.Floor:
+	var depth := DungeonMap.zone_depth(z)
+	return map.floors[depth] if z != DungeonMap.ZONE_OUTDOORS and depth < map.floors.size() else null
 
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
@@ -752,6 +787,7 @@ func update(dt: float) -> void:
 		return
 	_update_boss_fall(dt)
 	_update_player(dt)
+	Stairwell.update(self)
 	_update_arrows(dt)
 	_update_shots(dt)
 	_update_chunks(dt)
@@ -1105,11 +1141,15 @@ func _nearest_enemy(max_dist: float) -> Actors.Enemy:
 
 ## Enemies farther than this from the hero (px) wait where they are: on one big world map
 ## only the ones near you need to move (and the dungeon's don't stir while you're out).
+## Neither do the ones on another floor.
 const WAKE_DIST := 40.0 * GridPhysics.TILE
 
 
 func awake(e: Actors.Enemy) -> bool:
-	return Vector2(e.x - player.x, e.y - player.y).length_squared() < WAKE_DIST * WAKE_DIST
+	# Far away is the quick check, and most enemies are.
+	if Vector2(e.x - player.x, e.y - player.y).length_squared() >= WAKE_DIST * WAKE_DIST:
+		return false
+	return map.floors.is_empty() or map.depth_at(floori(e.y / GridPhysics.TILE)) == hero_depth()
 
 
 func _update_enemies(dt: float) -> void:
@@ -1344,13 +1384,18 @@ func _handle_contacts() -> void:
 ## Enemy vs enemy bumps: the same momentum trade as with the player, so a heavy charger
 ## bowls light enemies aside and a knocked-back enemy can knock into others. No damage.
 func _handle_enemy_contacts() -> void:
-	var count := enemies.size()
+	# Only the ones near the hero: other zones and floors hold many more, all standing still.
+	var near: Array[Actors.Enemy] = []
+	for e: Actors.Enemy in enemies:
+		if awake(e):
+			near.append(e)
+	var count := near.size()
 	for i: int in count:
-		var a := enemies[i]
-		if a.held or a.airborne() or a.attached() or a.hopping() or not awake(a):
+		var a := near[i]
+		if a.held or a.airborne() or a.attached() or a.hopping():
 			continue
 		for k: int in range(i + 1, count):
-			var b := enemies[k]
+			var b := near[k]
 			if b.held or b.airborne() or b.attached() or b.hopping():
 				continue
 			var delta := Vector2(a.x - b.x, a.y - b.y)
@@ -1389,6 +1434,25 @@ func _take_bump(e: Actors.Enemy, impulse: float) -> void:
 			e.timer = REST_TIME
 
 
+## Back to the start of the dungeon, or in its lower floors to the stairs you came down by
+## (TUNE "Respawn on the floor you died on").
+func _respawn_point() -> Vector2:
+	var depth := hero_depth()
+	if depth > 0 and _tuning.respawn_on_floor:
+		return entrance(depth)
+	return Vector2(_cell_center(map.start_x), _cell_center(map.start_y))
+
+
+## Where the hero last came onto level [param depth], or the first stairs leading down to it.
+func entrance(depth: int) -> Vector2:
+	if entrances.has(depth):
+		return entrances[depth]
+	for s: Stairwell in map.stairs:
+		if s.depth == depth - 1:
+			return s.outside(true)
+	return Vector2(_cell_center(map.start_x), _cell_center(map.start_y))
+
+
 func _respawn_player() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
@@ -1397,8 +1461,9 @@ func _respawn_player() -> void:
 	p.hp = Actors.Player.MAX_HP
 	arrows_left = quiver_size()
 	stamina.refill()
-	p.x = _cell_center(map.start_x)
-	p.y = _cell_center(map.start_y)
+	var at := _respawn_point()
+	p.x = at.x
+	p.y = at.y
 	p.vx = 0.0
 	p.vy = 0.0
 	p.stagger = 0.0
@@ -1425,11 +1490,11 @@ func _handle_spawns(dt: float) -> void:
 		var z := map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
 		alive[z] = int(alive.get(z, 0)) + 1
 	for z: int in ready:
-		if int(alive.get(z, 0)) < _tuning.enemy_count:
+		if int(alive.get(z, 0)) < enemy_quota(z):
 			_spawn_enemy(z)
 			alive[z] = int(alive.get(z, 0)) + 1
 	for z: int in map.zones():
-		var deficit := _tuning.enemy_count - int(alive.get(z, 0)) - _pending_zones.count(z)
+		var deficit := enemy_quota(z) - int(alive.get(z, 0)) - _pending_zones.count(z)
 		for _i: int in maxi(0, deficit):
 			_pending_spawns.append(RESPAWN_DELAY)
 			_pending_zones.append(z)
@@ -1442,11 +1507,12 @@ func _spawn_enemy(z: int = -1) -> void:
 	var cells := map.floor_cells() if z < 0 else map.zone_floor(z)
 	if cells.is_empty():
 		return
-	var def := _pick_def()
+	var level := _floor_of(z)
+	var def := _pick_def(level.tough if level != null else 0.0)
 	for _attempt: int in 60:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
 		# The boss room is kept for the boss.
-		if map.in_boss_room(idx % map.width, idx / map.width):
+		if map.in_boss_room(idx % map.width, idx / map.width) or map.stairwell_at(idx % map.width, idx / map.width).has_area():
 			continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)
@@ -1458,10 +1524,17 @@ func _spawn_enemy(z: int = -1) -> void:
 			return
 
 
-func _pick_def() -> EnemyDef:
+## A random enemy type by spawn weight. [param tough] above 0 favors the ones with more hit
+## points (deeper floors).
+func _pick_def(tough: float = 0.0) -> EnemyDef:
 	var only := def_by_id(_tuning.spawn_only)
 	if only != null:
 		return only
+	if tough > 0.0:
+		var weights := PackedFloat32Array()
+		for def: EnemyDef in _defs:
+			weights.append(def.weight * pow(def.hp, tough))
+		return _defs[_rng.rand_weighted(weights)]
 	var total := 0
 	for def: EnemyDef in _defs:
 		total += def.weight
@@ -2197,6 +2270,51 @@ func _kill_minions(uid: int) -> void:
 			minions.append(m)
 	for m: Actors.Enemy in minions:
 		_collapse(m)
+
+
+## The stairs carried the hero to another floor: the same spot, [param by] away on the map.
+func carry_hero(by: Vector2) -> void:
+	player.x += by.x
+	player.y += by.y
+	camera += by
+	carried += by
+
+
+## Moves everything on one copy of the stairs [param s] by [param by], to the copy the
+## hero is on. Enemies halfway out of the stairs stay on their floor.
+func carry_things(s: Stairwell, from_lower: bool, by: Vector2) -> void:
+	for e: Actors.Enemy in enemies:
+		if s.inside(from_lower, e.radius).has_point(Vector2(e.x, e.y)):
+			e.x += by.x
+			e.y += by.y
+			e.leap_from += by
+			e.leap_to += by
+	var area := s.inside(from_lower)
+	for list: Array in [slashes, waves, arrows, shots, blasts, chunks, deaths, pickups, gains]:
+		for thing: Object in list:
+			var at := Vector2(thing.get("x"), thing.get("y"))
+			if area.has_point(at):
+				thing.set("x", at.x + by.x)
+				thing.set("y", at.y + by.y)
+
+
+## Puts the hero by the next stairs down from their floor (dev shortcut); from the deepest
+## floor, back by the first ones.
+func go_to_stairs() -> void:
+	if map.stairs.is_empty():
+		return
+	var to := map.stairs[0]
+	for s: Stairwell in map.stairs:
+		if s.depth == hero_depth() and hero_zone() != DungeonMap.ZONE_OUTDOORS:
+			to = s
+			break
+	var at := to.outside(false)
+	player.x = at.x
+	player.y = at.y
+	player.vx = 0.0
+	player.vy = 0.0
+	player.aim = Vector2(0, -1)
+	camera = at
 
 
 ## Puts the hero in the corridor just outside the boss room's door (dev shortcut).

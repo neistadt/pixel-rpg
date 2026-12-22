@@ -6,23 +6,45 @@ extends RefCounted
 ## A torch hangs on the face of a wall tile that has floor right below it (y points up,
 ## so "below" is ty - 1), where the player looks straight at it. Torches keep at least
 ## [param spacing] tiles between each other so rooms get pools of light with dimmer gaps.
+##
+## Each stairwell has one torch over its landing and none of the others nearby, so both of
+## its copies are lit alike and changing floors shows no change (see [Stairwell]).
+
+## No torch hangs this close (tiles) to a stairwell but its own.
+const STAIRS_CLEAR := 3
 
 
 ## Torch tiles for [param map], scanned top to bottom so placement is stable for a map.
 static func place(map: DungeonMap, spacing: int) -> Array[Vector2i]:
 	var placed: Array[Vector2i] = []
 	var gap := maxi(1, spacing)
+	var stairwells: Array[Rect2i] = []
+	for s: Stairwell in map.stairs:
+		stairwells.append(s.rect(false).grow(STAIRS_CLEAR))
+		stairwells.append(s.rect(true).grow(STAIRS_CLEAR))
 	for ty: int in range(map.height - 1, 0, -1):
 		for tx: int in map.width:
+			# Quick look first: most of a big map is open land or solid rock.
+			var i := ty * map.width + tx
+			if map._solid[i] == 0 or map._solid[i - map.width] == 1:
+				continue
 			if not is_wall_face(map, tx, ty):
 				continue
 			var near := false
-			for other: Vector2i in placed:
-				if absi(other.x - tx) < gap and absi(other.y - ty) < gap:
+			# The newest are the closest rows.
+			for k: int in range(placed.size() - 1, -1, -1):
+				if placed[k].y - ty >= gap:
+					break
+				if absi(placed[k].x - tx) < gap:
 					near = true
 					break
+			for r: Rect2i in stairwells:
+				near = near or r.has_point(Vector2i(tx, ty))
 			if not near:
 				placed.append(Vector2i(tx, ty))
+	for s: Stairwell in map.stairs:
+		placed.append(s.torch(false))
+		placed.append(s.torch(true))
 	return placed
 
 
