@@ -1,8 +1,9 @@
 extends Node
-## Switches between the title screen and the game. Android back: game -> title -> quit.
+## Switches between the title screen, the hero step of a new game and the game. Android back:
+## game or hero step -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
@@ -28,6 +29,9 @@ func _ready() -> void:
 
 
 func _start_screenshot(args: PackedStringArray) -> void:
+	if args.has("--make-hero"):
+		_show_hero_step()
+		return
 	if args.has("--title"):
 		var title := TitleView.new()
 		for arg: String in args:
@@ -92,8 +96,16 @@ func _show_title() -> void:
 	if _current is GameView:
 		(_current as GameView).save_land()
 	var title := TitleView.new()
-	title.start_requested.connect(func(game: SavedGame) -> void: _start_game(false, false, game))
+	title.continue_requested.connect(func(game: SavedGame) -> void: _start_game(false, false, game))
+	title.new_game_requested.connect(_show_hero_step)
 	_swap(title)
+
+
+func _show_hero_step() -> void:
+	var step := HeroView.new()
+	step.start_requested.connect(func() -> void: _start_game(false))
+	step.back_requested.connect(_show_title)
+	_swap(step)
 
 
 ## [param saved]: the game to go on with, or null for a new one.
@@ -119,5 +131,7 @@ func _notification(what: int) -> void:
 		if _current is GameView:
 			if not (_current as GameView).close_map():
 				_show_title()
+		elif _current is HeroView:
+			_show_title()
 		else:
 			get_tree().quit()

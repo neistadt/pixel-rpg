@@ -1,17 +1,18 @@
 class_name TitleView
-extends Node2D
-## Title screen drawn from pixel data: the rolled hero, title, blinking prompt, a dev update
-## button and the build number/time. Pick MALE/FEMALE and a race, REROLL the rolled
-## features, and tap anywhere else to start. Once a world was played: CONTINUE (where the
-## hero left off; OTHER picks an older game), NEW WORLD or REPLAY (the last seed again from the
-## start), and COPY puts the seed on the clipboard for bug reports.
+extends PixelScreen
+## Title screen drawn from pixel data: title, the hero, blinking prompt, a dev update button
+## and the build number/time. NEW GAME and REPLAY (the shown seed again from the start) go on
+## to [HeroView] to make the hero. Once a game was played: CONTINUE, or a tap anywhere else,
+## goes straight back to where its hero left off; OTHER picks an older game; COPY puts the
+## seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
 ## On the phone the top left corner copies a report of how the app last ended (see
 ## [AppCrashReport]); it turns gold after a crash that wasn't copied yet.
 
-## With the game to continue, or null for a new one.
-signal start_requested(game: SavedGame)
+signal continue_requested(game: SavedGame)
+## The hero step comes next. Whether it is a REPLAY is in [member Stores.Settings.same_world].
+signal new_game_requested
 
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
@@ -27,14 +28,6 @@ var build_override: int = -1
 ## Dev screenshots: read the app report from this JSON file (see AppReport.kt).
 var report_override: String = ""
 
-var c_background := Color.html("#29366f")
-var c_gold := Color.html("#ffcd75")
-var c_shadow := Color.html("#b13e53")
-var c_white := Color.html("#f4f4f4")
-var c_outline := Color.html("#1a1c2c")
-var c_muted := Color.html("#566c86")
-
-var _font: PixelAssets.PixelFont
 var _build_number: int = 0
 var _footer: String = ""
 var _button_label: String = "CHECKING..."
@@ -46,46 +39,20 @@ var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
 var _updater_connected: bool = false
 var _installing: bool = false
-var _settings: Stores.Settings
-var _creation: PaperDoll.Creation
-var _hero: HeroSprites
-## "sex:<id>", "race:<id>" or "reroll" -> tap area.
-var _choice_rects: Dictionary = {}
-## Only real taps count, so the system's edge swipes (home, app switcher, back) don't start
-## the game or press buttons when they lift.
-var _taps := TouchControls.TapFilter.new(16.0)
-## NEW WORLD / REPLAY choices, and until when (msec) COPY shows it copied.
-var _worlds: Dictionary = {}
+## Until when (msec) COPY shows it copied.
 var _copied_until: int = 0
-## Games that can be continued, last played first; the one shown; and whether a tap continues it.
+## Games that can be continued, last played first; and the one shown.
 var _games: Array[SavedGame] = []
 var _game: int = 0
-var _continue: bool = false
 ## How the app last ended (null off the phone), and until when (msec) it shows as copied.
 var _report: AppCrashReport = null
 var _report_copied_until: int = 0
-## Hero frame size in art pixels (from assets/characters/parts.json).
-var _hero_size: Vector2 = Vector2(24.0, 24.0)
 
 
 func _ready() -> void:
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
-	_settings = Stores.Settings.new()
-	_creation = HeroSprites.creation()
-	if _creation != null:
-		if not _creation.sexes.has(_settings.sex):
-			_settings.sex = str(_creation.sexes.keys()[0])
-		if not _creation.races.has(_settings.race):
-			_settings.race = str(_creation.races.keys()[0])
+	super()
 	_games = SavedGame.all()
-	_continue = not _games.is_empty()
-	_rebuild_hero()
-	for id: String in ["new", "same"]:
-		var c := PaperDoll.Choice.new()
-		c.id = id
-		c.label = "NEW WORLD" if id == "new" else "REPLAY"
-		_worlds[id] = c
+	_show_hero()
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
@@ -97,11 +64,6 @@ func _ready() -> void:
 		_check_for_update()
 	else:
 		_apply_manifest(PixelAssets.read_text(manifest_override))
-	get_viewport().size_changed.connect(queue_redraw)
-
-
-func _process(_delta: float) -> void:
-	queue_redraw()
 
 
 func _load_report() -> void:
@@ -191,25 +153,8 @@ func _set_button(label: String, enabled: bool) -> void:
 	_button_progress = -1.0
 
 
-func _input(event: InputEvent) -> void:
-	if not (event is InputEventScreenTouch):
-		return
-	var touch := event as InputEventScreenTouch
-	# Android gesture strips are about 24-32 dp; 36 dp keeps swipes from the edge out.
-	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
-	if touch.pressed:
-		var area := TouchControls.TapFilter.main_area(get_viewport_rect().size, 36.0 * dp)
-		_taps.press(touch.index, touch.position, area)
-		return
-	_taps.slop = 16.0 * dp
-	if not _taps.release(touch.index, touch.position, touch.canceled):
-		return
-	for key: String in _choice_rects.keys():
-		var rect: Rect2 = _choice_rects[key]
-		if rect.has_point(touch.position):
-			_choose(key)
-			return
-	if _button_rect.has_point(touch.position):
+func _tapped(at: Vector2) -> void:
+	if _button_rect.has_point(at):
 		if not _button_enabled:
 			return
 		if _available != null:
@@ -217,7 +162,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			_check_for_update()
 	else:
-		start_requested.emit(_games[_game] if _continue else null)
+		_choose("new" if _games.is_empty() else "continue")
 
 
 func _draw() -> void:
@@ -226,15 +171,15 @@ func _draw() -> void:
 	if _font == null:
 		return
 	var title := "PIXEL RPG"
-	var subtitle := "TAP TO CONTINUE" if _continue else "TAP TO START"
+	var subtitle := "TAP TO START" if _games.is_empty() else "TAP TO CONTINUE"
 	var glyph_h := float(_font.height)
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
 	var footer_top := size.y - (glyph_h + 3.0) * tiny
 
 	var title_units := float(PixelText.width(_font, title))
 	var by_width := floorf(size.x * 0.8 / title_units)
-	# As many rows as there can be, so nothing changes size or place between the choices.
-	var rows := 3.0 + (2.0 if _settings.world_seed > 0 or not _games.is_empty() else 0.0) + (1.0 if not _games.is_empty() else 0.0)
+	# CONTINUE; NEW GAME and the seed. Before the first game there is only the prompt.
+	var rows := (2.0 if _shown_seed() > 0 else 0.0) + (0.0 if _games.is_empty() else 1.0)
 	var units := _hero_size.y + 10.0 + 2.0 * glyph_h + (rows + 1.0) * (glyph_h + 8.0) / 2.0
 	var by_height := floorf(footer_top / units)
 	var big := maxf(1.0, minf(by_width, by_height))
@@ -269,18 +214,8 @@ func _draw() -> void:
 	_choice_rects.clear()
 	if not _games.is_empty():
 		y = _draw_continue_row(y, small)
-	if _settings.world_seed > 0 or not _games.is_empty():
-		y = _draw_choice_row(y, small, "world", _worlds, "" if _continue else "same" if _settings.same_world else "new")
-	# A game that goes on has its hero already.
-	if _creation != null and not _continue:
-		y = _draw_choice_row(y, small, "sex", _creation.sexes, _settings.sex)
-		y = _draw_choice_row(y, small, "race", _creation.races, _settings.race)
-		var reroll_w := (PixelText.width(_font, "REROLL") + 8.0) * small
-		var reroll := Rect2(floorf((size.x - reroll_w) / 2.0), y, reroll_w, row_h)
-		_draw_box(reroll, "REROLL", small, false)
-		_choice_rects["reroll"] = reroll
-		y += row_h + 2.0 * small
 	if _shown_seed() > 0:
+		y = _draw_button_row(y, small, {"new": "NEW GAME", "replay": "REPLAY"}, "new" if _games.is_empty() else "")
 		var copy_label := "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY"
 		var seed_label := "SEED %d" % _shown_seed()
 		var seed_w := PixelText.width(_font, seed_label) * small
@@ -377,118 +312,42 @@ func _draw_report_button(size: Vector2) -> void:
 	_choice_rects["report"] = rect.grow(6.0 * dp)
 
 
-func _rebuild_hero() -> void:
-	var look: Dictionary = _games[_game].look if _continue else {}
-	_hero = HeroSprites.new(HeroSprites.roll(str(look.get("sex", _settings.sex)), str(look.get("race", _settings.race)), int(look.get("seed", _settings.look_seed))))
-	if _hero.width > 0:
-		_hero_size = Vector2(_hero.width, _hero.height)
+## The hero of the game CONTINUE goes on with, or the last one made.
+func _show_hero() -> void:
+	var look: Dictionary = {} if _games.is_empty() else _games[_game].look
+	_roll_hero(str(look.get("sex", _settings.sex)), str(look.get("race", _settings.race)), int(look.get("seed", _settings.look_seed)))
 
 
-## The seed of the world a tap goes on with, or of the last one played.
+## The seed of the game shown, or of the last world played (0 = none yet).
 func _shown_seed() -> int:
-	return _games[_game].world_seed if _continue else _settings.world_seed
+	return _settings.world_seed if _games.is_empty() else _games[_game].world_seed
 
 
 func _choose(key: String) -> void:
-	if key == "continue":
-		start_requested.emit(_games[_game])
-		return
-	if key == "other":
-		_game = (_game + 1) % _games.size() if _continue else _game
-		_continue = true
-		_rebuild_hero()
-		return
-	if key == "copy":
-		DisplayServer.clipboard_set(str(_shown_seed()))
-		_copied_until = Time.get_ticks_msec() + 1500
-		return
-	if key == "report":
-		_copy_report()
-		return
-	if key.begins_with("world:"):
-		_settings.same_world = key == "world:same"
-		_settings.save()
-		_continue = false
-		_rebuild_hero()
-		return
-	if key == "reroll":
-		_settings.look_seed = randi()
-	elif key.begins_with("sex:"):
-		_settings.sex = key.trim_prefix("sex:")
-	elif key.begins_with("race:"):
-		_settings.race = key.trim_prefix("race:")
-	_settings.save()
-	_rebuild_hero()
-
-
-## The rolled hero walking in place, turning through its directions.
-func _draw_hero_preview(top: float, unit: float) -> void:
-	if _hero == null:
-		return
-	var t := Time.get_ticks_msec() / 1000.0
-	var turns: Array[String] = ["down", "side", "up", "side"]
-	var turn := int(t / 1.5) % turns.size()
-	var tex := _hero.texture(turns[turn], PaperDoll.walk_frame(true, t))
-	if tex == null:
-		return
-	var w := _hero_size.x * unit
-	var rect := Rect2(floorf((get_viewport_rect().size.x - w) / 2.0), top, w, _hero_size.y * unit)
-	if turn == 3:
-		# Mirror around the hero's own center line, so facing left stays centered.
-		var mid := rect.position.x + w / 2.0
-		draw_set_transform(Vector2(2.0 * mid, 0.0), 0.0, Vector2(-1.0, 1.0))
-		draw_texture_rect(tex, rect, false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		return
-	draw_texture_rect(tex, rect, false)
+	match key:
+		"continue":
+			continue_requested.emit(_games[_game])
+		"other":
+			_game = (_game + 1) % _games.size()
+			_show_hero()
+		"new", "replay":
+			_settings.same_world = key == "replay"
+			if _settings.same_world:
+				_settings.world_seed = _shown_seed()
+			_settings.save()
+			new_game_requested.emit()
+		"copy":
+			DisplayServer.clipboard_set(str(_shown_seed()))
+			_copied_until = Time.get_ticks_msec() + 1500
+		"report":
+			_copy_report()
 
 
 ## CONTINUE, which goes on right away, and OTHER to look through the games when there are more.
 func _draw_continue_row(top: float, unit: float) -> float:
-	var label := "CONTINUE" if _games.size() == 1 else "CONTINUE %d/%d" % [_game + 1, _games.size()]
-	var h := (float(_font.height) + 6.0) * unit
-	var gap := 4.0 * unit
-	var w := (PixelText.width(_font, label) + 8.0) * unit
-	var other_w := (PixelText.width(_font, "OTHER") + 8.0) * unit if _games.size() > 1 else -gap
-	var x := floorf((get_viewport_rect().size.x - w - gap - other_w) / 2.0)
-	var box := Rect2(x, top, w, h)
-	_draw_box(box, label, unit, _continue)
-	_choice_rects["continue"] = box
-	if _games.size() > 1:
-		var other := Rect2(x + w + gap, top, other_w, h)
-		_draw_box(other, "OTHER", unit, false)
-		_choice_rects["other"] = other
-	return top + h + 2.0 * unit
-
-
-## A centered row of toggle boxes; the picked one is gold. Returns the next row's top.
-func _draw_choice_row(top: float, unit: float, kind: String, choices: Dictionary, picked: String) -> float:
-	var gap := 4.0 * unit
-	var widths: Array[float] = []
-	var total := -gap
-	for id: String in choices.keys():
-		var choice: PaperDoll.Choice = choices[id]
-		var w := (PixelText.width(_font, choice.label) + 8.0) * unit
-		widths.append(w)
-		total += w + gap
-	var x := floorf((get_viewport_rect().size.x - total) / 2.0)
-	var h := (float(_font.height) + 6.0) * unit
-	var i := 0
-	for id: String in choices.keys():
-		var choice: PaperDoll.Choice = choices[id]
-		var rect := Rect2(x, top, widths[i], h)
-		_draw_box(rect, choice.label, unit, id == picked)
-		_choice_rects["%s:%s" % [kind, id]] = rect
-		x += widths[i] + gap
-		i += 1
-	return top + h + 2.0 * unit
-
-
-func _draw_box(rect: Rect2, label: String, unit: float, picked: bool) -> void:
-	draw_rect(rect, c_gold if picked else c_muted)
-	draw_rect(rect.grow(-unit), c_gold if picked else c_background)
-	var tx := floorf(rect.position.x + (rect.size.x - PixelText.width(_font, label) * unit) / 2.0)
-	PixelText.draw(self, _font, label, Vector2(tx, rect.position.y + 3.0 * unit), unit, c_outline if picked else c_white)
+	if _games.size() == 1:
+		return _draw_button_row(top, unit, {"continue": "CONTINUE"}, "continue")
+	return _draw_button_row(top, unit, {"continue": "CONTINUE %d/%d" % [_game + 1, _games.size()], "other": "OTHER"}, "continue")
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".
