@@ -13,6 +13,8 @@ var px: float = 0.0
 var _font: PixelAssets.PixelFont
 ## Ground index -> its color on the map.
 var _colors: Array[Color] = []
+## Marks a dungeon's entrance.
+var _entrance: Texture2D = null
 var _def: WorldDef
 var _atlas: WorldAtlas = null
 var _image: Image = null
@@ -32,7 +34,8 @@ var _warp: bool = false
 var _hero: Vector2 = Vector2.ZERO
 
 
-func _init(font: PixelAssets.PixelFont, colors: Array[Color]) -> void:
+func _init(font: PixelAssets.PixelFont, colors: Array[Color], entrance: Texture2D = null) -> void:
+	_entrance = entrance
 	_font = font
 	_colors = colors
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -100,6 +103,18 @@ func zoom_at(point: Vector2, by: float) -> void:
 func tile_at(point: Vector2) -> Vector2i:
 	var from := (point - _screen / 2.0) / _px()
 	return Vector2i((center + Vector2(from.x, -from.y)).floor())
+
+
+## Where a tap at [param point] goes: a marked place if it is close to one, else that tile.
+func tapped(point: Vector2) -> Vector2i:
+	var best := _unit * 7.0
+	var tile := tile_at(point)
+	for f: WorldPlan.Placed in _atlas.plan.features:
+		var at := _to_screen(Vector2(_atlas.entrances.get(f.cell, _atlas.plan.tile_of(f.cell))))
+		if at.distance_to(point) < best:
+			best = at.distance_to(point)
+			tile = _atlas.plan.tile_of(f.cell)
+	return tile
 
 
 ## Can the hero go to that tile (a place in some zone)?
@@ -177,7 +192,12 @@ func _draw() -> void:
 		draw_multiline(lines, MapView.BORDER, maxf(1.0, _unit * 0.5))
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
-			_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
+			if not _atlas.entrances.has(f.cell):
+				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
+	if _entrance != null:
+		for at: Vector2i in _atlas.entrances.values():
+			var size := _entrance.get_size() * _unit
+			draw_texture_rect(_entrance, Rect2((_to_screen(Vector2(at)) - size / 2.0).round(), size), false)
 	for id: int in _atlas.plan.zones.size() if _warp and _px() > _all_px() * 1.5 else 0:
 		if not _atlas.visited.has(id):
 			_name(plan, id, WorldPreview.TEXT.darkened(0.25))

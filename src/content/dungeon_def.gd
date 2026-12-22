@@ -51,6 +51,11 @@ func floors_for(difficulty: int, rng: RandomNumberGenerator) -> int:
 	return rng.randi_range(r.x, r.y)
 
 
+## The same in a zone of a larger world, whose zones go from level 1 to [param levels].
+func floors_in_zone(level: int, levels: int, rng: RandomNumberGenerator) -> int:
+	return floors_for(ceili(float(level * difficulties.size()) / maxi(1, levels)), rng)
+
+
 static func _range(pair: Array) -> Vector2i:
 	if pair.size() != 2:
 		return Vector2i.ZERO

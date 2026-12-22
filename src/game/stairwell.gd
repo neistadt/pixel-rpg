@@ -31,6 +31,9 @@ var depth: int = 0
 var upper: Vector2i = Vector2i.ZERO
 var lower: Vector2i = Vector2i.ZERO
 var flip: bool = false
+## The dungeon in a larger world these stairs lead into. Then the copies are on two maps, the
+## upper one in the land and the lower one on [member DungeonSite.map].
+var site: DungeonSite = null
 
 
 func moved(by: Vector2i) -> Stairwell:
@@ -39,6 +42,7 @@ func moved(by: Vector2i) -> Stairwell:
 	s.upper = upper + by
 	s.lower = lower + by
 	s.flip = flip
+	s.site = site
 	return s
 
 
@@ -111,6 +115,9 @@ static func update(world: GameWorld) -> void:
 		for on_lower: bool in [false, true]:
 			if not s.inside(on_lower).has_point(Vector2(p.x, p.y)):
 				continue
+			if s.site != null:
+				_between_maps(world, s)
+				return
 			var down := s.past_middle(p.x, on_lower)
 			var now_lower := on_lower
 			if not on_lower and down > PAST_MIDDLE:
@@ -123,6 +130,16 @@ static func update(world: GameWorld) -> void:
 				world.respawn.arrived(s.depth + (1 if now_lower else 0), s.outside(now_lower))
 			world.carry_things(s, not now_lower, by)
 			return
+
+
+## The same between the land and the dungeon [param s] leads into.
+static func _between_maps(world: GameWorld, s: Stairwell) -> void:
+	var here := world.below != null
+	var down := s.past_middle(world.player.x, here)
+	if not here and down > PAST_MIDDLE:
+		world.go_below(s)
+	elif here and down < -PAST_MIDDLE:
+		world.go_above(s)
 
 
 ## How strongly places seen before show, 0-1: they fade toward the middle of a landing,

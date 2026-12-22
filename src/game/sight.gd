@@ -165,7 +165,8 @@ func _drop_scout() -> void:
 
 
 ## Does the cell block the eye of the last [method look] (same rule as [method blocks])?
-func blocks_at(tx: int, ty: int) -> bool:
+## [param outside]: seen from outdoors, where a mountain covers the dungeon in it.
+func blocks_at(tx: int, ty: int, outside: bool = _outside) -> bool:
 	if tx < 0 or ty < 0 or tx >= _map.width or ty >= _map.height:
 		return true
 	var i := ty * _map.width + tx
@@ -175,7 +176,7 @@ func blocks_at(tx: int, ty: int) -> bool:
 		return true
 	# Inside the mountain only the dungeon's walls block; the rock behind them is mountain.
 	if _map.has_zones() and _map.zone[i] != DungeonMap.ZONE_OUTDOORS:
-		return _top[i] == 254 and not (_outside and _map.roof[i] == 1)
+		return _top[i] == 254 and not (outside and _map.roof[i] == 1)
 	# The rock rim around the outdoors is the edge of the world: nothing to hide behind it.
 	if int(_map.tiers[i]) == Terrain.HIGH:
 		return false
@@ -183,8 +184,8 @@ func blocks_at(tx: int, ty: int) -> bool:
 
 
 func _prepare(map: DungeonMap) -> void:
-	# A window on a larger world comes prepared.
-	if map.seen.is_empty():
+	# Maps made in the background come prepared.
+	if map.sight_flight.is_empty():
 		prepare(map)
 	_flight = map.sight_flight
 	_top = map.sight_top
@@ -233,7 +234,7 @@ static func prepare(map: DungeonMap) -> void:
 				top_of[i] = mini(top, 254)
 				if int(map.tiers[i]) != Terrain.HIGH:
 					rocks.append(i)
-	if outdoor and not zoned:
+	if outdoor and (not zoned or map.windowed):
 		# What blocks, as the view's shadows take it (rows from the top), for every height.
 		var blocks: Array[PackedByteArray] = []
 		for i: int in rocks:
@@ -273,6 +274,14 @@ func switch_map(map: DungeonMap) -> void:
 	_map = map
 	_prepare(map)
 	from = Vector2i(-1, -1)
+
+
+## Moves to [param map], of which the hero had seen [member DungeonMap.seen] before.
+func recall(map: DungeonMap) -> void:
+	reset()
+	_map = map
+	seen = map.seen.duplicate()
+	_prepare(map)
 
 
 ## Moves to [param map], a window on the same land [param by] cells further on (see

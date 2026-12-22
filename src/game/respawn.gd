@@ -67,7 +67,7 @@ func revive(w: GameWorld) -> void:
 	p.hp = Actors.Player.MAX_HP
 	w.refill_quiver()
 	w.stamina.refill()
-	if w.land != null:
+	if w.land != null and not (w.below != null and w.tuning().respawn_on_floor):
 		# Back where they woke up, which may be far from here.
 		w.land.go_to(w.land.home)
 		return
