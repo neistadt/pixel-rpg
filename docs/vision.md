@@ -83,7 +83,9 @@ truth; propose changes via PR, don't silently diverge.
   slopes; a cell next to higher ground is cliff (a rock face when the higher ground is north,
   else a rock rim). Depressions fill with water to their rim (priority flood) plus the lowest
   lowland; water touching shore is shallow, the rest deep; sand rings it. Stairs are cut
-  through thin cliffs until every level is reachable from the cave door. Open land picks
+  through thin cliffs until every level is reachable from the cave door. Rule for all generated
+  land (David, Dec 22): nowhere you can get into, by foot or by hopping down, may be without a
+  way back out. Low spots no stairs reach become water (`_flood_pits`). Open land picks
   its ground from noise patches listed in the data.
 - Hills: slower uphill and faster downhill (TUNE slider); most ground gives sure footing,
   only slippery ground (mud, by its slide attribute; David, Dec 19) slides you downhill (TUNE
