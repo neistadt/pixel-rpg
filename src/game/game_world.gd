@@ -148,6 +148,12 @@ var ledge_hop: float = -1.0
 var _hop_from: Vector2 = Vector2.ZERO
 var _hop_to: Vector2 = Vector2.ZERO
 var _ledge_push: float = 0.0
+## Swimming in deep water, and going under (see [Swimming]).
+var swim: Swimming = Swimming.new()
+## What the hero's gear weighs without the arrows, and each arrow in the quiver (kg, see
+## [method Equipment.weight]). An inventory will add to it later.
+var gear_weight: float = 0.0
+var arrow_weight: float = 0.0
 ## Respawn countdowns, and the zone each one fills.
 var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
@@ -238,6 +244,8 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
+	if swim.active:
+		return
 	player.charge_time = 0.0
 	if weapon.ranged:
 		if arrows_left <= 0 or not arrows_equipped:
@@ -438,7 +446,7 @@ func is_dashing() -> bool:
 ## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
 func dash(dir: Vector2, strike: bool) -> bool:
 	var p := player
-	if p.dash_cooldown > 0.0 or dir.length() < 0.01:
+	if swim.active or p.dash_cooldown > 0.0 or dir.length() < 0.01:
 		return false
 	var d := dir.normalized()
 	if strike and _tuning.auto_aim:
@@ -653,6 +661,7 @@ func _move_window(next: DungeonMap) -> void:
 	carry_hero(by)
 	_hop_from += by
 	_hop_to += by
+	swim.shift(by)
 	respawn.shift(by)
 	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, deaths, pickups, gains, corpses]:
 		for thing: Object in list:
@@ -720,6 +729,7 @@ func travel() -> void:
 		var l := world_layout()
 		join(Overworld.merge(dungeon, outdoor_maker.call(outdoor_seed(), size.x, size.y), l), l.dungeon_at)
 	cancel_charge()
+	swim.reset()
 	var p := player
 	var to := map.inside_arrival if hero_zone() == DungeonMap.ZONE_OUTDOORS else map.arrival
 	p.x = to.x
@@ -759,6 +769,7 @@ func _reset_area(area: DungeonMap) -> void:
 	sight.reset()
 	chart.reset()
 	ledge_hop = -1.0
+	swim.reset()
 	enemies.clear()
 	_pending_spawns.clear()
 	_pending_zones.clear()
@@ -807,9 +818,14 @@ func has_shield() -> bool:
 	return _tuning.shield_enabled and shield_equipped and not weapon.two_handed and not weapon.ranged
 
 
-## While charging an attack the shield hangs at the hero's side and blocks nothing.
+## While charging an attack or swimming the shield blocks nothing.
 func shield_lowered() -> bool:
-	return stamina.tired or (player.holding and player.charge_time > CHARGE_SLOW_DELAY)
+	return swim.active or stamina.tired or (player.holding and player.charge_time > CHARGE_SLOW_DELAY)
+
+
+## Everything the hero carries, in kg: the gear and the arrows left.
+func carried_weight() -> float:
+	return gear_weight + arrow_weight * arrows_left
 
 
 ## Spends stamina and logs it when the hero runs dry. True if this made them tired.
@@ -870,6 +886,7 @@ func update(dt: float) -> void:
 		if g.age < Actors.Gain.DURATION:
 			live_gains.append(g)
 	gains = live_gains
+	swim.update_splashes(dt)
 	shake = maxf(0.0, shake - dt * 25.0)
 	quiver_flash -= dt
 	player.shield_flash -= dt
@@ -900,11 +917,17 @@ func _update_player(dt: float) -> void:
 	if ledge_hop >= 0.0:
 		_update_ledge_hop(dt)
 		return
+	if swim.drowning >= 0.0:
+		swim.drown(self, dt)
+		return
 	p.inv_mass = 1.0 / maxf(_tuning.player_mass, 0.1)
 	var desired := Vector2.ZERO
 	if has_move_target:
 		desired = Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning)
-	if stamina.update(dt, _tuning):
+	if swim.active:
+		if swim.tire(self, dt):
+			return
+	elif stamina.update(dt, _tuning):
 		log_event("hero got their breath back")
 	# A tired hero can't charge (a bow still shoots, undrawn). Charging costs stamina for as
 	# long as it is held, past the quick-tap grace.
@@ -942,7 +965,7 @@ func _update_player(dt: float) -> void:
 	p.vx = v.x
 	p.vy = v.y
 	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
-	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt)
+	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active)
 	p.x = r.x
 	p.y = r.y
 	if r.hit_x:
@@ -951,7 +974,9 @@ func _update_player(dt: float) -> void:
 		p.vy = 0.0
 	if map.is_exit(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
 		travel()
-	_check_ledge(dt, desired, r)
+	swim.check(self, dt, desired, r)
+	if not swim.active and ledge_hop < 0.0:
+		_check_ledge(dt, desired, r)
 	p.moving = Vector2(p.vx, p.vy).length() > 5.0
 	if p.dash_timer > 0.0 and p.dash_strike:
 		_dash_hits()
@@ -963,7 +988,7 @@ func _update_player(dt: float) -> void:
 			p.facing_left = desired.x < 0.0
 	p.invulnerable -= dt
 	p.cooldown -= dt
-	if _attack_buffer > 0.0 and p.cooldown <= 0.0:
+	if _attack_buffer > 0.0 and p.cooldown <= 0.0 and not swim.active and ledge_hop < 0.0:
 		_attack()
 
 
@@ -1624,13 +1649,14 @@ func _check_ledge(dt: float, desired: Vector2, r: GridPhysics.MoveResult) -> voi
 	hop_to(d)
 
 
-## Starts a hop down a ledge to [param land] (world px).
-func hop_to(land: Vector2) -> void:
+## Starts a hop to [param land] (world px): down a ledge, into the water or out of it.
+## [param what] the hero did, for the event log.
+func hop_to(land: Vector2, what: String = "hopped down a ledge") -> void:
 	ledge_hop = 0.0
 	_hop_from = Vector2(player.x, player.y)
 	_hop_to = land
 	cancel_charge()
-	log_event("hero hopped down a ledge")
+	log_event("hero " + what)
 
 
 ## Busy with something that rules out a hop (charging, staggered).
@@ -1686,6 +1712,7 @@ func _update_ledge_hop(dt: float) -> void:
 	p.dash_cooldown -= dt
 	if t >= 1.0:
 		ledge_hop = -1.0
+		swim.landed(self)
 
 
 ## Walking speed multiplier at (x, y) going [param dir]: the ground type's speed (TUNE
@@ -1766,8 +1793,8 @@ func clear_enemies() -> void:
 ## [param source] names the attacker in the event log.
 func _hurt_player(damage: int, source: String = "hit") -> bool:
 	var p := player
-	# Nothing hurts the hero while a boss dies.
-	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null:
+	# Nothing hurts the hero while a boss dies, or while they go under.
+	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0:
 		return false
 	var hp_before := p.hp
 	p.hp -= damage

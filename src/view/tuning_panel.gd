@@ -179,6 +179,9 @@ func _tab_stamina() -> void:
 	_slider("Tired: move speed", 0.2, 1.0, 0.05, "stamina_tired_speed")
 	_slider("Tired until stamina is back to", 0.1, 1.0, 0.05, "stamina_tired_until")
 	_toggle("Running dry mid-charge releases the move", "stamina_release_when_empty")
+	_toggle("Swim in deep water (push against it to hop in)", "swimming")
+	_slider("Swimming cost per second, no gear", 0.0, 30.0, 1.0, "swim_drain")
+	_slider("Swimming cost per second, extra per kg of gear", 0.0, 3.0, 0.1, "swim_drain_per_kg")
 
 
 func _tab_dash() -> void:

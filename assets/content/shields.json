@@ -1,10 +1,11 @@
 {
   "formatVersion": 1,
-  "notes": "Shields held in the left hand. blockArcDegrees: how wide the shield covers, centered on where you steer. bounce: how bouncy a block is (0 = dead stop, 1 = perfectly elastic). palette recolors the sprite.",
+  "notes": "weight: kg, the heavier the hero's gear the faster swimming tires them. Shields held in the left hand. blockArcDegrees: how wide the shield covers, centered on where you steer. bounce: how bouncy a block is (0 = dead stop, 1 = perfectly elastic). palette recolors the sprite.",
   "shields": [
     {
       "id": "kite_shield",
       "name": "Kite Shield",
+      "weight": 5,
       "sprite": "sprites/shield.json",
       "blockArcDegrees": 120,
       "bounce": 0.9
@@ -12,6 +13,7 @@
     {
       "id": "buckler",
       "name": "Buckler",
+      "weight": 2,
       "sprite": "sprites/shield_small.json",
       "blockArcDegrees": 90,
       "bounce": 1.1
@@ -19,6 +21,7 @@
     {
       "id": "tower_shield",
       "name": "Tower Shield",
+      "weight": 9,
       "sprite": "sprites/shield_tower.json",
       "blockArcDegrees": 170,
       "bounce": 0.5

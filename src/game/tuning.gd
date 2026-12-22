@@ -20,7 +20,7 @@ const FIELDS: Array[String] = [
 	"heroLightRadius", "elementLights", "lightBands", "lightGlow", "dropShadows", "wallShade",
 	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
-	"staminaReleaseWhenEmpty",
+	"staminaReleaseWhenEmpty", "swimming", "swimDrain", "swimDrainPerKg",
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
@@ -216,6 +216,11 @@ var stamina_tired_speed: float = 0.6
 var stamina_tired_until: float = 1.0
 ## Open question: running dry mid-charge releases the move reached so far (off = it fizzles).
 var stamina_release_when_empty: bool = true
+## The hero can hop into deep water and swim (see [Swimming]).
+var swimming: bool = true
+## Stamina spent per second in the water with nothing carried, and how much each kg adds.
+var swim_drain: float = 6.0
+var swim_drain_per_kg: float = 0.5
 ## Arrows the quiver holds; a bow can't shoot without one (refilled by drops and on respawn).
 var quiver_size: int = 20
 ## Seconds after swapping weapon sets before you can attack.

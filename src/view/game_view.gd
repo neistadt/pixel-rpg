@@ -324,6 +324,8 @@ func apply_equipment(reload_art: bool) -> void:
 	_world.quiver = _equipment.quiver()
 	_world.shield_equipped = _equipment.shield_equipped()
 	_world.arrows_equipped = _equipment.arrows_equipped()
+	_world.gear_weight = _equipment.weight()
+	_world.arrow_weight = _equipment.arrow_weight()
 	_world.cancel_charge()
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke:
@@ -1112,6 +1114,7 @@ func _draw_world() -> void:
 	_draw_boss_fall(origin, s)
 	_draw_blasts()
 	_draw_drop_shadows()
+	_draw_splashes()
 	_draw_deaths(origin, s)
 	_draw_pickups()
 	_draw_entities(origin, s)
@@ -1285,6 +1288,9 @@ func _draw_player_body(origin: Vector2, s: float) -> void:
 		_draw_charge_ring()
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
+	if _world.swim.active:
+		_draw_swimmer(p, origin, s)
+		return
 	if _weapon.ranged:
 		_draw_archer(p, origin, s)
 		return
@@ -1310,6 +1316,143 @@ func _draw_player_body(origin: Vector2, s: float) -> void:
 	if not sword_behind:
 		_draw_sword(sword, origin, s)
 	_draw_tired(p)
+
+
+## In deep water: head and shoulders above it, the rest a faint shape under the surface, arms
+## stroking, rings spreading around. Going under: arms wave, the head sinks, bubbles come up.
+func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
+	var swim := _world.swim
+	var tex := _hero.texture(PaperDoll.direction_for(p.aim), 0, false)
+	if tex == null:
+		return
+	var w := float(tex.get_width())
+	var h := float(tex.get_height())
+	var bob := roundf(sin(_world.time * 3.0))
+	# Rows of the sprite above the water.
+	var above := 14.0 + bob
+	if swim.drowning >= 0.0:
+		var d := swim.drowning
+		above = 13.0 + 2.0 * sin(d * 14.0) - 5.0 * minf(1.0, d / 0.7) if d < 0.7 else 8.0 - (d - 0.7) * 20.0
+		above = clampf(roundf(above), 0.0, h)
+	# Draw space: y down.
+	var line := -floorf(p.y - 2.0)
+	var x := floorf(p.x)
+	_draw_rings(Vector2(x, line), above > 0.0)
+	var rect := Rect2(x - floorf(w / 2.0), line - above, w, above)
+	var under := minf(6.0, h - above)
+	if PaperDoll.faces_left(p.aim):
+		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+	draw_texture_rect_region(tex, Rect2(rect.position.x, line, w, under), Rect2(0.0, above, w, under), Color(0.45, 0.7, 1.0, 0.3))
+	if above > 0.0:
+		draw_texture_rect_region(tex, rect, Rect2(0.0, 0.0, w, above))
+	draw_set_transform(origin, 0.0, Vector2(s, s))
+	if swim.drowning >= 0.0:
+		if swim.drowning < 1.0:
+			_draw_waving_arms(Vector2(x, line), swim.drowning)
+		_draw_bubbles(Vector2(x, line), swim.drowning)
+	else:
+		_draw_strokes(p, Vector2(x, line))
+
+
+## Two rings spreading from the waterline at [param at] (draw space), and foam along it.
+func _draw_rings(at: Vector2, foam: bool) -> void:
+	for i: int in 2:
+		var k := fmod(_world.time * 0.7 + i * 0.5, 1.0)
+		_draw_ring(at, 8.0 + k * 9.0, 0.55 * (1.0 - k))
+	if foam:
+		for k: int in 13:
+			if (k + int(_world.time * 6.0)) % 4 != 0:
+				draw_rect(Rect2(at.x - 6.0 + k, at.y, 1.0, 1.0), Color(c_white, 0.75))
+
+
+## A flat pixel ring on the water, [param r] wide to each side.
+func _draw_ring(at: Vector2, r: float, alpha: float) -> void:
+	var steps := int(r * 5.0)
+	var last := Vector2.INF
+	for i: int in steps:
+		var a := TAU * i / steps
+		var pt := (at + Vector2(cos(a) * r, sin(a) * r * 0.45)).floor()
+		if pt != last:
+			draw_rect(Rect2(pt, Vector2.ONE), Color(c_white, alpha))
+		last = pt
+
+
+## One hand after the other reaches forward over the water and pulls back under it; treading
+## water they just paddle at the sides.
+func _draw_strokes(p: Actors.Player, at: Vector2) -> void:
+	var dir := Vector2(p.aim.x, -p.aim.y)
+	var side := Vector2(-dir.y, dir.x)
+	for i: int in 2:
+		var k := fmod(_world.time * (1.5 if p.moving else 0.7) + i * 0.5, 1.0)
+		var out := side * (8.0 if i == 0 else -8.0)
+		out.y *= 0.5
+		if not p.moving:
+			_draw_hand(at + Vector2(-9.0 if i == 0 else 9.0, roundf(sin(k * TAU))), 2.0)
+			continue
+		if k < 0.6:
+			var f := k / 0.6
+			_draw_hand(at + out + dir * lerpf(-4.0, 9.0, f) + Vector2(0.0, -1.0 - 3.0 * sin(f * PI)), 3.0)
+		elif k < 0.8:
+			# The hand goes in: a few drops.
+			var hit := (at + out + dir * 9.0).floor()
+			for d: Vector2 in [Vector2(-2, -1), Vector2(2, -1), Vector2(0, -3)]:
+				draw_rect(Rect2(hit + d * (1.0 + (k - 0.6) * 5.0), Vector2.ONE), Color(c_white, 0.9))
+
+
+func _draw_hand(at: Vector2, size: float) -> void:
+	var c := at.floor()
+	draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(size + 2.0, 4.0)), _hero.outline)
+	draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(size, 2.0)), _hero.skin_light)
+
+
+## Both arms up out of the water, waving, sinking with the hero.
+func _draw_waving_arms(at: Vector2, d: float) -> void:
+	var height := roundf(11.0 * (1.0 - smoothstep(0.55, 1.0, d)))
+	for i: int in 2:
+		var out := -1.0 if i == 0 else 1.0
+		var wave := sin(d * 16.0 + i * 2.0) * 2.0
+		for pass_i: int in 2:
+			for y: int in int(height):
+				var x := at.x + out * 10.0 - 1.0 + roundf(wave * y / 11.0)
+				if pass_i == 0:
+					draw_rect(Rect2(x - 1.0, at.y - y - 2.0, 4.0, 2.0), _hero.outline)
+				else:
+					draw_rect(Rect2(x, at.y - y - 1.0, 2.0, 1.0), _hero.sleeve if y < 4 else _hero.skin_light)
+
+
+## Bubbles rising over where the hero went under, each popping after a moment.
+func _draw_bubbles(at: Vector2, d: float) -> void:
+	for i: int in Swimming.BUBBLES.size():
+		var age := d - Swimming.BUBBLES[i]
+		if age < 0.0 or age > 0.5:
+			continue
+		var big := i % 3 == 0
+		var c := (at + Vector2(1.6 * (float((i * 7) % 11) - 5.0) + sin(age * 12.0 + i), 2.0 - age * 14.0)).floor()
+		if age > 0.42:
+			# Popped: four specks.
+			for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
+				draw_rect(Rect2(c + o, Vector2.ONE), Color(c_white, 0.8))
+			continue
+		var r := 2.0 if big else 1.0
+		draw_rect(Rect2(c + Vector2(-r, -r), Vector2.ONE * (r * 2.0 + 1.0)), Color(c_ice, 0.45))
+		for k: int in int(r * 2.0 + 1.0) if big else 0:
+			draw_rect(Rect2(c + Vector2(-r + k, -r - 1.0), Vector2.ONE), c_white)
+			draw_rect(Rect2(c + Vector2(-r + k, r + 1.0), Vector2.ONE), c_white)
+			draw_rect(Rect2(c + Vector2(-r - 1.0, -r + k), Vector2.ONE), c_white)
+			draw_rect(Rect2(c + Vector2(r + 1.0, -r + k), Vector2.ONE), c_white)
+		draw_rect(Rect2(c + Vector2(-r, -r), Vector2.ONE), c_white)
+
+
+## Hopping into the water or out of it: a ring and drops flying up.
+func _draw_splashes() -> void:
+	for sp: Vector3 in _world.swim.splashes:
+		var k := sp.z / Swimming.SPLASH_TIME
+		var at := Vector2(sp.x, -(sp.y - 2.0))
+		_draw_ring(at, 6.0 + k * 14.0, 0.9 * (1.0 - k))
+		for i: int in 8:
+			var out := (float(i) - 3.5) * 4.5
+			var up := (14.0 - absf(out) * 0.4) * sin(PI * minf(1.0, k * 1.2))
+			draw_rect(Rect2((at + Vector2(out * (0.4 + k), -up)).floor(), Vector2(1.0, 2.0)), Color(c_white, 1.0 - k * 0.6))
 
 
 ## Out of stamina the hero pants: the body dips a pixel on each quick breath.
@@ -2171,7 +2314,7 @@ func _draw_ui() -> void:
 	var fill := c_shadow
 	if _button_index >= 0:
 		fill = c_gold
-	elif _world.player.cooldown > 0.0:
+	elif _world.player.cooldown > 0.0 or _world.swim.active:
 		fill = c_shadow_dim
 	var spos := Vector2(_layout.swap_x, _layout.swap_y)
 	var sr := float(_layout.swap_radius)
@@ -2437,6 +2580,9 @@ func _drive_pose() -> void:
 		return
 	if pose == "door":
 		_stage_door()
+		return
+	if pose.begins_with("swim"):
+		_stage_swim()
 		return
 	if pose == "ledge":
 		_stage_ledge()
@@ -3386,7 +3532,8 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
+	if not _world.swim.active:
+		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or not _visible_at(e.x, e.y):
 			continue
@@ -3862,6 +4009,59 @@ func _stage_door() -> void:
 		_world.player.aim = Vector2(0, 1) if _world.map.outdoor else Vector2(0, -1)
 		_smoke_pose_at = _smoke_time + 0.5
 	elif _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
+		shot_ready = true
+
+
+## Screenshots in deep water: "swim" (swimming, --face picks the way), "swim_hop" (hopping in),
+## "swim_60" (going under, that many hundredths of a second in). Needs --outdoors.
+func _stage_swim() -> void:
+	var map := _world.map
+	tuning().show_debug_overlay = false
+	if not map.outdoor:
+		return
+	var p := _world.player
+	var faces: Dictionary = {"down": Vector2(0, -1), "up": Vector2(0, 1), "left": Vector2.LEFT, "right": Vector2.RIGHT}
+	var dir: Vector2 = faces.get(face_override, Vector2(0, -1))
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		var best := INF
+		for i: int in map.floor_cells():
+			var at := (Vector2(i % map.width, i / map.width) + Vector2(0.5, 0.5)) * GridPhysics.TILE
+			var away := Vector2(i % map.width - map.start_x, i / map.width - map.start_y).length()
+			# Room to swim: three more cells of deep water ahead.
+			var ahead := Vector2i(i % map.width, i / map.width) + Vector2i(dir) * 4
+			if away < best and map.is_swim(ahead.x, ahead.y) and Swimming.hop_spot(map, at, dir * 90.0, p.radius, true) != Vector2.INF:
+				best = away
+				p.x = at.x
+				p.y = at.y
+		p.invulnerable = 0.0
+		p.aim = dir
+		_world.camera = Vector2(p.x, p.y)
+		_world.swim.entry = Vector2(p.x, p.y)
+		_world.swim.entry_hp = p.hp
+		_world.hop_to(Swimming.hop_spot(map, Vector2(p.x, p.y), dir * 90.0, p.radius, true))
+		return
+	if _smoke_frames < 60 or _frozen:
+		return
+	p.aim = dir
+	var ready := false
+	match pose:
+		"swim_hop":
+			ready = _world.ledge_hop >= GameWorld.LEDGE_HOP_TIME * 0.45
+		"swim":
+			ready = _world.swim.active and _world.stamina.value < 90.0
+			if ready:
+				p.x += dir.x * 32.0
+				p.y += dir.y * 32.0
+				p.moving = true
+				_world.camera = Vector2(p.x, p.y)
+		_:
+			if _world.swim.active and _world.swim.drowning < 0.0:
+				_world.stamina.value = 0.0
+			ready = _world.swim.drowning >= int(pose.get_slice("_", 1)) / 100.0
+	if ready:
+		_frozen = true
 		shot_ready = true
 
 

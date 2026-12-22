@@ -31,19 +31,42 @@ func shift(by: Vector2) -> void:
 		_entrances[depth] += by
 
 
-## Brings the hero back, as good as new.
-func revive(w: GameWorld) -> void:
+## The hero went under while swimming: back at [param at], where they went into the water, with
+## the [param hp] they had then, so drowning never heals (David, Dec 22). Still out of breath.
+func after_drowning(w: GameWorld, at: Vector2, hp: int) -> void:
+	_calm(w)
+	w.player.hp = hp
+	w.log_event("hero back at the shore, hp %d" % hp)
+	var cell := Vector2i(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE))
+	if w.land != null and w.map.ground_at(cell.x, cell.y) == null:
+		# Swam so far that the shore is out of the land around the hero.
+		w.land.go_to(cell + w.map.origin)
+		return
+	w.player.x = at.x
+	w.player.y = at.y
+	w.camera = at
+
+
+## Shakes off clingers and momentum, and keeps the hero safe for a moment.
+func _calm(w: GameWorld) -> void:
 	var p := w.player
 	for e: Actors.Enemy in w.enemies:
 		if e.attached():
 			Clingers.unstick(w, e)
-	p.hp = Actors.Player.MAX_HP
-	w.refill_quiver()
-	w.stamina.refill()
+	w.swim.reset()
 	p.vx = 0.0
 	p.vy = 0.0
 	p.stagger = 0.0
 	p.invulnerable = SAFE_TIME
+
+
+## Brings the hero back, as good as new.
+func revive(w: GameWorld) -> void:
+	var p := w.player
+	_calm(w)
+	p.hp = Actors.Player.MAX_HP
+	w.refill_quiver()
+	w.stamina.refill()
 	if w.land != null:
 		# Back where they woke up, which may be far from here.
 		w.land.go_to(w.land.home)

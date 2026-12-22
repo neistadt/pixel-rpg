@@ -127,6 +127,10 @@ Keep it current when something important changes.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
   `--pose=land=10` (zone 10). `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
+- Swimming (Dec 22): hop into deep water, stamina drains by gear weight, going under puts you
+  back at the shore (see vision "Swimming and weight"). `scripts/screenshot.sh ... --outdoors
+  --seed=42 --pose=swim|swim_hop|swim_60 [--face=down|right|...]` stages it (swim_60: 0.6 s into
+  going under).
 
 Feedback so far: pointing at a destination made the thumb cover the view (fixed with drag
 steering); auto-aim preferred; full-screen with the button overlaid preferred.

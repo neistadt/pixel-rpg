@@ -73,8 +73,8 @@ truth; propose changes via PR, don't silently diverge.
   walkable, speed, hides (share of a body it covers), wade, slide (hills pull you down it),
   blocksShots, layer (edge blending). Rules read the attributes, never ground ids, so new tile behaviors are new
   attributes. Built: grass, short grass, tall grass (hides feet, slower), mud (slower, slippery), dirt, sand
-  (slower), pebbles, shallow water (wade, hides, slow), deep water (can't enter, shots fly
-  over), cliff face, cliff top, stairs, cave door.
+  (slower), pebbles, shallow water (wade, hides, slow), deep water (swim in it, see below; enemies
+  can't enter, shots fly over), cliff face, cliff top, stairs, cave door.
 - Generation is decoupled from the rules: `GameWorld.outdoor_maker` is any
   `func(seed, w, h) -> DungeonMap`; today it is `Terrain.generate` (`src/game/terrain.gd`),
   later a whole-world engine can replace it. The map carries ground per cell, a smooth
@@ -116,6 +116,23 @@ truth; propose changes via PR, don't silently diverge.
   crest/toe/hatch lines too busy); raised patches are big (40+ cells) and half a level
   brighter. Dust puffs
   when you climb a bank, mud streaks while sliding. Off = the old smooth hills.
+
+## Swimming and weight (Dec 22, David)
+
+- Pushing against deep water hops the hero in as if down a ledge (`Swimming`; ground attribute
+  `swim` in terrain.json, its `speed` is the swimming speed), also off a small cliff into water
+  one level down. In the water: no attacks, dashes or shield; stamina only drains, and never
+  refills. Out of breath (tired), the hero won't go in.
+- Weight: every weapon, shield and arrow has a `weight` in kg in its data. The hero carries both
+  weapon sets and the arrows left (`GameWorld.carried_weight`, shown on the gear screen); armor
+  and an inventory will add to it. Stamina drains by TUNE Stamina "Swimming cost per second"
+  (6 of 100) plus 0.5 per kg: about 8 s with the starting gear (12 kg), 16 s with nothing.
+- The way out: any shore, or up a small cliff (one level), the reverse of jumping in. So every
+  way into water is also a way out, and the no-traps rule holds (`test_swimming.gd` checks it).
+- Out of stamina the hero goes under (arms wave, the head sinks, bubbles) and comes back where
+  they went in, with the health they had then, higher or lower, so drowning can't be used to heal.
+  They are still out of breath. This is in `Respawn.after_drowning`. Dying in the water from a
+  hit is a normal death.
 
 ## Zones with floors (Dec 22, David)
 
