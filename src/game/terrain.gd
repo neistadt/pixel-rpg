@@ -141,6 +141,7 @@ static func generate(def: TerrainDef, w: int, h: int, seed_value: int) -> Dungeo
 		solid[i] = 0 if def.grounds[ground[i]].walkable else 1
 	var start := Vector2i(door_x, door_y - 3)
 	var reached := _cut_ramps(def, ground, solid, cliff, water, w, h, start, rng)
+	_flood_pits(def, ground, solid, tiers, reached, w, h)
 	var rise := _half_steps(def, heights, tiers, ground, w, h, clearing)
 
 	var map := DungeonMap.new(w, h, solid, start.x, start.y)
@@ -350,6 +351,29 @@ static func _cut_ramps(def: TerrainDef, ground: PackedByteArray, solid: PackedBy
 				cut.append(i)
 		_extend_reach(solid, reached, w, h, cut)
 	return reached
+
+
+## Low spots no stairs could be cut out of become ponds when a ledge hop could land in them,
+## so nowhere you can get into is without a way back (David, Dec 22).
+static func _flood_pits(def: TerrainDef, ground: PackedByteArray, solid: PackedByteArray, tiers: PackedByteArray, reached: PackedByteArray, w: int, h: int) -> void:
+	for i: int in w * h:
+		if reached[i] == 0:
+			continue
+		var c := Vector2i(i % w, i / w)
+		for d: Vector2i in N4:
+			for k: int in range(1, GameWorld.LEDGE_MAX_SPAN + 2):
+				var j := _index(c.x + d.x * k, c.y + d.y * k, w, h)
+				if j < 0:
+					break
+				if solid[j] == 1:
+					continue
+				if reached[j] == 0 and tiers[j] < tiers[i]:
+					var pit := _reach(solid, w, h, Vector2i(j % w, j / w))
+					for p: int in w * h:
+						if pit[p] == 1:
+							ground[p] = def.role("deep")
+							solid[p] = 1
+				break
 
 
 ## Grows [param reached] after the cells [param opened] stopped being solid: floods on from

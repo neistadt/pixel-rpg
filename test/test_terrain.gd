@@ -123,6 +123,32 @@ func test_spawn_cells_are_reachable_from_the_cave_door() -> void:
 		check(not m.is_solid(at.x, at.y) and not m.is_exit(at.x, at.y), "arrive on open ground past the door")
 
 
+func test_no_ledge_hop_leads_into_a_pit_without_a_way_out() -> void:
+	# On the joined world, with the game's own hop rule.
+	for seed_value: int in [2, 3, 4, 7]:
+		var dungeon := DungeonMap.generate(48, 48, seed_value, 0.35, true, true)
+		var outdoors := Terrain.generate(_def(), 144, 144, seed_value)
+		var l := Overworld.layout(Vector2i(48, 48), Vector2i(144, 144))
+		var m := Overworld.merge(dungeon, outdoors, l)
+		var world := GameWorld.new(m, defaults(), EnemyDef.parse_all(asset("content/enemies.json")), seed_value)
+		var reached := _reached(m)
+		var hops := 0
+		var pits := 0
+		for i: int in reached.size():
+			if reached[i] == 0 or m.zone[i] != DungeonMap.ZONE_OUTDOORS:
+				continue
+			var at := Vector2(i % m.width + 0.5, i / m.width + 0.5) * GridPhysics.TILE
+			for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var land := world.ledge_drop(at.x, at.y, d * 90.0)
+				if land == Vector2.INF:
+					continue
+				hops += 1
+				if reached[floori(land.y / GridPhysics.TILE) * m.width + floori(land.x / GridPhysics.TILE)] == 0:
+					pits += 1
+		check(hops > 100, "seed %d has ledges to hop down (%d)" % [seed_value, hops])
+		eq(pits, 0, "seed %d: hops into a pit" % seed_value)
+
+
 func test_slopes_and_shots() -> void:
 	var m := _map(42)
 	var steepest := 0.0
