@@ -27,7 +27,7 @@ func _init(ui_scale: float) -> void:
 
 
 ## Offers [param places] beside [param at], inside [param room]; the one picked goes to
-## [param go]: func(tile: Vector2i).
+## [param go]: func(place: LandMap.Destination).
 func ask(places: Array[LandMap.Destination], at: Vector2, room: Rect2, go: Callable) -> void:
 	for old: Node in _list.get_children():
 		_list.remove_child(old)
@@ -40,7 +40,7 @@ func ask(places: Array[LandMap.Destination], at: Vector2, room: Rect2, go: Calla
 		b.custom_minimum_size = Vector2(200, 48) * _ui_scale
 		b.pressed.connect(func() -> void:
 			visible = false
-			go.call(place.tile))
+			go.call(place))
 		_list.add_child(b)
 	var need := _list.get_combined_minimum_size()
 	var margin := 16.0 * _ui_scale

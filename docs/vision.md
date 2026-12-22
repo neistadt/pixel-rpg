@@ -153,8 +153,8 @@ truth; propose changes via PR, don't silently diverge.
   camera and anything on the stairs move to the other floor's copy, so nothing visible changes.
   Both copies must look identical: same torch, same shading, no other torches near.
 - The area title has the floor as its subtitle: Ground floor, B1, B2...
-- Map: each floor is a level, drawn where it is under the ground floor. The full map has LEVEL
-  UP / LEVEL DOWN for the levels you have been on; arrows mark discovered stairs.
+- Map: each floor is a level, drawn where it is under the ground floor. In a dungeon the full map
+  has LEVEL UP / LEVEL DOWN for the levels you have been on; arrows mark discovered stairs.
 - Open question, TUNE toggle: dying on a lower floor puts you back at the stairs you came down
   by (on) or at the start (off). Everything about coming back after a death is in
   `src/game/respawn.gd`, on its own because David will revisit it.
@@ -250,9 +250,9 @@ truth; propose changes via PR, don't silently diverge.
   happens halfway down the stairs, where neither end is in view, so nothing loads and nothing
   shows. The land and every dungeon stay as they were left (`Place`) until the game closes (beaten bosses for good); a
   dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
-  Entrances the hero has seen are marked on the map.
-  In a dungeon the full map's LEVEL UP goes on from B1 to the map of the whole land, with the
-  hero at the entrance (David, Dec 22).
+  Entrances the hero has seen are marked on the map with an arch. In a dungeon the full map's
+  LEVEL UP goes on from the ground floor (the hall) to the map of the whole land, with the hero at
+  the entrance (David, Dec 22).
 - Steps left: missions and closed zones. Monsters by zone difficulty wait: David
   wants to design monster types at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
@@ -262,11 +262,13 @@ truth; propose changes via PR, don't silently diverge.
 - A minimap in the top right corner shows the land around the hero; tapping it opens a
   full-screen world map (game paused) that you drag to look around. CLOSE, Android back or M
   closes it. TUNE World has the minimap on/off and size, and the zoom of both maps.
-- Both show only what has been discovered (`WorldChart`, fed by `Sight`; one map pixel per
-  tile). From outdoors the dungeon under the mountain shows as mountain, until seen inside.
+- Both show only what has been discovered (`WorldChart`, fed by `Sight`; one map pixel per tile).
+- Both show the place the hero is in, never two at once (David, Dec 22). Outside: only the surface,
+  with an arch at each entrance found. In a dungeon: only its inside, with a bright arch at the way
+  out once found. On the full map a tap beside the dungeon goes to the surface, and a tap on an arch
+  there shows what was explored of that dungeon, from anywhere.
 - A boss you have met gets a red horned face, a grey skull once beaten.
-- Zones you have entered show the part of their outline you have seen (dashed) and their name. A zone is named by
-  its area title in `assets/ui/moments.json`; one without a title gets no outline.
+- Zones you have entered show their name, the area title in `assets/ui/moments.json`.
 - Discovery lasts as long as the world does; in the larger world it is stored with it.
 - TUNE, GEAR and LOG fold into a MENU button left of the minimap.
 

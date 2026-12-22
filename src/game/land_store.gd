@@ -117,6 +117,14 @@ func dungeons_in(area: Rect2i) -> Array[DungeonSite]:
 	return out
 
 
+## The dungeon planned in [param cell], or null.
+func dungeon_in(cell: Vector2i) -> DungeonSite:
+	for f: WorldPlan.Placed in plan.features:
+		if f.cell == cell and dungeon_def != null and f.feature == dungeon_def.id:
+			return _dungeon(f)
+	return null
+
+
 ## The planned dungeon [param f]: from storage, or made now.
 func _dungeon(f: WorldPlan.Placed) -> DungeonSite:
 	if _dungeons.has(f.cell):

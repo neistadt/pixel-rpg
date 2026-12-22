@@ -79,18 +79,21 @@ func test_zones_are_named_once_entered_and_the_mountain_hides_the_dungeon() -> v
 	for z: int in [DungeonMap.ZONE_OUTDOORS, DungeonMap.ZONE_DUNGEON]:
 		var spot := chart.label_spot(map, z, 4.0)
 		eq(map.zone_at(floori(spot.x), floori(spot.y)), z, "name sits in its own zone")
-
-
-func test_zone_borders_outline_each_zone() -> void:
-	var solid := PackedByteArray()
-	solid.resize(12)
-	var map := DungeonMap.new(4, 3, solid, 0, 0)
-	eq(map.zone_borders().size(), 0, "one zone: no borders")
-	# A 2x1 dungeon in the middle of the top row.
-	map.zone = PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0])
-	var runs: PackedInt32Array = map.zone_borders()[1]
-	eq(runs, PackedInt32Array([1, 2, 3, 2, 1, 3, 3, 3, 1, 2, 1, 3, 3, 2, 3, 3]), "its four sides")
-	eq((map.zone_borders()[0] as PackedInt32Array).size(), 4 * 8, "the land's outline goes around it")
+	# Each is on its own level of the map: inside no land, outside no rooms.
+	var view := MapView.new(null, null, null, 1.0)
+	view._world = world
+	view._paint(map, chart, true)
+	var sheets := view._picture(chart).sheets
+	var both := [0, 0]
+	for i: int in chart.found:
+		var cell := Vector2i(i % map.width, i / map.width)
+		var outside := map.zone[i] == DungeonMap.ZONE_OUTDOORS
+		var on: MapView.Sheet = sheets[MapView.SURFACE if outside else 0]
+		var other: MapView.Sheet = sheets[0 if outside else MapView.SURFACE]
+		both[0] += 1 if on.has_near(Vector2(cell), 0.0) else 0
+		both[1] += 1 if other.has_near(Vector2(cell), 0.0) else 0
+	eq(both, [chart.found.size(), 0], "never both")
+	view.free()
 
 
 func test_full_map_pans_only_as_far_as_the_world() -> void:

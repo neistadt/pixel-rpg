@@ -2,11 +2,17 @@ class_name MapView
 extends Node2D
 ## The minimap in the top right corner and the full-screen world map it opens into (tap it;
 ## drag to look around, pinch to zoom). Both show the same picture, one pixel per tile, painted from what
-## [WorldChart] has discovered, with zone borders, boss symbols and the hero on top.
+## [WorldChart] has discovered, with symbols and the hero on top.
 ##
-## A dungeon's floors are levels of the map: each is its own picture, drawn where it really is
-## under the ground floor. The full map's arrows step through the levels you have been on. In a
-## dungeon of a larger world the level above B1 is the map of the whole land ([LandMap]).
+## They show where the hero is, never two places at once: outside only the surface, with an arch
+## at every entrance found; in a dungeon only its inside, with its way out. Each floor is a level
+## of its own, drawn where it really is under the ground floor, and the full map's buttons step
+## through the levels you have been on, the surface on top. A tap beside the dungeon goes to the
+## surface too, and a tap on an arch there to that dungeon.
+##
+## In a larger world the surface of the full map is [LandMap], a dungeon's ground floor is the
+## hall in its hill (part of the land, drawn by itself here), and its other floors are a map of
+## their own.
 
 const BACK := Color("#1a1c2c")
 const FRAME := Color("#566c86")
@@ -18,8 +24,6 @@ const ARENA_FLOOR := Color("#86576b")
 const STAIRS_FLOOR := Color("#b8925a")
 ## How much brighter each height level is on the map.
 const LEVEL := 0.1
-## Zone border dashes: this many tiles on, this many off.
-const DASH := 2
 ## Cells painted per frame while playing, at most.
 const PAINT_AT_ONCE := 150
 ## Tiles across the screen's short side: the closest pinching gets, and the closest a map
@@ -27,13 +31,50 @@ const PAINT_AT_ONCE := 150
 const CLOSEST := 24.0
 const OPENING := 96.0
 
-## What was painted of one place, kept while the hero is in another (a dungeon or the land
-## above it): the chart only lists what is new since its window last moved.
+## The surface as a level of the map: above every dungeon's ground floor (0).
+const SURFACE := -1
+## How near (HUD pixels) a tap has to be to a symbol or to land that is on the map.
+const NEAR := 6.0
+## Seconds a notice stays.
+const NOTICE := 2.0
+
+
+## A painted part of the map, one pixel per tile, and where its lower left corner goes.
+class Sheet:
+	extends RefCounted
+	var image: Image
+	var texture: ImageTexture
+	var corner: Vector2i = Vector2i.ZERO
+
+	func _init(size: Vector2i) -> void:
+		image = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+		texture = ImageTexture.create_from_image(image)
+
+	func put(cell: Vector2i, c: Color) -> void:
+		image.set_pixel(cell.x, image.get_height() - 1 - cell.y, c)
+
+	## Is anything painted within [param reach] cells of [param cell] (of the ground plan)?
+	func has_near(cell: Vector2, reach: float) -> bool:
+		var at := cell - Vector2(corner)
+		for y: int in range(floori(at.y - reach), floori(at.y + reach) + 1):
+			for x: int in range(floori(at.x - reach), floori(at.x + reach) + 1):
+				if x >= 0 and y >= 0 and x < image.get_width() and y < image.get_height() and image.get_pixel(x, image.get_height() - 1 - y).a > 0.0:
+					return true
+		return false
+
+	## The part painted, in cells of the ground plan.
+	func area() -> Rect2i:
+		var used := image.get_used_rect()
+		return Rect2i(corner + Vector2i(used.position.x, image.get_height() - used.end.y), used.size)
+
+
+## What was painted of one place (the land, or a dungeon), kept while the hero is in another:
+## the chart only lists what is new since its window last moved.
 class Picture:
 	extends RefCounted
 	var map: DungeonMap = null
-	var images: Dictionary = {}
-	var textures: Dictionary = {}
+	## Level -> [Sheet]. The levels are laid out like the ground level.
+	var sheets: Dictionary = {}
 	var painted: int = 0
 	var resets: int = -1
 	var moves: int = 0
@@ -44,6 +85,15 @@ var open: bool = false
 var close_button: Button
 ## The map of a larger world, shown instead of the full map while the hero is in one.
 var land: LandMap
+## The larger world's dungeon whose inside is shown, or was before the surface.
+var site: DungeonSite = null
+## A dungeon was opened: its floors are in reach of the level buttons.
+var _inside: bool = false
+## Words on the map for a moment, until then (ms).
+var _notice: String = ""
+var _notice_end: int = 0
+## Charts of dungeons the hero hasn't been in since the game started: site -> [WorldChart].
+var _recalled: Dictionary = {}
 ## The hero wants to go to a place tapped on the debug map: func(tile: Vector2i).
 var warp: Callable = Callable()
 var _tap_from: Vector2 = Vector2.INF
@@ -54,15 +104,15 @@ var center: Vector2 = Vector2.ZERO
 
 var _world: GameWorld
 var _tuning: Tuning
-## The level shown on the full map: 0 = ground, 1 = B1, ...
-var level: int = 0
+## The level shown on the full map: [constant SURFACE], 0 = ground floor, 1 = B1, ...
+var level: int = SURFACE
 var up_button: Button
 ## Turns the debug map on or off, and tells whoever saves that: func().
 var debug_button: Button
 var debug_changed: Callable = Callable()
 var _menu: WarpMenu
 var down_button: Button
-## Names the zones and floors; zones without a name get no border.
+## Names the zones and floors.
 var _moments: Cinematic
 var _font: PixelAssets.PixelFont
 var _icons: Dictionary = {}
@@ -71,20 +121,15 @@ var _colors: Array[Color] = []
 var _opened_on_land: bool = false
 ## Draws the level's name between the buttons, over either map.
 var _level_bar: Node2D
-## Chart -> [Picture] of the other places in this larger world.
-var _kept: Dictionary = {}
-var _kept_land: LandStream = null
-var _painted_chart: WorldChart = null
-## Level -> its picture, one pixel per tile, laid out like the ground level.
-var _images: Dictionary = {}
-var _textures: Dictionary = {}
-var _painted: int = 0
-## [method _known] when that many cells were painted.
+## Chart -> [Picture] of the places in this world.
+var _pictures: Dictionary = {}
+## Site -> [Sheet] of the hall in its hill, and how much of it was seen then.
+var _halls: Dictionary = {}
+var _halls_seen: Dictionary = {}
+var _pictures_land: LandStream = null
+## [method _known], and what it was worked out for.
 var _known_area: Rect2 = Rect2()
-var _known_for: int = -1
-var _painted_map: DungeonMap = null
-var _painted_resets: int = -1
-var _painted_moves: int = 0
+var _known_for: Array = []
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
@@ -98,7 +143,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
 	_moments = moments
-	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass"]:
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])
@@ -107,7 +152,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	if terrain != null:
 		for g: GroundDef in terrain.grounds:
 			_colors.append(_average(g.sprites[0]))
-	land = LandMap.new(font, _colors, _icons.get("stairs_down"), _icons.get("pass"))
+	land = LandMap.new(font, _colors, _icons.get("entrance"), _icons.get("pass"))
 	add_child(land)
 	_level_bar = Node2D.new()
 	_level_bar.draw.connect(_draw_level_bar)
@@ -153,11 +198,10 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	if open and _opened_on_land != _on_land():
 		close()
 	# The level buttons sit at the bottom, in reach of a thumb, with the level's name between them.
-	level = clampi(level, 0, deepest())
 	for b: Button in [up_button, down_button]:
-		b.visible = open and deepest() > 0
+		b.visible = open and deepest() > highest()
 		b.reset_size()
-	up_button.disabled = level <= 0
+	up_button.disabled = level <= highest()
 	down_button.disabled = level >= deepest()
 	var wide := maxf(up_button.size.x, down_button.size.x)
 	up_button.size.x = wide
@@ -169,18 +213,30 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	if land.visible:
 		land.refresh(screen, safe, unit, tuning.warp_map, _land_tile(), y - unit * 2.0 if up_button.visible else safe.end.y)
 	_level_bar.queue_redraw()
-	_paint()
+	if _world.land != _pictures_land:
+		_pictures_land = _world.land
+		_pictures.clear()
+		_halls.clear()
+		_halls_seen.clear()
+		_recalled.clear()
+	_paint(_world.map, _world.chart, open)
+	if site != null and open and site != _world.below:
+		_paint(site.map, _chart_of(site), true)
 	queue_redraw()
 
 
-## Opens the full map with the hero in the middle.
+## Opens the full map where the hero is, with them in the middle.
 func show_full() -> void:
 	open = true
 	close_button.visible = true
 	_fingers.clear()
+	_notice = ""
 	_opened_on_land = _on_land()
-	center = _clamped(_hero_cell())
-	show_level(_world.hero_depth())
+	site = _world.dungeon_here()
+	level = hero_level()
+	_inside = level != SURFACE
+	center = _hero_cell()
+	show_level(level)
 
 
 ## In the open of a larger world, which has its own map ([member land]).
@@ -202,23 +258,82 @@ func _land_tile() -> Vector2:
 	return _hero_cell() + Vector2(_world.map.origin)
 
 
-## The deepest level the hero has been on.
+## The level the hero is on.
+func hero_level() -> int:
+	return SURFACE if _world.hero_zone() == DungeonMap.ZONE_OUTDOORS else _world.hero_depth()
+
+
+## The levels in reach on the full map: outside just the surface, until a dungeon is opened.
+func highest() -> int:
+	return SURFACE if _world.land != null or _world.chart.entered.has(DungeonMap.ZONE_OUTDOORS) else 0
+
+
 func deepest() -> int:
-	var most := 0
-	for z: int in _world.chart.entered:
-		most = maxi(most, DungeonMap.zone_depth(z))
+	if not _inside:
+		return SURFACE
+	var most := _first_floor()
+	for z: int in _chart_of(site).entered:
+		if z != DungeonMap.ZONE_OUTDOORS:
+			most = maxi(most, DungeonMap.zone_depth(z))
 	return most
 
 
-## Shows level [param to] of the full map, looking at the same place. In a larger world
-## level 0 is the map of the land.
+## The dungeon's highest floor on the map (its hall may be unknown in a world from before it
+## was noted).
+func _first_floor() -> int:
+	return 1 if site != null and not _world.land.atlas.insides.has(site.cell) else 0
+
+
+## What was discovered of dungeon [param of]; null = of the map the hero is on.
+func _chart_of(of: DungeonSite) -> WorldChart:
+	if of == null:
+		return _world.chart
+	var chart := _world.chart_of(of)
+	if chart != null:
+		return chart
+	if not _recalled.has(of):
+		chart = WorldChart.new()
+		chart.recall(of.map)
+		_recalled[of] = chart
+	return _recalled[of]
+
+
+## Shows level [param to] of the full map, looking at the same place.
 func show_level(to: int) -> void:
-	level = clampi(to, 0, deepest())
-	var on_land := _world.land != null and level == 0
+	if to == 0 and _inside and _first_floor() > 0:
+		to = 1 if level == SURFACE else SURFACE
+	level = clampi(to, highest(), deepest())
+	var on_land := _world.land != null and level == SURFACE
 	if on_land and not land.visible:
 		land.open(_world.land.atlas, _land_tile())
+		if site != null:
+			land.center = Vector2(site.front())
 	land.visible = on_land
 	_menu.visible = false
+
+
+## Shows the inside of a dungeon from its top floor; [param of] is the larger world's (null: the
+## only one there is).
+func _look_inside(of: DungeonSite) -> void:
+	site = of
+	_inside = true
+	level = _first_floor()
+	_paint(_world.map if of == null else of.map, _chart_of(of), true)
+	if level > deepest() or _known_inside().size() == 0:
+		# Found, but never been in.
+		_inside = false
+		site = null
+		level = SURFACE
+		_notice = "YOU HAVEN'T BEEN IN THERE YET"
+		_notice_end = Time.get_ticks_msec() + int(NOTICE * 1000.0)
+		return
+	center = _hero_cell() if _hero_shown() else _known().get_center()
+	show_level(level)
+
+
+## Shows the dungeon planned in [param cell] of the larger world.
+func _look_inside_at(cell: Vector2i) -> void:
+	_look_inside(_world.land.dungeon_at(cell))
 
 
 func close() -> void:
@@ -304,16 +419,43 @@ static func fitting_px(size: Vector2, screen: Vector2, safe: Rect2, unit: float)
 	return minf(fit, minf(screen.x, screen.y) / OPENING)
 
 
-## A finger came up at [param at] without having moved the map: the debug map goes there, or
-## asks where to if there is more than one place.
+## A finger came up at [param at] without having moved the map. An arch on the surface opens the
+## map of that dungeon, and there a tap on the way out or beside the dungeon goes back. The debug
+## map goes to the place tapped, or asks where to if there is more than one.
 func _tap(at: Vector2) -> void:
-	if not land.visible or not _tuning.warp_map or _tap_from.distance_to(at) > _unit * 4.0:
+	if _tap_from.distance_to(at) > _unit * 4.0:
+		return
+	if not land.visible:
+		_tap_picture(at)
+		return
+	var arch := land.entrance_near(at)
+	if not _tuning.warp_map:
+		if arch != LandMap.NOWHERE:
+			_look_inside_at(arch)
 		return
 	var places := land.places_at(at)
+	if arch != LandMap.NOWHERE:
+		var look := LandMap.Destination.new("Map of this dungeon", Vector2i.ZERO)
+		look.inside = arch
+		places.append(look)
 	if places.size() == 1:
-		_go(places[0].tile)
+		_go(places[0])
 	elif places.size() > 1:
 		_menu.ask(places, at, _safe.grow(-_unit * 4.0), _go)
+
+
+func _tap_picture(at: Vector2) -> void:
+	var from := (at - _screen / 2.0) / _full_px()
+	var cell := center + Vector2(from.x, -from.y)
+	var door := _door()
+	var at_door := door != Vector2.INF and door.distance_to(cell) * _full_px() < _unit * NEAR
+	if level == SURFACE:
+		if at_door:
+			_look_inside(null)
+		return
+	var sheet := _sheet(level)
+	if highest() == SURFACE and (at_door or sheet == null or not sheet.has_near(cell, maxf(1.0, _unit * NEAR / _full_px()))):
+		show_level(SURFACE)
 
 
 ## Screenshots: brings [param tile] to the middle and taps it.
@@ -324,10 +466,12 @@ func tap_tile(tile: Vector2i) -> void:
 	_tap(_tap_from)
 
 
-func _go(tile: Vector2i) -> void:
-	if warp.is_valid():
+func _go(place: LandMap.Destination) -> void:
+	if place.inside != LandMap.NOWHERE:
+		_look_inside_at(place.inside)
+	elif warp.is_valid():
 		close()
-		warp.call(tile)
+		warp.call(place.tile)
 
 
 ## Moves the full map by [param pixels] on screen, as far as there is something on it.
@@ -351,19 +495,38 @@ func _clamped(at: Vector2) -> Vector2:
 	return clamp_center(at, _known(), _screen / _full_px(), edge_room(_safe, _unit) / _full_px())
 
 
-## What the full map shows (cells of the ground level): everything discovered, on any level.
-## Not the world: how large that is stays unknown.
+## What the full map shows (cells of the ground level): everything discovered outside, or on any
+## level inside. Not the world: how large that is stays unknown.
 func _known() -> Rect2:
-	if _known_for == _painted and _known_area.has_area():
+	var chart := _chart_of(site)
+	var now := [chart, _picture(chart).painted, level == SURFACE, _hall_seen(site)]
+	if now == _known_for and _known_area.has_area():
 		return _known_area
-	var area := Rect2i(Vector2i(_hero_cell()), Vector2i.ONE)
-	for depth: int in _images:
-		var used := (_images[depth] as Image).get_used_rect()
-		if used.has_area():
-			area = area.merge(Rect2i(used.position.x, _world.map.ground_rows() - used.end.y, used.size.x, used.size.y))
-	_known_for = _painted
+	var parts: Array[Rect2i] = _known_inside()
+	if level == SURFACE:
+		parts.clear()
+		if _picture(chart).sheets.has(SURFACE):
+			parts.append((_picture(chart).sheets[SURFACE] as Sheet).area())
+	if _hero_shown() or parts.is_empty():
+		parts.append(Rect2i(Vector2i(_hero_cell() if _hero_shown() else center), Vector2i.ONE))
+	var area := parts[0]
+	for part: Rect2i in parts:
+		area = area.merge(part)
+	_known_for = now
 	_known_area = Rect2(area)
 	return _known_area
+
+
+## The parts discovered of the dungeon shown, one per level.
+func _known_inside() -> Array[Rect2i]:
+	var parts: Array[Rect2i] = []
+	var sheets := _picture(_chart_of(site)).sheets
+	for depth: int in sheets:
+		if depth != SURFACE:
+			parts.append((sheets[depth] as Sheet).area())
+	if _hall_seen(site) > 0:
+		parts.append(_hall(site).area())
+	return parts
 
 
 ## Keeps a [param view]-sized window (cells) around [param at] inside [param area] plus
@@ -377,109 +540,137 @@ static func clamp_center(at: Vector2, area: Rect2, view: Vector2, margin: float 
 	return c
 
 
-## Where the hero is, seen from above (cells of the ground level).
+## Is the hero in the place shown (on any level)?
+func _hero_shown() -> bool:
+	return (level == SURFACE) == (hero_level() == SURFACE) and site == _world.dungeon_here()
+
+
+## Where the hero is, seen from above (cells of the ground level; in a larger world's dungeon
+## those of its own map).
 func _hero_cell() -> Vector2:
-	return _on_plan(Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE)
+	var at := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
+	var here := _world.dungeon_here()
+	if here != null and here != _world.below:
+		return at + Vector2(_world.map.origin + here.over_plan())
+	return _on_plan(_world.map, at)
 
 
-## A map position on any level -> the spot at ground level right above it.
-func _on_plan(cell: Vector2) -> Vector2:
-	return cell + Vector2(_world.map.plan_shift(_world.map.depth_at(floori(cell.y))))
+## A position on any level of [param map] -> the spot at ground level right above it.
+func _on_plan(map: DungeonMap, cell: Vector2) -> Vector2:
+	return cell + Vector2(map.plan_shift(map.depth_at(floori(cell.y))))
 
 
-## Paints the cells discovered since the last frame.
-func _paint() -> void:
-	var map := _world.map
-	var chart := _world.chart
-	if chart != _painted_chart:
-		_change_picture(chart)
-	if chart.moves != _painted_moves:
-		if chart.moves == _painted_moves + 1 and _painted_resets == chart.resets and _painted_map != null and Vector2i(_painted_map.width, _painted_map.height) == Vector2i(map.width, map.height):
-			_move_picture(map, chart.moved_by)
-		_painted_moves = chart.moves
-	if _painted_map != map or _painted_resets != chart.resets:
-		_painted_map = map
-		_painted_resets = chart.resets
-		_painted = 0
-		_images.clear()
-		_textures.clear()
+func _picture(chart: WorldChart) -> Picture:
+	if not _pictures.has(chart):
+		_pictures[chart] = Picture.new()
+	return _pictures[chart]
+
+
+## Paints the cells of a place discovered since last time, [param all] of them or some.
+func _paint(map: DungeonMap, chart: WorldChart, all: bool) -> void:
+	var p := _picture(chart)
+	if chart.moves != p.moves:
+		if chart.moves == p.moves + 1 and p.resets == chart.resets and p.map != null and Vector2i(p.map.width, p.map.height) == Vector2i(map.width, map.height):
+			_move_picture(p, map, chart.moved_by)
+		p.moves = chart.moves
+	if p.map != map or p.resets != chart.resets:
+		p.map = map
+		p.resets = chart.resets
+		p.painted = 0
+		p.sheets.clear()
 		if chart.moves > 0:
 			# Only the land seen last is listed as found.
-			var all := PackedInt32Array()
+			var cells := PackedInt32Array()
 			for i: int in chart.state.size():
 				if chart.state[i] == WorldChart.SEEN:
-					all.append(i)
-			_paint_cells(map, chart, all)
-			_painted = chart.found.size()
-			chart.painted = _painted
-	if _painted == chart.found.size():
+					cells.append(i)
+			_paint_cells(p, chart, cells)
+			p.painted = chart.found.size()
+			chart.painted = p.painted
+	if p.painted == chart.found.size():
 		return
 	# A few at a time while playing: land coming back from storage is a lot at once.
-	var to := chart.found.size() if open else mini(chart.found.size(), _painted + PAINT_AT_ONCE)
-	_paint_cells(map, chart, chart.found.slice(_painted, to))
-	_painted = to
+	var to := chart.found.size() if all else mini(chart.found.size(), p.painted + PAINT_AT_ONCE)
+	_paint_cells(p, chart, chart.found.slice(p.painted, to))
+	p.painted = to
 	chart.painted = to
 
 
-func _paint_cells(map: DungeonMap, chart: WorldChart, cells: PackedInt32Array) -> void:
-	var rows := map.ground_rows()
+func _paint_cells(p: Picture, chart: WorldChart, cells: PackedInt32Array) -> void:
+	var map := p.map
 	var changed: Dictionary = {}
 	for i: int in cells:
-		var depth := map.depth_at(i / map.width)
-		var at := Vector2i(i % map.width, i / map.width) + map.plan_shift(depth)
-		if not _images.has(depth):
-			_images[depth] = Image.create_empty(map.width, rows, false, Image.FORMAT_RGBA8)
-			_textures[depth] = ImageTexture.create_from_image(_images[depth])
-		(_images[depth] as Image).set_pixel(at.x, rows - 1 - at.y, _cell_color(map, i, chart.state[i]))
-		changed[depth] = true
-	for depth: int in changed:
-		(_textures[depth] as ImageTexture).update(_images[depth])
+		var cell := Vector2i(i % map.width, i / map.width)
+		var on := _level_of(map, cell)
+		if not p.sheets.has(on):
+			p.sheets[on] = Sheet.new(Vector2i(map.width, map.ground_rows()))
+		(p.sheets[on] as Sheet).put(cell + map.plan_shift(maxi(on, 0)), _cell_color(map, i, chart.state[i]))
+		changed[on] = true
+	for on: int in changed:
+		var sheet: Sheet = p.sheets[on]
+		sheet.texture.update(sheet.image)
 
 
-## The hero went into a dungeon or came out: puts this place's picture away and gets out
-## the one of the place [param chart] is of, if there is one.
-func _change_picture(chart: WorldChart) -> void:
-	if _world.land != _kept_land:
-		_kept.clear()
-		_kept_land = _world.land
-	elif _painted_chart != null and _world.land != null:
-		var old := Picture.new()
-		old.map = _painted_map
-		old.images = _images
-		old.textures = _textures
-		old.painted = _painted
-		old.resets = _painted_resets
-		old.moves = _painted_moves
-		_kept[_painted_chart] = old
-	var next: Picture = _kept.get(chart, Picture.new())
-	_kept.erase(chart)
-	_painted_chart = chart
-	_painted_map = next.map
-	_images = next.images
-	_textures = next.textures
-	_painted = next.painted
-	_painted_resets = next.resets
-	_painted_moves = next.moves
-	_known_for = -1
+## The level a cell is drawn on. In a larger world the land's map is all surface: from there
+## the halls are rock.
+func _level_of(map: DungeonMap, cell: Vector2i) -> int:
+	if map.windowed or map.zone_at(cell.x, cell.y) == DungeonMap.ZONE_OUTDOORS:
+		return SURFACE
+	return map.depth_at(cell.y)
 
 
 ## The map is a window that moved [param by] cells over a larger world: so does its picture.
-func _move_picture(map: DungeonMap, by: Vector2i) -> void:
-	_painted_map = map
-	_painted = 0
-	for depth: int in _images:
-		var old: Image = _images[depth]
+func _move_picture(p: Picture, map: DungeonMap, by: Vector2i) -> void:
+	p.map = map
+	p.painted = 0
+	for on: int in p.sheets:
+		var sheet: Sheet = p.sheets[on]
 		var image := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
-		image.blit_rect(old, Rect2i(0, 0, map.width, map.height), Vector2i(-by.x, by.y))
-		_images[depth] = image
-		(_textures[depth] as ImageTexture).update(image)
-	center -= Vector2(by)
+		image.blit_rect(sheet.image, Rect2i(0, 0, map.width, map.height), Vector2i(-by.x, by.y))
+		sheet.image = image
+		sheet.texture.update(image)
+
+
+## How many cells of the hall of [param of] the hero has seen.
+func _hall_seen(of: DungeonSite) -> int:
+	return 0 if of == null else _world.land.atlas.inside_seen(of.cell)
+
+
+## The ground floor of a larger world's dungeon: the hall in its hill.
+func _hall(of: DungeonSite) -> Sheet:
+	var count := _hall_seen(of)
+	var area := of.inside()
+	if not _halls.has(of) or int(_halls_seen[of]) != count:
+		var sheet := Sheet.new(area.size)
+		sheet.corner = area.position + of.over_plan()
+		var open_cells := of.open_cells()
+		var stairs := of.stairs().rect(false).grow(-1)
+		for y: int in area.size.y:
+			for x: int in area.size.x:
+				var tile := area.position + Vector2i(x, y)
+				if not _world.land.atlas.has_seen_inside(of, tile):
+					continue
+				var c := DUNGEON_WALL
+				if open_cells.has(tile - of.corner):
+					c = STAIRS_FLOOR if stairs.has_point(tile) else DUNGEON_FLOOR
+				sheet.put(Vector2i(x, y), c)
+		sheet.texture.update(sheet.image)
+		_halls[of] = sheet
+		_halls_seen[of] = count
+	return _halls[of]
+
+
+## The painted part of level [param on] in the place shown, or null.
+func _sheet(on: int) -> Sheet:
+	if on == 0 and site != null:
+		return _hall(site) if _hall_seen(site) > 0 else null
+	return _picture(_chart_of(site)).sheets.get(on)
 
 
 func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
 	var tx := i % map.width
 	var ty := i / map.width
-	if state == WorldChart.SEEN and map.zone_at(tx, ty) != DungeonMap.ZONE_OUTDOORS:
+	if state == WorldChart.SEEN and _level_of(map, Vector2i(tx, ty)) != SURFACE:
 		if map._solid[i] == 1:
 			return DUNGEON_WALL
 		var stairwell := map.stairwell_at(tx, ty)
@@ -531,7 +722,10 @@ func _draw_mini() -> void:
 	var r := mini_rect
 	var px := pixels_per_tile(r.size.x, _tuning.minimap_tiles)
 	draw_rect(r.grow(_unit), BACK)
-	_draw_map(r, _hero_cell(), px, _unit, _world.hero_depth())
+	# Always where the hero is.
+	site = _world.dungeon_here()
+	level = hero_level()
+	_draw_map(r, _hero_cell(), px, _unit)
 	draw_rect(r.grow(_unit * 0.5), FRAME, false, _unit)
 
 
@@ -539,17 +733,22 @@ func _draw_full() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _screen), BACK)
 	var px := _full_px()
 	center = _clamped(center)
-	_draw_map(Rect2(Vector2.ZERO, _screen), center, px, _unit * 1.5, level)
+	_draw_map(Rect2(Vector2.ZERO, _screen), center, px, _unit * 1.5)
 	_draw_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, BORDER)
 
 
 ## Behind the level buttons, with the level's name between them.
 func _draw_level_bar() -> void:
+	if open and _notice != "" and Time.get_ticks_msec() < _notice_end:
+		var wide := Vector2(PixelText.width(_font, _notice), _font.height) * _unit
+		var at := (_screen / 2.0 - wide / 2.0).round()
+		_level_bar.draw_rect(Rect2(at, wide).grow(_unit * 4.0), Color(BACK, 0.9))
+		_draw_text(_notice, at, _unit, NAME_COLOR, _level_bar)
 	if not up_button.visible:
 		return
 	var from := up_button.position
 	_level_bar.draw_rect(Rect2(from, down_button.position + down_button.size - from).grow(_unit * 2.0), Color(BACK, 0.85))
-	var text := "SURFACE" if land.visible else _moments.floor_name(GameWorld.zone_cue(DungeonMap.ZONE_DUNGEON + level))
+	var text := "SURFACE" if level == SURFACE else _moments.floor_name(GameWorld.zone_cue(DungeonMap.ZONE_DUNGEON + level))
 	var room := down_button.position.x - up_button.position.x - up_button.size.x - _unit * 4.0
 	var text_px := minf(_unit, room / PixelText.width(_font, text))
 	var size := Vector2(PixelText.width(_font, text), _font.height) * text_px
@@ -562,34 +761,48 @@ func _to_screen(cell: Vector2, view: Rect2, at: Vector2, px: float) -> Vector2:
 	return (view.get_center() + Vector2(cell.x - at.x, at.y - cell.y) * px).round()
 
 
-## The discovered part of level [param depth], its zone borders and symbols, clipped to
-## [param view].
-func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float, depth: int) -> void:
+## The way between inside and outside in the place shown (a cell of its ground level), if it was
+## found from the side shown; else INF.
+func _door() -> Vector2:
+	if site != null:
+		var mouth := site.front() + Vector2i(0, 3)
+		if level != 0 or not _world.land.atlas.has_seen_inside(site, mouth):
+			return Vector2.INF
+		return Vector2(site.front() + site.over_plan()) + Vector2(1.0, 2.5)
 	var map := _world.map
-	var rows := map.ground_rows()
-	var corner := _to_screen(Vector2(0, rows), view, at, px)
-	var shown := Rect2(corner, Vector2(map.width, rows) * px).intersection(view)
-	if shown.has_area() and _textures.has(depth):
-		draw_texture_rect_region(_textures[depth], shown, Rect2((shown.position - corner) / px, shown.size / px))
-	var borders := map.zone_borders()
-	for zone: int in _world.chart.entered:
-		if DungeonMap.zone_depth(zone) == depth and _name_of(zone) != "" and borders.has(zone):
-			_draw_border(borders[zone], map.plan_shift(depth), view, at, px)
-	for s: Stairwell in map.stairs:
-		for on_lower: bool in [false, true]:
-			var door := s.opening(on_lower)[0]
-			if s.depth + (1 if on_lower else 0) == depth and _world.chart.state_at(door.x, door.y) == WorldChart.SEEN:
-				# Between its two cells.
-				var here := _to_screen(_on_plan(Vector2(door) + Vector2(1.0, 0.5)), view, at, px)
-				_draw_icon("stairs_up" if on_lower else "stairs_down", here, icon_px, view)
+	if level > 0 or map.inside_arrival == Vector2.ZERO:
+		return Vector2.INF
+	var side := Vector2i(((map.arrival if level == SURFACE else map.inside_arrival) / GridPhysics.TILE).floor())
+	if _world.chart.state_at(side.x, side.y) != WorldChart.SEEN:
+		return Vector2.INF
+	return (map.arrival + map.inside_arrival) / 2.0 / GridPhysics.TILE
+
+
+## The discovered part of the level shown and its symbols, clipped to [param view].
+func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
+	var sheet := _sheet(level)
+	if sheet != null:
+		var size := Vector2(sheet.image.get_size())
+		var corner := _to_screen(Vector2(sheet.corner) + Vector2(0.0, size.y), view, at, px)
+		var shown := Rect2(corner, size * px).intersection(view)
+		if shown.has_area():
+			draw_texture_rect_region(sheet.texture, shown, Rect2((shown.position - corner) / px, shown.size / px))
+	if level == SURFACE:
+		_draw_entrances(view, at, px, icon_px)
+	else:
+		_draw_stairs(view, at, px, icon_px)
+	var door := _door()
+	if door != Vector2.INF:
+		_draw_icon("entrance" if level == SURFACE else "exit", _to_screen(door, view, at, px), icon_px, view)
 	if open:
 		_draw_names(px)
-	for m: WorldChart.BossMark in _world.chart.bosses:
-		if map.depth_at(m.cell.y) != depth:
-			continue
-		var spot := _to_screen(_on_plan(Vector2(m.cell) + Vector2(0.5, 0.5)), view, at, px)
-		_draw_icon("boss_beaten" if m.beaten else "boss_alive", spot, icon_px, view)
-	if _world.hero_depth() != depth:
+	var chart := _chart_of(site)
+	var map := _picture(chart).map
+	for m: WorldChart.BossMark in chart.bosses:
+		if _level_of(map, m.cell) == level:
+			var spot := _to_screen(_on_plan(map, Vector2(m.cell) + Vector2(0.5, 0.5)), view, at, px)
+			_draw_icon("boss_beaten" if m.beaten else "boss_alive", spot, icon_px, view)
+	if not _hero_shown() or hero_level() != level:
 		return
 	var hero := _to_screen(_hero_cell(), view, at, px)
 	if open:
@@ -599,32 +812,34 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float, depth: int) 
 	_draw_icon("hero", hero, icon_px, view)
 
 
+## Arches at the dungeons found on the part of a larger world around the hero.
+func _draw_entrances(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
+	for s: Stairwell in _world.map.stairs:
+		if s.site != null and _world.map.windowed and _world.land.atlas.entrances.has(s.site.cell):
+			var mouth := Vector2(s.site.front() - _world.map.origin) + Vector2(1.0, 2.5)
+			_draw_icon("entrance", _to_screen(mouth, view, at, px), icon_px, view)
+
+
+## Arrows at the stairs seen on the level shown.
+func _draw_stairs(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
+	if site != null and level == 0:
+		var top := site.stairs().opening(false)[0]
+		if _world.land.atlas.has_seen_inside(site, top):
+			_draw_icon("stairs_down", _to_screen(Vector2(top + site.over_plan()) + Vector2(1.0, 0.5), view, at, px), icon_px, view)
+		return
+	var chart := _chart_of(site)
+	var map := _picture(chart).map
+	for s: Stairwell in map.stairs:
+		for on_lower: bool in [false, true]:
+			var door := s.opening(on_lower)[0]
+			if s.depth + (1 if on_lower else 0) == level and chart.state_at(door.x, door.y) == WorldChart.SEEN:
+				# Between its two cells.
+				var here := _to_screen(_on_plan(map, Vector2(door) + Vector2(1.0, 0.5)), view, at, px)
+				_draw_icon("stairs_up" if on_lower else "stairs_down", here, icon_px, view)
+
+
 func _name_of(zone: int) -> String:
 	return _moments.title(GameWorld.zone_cue(zone))
-
-
-## Dashed lines along what was seen of a zone's outline ([method DungeonMap.zone_borders]), moved by
-## [param shift] cells.
-func _draw_border(runs: PackedInt32Array, shift: Vector2i, view: Rect2, at: Vector2, px: float) -> void:
-	var thick := maxf(1.0, roundf(_unit * 0.4))
-	for k: int in range(0, runs.size(), 4):
-		var a := Vector2i(runs[k], runs[k + 1]) + shift
-		var b := Vector2i(runs[k + 2], runs[k + 3]) + shift
-		# Nothing says where the world ends.
-		if a.x == b.x and (a.x <= 0 or a.x >= _world.map.width) or a.y == b.y and (a.y <= 0 or a.y >= _world.map.ground_rows()):
-			continue
-		var along := Vector2i.RIGHT if a.y == b.y else Vector2i.DOWN
-		var length := absi(b.x - a.x) + absi(b.y - a.y)
-		var across := Vector2i(along.y, along.x)
-		for d: int in range(0, length, DASH * 2):
-			var cell := a - shift + along * d
-			if _world.chart.state_at(cell.x, cell.y) != WorldChart.SEEN and _world.chart.state_at(cell.x - across.x, cell.y - across.y) != WorldChart.SEEN:
-				continue
-			var p := _to_screen(Vector2(a + along * d), view, at, px)
-			var q := _to_screen(Vector2(a + along * mini(length, d + DASH)), view, at, px)
-			var dash := Rect2(p, Vector2.ZERO).expand(q).grow(thick / 2.0).intersection(view)
-			if dash.has_area():
-				draw_rect(dash, BORDER)
 
 
 ## An icon centered on [param at], if it fits inside [param view].
@@ -640,11 +855,16 @@ func _draw_icon(id: String, at: Vector2, px: float, view: Rect2) -> void:
 
 func _draw_names(px: float) -> void:
 	var text_px := _unit * 1.5
-	for zone: int in _world.chart.entered:
+	var chart := _chart_of(site)
+	var map := _picture(chart).map
+	if map.windowed:
+		return
+	for zone: int in chart.entered:
 		var text := _name_of(zone)
-		if text == "" or DungeonMap.zone_depth(zone) != level:
+		var on := SURFACE if zone == DungeonMap.ZONE_OUTDOORS else DungeonMap.zone_depth(zone)
+		if text == "" or on != level:
 			continue
-		var spot := _world.chart.label_spot(_world.map, zone, text_px * 9.0 / px) + Vector2(_world.map.plan_shift(level))
+		var spot := chart.label_spot(map, zone, text_px * 9.0 / px) + Vector2(map.plan_shift(maxi(on, 0)))
 		var at := _to_screen(spot, Rect2(Vector2.ZERO, _screen), center, px)
 		var size := Vector2(PixelText.width(_font, text), _font.height) * text_px
 		_draw_text(text, (at - size / 2.0).round(), text_px, NAME_COLOR)

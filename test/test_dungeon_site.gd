@@ -189,7 +189,7 @@ func test_maps_of_the_land_and_the_dungeon_under_it() -> void:
 			look.call()
 	check(g.chart.moves > moved, "the window moved")
 	check(g.chart.found.size() < g.chart.state.count(WorldChart.SEEN), "found is only the latest")
-	var before := (view._images[0] as Image).get_data()
+	var before := _land_picture(view, g)
 	view.show_full()
 	check(view.land.visible, "the land's own map")
 	look.call()
@@ -203,12 +203,12 @@ func test_maps_of_the_land_and_the_dungeon_under_it() -> void:
 	Stairwell.update(g)
 	check(g.below == site, "in the dungeon")
 	look.call()
-	check(not view._images.has(0), "another picture down there")
+	check(view._sheet(MapView.SURFACE) == null and view._sheet(1) != null, "only the dungeon down there")
 	view.show_full()
 	look.call()
 	eq([view.level, view.land.visible], [1, false], "opens on B1")
 	check(view.up_button.visible and not view.up_button.disabled and view.down_button.disabled, "up, but no deeper than the hero has been")
-	view.show_level(0)
+	view.show_level(MapView.SURFACE)
 	look.call()
 	check(view.open and view.land.visible, "the surface")
 	eq(view.land._hero, Vector2(site.front()), "the hero is at the entrance there")
@@ -220,7 +220,7 @@ func test_maps_of_the_land_and_the_dungeon_under_it() -> void:
 	Stairwell.update(g)
 	check(g.below == null, "back outside")
 	look.call()
-	var after := (view._images[0] as Image).get_data()
+	var after := _land_picture(view, g)
 	var lost := 0
 	for i: int in range(3, before.size(), 4):
 		lost += 1 if before[i] != 0 and after[i] == 0 else 0
@@ -228,6 +228,81 @@ func test_maps_of_the_land_and_the_dungeon_under_it() -> void:
 	# Without a kept picture it is painted anew, all of it.
 	var fresh := MapView.new(null, store.terrain, null, 1.0)
 	fresh.refresh(g, g.tuning(), Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0)
-	eq((fresh._images[0] as Image).get_data() == after, true, "the same picture")
+	eq(_land_picture(fresh, g) == after, true, "the same picture")
 	view.free()
 	fresh.free()
+
+
+func _land_picture(view: MapView, g: GameWorld) -> PackedByteArray:
+	return (view._picture(g.chart).sheets[MapView.SURFACE] as MapView.Sheet).image.get_data()
+
+
+## Outside the map shows only the land, with an arch at the entrance; inside only the dungeon,
+## with the way out. Taps go from one to the other.
+func test_the_map_shows_the_outside_or_the_inside() -> void:
+	var store := _store(42)
+	var site := _all(store)[0]
+	var g := _game(store)
+	g._tuning.enemy_count = 0
+	g._tuning.warp_map = false
+	g.land.go_to(site.front())
+	g.update(0.01)
+	g.update(0.01)
+	g.update_sight()
+	var view := MapView.new(null, store.terrain, null, 1.0)
+	var look := func() -> void: view.refresh(g, g.tuning(), Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0)
+	var tap := func(at: Vector2) -> void:
+		view._tap_from = at
+		view._tap(at)
+		look.call()
+	look.call()
+	var atlas := g.land.atlas
+	check(atlas.entrances.has(site.cell), "entrance found")
+	eq(atlas.inside_seen(site.cell), 0, "nothing of the inside")
+	view.show_full()
+	look.call()
+	eq([view.level, view.site, view.up_button.visible], [MapView.SURFACE, null, false], "outside")
+	tap.call(view.land._to_screen(Vector2(site.front())))
+	check(view.land.visible and view._notice != "", "never been in there")
+	view.close()
+	# Into the hall.
+	for at: Vector2 in [Vector2(site.front() - g.map.origin) + Vector2(1.0, 4.5), site.stairs().moved(-g.map.origin).outside(false) / GridPhysics.TILE]:
+		g.player.x = at.x * GridPhysics.TILE
+		g.player.y = at.y * GridPhysics.TILE
+		g.update_sight()
+	eq(g.dungeon_here(), site, "in its hall")
+	check(atlas.inside_seen(site.cell) > 0, "seen")
+	view.show_full()
+	look.call()
+	eq([view.level, view.site, view.land.visible], [0, site, false], "opens on the ground floor")
+	check(view._door() != Vector2.INF, "with the way out")
+	check(site.inside().has_point(Vector2i((view._hero_cell() - Vector2(site.over_plan())).floor())), "the hero is in it")
+	check(view._known().size.x <= DungeonSite.INSIDE.size.x, "and no land around: %s" % view._known())
+	tap.call(Vector2(200, 400))
+	eq(view.level, 0, "a tap on the floor does nothing")
+	tap.call(Vector2(200, 790))
+	check(view.land.visible, "beside it is the surface")
+	tap.call(view.land._to_screen(Vector2(site.front())))
+	eq([view.level, view.site], [0, site], "and the arch leads back in")
+	view.close()
+	# Out again: only the land, but the arch still opens what was explored.
+	g.player.x = (site.front().x + 1 - g.map.origin.x) * GridPhysics.TILE
+	g.player.y = (site.front().y + 0.5 - g.map.origin.y) * GridPhysics.TILE
+	g.update_sight()
+	view.show_full()
+	look.call()
+	check(view.land.visible and not view.up_button.visible, "outside again")
+	tap.call(view.land._to_screen(Vector2(site.front())))
+	eq([view.level, view._hero_shown()], [0, false], "looking inside from outside")
+	view.show_level(view.level - 1)
+	check(view.land.visible, "LEVEL UP leads out too")
+	# The hall is remembered with the world.
+	var again := WorldAtlas.new(store.plan)
+	again.restore(WorldAtlas.pack(atlas.snapshot()))
+	eq(again.inside_seen(site.cell), atlas.inside_seen(site.cell), "stored")
+	# The debug map offers it among the places to go.
+	g._tuning.warp_map = true
+	var offered := view._menu._list.get_child_count()
+	tap.call(view.land._to_screen(Vector2(site.front())))
+	check(view._menu.visible and view._menu._list.get_child_count() > offered + 1, "asks")
+	view.free()

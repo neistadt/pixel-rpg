@@ -518,6 +518,28 @@ func update_sight() -> void:
 	chart.update(map, sight, reach, enemies)
 	if land != null and map.windowed:
 		land.atlas.note(map, chart)
+		var here := dungeon_here()
+		if here != null:
+			land.atlas.note_inside(here, map, chart)
+
+
+## The dungeon of a larger world the hero is in, be it only the hall in its hill; else null.
+func dungeon_here() -> DungeonSite:
+	if below != null or land == null or not map.windowed or hero_zone() == DungeonMap.ZONE_OUTDOORS:
+		return below
+	var tile := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin
+	for s: Stairwell in map.stairs:
+		if s.site.inside().has_point(tile):
+			return s.site
+	return null
+
+
+## What the hero knows of the floors of [param site], or null if they weren't there since the
+## game started.
+func chart_of(site: DungeonSite) -> WorldChart:
+	if site == below:
+		return chart
+	return (_places[site] as Place).chart if _places.has(site) else null
 
 
 ## The zone the hero stands in.
