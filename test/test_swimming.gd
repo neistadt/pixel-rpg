@@ -69,6 +69,26 @@ func test_pushing_against_deep_water_hops_in() -> void:
 	check(world.stamina.value < 100.0, "costs stamina")
 
 
+func test_sounds_in_the_water() -> void:
+	var world := _lake(_tuning())
+	_swim_out(world)
+	world.sounds.clear()
+	_steer(world, Vector2.UP, 1.0)
+	check(world.sounds.count("stroke") >= 1 and world.sounds.count("strokeOther") >= 1, "each hand's strokes")
+	check(world.sounds.size() <= 4, "not a constant noise (%d in a second)" % world.sounds.size())
+	_steer(world, Vector2.ZERO, 0.3)
+	world.sounds.clear()
+	_steer(world, Vector2.ZERO, 1.6)
+	check(world.sounds.has("lap") and not world.sounds.has("stroke"), "treading water just laps")
+	world.sounds.clear()
+	world.stamina.value = 0.01
+	_steer(world, Vector2.ZERO, 0.1)
+	eq(world.sounds[0], "thrash", "going under starts with thrashing")
+	var defs: Dictionary = PixelAssets.parse_json(asset("audio/sfx.json"))
+	for id: String in ["splash", "stroke", "strokeOther", "lap", "waterOut", "thrash", "bubble", "bubbleBig"]:
+		check(defs.has(id), "sound " + id)
+
+
 func test_turned_off_or_tired_stays_ashore() -> void:
 	var t := _tuning()
 	t.swimming = false

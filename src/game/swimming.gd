@@ -14,6 +14,13 @@ const PUSH_TIME := 0.2
 const DROWN_TIME := 2.0
 const BUBBLES: Array[float] = [0.25, 0.55, 0.7, 0.95, 1.1, 1.2, 1.4, 1.5, 1.7]
 const SPLASH_TIME := 0.5
+## Going under starts with arms beating the water at these times, before the bubbles.
+const THRASHES: Array[float] = [0.02, 0.2, 0.36, 0.52]
+## Arm cycles per second swimming and treading water (each cycle is one stroke per hand), and
+## how far into its cycle a hand goes into the water: the drawing and the sounds share them.
+const STROKE_RATE := 1.1
+const TREAD_RATE := 0.7
+const HAND_IN := 0.6
 
 ## In the water (also while going under).
 var active: bool = false
@@ -55,6 +62,25 @@ func update_splashes(dt: float) -> void:
 	splashes = live
 
 
+## Where hand [param i] (0 or 1) is in its cycle (0 to 1) at world time [param time].
+static func stroke_phase(time: float, i: int, moving: bool) -> float:
+	return fmod(time * (STROKE_RATE if moving else TREAD_RATE) + i * 0.5, 1.0)
+
+
+## The water sounds of this step: a stroke whenever a hand goes in, or, treading water, a
+## soft lap once a cycle.
+func paddle(w: GameWorld, dt: float) -> void:
+	for i: int in 2:
+		var now := stroke_phase(w.time, i, w.player.moving)
+		var step := dt * (STROKE_RATE if w.player.moving else TREAD_RATE)
+		if now < HAND_IN or now - step >= HAND_IN:
+			continue
+		if w.player.moving:
+			w.sound("stroke" if i == 0 else "strokeOther")
+		elif i == 0:
+			w.sound("lap")
+
+
 ## Being in the water costs stamina. True once the hero has none left and goes under.
 func tire(w: GameWorld, dt: float) -> bool:
 	w.spend_stamina(drain(w.carried_weight(), w.tuning()) * dt, "swimming")
@@ -74,9 +100,13 @@ func drown(w: GameWorld, dt: float) -> void:
 	w.player.vx = 0.0
 	w.player.vy = 0.0
 	w.player.moving = false
+	for i: int in THRASHES.size():
+		if before < THRASHES[i] and drowning >= THRASHES[i]:
+			w.sound("thrash" if i % 2 == 0 else "stroke")
 	for i: int in BUBBLES.size():
 		if before < BUBBLES[i] and drowning >= BUBBLES[i]:
-			w.sound("bubble" if i % 3 != 0 else "bubbleBig")
+			# The deep one sounds odd on its own, so never first.
+			w.sound("bubbleBig" if i > 0 and i % 3 == 0 else "bubble")
 	if drowning >= DROWN_TIME:
 		reset()
 		w.respawn.after_drowning(w, entry, entry_hp)
@@ -117,18 +147,18 @@ func landed(w: GameWorld) -> void:
 	if not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
 		return
 	active = true
-	_splash(w)
+	_splash(w, "splash")
 
 
 func _leave(w: GameWorld, to: Vector2) -> void:
-	_splash(w)
+	_splash(w, "waterOut")
 	active = false
 	w.hop_to(to, "climbed out of the water")
 
 
-func _splash(w: GameWorld) -> void:
+func _splash(w: GameWorld, sound_id: String) -> void:
 	splashes.append(Vector3(w.player.x, w.player.y, 0.0))
-	w.sound("splash")
+	w.sound(sound_id)
 
 
 ## The nearest spot to the hero wholly inside the cell they are on.
