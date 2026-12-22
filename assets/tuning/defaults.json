@@ -144,5 +144,6 @@
   "dangerPockets": 0.12,
   "dungeonDensity": 0.5,
   "passTiles": 240,
-  "beachStart": true
+  "beachStart": true,
+  "worldsKept": 0
 }

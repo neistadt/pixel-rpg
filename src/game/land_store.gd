@@ -13,6 +13,8 @@ const FOLDER := "user://worlds"
 const GROUP := 8
 const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
+## Added to the name of the file before the newest one, where that is kept.
+const OLD := ".old"
 ## Chunks this far from the hero (in chunks) leave the memory.
 const KEEP := 6
 
@@ -191,6 +193,55 @@ func read_atlas() -> PackedByteArray:
 func write_atlas(bytes: PackedByteArray) -> void:
 	if _folder != "":
 		_write(ATLAS_FILE, bytes)
+
+
+## Stores where the hero is ([SavedGame]), keeping the one before it: this file is written over
+## and over, and a phone that dies right then can leave the new one empty. Touches nothing
+## else here, so it may run beside other work.
+func write_game(bytes: PackedByteArray) -> void:
+	if _folder == "":
+		return
+	var path := _folder.path_join(SavedGame.FILE)
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(path, path + OLD)
+	_write(SavedGame.FILE, bytes)
+
+
+## The folders of all stored worlds.
+static func worlds(root: String = FOLDER) -> PackedStringArray:
+	var out := PackedStringArray()
+	if DirAccess.dir_exists_absolute(root):
+		for name: String in DirAccess.get_directories_at(root):
+			out.append(root.path_join(name))
+	return out
+
+
+## Deletes the stored worlds played longest ago until [param keep] are left (0 = keeps all),
+## never [param current]. Returns how many went.
+static func forget_worlds(keep: int, current: String, root: String = FOLDER) -> int:
+	if keep <= 0:
+		return 0
+	var others: Array[Array] = []
+	for path: String in worlds(root):
+		if path != current:
+			others.append([_last_played(path), path])
+	others.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var gone := 0
+	for i: int in range(keep - 1, others.size()):
+		var path: String = others[i][1]
+		for file: String in DirAccess.get_files_at(path):
+			DirAccess.remove_absolute(path.path_join(file))
+		if DirAccess.remove_absolute(path) == OK:
+			gone += 1
+	return gone
+
+
+## When anything was last stored in the world folder [param path] (unix seconds).
+static func _last_played(path: String) -> int:
+	var last := 0
+	for file: String in DirAccess.get_files_at(path):
+		last = maxi(last, FileAccess.get_modified_time(path.path_join(file)))
+	return last
 
 
 ## Drops the chunks far from [param at] from memory (call after [method save]).

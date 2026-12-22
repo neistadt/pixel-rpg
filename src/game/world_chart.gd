@@ -140,6 +140,15 @@ func boss_beaten(e: Actors.Enemy) -> void:
 	m.beaten = true
 
 
+## A boss beaten before the game was closed fell at [param cell].
+func recall_beaten(cell: Vector2i) -> void:
+	var m := BossMark.new()
+	m.uid = -1
+	m.cell = cell
+	m.beaten = true
+	bosses.append(m)
+
+
 ## Drops the marks of living bosses (the dev "Clear enemies" removed them).
 func forget_living_bosses() -> void:
 	bosses.assign(bosses.filter(func(m: BossMark) -> bool: return m.beaten))

@@ -88,15 +88,20 @@ func _process(_delta: float) -> void:
 
 
 func _show_title() -> void:
+	# Before the title looks for games to continue.
+	if _current is GameView:
+		(_current as GameView).save_land()
 	var title := TitleView.new()
-	title.start_requested.connect(func() -> void: _start_game(false))
+	title.start_requested.connect(func(game: SavedGame) -> void: _start_game(false, false, game))
 	_swap(title)
 
 
-func _start_game(smoke: bool, beach: bool = false) -> void:
+## [param saved]: the game to go on with, or null for a new one.
+func _start_game(smoke: bool, beach: bool = false, saved: SavedGame = null) -> void:
 	var game := GameView.new()
 	game.smoke = smoke
 	game.smoke_on_beach = beach
+	game.resume = saved
 	_swap(game)
 
 

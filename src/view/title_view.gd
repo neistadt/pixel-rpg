@@ -2,14 +2,16 @@ class_name TitleView
 extends Node2D
 ## Title screen drawn from pixel data: the rolled hero, title, blinking prompt, a dev update
 ## button and the build number/time. Pick MALE/FEMALE and a race, REROLL the rolled
-## features, and tap anywhere else to start. Once a world was played: NEW WORLD or REPLAY
-## (the last seed again), and COPY puts that seed on the clipboard for bug reports.
+## features, and tap anywhere else to start. Once a world was played: CONTINUE (where the
+## hero left off; OTHER picks an older game), NEW WORLD or REPLAY (the last seed again from the
+## start), and COPY puts the seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
 ## On the phone the top left corner copies a report of how the app last ended (see
 ## [AppCrashReport]); it turns gold after a crash that wasn't copied yet.
 
-signal start_requested
+## With the game to continue, or null for a new one.
+signal start_requested(game: SavedGame)
 
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
@@ -55,6 +57,10 @@ var _taps := TouchControls.TapFilter.new(16.0)
 ## NEW WORLD / REPLAY choices, and until when (msec) COPY shows it copied.
 var _worlds: Dictionary = {}
 var _copied_until: int = 0
+## Games that can be continued, last played first; the one shown; and whether a tap continues it.
+var _games: Array[SavedGame] = []
+var _game: int = 0
+var _continue: bool = false
 ## How the app last ended (null off the phone), and until when (msec) it shows as copied.
 var _report: AppCrashReport = null
 var _report_copied_until: int = 0
@@ -72,6 +78,8 @@ func _ready() -> void:
 			_settings.sex = str(_creation.sexes.keys()[0])
 		if not _creation.races.has(_settings.race):
 			_settings.race = str(_creation.races.keys()[0])
+	_games = SavedGame.all()
+	_continue = not _games.is_empty()
 	_rebuild_hero()
 	for id: String in ["new", "same"]:
 		var c := PaperDoll.Choice.new()
@@ -209,7 +217,7 @@ func _input(event: InputEvent) -> void:
 		else:
 			_check_for_update()
 	else:
-		start_requested.emit()
+		start_requested.emit(_games[_game] if _continue else null)
 
 
 func _draw() -> void:
@@ -218,20 +226,22 @@ func _draw() -> void:
 	if _font == null:
 		return
 	var title := "PIXEL RPG"
-	var subtitle := "TAP TO START"
+	var subtitle := "TAP TO CONTINUE" if _continue else "TAP TO START"
 	var glyph_h := float(_font.height)
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
 	var footer_top := size.y - (glyph_h + 3.0) * tiny
 
 	var title_units := float(PixelText.width(_font, title))
 	var by_width := floorf(size.x * 0.8 / title_units)
-	var by_height := floorf(footer_top * 0.92 / 76.0)
+	# As many rows as there can be, so nothing changes size or place between the choices.
+	var rows := 3.0 + (2.0 if _settings.world_seed > 0 or not _games.is_empty() else 0.0) + (1.0 if not _games.is_empty() else 0.0)
+	var units := _hero_size.y + 10.0 + 2.0 * glyph_h + (rows + 1.0) * (glyph_h + 8.0) / 2.0
+	var by_height := floorf(footer_top / units)
 	var big := maxf(1.0, minf(by_width, by_height))
 	var small := maxf(1.0, floorf(big / 2.0))
 	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
 	var row_h := glyph_h * small + 2.0 * pad_y
-	var rows := 5.0 if _settings.world_seed > 0 else 3.0
 	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small)
 	# Update notes at footer size: under the button on tall screens, in a column on the right
 	# on wide ones (the stack already fills their height). As many lines as fit.
@@ -257,7 +267,12 @@ func _draw() -> void:
 	y += (glyph_h + 4.0) * big
 
 	_choice_rects.clear()
-	if _creation != null:
+	if not _games.is_empty():
+		y = _draw_continue_row(y, small)
+	if _settings.world_seed > 0 or not _games.is_empty():
+		y = _draw_choice_row(y, small, "world", _worlds, "" if _continue else "same" if _settings.same_world else "new")
+	# A game that goes on has its hero already.
+	if _creation != null and not _continue:
 		y = _draw_choice_row(y, small, "sex", _creation.sexes, _settings.sex)
 		y = _draw_choice_row(y, small, "race", _creation.races, _settings.race)
 		var reroll_w := (PixelText.width(_font, "REROLL") + 8.0) * small
@@ -265,10 +280,9 @@ func _draw() -> void:
 		_draw_box(reroll, "REROLL", small, false)
 		_choice_rects["reroll"] = reroll
 		y += row_h + 2.0 * small
-	if _settings.world_seed > 0:
-		y = _draw_choice_row(y, small, "world", _worlds, "same" if _settings.same_world else "new")
+	if _shown_seed() > 0:
 		var copy_label := "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY"
-		var seed_label := "SEED %d" % _settings.world_seed
+		var seed_label := "SEED %d" % _shown_seed()
 		var seed_w := PixelText.width(_font, seed_label) * small
 		var copy_w := (PixelText.width(_font, "COPIED") + 8.0) * small
 		var seed_x := floorf((size.x - seed_w - 4.0 * small - copy_w) / 2.0)
@@ -364,14 +378,28 @@ func _draw_report_button(size: Vector2) -> void:
 
 
 func _rebuild_hero() -> void:
-	_hero = HeroSprites.new(HeroSprites.roll(_settings.sex, _settings.race, _settings.look_seed))
+	var look: Dictionary = _games[_game].look if _continue else {}
+	_hero = HeroSprites.new(HeroSprites.roll(str(look.get("sex", _settings.sex)), str(look.get("race", _settings.race)), int(look.get("seed", _settings.look_seed))))
 	if _hero.width > 0:
 		_hero_size = Vector2(_hero.width, _hero.height)
 
 
+## The seed of the world a tap goes on with, or of the last one played.
+func _shown_seed() -> int:
+	return _games[_game].world_seed if _continue else _settings.world_seed
+
+
 func _choose(key: String) -> void:
+	if key == "continue":
+		start_requested.emit(_games[_game])
+		return
+	if key == "other":
+		_game = (_game + 1) % _games.size() if _continue else _game
+		_continue = true
+		_rebuild_hero()
+		return
 	if key == "copy":
-		DisplayServer.clipboard_set(str(_settings.world_seed))
+		DisplayServer.clipboard_set(str(_shown_seed()))
 		_copied_until = Time.get_ticks_msec() + 1500
 		return
 	if key == "report":
@@ -380,6 +408,8 @@ func _choose(key: String) -> void:
 	if key.begins_with("world:"):
 		_settings.same_world = key == "world:same"
 		_settings.save()
+		_continue = false
+		_rebuild_hero()
 		return
 	if key == "reroll":
 		_settings.look_seed = randi()
@@ -411,6 +441,24 @@ func _draw_hero_preview(top: float, unit: float) -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	draw_texture_rect(tex, rect, false)
+
+
+## CONTINUE, which goes on right away, and OTHER to look through the games when there are more.
+func _draw_continue_row(top: float, unit: float) -> float:
+	var label := "CONTINUE" if _games.size() == 1 else "CONTINUE %d/%d" % [_game + 1, _games.size()]
+	var h := (float(_font.height) + 6.0) * unit
+	var gap := 4.0 * unit
+	var w := (PixelText.width(_font, label) + 8.0) * unit
+	var other_w := (PixelText.width(_font, "OTHER") + 8.0) * unit if _games.size() > 1 else -gap
+	var x := floorf((get_viewport_rect().size.x - w - gap - other_w) / 2.0)
+	var box := Rect2(x, top, w, h)
+	_draw_box(box, label, unit, _continue)
+	_choice_rects["continue"] = box
+	if _games.size() > 1:
+		var other := Rect2(x + w + gap, top, other_w, h)
+		_draw_box(other, "OTHER", unit, false)
+		_choice_rects["other"] = other
+	return top + h + 2.0 * unit
 
 
 ## A centered row of toggle boxes; the picked one is gold. Returns the next row's top.

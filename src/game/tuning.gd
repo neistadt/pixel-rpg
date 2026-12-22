@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "passTiles", "beachStart",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "passTiles", "beachStart", "worldsKept",
 ]
 
 var move_speed: float = 0.0
@@ -62,6 +62,9 @@ var zoom_punch: int = 1
 var opening_scene: bool = true
 ## A new game starts on the beach of a larger world; off = in the old dungeon with its outdoors.
 var beach_start: bool = true
+## Starting a new game deletes the saved worlds played longest ago until this many are left
+## (0 = keeps all).
+var worlds_kept: int = 0
 ## The ocean draws back from its beaches and washes in again (see [ShoreWaves]), every
 ## [member wave_time] seconds.
 var ocean_waves: bool = true

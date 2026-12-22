@@ -79,6 +79,15 @@ var land: LandStream = null
 ## dungeon under its [DungeonSite].
 var below: DungeonSite = null
 var _places: Dictionary = {}
+## Dungeons under the land whose boss was beaten: [member DungeonSite.cell] -> [where it fell
+## (px on the dungeon's map), whether it faced left].
+var beaten: Dictionary = {}
+## The hero's look, kept with a saved game ([member SavedGame.look]).
+var look: Dictionary = {}
+## Something happened that must not be lost: the view should [method keep_game] now.
+var save_wanted: bool = false
+## The game to go on with once its land is there.
+var _resuming: SavedGame = null
 var player: Actors.Player
 ## What the hero sees (field of view) and has seen in this area.
 var sight: Sight = Sight.new()
@@ -629,8 +638,33 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	respawn.reset()
 	below = null
 	_places.clear()
+	beaten.clear()
+	_resuming = null
 	land = stream
 	land.go_to(tile)
+
+
+## Goes on with [param game] in the larger world it was saved in.
+func resume(stream: LandStream, game: SavedGame) -> void:
+	enter_land(stream, game.world_seed, game.tile())
+	beaten = game.beaten.duplicate(true)
+	_resuming = game
+
+
+## Straight into the dungeon [param site] in the land around the hero, at [param at] on its map
+## (see [method SavedGame.put]).
+func resume_below(site: DungeonSite, at: Vector2, floors_from: Dictionary) -> void:
+	var fresh := _swap_place(site)
+	respawn.reset()
+	for depth: int in floors_from:
+		respawn.arrived(depth, floors_from[depth])
+	player.x = at.x
+	player.y = at.y
+	camera = at
+	if fresh:
+		_populate()
+	# None yet, so that its name comes up.
+	_zone = -1
 
 
 ## Keeps the land around the hero coming. True while there is none yet: the world waits.
@@ -666,6 +700,10 @@ func _arrive(next: DungeonMap) -> void:
 	_populate()
 	_zone = hero_zone()
 	land.atlas.forget_place()
+	if _resuming != null:
+		var game := _resuming
+		_resuming = null
+		game.put(self)
 
 
 ## The same land a little further on: everything stays where it is in the world, which is
@@ -783,7 +821,15 @@ func save_land() -> void:
 		land.explored(below, chart.state)
 		above = (_places[null] as Place).map
 		seen = (_places[null] as Place).chart.state
-	land.save(above, seen)
+	land.save(above, seen, SavedGame.of(self))
+
+
+## Stores where the hero is now, without holding up the game.
+func keep_game() -> void:
+	save_wanted = false
+	var game := SavedGame.of(self)
+	if game != null:
+		land.keep(game)
 
 
 ## Which seed a new game starts from: a forced one (dev screenshots), else the last world
@@ -1459,10 +1505,10 @@ func _update_enemies(dt: float) -> void:
 			Clingers.jump_off(self, e, e.cling_offset)
 			alive.append(e)
 		elif e.def.boss and _tuning.boss_death_ceremony:
-			chart.boss_beaten(e)
+			_boss_beaten(e)
 			_start_boss_fall(e)
 		elif e.def.boss:
-			chart.boss_beaten(e)
+			_boss_beaten(e)
 			# A boss falls apart into a shower of chunks.
 			_scatter_chunks(e, 24, 1.4)
 			start_slow_motion()
@@ -2092,6 +2138,12 @@ func _spawn_boss() -> void:
 	var def := boss_def()
 	if def == null or not map.has_boss_room():
 		return
+	if below != null and beaten.has(below.cell):
+		var fell: Vector2 = beaten[below.cell][0]
+		if def.corpse_path != "":
+			corpses.append(Actors.Corpse.new(fell.x, fell.y, def, bool(beaten[below.cell][1])))
+		chart.recall_beaten(Vector2i((fell / GridPhysics.TILE).floor()))
+		return
 	var room := map.boss_room
 	var x := _cell_center(room.position.x + room.size.x / 2) - GridPhysics.TILE / 2.0
 	var y := _cell_center(room.position.y + room.size.y * 2 / 3)
@@ -2372,6 +2424,14 @@ func minion_count(e: Actors.Enemy) -> int:
 ## A boss keeps at most this many minions alive (TUNE); other enemies have no cap.
 func _minion_cap(e: Actors.Enemy) -> int:
 	return _tuning.boss_max_minions if e.def.boss else 1000
+
+
+## A boss fell. The one a dungeon is built around stays beaten (test ones from TUNE don't count).
+func _boss_beaten(e: Actors.Enemy) -> void:
+	chart.boss_beaten(e)
+	if below != null and e.guarding:
+		beaten[below.cell] = [Vector2(e.x, e.y), e.facing_left]
+		save_wanted = true
 
 
 ## The boss died: the room freezes and its death ceremony starts (see [Actors.BossFall]).
