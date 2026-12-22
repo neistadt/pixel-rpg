@@ -21,8 +21,19 @@ uniform bool roofs = false;
 // Out of sight takes the dungeon's void color, so unseen rock and the void match.
 uniform vec3 dark = vec3(0.0);
 
+// Block texels: 0 open, 240 blocks (outdoors); 40 open, 255 blocks (dungeon); 200 the
+// mountain over the dungeon, seen from outside.
+float cell_k(ivec2 c) {
+	return texelFetch(block, ivec2(c.x, int(cells.y) - 1 - c.y), 0).r;
+}
+
 bool blocked(ivec2 c) {
-	return texelFetch(block, ivec2(c.x, int(cells.y) - 1 - c.y), 0).r > 0.5;
+	return cell_k(c) > 0.5;
+}
+
+bool in_dungeon(ivec2 c) {
+	float k = cell_k(c);
+	return (k > 0.1 && k < 0.25) || (k > 0.6 && k < 0.9) || k > 0.97;
 }
 
 // 1 if nothing blocks the way from e to p (tile units, y up). The cells the ray starts and
@@ -90,7 +101,7 @@ float visibility(vec2 p) {
 	ivec2 c = ivec2(floor(p));
 	float seen = 0.0;
 	if (roofs) {
-		float k = texelFetch(block, ivec2(c.x, int(cells.y) - 1 - c.y), 0).r;
+		float k = cell_k(c);
 		if (k > 0.6 && k < 0.9) {
 			return 1.0;
 		}
@@ -139,8 +150,17 @@ uniform float memory_level = 0.35;
 
 void fragment() {
 	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
-	float b = max(visibility(p), texture(memory, UV).r * memory_level);
-	COLOR = vec4(dark, 1.0 - b);
+	if (p.x < 0.0 || p.y < 0.0 || p.x >= cells.x || p.y >= cells.y) {
+		// Past the map's edge: never seen from inside; from outside, the land goes on.
+		COLOR = vec4(dark, roofs ? 0.0 : 1.0);
+	} else {
+		// Remembered from where you stand: inside the dungeon only what was seen inside it
+		// (red), from outside only the mountain over it (green); the outdoors either way.
+		vec4 m = texture(memory, UV);
+		float seen = in_dungeon(ivec2(floor(p))) ? (roofs ? m.g : m.r) : max(m.r, m.g);
+		float b = max(visibility(p), seen * memory_level);
+		COLOR = vec4(dark, 1.0 - b);
+	}
 }
 """
 
@@ -151,11 +171,15 @@ shader_type canvas_item;
 render_mode unshaded, blend_add;
 
 uniform float rate = 0.1;
+// Seen from outside (green) or from inside (red), so going in and out never shows what
+// one side hid.
+uniform bool from_outside = false;
 %s
 
 void fragment() {
 	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
-	COLOR = vec4(vec3(visibility(p) * rate), 1.0);
+	float v = visibility(p) * rate;
+	COLOR = from_outside ? vec4(0.0, v, 0.0, 1.0) : vec4(v, 0.0, 0.0, 1.0);
 }
 """
 
@@ -278,6 +302,7 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		_mem_vp.size = Vector2i(w, h) * MEMORY_RES
 		_mem_vp.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE
 	var roofs := outside and map.has_zones()
+	var zoned := map.has_zones()
 	var block_key := "%d,%d,%s,%s" % [sight.eye, sight.cliff_levels, map.door_locked, roofs]
 	if block_key != _block_key:
 		_block_key = block_key
@@ -286,10 +311,13 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		for ty: int in h:
 			var row := (h - 1 - ty) * w
 			for tx: int in w:
+				var inside := zoned and map.zone[ty * w + tx] == DungeonMap.ZONE_DUNGEON
 				if roofs and map.roof[ty * w + tx] == 1:
 					bytes[row + tx] = 200
 				elif sight.blocks_at(tx, ty):
-					bytes[row + tx] = 255
+					bytes[row + tx] = 255 if inside else 240
+				elif inside:
+					bytes[row + tx] = 40
 		_block_image.set_data(w, h, false, Image.FORMAT_L8, bytes)
 		_block_texture.update(_block_image)
 	_eye = eye
@@ -303,6 +331,7 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 	# Only the picture shows the mountain; what is remembered stays what was really seen.
 	_material.set_shader_parameter("roofs", roofs)
 	_material.set_shader_parameter("memory_level", memory)
+	_mem_material.set_shader_parameter("from_outside", roofs)
 	_mem_material.set_shader_parameter("rate", 1.0 if fade <= 0.0 else minf(1.0, dt / fade))
 	_mem.queue_redraw()
 	queue_redraw()
@@ -332,7 +361,11 @@ func _draw_mask(canvas: CanvasItem) -> void:
 	if not _shown or _block_texture == null:
 		return
 	var t := float(GridPhysics.TILE)
-	canvas.draw_texture_rect(_block_texture, Rect2(0.0, -_map.height * t, _map.width * t, _map.height * t), false)
+	# Past the edges too (the shader darkens there from inside), so no light shows beyond.
+	var pad := 64.0
+	var w := float(_map.width)
+	var h := float(_map.height)
+	canvas.draw_texture_rect_region(_block_texture, Rect2(-pad * t, -(h + pad) * t, (w + 2.0 * pad) * t, (h + 2.0 * pad) * t), Rect2(-pad, -pad, w + 2.0 * pad, h + 2.0 * pad), Color.WHITE, false, false)
 
 
 func _draw_memory(canvas: CanvasItem) -> void:
