@@ -9,6 +9,9 @@ var id: String = ""
 var difficulties: Array[Vector2i] = []
 ## Fewest and most stairs down from each floor.
 var stairs: Vector2i = Vector2i(1, 1)
+## What its stairs look like: `assets/sprites/stairs/<name>.json`, the flight going down
+## (2 x 4 tiles) and beside it the flight going up.
+var stairs_look: String = "worn"
 ## Cells per side of the floors below the ground floor.
 var basement_size: int = 72
 ## Each floor down holds this share more enemies for its size.
@@ -31,6 +34,7 @@ static func parse_all(text: String) -> Array[DungeonDef]:
 			z.difficulties.append(_range(r))
 			valid = valid and z.difficulties[-1].x >= 1
 		z.stairs = _range(item.get("stairs", [1, 1]))
+		z.stairs_look = str(item.get("stairsLook", "worn"))
 		z.basement_size = int(item.get("basementSize", 72))
 		z.enemies_per_floor = float(item.get("enemiesPerFloor", 0.0))
 		z.tough_per_floor = float(item.get("toughPerFloor", 0.0))
