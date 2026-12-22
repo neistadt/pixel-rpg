@@ -353,3 +353,33 @@ func test_looking_around_in_the_background_finds_the_same() -> void:
 	eq(now.from, Vector2i(81 - S, 80), "the hero's cell on the new window")
 	eq(now.visible.count(1), before, "as much in sight as before")
 	later.reset()
+
+
+func test_land_seen_just_before_the_window_moves_still_gets_on_the_map() -> void:
+	var plan := _plan(42)
+	var store := LandStore.new(plan, _world, _terrain)
+	var corner := LandStream.corner_for(plan.tile_of(plan.zones[1].center))
+	var map := LandWindow.build(store, corner)
+	var sight := Sight.new()
+	var chart := WorldChart.new()
+	var enemies: Array[Actors.Enemy] = []
+	var atlas := WorldAtlas.new(plan)
+	sight.move_window(map, Vector2i.ZERO)
+	chart.move_window(map, Vector2i(LandWindow.CELLS, 0))
+	sight.look(map, Vector2i(96, 80), 30)
+	chart.update(map, sight, 30, enemies)
+	# Nobody has painted or noted any of it when the hero crosses over.
+	var next := LandWindow.build(store, corner + Vector2i(1, 0))
+	sight.move_window(next, Vector2i(S, 0))
+	chart.move_window(next, Vector2i(S, 0))
+	var listed: Dictionary = {}
+	for i: int in chart.found:
+		listed[i] = true
+	var missing := 0
+	for i: int in chart.state.size():
+		if chart.state[i] == WorldChart.SEEN and not listed.has(i):
+			missing += 1
+	eq(missing, 0, "seen cells nobody will paint")
+	for _i: int in 20:
+		atlas.note(next, chart)
+	check(atlas.spots.count(0) < atlas.spots.size() - 50, "and the big map has them too")

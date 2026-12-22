@@ -57,6 +57,7 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 			news.append(at)
 			_know(at)
 	_noted = to
+	chart.noted = to
 
 
 ## The first tile of a spot.

@@ -331,6 +331,7 @@ func _paint() -> void:
 		(_images[depth] as Image).set_pixel(at.x, rows - 1 - at.y, _cell_color(map, i, chart.state[i]))
 		changed[depth] = true
 	_painted = to
+	chart.painted = to
 	for depth: int in changed:
 		(_textures[depth] as ImageTexture).update(_images[depth])
 
