@@ -141,6 +141,8 @@ var cues: Array[String] = []
 ## World position the movement thumb points at; only used while [member has_move_target].
 var move_target: Vector2 = Vector2.ZERO
 var has_move_target: bool = false
+## A scene plays (see [Opening]): the hero stays put, and enemies wait.
+var staged: bool = false
 
 var _tuning: Tuning
 var _defs: Array[EnemyDef]
@@ -1000,6 +1002,8 @@ func update(dt: float) -> void:
 	_update_boss_door()
 	_introduce_boss()
 	_update_waves(dt)
+	if staged:
+		return
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
 		_handle_enemy_contacts()

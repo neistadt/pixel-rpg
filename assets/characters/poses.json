@@ -1,0 +1,79 @@
+{
+  "formatVersion": 1,
+  "notes": "Hero poses outside the walk cycle, built from the parts of any look, so every hero has them. Each pose is a canvas of size [w, h]; steps run in order. A step either copies a rect [x, y, w, h] of the idle frame facing 'from' to 'to' (turn: quarter turns clockwise; lean: the top row shifts this many pixels left, rows below less and less; clear: pixels in it are left out), or draws rows of ramp letters ('draw'). 'eyes': closed swaps the eyes. 'turn' turns the finished pose. feet [x, y] is the pixel of the canvas that sits where the hero stands.",
+  "poses": {
+    "lie": {
+      "size": [34, 30],
+      "eyes": "closed",
+      "turn": 3,
+      "feet": [15, 24],
+      "steps": [
+        {"from": "down", "rect": [0, 0, 24, 22], "to": [5, 0], "clear": [[19, 16, 3, 6]]},
+        {"draw": ["o", "o", "o", "o", "o"], "to": [24, 17]},
+        {"from": "down", "rect": [19, 16, 3, 6], "to": [24, 16], "turn": 3},
+        {"draw": ["ooqqqo..oqqqoo", ".oqqqo..oqqqo.", ".oqqqo..oqqqo.", ".olllo..olllo.", ".olllo..olllo.", ".ooooo..ooooo."], "to": [10, 21]}
+      ]
+    },
+    "lie_awake": {
+      "size": [34, 30],
+      "eyes": "open",
+      "turn": 3,
+      "feet": [15, 24],
+      "steps": [
+        {"from": "down", "rect": [0, 0, 24, 22], "to": [5, 0], "clear": [[19, 16, 3, 6]]},
+        {"draw": ["o", "o", "o", "o", "o"], "to": [24, 17]},
+        {"from": "down", "rect": [19, 16, 3, 6], "to": [24, 16], "turn": 3},
+        {"draw": ["ooqqqo..oqqqoo", ".oqqqo..oqqqo.", ".oqqqo..oqqqo.", ".olllo..olllo.", ".olllo..olllo.", ".ooooo..ooooo."], "to": [10, 21]}
+      ]
+    },
+    "lean": {
+      "size": [34, 24],
+      "eyes": "closed",
+      "feet": [14, 23],
+      "steps": [
+        {"draw": ["ooooooooo..ooo", "qqqqqqqqqoollo", "qqqqqqqqqqollo", "qqqqqqqqqqollo", "oooooooooooooo"], "to": [17, 19]},
+        {"from": "side", "rect": [0, 0, 24, 21], "to": [6, 3], "lean": 7},
+        {"draw": ["ooo", "oao", "oao", "oao", "ooo"], "to": [8, 19]}
+      ]
+    },
+    "lean_awake": {
+      "size": [34, 24],
+      "eyes": "open",
+      "feet": [14, 23],
+      "steps": [
+        {"draw": ["ooooooooo..ooo", "qqqqqqqqqoollo", "qqqqqqqqqqollo", "qqqqqqqqqqollo", "oooooooooooooo"], "to": [17, 19]},
+        {"from": "side", "rect": [0, 0, 24, 21], "to": [6, 3], "lean": 7},
+        {"draw": ["ooo", "oao", "oao", "oao", "ooo"], "to": [8, 19]}
+      ]
+    },
+    "sit": {
+      "size": [34, 24],
+      "eyes": "open",
+      "feet": [14, 23],
+      "steps": [
+        {"draw": ["ooooooooo..ooo", "qqqqqqqqqoollo", "qqqqqqqqqqollo", "qqqqqqqqqqollo", "oooooooooooooo"], "to": [17, 19]},
+        {"from": "side", "rect": [0, 0, 24, 21], "to": [5, 3]}
+      ]
+    },
+    "sit_blink": {
+      "size": [34, 24],
+      "eyes": "closed",
+      "feet": [14, 23],
+      "steps": [
+        {"draw": ["ooooooooo..ooo", "qqqqqqqqqoollo", "qqqqqqqqqqollo", "qqqqqqqqqqollo", "oooooooooooooo"], "to": [17, 19]},
+        {"from": "side", "rect": [0, 0, 24, 21], "to": [5, 3]}
+      ]
+    },
+    "crouch": {
+      "size": [24, 24],
+      "eyes": "open",
+      "feet": [12, 23],
+      "steps": [
+        {"from": "down", "rect": [0, 20, 24, 4], "to": [0, 20]},
+        {"draw": ["ooooo..ooooo", "oqqqo..oqqqo", "oqqqo..oqqqo"], "to": [6, 19]},
+        {"from": "down", "rect": [0, 0, 24, 19], "to": [0, 4]},
+        {"draw": [".ooooo..ooooo.", "oqqqqqooqqqqqo", "oqqqqqooqqqqqo", ".olllo..olllo.", ".ooooo..ooooo."], "to": [5, 19]}
+      ]
+    }
+  }
+}

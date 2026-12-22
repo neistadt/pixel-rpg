@@ -6,6 +6,7 @@ extends RefCounted
 const PARTS_PATH := "res://assets/characters/parts.json"
 const RAMPS_PATH := "res://assets/characters/ramps.json"
 const CREATION_PATH := "res://assets/characters/creation.json"
+const POSES_PATH := "res://assets/characters/poses.json"
 
 var look: PaperDoll.Look
 var width: int = 0
@@ -21,6 +22,8 @@ var arms: Dictionary = {}
 ## "down:0" -> ImageTexture.
 var _textures: Dictionary = {}
 var _white: Dictionary = {}
+## Name -> [HeroPoses.Pose].
+var _poses: Dictionary = {}
 
 
 static func creation() -> PaperDoll.Creation:
@@ -74,6 +77,13 @@ func _init(hero_look: PaperDoll.Look) -> void:
 			if sprite.palette.has("o"):
 				outline = sprite.palette["o"]
 	arms = part_set.arms
+	_poses = HeroPoses.parse(PixelAssets.read_text(POSES_PATH))
+	if _poses.is_empty():
+		push_error("Bad hero poses: " + PaperDoll.last_error)
+	for id: String in _poses:
+		var posed := HeroPoses.compose(part_set, ramps, look, _poses[id])
+		if posed != null:
+			_textures["pose:" + id] = PixelAssets.make_texture(posed)
 
 
 ## [param without_arm]: the frame with that arm lifted out ("" = whole).
@@ -83,3 +93,14 @@ func texture(direction: String, frame: int, white: bool = false, without_arm: St
 	if without_arm != "" and source.has(key + ":-" + without_arm):
 		key += ":-" + without_arm
 	return source.get(key, null)
+
+
+## The hero in a pose of assets/characters/poses.json ("lie", "sit"...); null if unknown.
+func pose(id: String) -> Texture2D:
+	return _textures.get("pose:" + id, null)
+
+
+## The pixel of that texture that sits where the hero stands.
+func pose_feet(id: String) -> Vector2i:
+	var p: HeroPoses.Pose = _poses.get(id, null)
+	return p.feet if p != null else Vector2i.ZERO

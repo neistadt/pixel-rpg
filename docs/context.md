@@ -129,6 +129,8 @@ Keep it current when something important changes.
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
+- Opening scene and ocean waves (Dec 22): see vision "The larger world".
+  `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in.
 - Swimming (Dec 22): hop into deep water, stamina drains by gear weight, going under puts you
   back at the shore (see vision "Swimming and weight"). `scripts/screenshot.sh ... --outdoors
   --seed=42 --pose=swim|swim_hop|swim_60 [--face=down|right|...]` stages it (swim_60: 0.6 s into

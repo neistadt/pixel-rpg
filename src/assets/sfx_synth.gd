@@ -7,7 +7,10 @@ extends RefCounted
 ## Keys (all optional except freq): wave ("square", "triangle", "saw", "sine", "noise"),
 ## freq and freqEnd (Hz, slides between them), duty (square width, 0-1), attack, sustain
 ## and decay (s), volume (0-1), vibrato (depth as a fraction of the pitch) and vibratoRate
-## (Hz), noise (0-1, mixed in), step and stepAt (multiply the pitch by step after stepAt s).
+## (Hz), noise (0-1, mixed in), step and stepAt (multiply the pitch by step after stepAt s),
+## lowpass (Hz: takes away what is higher, twice over, so noise becomes the soft rush of water
+## instead of a crackle) and lowpassPeak (Hz it opens up to as the sound swells to its loudest),
+## rate (samples per second; soft sounds need fewer, which makes them quicker to build).
 
 const MIX_RATE := 22050
 
@@ -28,7 +31,13 @@ static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
 	var step := float(p.get("step", 1.0))
 	var step_at := float(p.get("stepAt", -1.0))
 	var length := attack + sustain + decay
-	var n := maxi(1, roundi(length * MIX_RATE))
+	var rate := mix_rate(p)
+	var low := float(p.get("lowpass", 0.0))
+	var low_peak := float(p.get("lowpassPeak", low))
+	var soft := 0.0
+	var softer := 0.0
+	var loudest := 0.0001
+	var n := maxi(1, roundi(length * rate))
 	var out := PackedFloat32Array()
 	out.resize(n)
 	var rng := RandomNumberGenerator.new()
@@ -36,7 +45,7 @@ static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
 	var phase := 0.0
 	var held := rng.randf_range(-1.0, 1.0)
 	for i: int in n:
-		var t := float(i) / MIX_RATE
+		var t := float(i) / rate
 		var k := t / length
 		# Exponential slide sounds even to the ear (an octave per equal stretch of time).
 		var f := f0 * pow(f1 / f0, k) if f0 > 0.0 and f1 > 0.0 else lerpf(f0, f1, k)
@@ -45,14 +54,30 @@ static func samples(p: Dictionary, seed_value: int = 1) -> PackedFloat32Array:
 		if vib > 0.0:
 			f *= 1.0 + vib * sin(TAU * vib_rate * t)
 		var before := phase
-		phase = fposmod(phase + f / MIX_RATE, 1.0)
+		phase = fposmod(phase + f / rate, 1.0)
 		if phase < before:
 			held = rng.randf_range(-1.0, 1.0)
 		var v := _osc(wave, phase, duty, held)
 		if noise_mix > 0.0:
 			v = lerpf(v, rng.randf_range(-1.0, 1.0), noise_mix)
-		out[i] = v * volume * _envelope(t, attack, sustain, decay)
+		var env := _envelope(t, attack, sustain, decay)
+		if low > 0.0:
+			# Swells and dies away in a curve; the volume is evened out below.
+			env = env * env * (3.0 - 2.0 * env)
+			var pass_share := 1.0 - exp(-TAU * lerpf(low, low_peak, env) / rate)
+			soft += (v - soft) * pass_share
+			softer += (soft - softer) * pass_share
+			v = softer
+			loudest = maxf(loudest, absf(v) * env)
+		out[i] = v * volume * env
+	if low > 0.0:
+		for i: int in n:
+			out[i] /= loudest
 	return out
+
+
+static func mix_rate(p: Dictionary) -> int:
+	return int(p.get("rate", MIX_RATE))
 
 
 ## The sound as a stream Godot can play (16-bit mono).
@@ -64,7 +89,7 @@ static func stream(p: Dictionary, seed_value: int = 1) -> AudioStreamWAV:
 		data.encode_s16(i * 2, clampi(roundi(s[i] * 32767.0), -32768, 32767))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = MIX_RATE
+	w.mix_rate = mix_rate(p)
 	w.stereo = false
 	w.data = data
 	return w

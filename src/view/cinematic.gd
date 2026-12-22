@@ -22,6 +22,11 @@ var text: String = ""
 var subtitle: String = ""
 var letterbox: bool = false
 var hold: float = 0.0
+## Seconds the letters take to wipe in and away: names of places take [member place_wipe].
+var fade_in: float = FADE_IN
+var fade_out: float = FADE_OUT
+## TUNE "Area names".
+var place_wipe: float = 1.4
 ## Seconds since the moment started (negative = nothing showing).
 var age: float = -1.0
 ## A boss intro (its health bar fills up under the title, then moves to the HUD).
@@ -37,6 +42,9 @@ var show_text: bool = true
 ## The names of all zones of the larger world: their titles are all as large as fits the
 ## longest of them, so none looks more important than another.
 var zone_names: Array[String] = []
+## The opening's own: how far in the black bars are and how black the picture is, 0-1.
+var bars: float = 0.0
+var darkness: float = 0.0
 var _zone: bool = false
 var _moments: Dictionary = {}
 var _font: PixelAssets.PixelFont
@@ -61,6 +69,8 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
 	_zone = key == "zone"
+	fade_in = FADE_IN if boss else place_wipe
+	fade_out = FADE_OUT if boss else place_wipe
 	hold = float(m.get("hold", 1.5))
 	age = 0.0
 	return true
@@ -83,6 +93,7 @@ func floor_name(cue_id: String) -> String:
 
 func advance(dt: float) -> void:
 	if age < 0.0:
+		queue_redraw()
 		return
 	age += dt
 	if age >= duration():
@@ -90,8 +101,14 @@ func advance(dt: float) -> void:
 	queue_redraw()
 
 
+## Ends the moment showing, at once.
+func stop() -> void:
+	age = -1.0
+	queue_redraw()
+
+
 func duration() -> float:
-	return FADE_IN + hold + FADE_OUT
+	return fade_in + hold + fade_out
 
 
 func showing() -> bool:
@@ -102,28 +119,30 @@ func showing() -> bool:
 func bar_fill() -> float:
 	if not boss or not showing():
 		return 1.0
-	if age < FADE_IN:
+	if age < fade_in:
 		return 0.0
-	return ease(minf(1.0, (age - FADE_IN) / BAR_FILL_TIME), 0.6)
+	return ease(minf(1.0, (age - fade_in) / BAR_FILL_TIME), 0.6)
 
 
 ## How far a boss intro's health bar has moved from under the title to its place in the HUD,
 ## 0-1 (it moves while the title wipes away).
 func bar_move() -> float:
-	if not showing() or age < FADE_IN + hold:
+	if not showing() or age < fade_in + hold:
 		return 0.0 if showing() else 1.0
-	return smoothstep(0.0, 1.0, (age - FADE_IN - hold) / FADE_OUT)
+	return smoothstep(0.0, 1.0, (age - fade_in - hold) / fade_out)
 
 
-## How far in the bars and letters are, 0-1: eased in, held, eased out.
+## How far in the bars and letters are, 0-1: eased in, held, eased out. A place's name pans
+## across at a steady pace.
 func amount() -> float:
 	if age < 0.0:
 		return 0.0
-	if age < FADE_IN:
-		return smoothstep(0.0, 1.0, age / FADE_IN)
-	if age < FADE_IN + hold:
+	if age < fade_in:
+		return smoothstep(0.0, 1.0, age / fade_in) if boss else age / fade_in
+	if age < fade_in + hold:
 		return 1.0
-	return smoothstep(0.0, 1.0, 1.0 - (age - FADE_IN - hold) / FADE_OUT)
+	var left := clampf(1.0 - (age - fade_in - hold) / fade_out, 0.0, 1.0)
+	return smoothstep(0.0, 1.0, left) if boss else left
 
 
 ## True while the letterbox is up (the view dips the effects under it).
@@ -134,13 +153,14 @@ func letterboxed() -> bool:
 func _draw() -> void:
 	var size := screen
 	var k := amount()
-	if k <= 0.0:
-		return
-	if letterbox and show_bars:
-		var h := roundf(size.y * BAR * k)
+	if darkness > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(Color.BLACK, darkness))
+	var bar := maxf(bars, k if letterbox else 0.0)
+	if bar > 0.0 and show_bars:
+		var h := roundf(size.y * BAR * bar)
 		draw_rect(Rect2(0.0, 0.0, size.x, h), Color.BLACK)
 		draw_rect(Rect2(0.0, size.y - h, size.x, h), Color.BLACK)
-	if not show_text or text.is_empty():
+	if k <= 0.0 or not show_text or text.is_empty():
 		return
 	# Bold: each letter drawn twice, half a font pixel apart (strokes thicken, the holes in
 	# letters stay open), spaced wider, inside a thick dark outline with a drop shadow.
@@ -173,9 +193,9 @@ func _draw_letters(line: String, at: Vector2, scale: float, w: int, k: float) ->
 	var span := (w + 2) * scale
 	var from_x := left
 	var to_x := left + span
-	if age < FADE_IN:
+	if age < fade_in:
 		to_x = left + span * k
-	elif age >= FADE_IN + hold:
+	elif age >= fade_in + hold:
 		from_x = left + span * (1.0 - k)
 	for oy: float in [-1.0, 0.0, 1.0, 2.0]:
 		for ox: float in [-1.0, 0.0, 1.0, 1.5]:

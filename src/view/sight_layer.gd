@@ -499,11 +499,14 @@ static func _block_of(map: DungeonMap, sight: Sight, tx: int, ty: int, roofs: bo
 	return 40 if inside else 0
 
 
-func place(origin: Vector2, pixel_scale: float, screen: Vector2) -> void:
+## [param least_scale]: the smallest [param pixel_scale] to make room for, so a moving camera
+## doesn't get a new picture made every frame.
+func place(origin: Vector2, pixel_scale: float, screen: Vector2, least_scale: float) -> void:
 	_origin = origin
 	_scale = pixel_scale
 	_screen = screen
-	var size := Vector2i(ceili(screen.x / pixel_scale) + 2, ceili(screen.y / pixel_scale) + 2)
+	var room := minf(pixel_scale, least_scale)
+	var size := Vector2i(ceili(screen.x / room) + 2, ceili(screen.y / room) + 2)
 	if _vp.size != size:
 		_vp.size = size
 	# Art pixels: the world's origin divided by the scale lands the map where it is on screen.

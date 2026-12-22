@@ -21,6 +21,8 @@
   "waterOut": {"wave": "sine", "freq": 360, "freqEnd": 1100, "attack": 0.01, "sustain": 0.05, "decay": 0.12, "volume": 0.24},
   "bubble": {"wave": "sine", "freq": 380, "freqEnd": 980, "attack": 0.01, "sustain": 0.03, "decay": 0.08, "volume": 0.42},
   "bubbleBig": {"wave": "sine", "freq": 150, "freqEnd": 460, "attack": 0.01, "sustain": 0.08, "decay": 0.12, "volume": 0.5, "vibrato": 0.25, "vibratoRate": 16},
+  "surfIn": {"wave": "noise", "freq": 5400, "attack": 1.05, "sustain": 0.15, "decay": 1.9, "volume": 0.5, "lowpass": 260, "lowpassPeak": 1500, "rate": 11025},
+  "surfOut": {"wave": "noise", "freq": 5400, "attack": 0.9, "sustain": 0.2, "decay": 1.9, "volume": 0.14, "lowpass": 900, "lowpassPeak": 2300, "rate": 11025},
   "bossBar": {"wave": "square", "freq": 110, "freqEnd": 880, "duty": 0.35, "attack": 0.05, "sustain": 0.9, "decay": 0.25, "volume": 0.3, "vibrato": 0.04, "vibratoRate": 18, "noise": 0.08},
   "bossFall": {"wave": "saw", "freq": 160, "freqEnd": 40, "attack": 0.02, "sustain": 0.4, "decay": 0.8, "volume": 0.45, "noise": 0.25, "vibrato": 0.08, "vibratoRate": 9}
 }

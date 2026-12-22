@@ -202,6 +202,7 @@ static func surface(world: DungeonMap) -> DungeonMap:
 	m.banks = world.banks.slice(0, n)
 	m.windowed = world.windowed
 	m.origin = world.origin
+	m.shore = world.shore
 	return m
 
 

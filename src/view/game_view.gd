@@ -64,11 +64,17 @@ var _store: Stores.TuningStore
 var _settings: Stores.Settings
 var _sfx: SoundFx
 var _cinematic: Cinematic
+## The scene at the start of the larger world while it plays, else null.
+var _opening: Opening = null
+var _surf := Surf.new()
+## The map whose waves the ground layer shows, and whether it shows them.
+var _shore_for: DungeonMap = null
+var _shore_on: bool = false
 ## Seconds left of a zoom punch-in (see [method _pixel_scale]).
 var _zoom_left: float = 0.0
 var _world: GameWorld
 var _layout: ControlsLayout = ControlsLayout.compute(1, 1, ControlsLayout.Side.RIGHT)
-var _scale: int = 2
+var _scale: float = 2.0
 ## Screen area clear of the notch, system bars and curved corners (see ControlsLayout).
 var _safe: Rect2i = Rect2i(0, 0, 1, 1)
 var _size: Vector2 = Vector2.ONE
@@ -405,6 +411,8 @@ func _load_terrain() -> void:
 			for key: String in keys:
 				colors.append(sprite.palette[key])
 		_ground_colors[i] = colors
+	_load_texture("sand", "res://assets/" + _terrain.grounds[_terrain.role("beach")].sprites[0], {})
+	_load_texture("shallow", "res://assets/" + _terrain.grounds[_terrain.role("shallow")].sprites[0], {})
 
 
 ## Screen pixels per layout unit of buttons and panels.
@@ -518,6 +526,43 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) 
 		_cinematic.zone_names.append(z.name)
 	_world.enter_land(stream, plan.world_seed, tile)
 	_panel.visible = false
+	_opening = null
+	if tuning().opening_scene and tile == stream.home:
+		play_opening()
+
+
+## Plays the start of the larger world where the hero is (once the land there is ready).
+func play_opening() -> void:
+	if _world.land == null or not _world.land.loading and (not _world.map.windowed or _world.swim.active):
+		return
+	_opening = Opening.parse(PixelAssets.read_text("res://assets/ui/opening.json"))
+	if _opening == null:
+		push_error("Bad opening: " + PixelAssets.last_error)
+		return
+	# Nothing left over from where the hero was before.
+	_cinematic.stop()
+	_release_controls()
+	_world.cancel_charge()
+	_panel.visible = false
+
+
+## Moves the opening on. The rules leave the hero in peace until they stand.
+func _update_opening(dt: float) -> void:
+	if _opening != null and not _world.land.loading and not _world.paused:
+		if _opening.age == 0.0:
+			_world.player.aim = Vector2(0.0, -1.0)
+			_surf.time_wave(_world.map, Vector2(_world.player.x, _world.player.y), _opening.first_wave, tuning().wave_time)
+		_opening.advance(dt)
+		if _opening.done():
+			_opening = null
+	_world.staged = _opening != null and _opening.playing()
+
+
+## Nothing of the buttons and bars shows while the opening's black bars are in.
+func _hide_ui_in_opening() -> void:
+	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
+	_hud.visible = not hidden
+	_ui_layer.visible = not hidden
 
 
 ## Has the hill shading of new land painted in the background, as TUNE has it now.
@@ -681,25 +726,43 @@ func _view_center() -> Vector2:
 ## Whole-number pixel scale so every art pixel is the same size, closest to the tuned
 ## number of tiles across the screen's short side.
 ## During a zoom punch-in (TUNE Juice) it is a few whole steps bigger, so the art stays crisp.
-func _pixel_scale() -> int:
+## Only the opening's camera moves smoothly, through scales in between.
+func _pixel_scale() -> float:
+	var base := _base_scale()
+	if _opening != null:
+		return base * _opening.closeness()
+	return float(base + (tuning().zoom_punch if _zoom_left > 0.0 else 0))
+
+
+func _base_scale() -> int:
 	var short_side := minf(_size.x, _size.y)
-	var base := maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
-	return base + (tuning().zoom_punch if _zoom_left > 0.0 else 0)
+	return maxi(2, roundi(short_side / (GridPhysics.TILE * maxf(1.0, tuning().view_tiles))))
 
 
 ## Starts the newest big moment the rules asked for, and plays the current one.
 func _update_cinematic(dt: float) -> void:
 	_zoom_left = maxf(0.0, _zoom_left - dt)
+	_cinematic.place_wipe = tuning().title_wipe
 	for id: String in _world.cues:
 		if id.begins_with("zoom:"):
 			_zoom_left = maxf(_zoom_left, float(id.trim_prefix("zoom:")))
 			continue
+		# The opening brings in the first zone's name itself, and nothing else.
+		if _opening != null and _opening.playing():
+			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
 	_world.cues.clear()
+	_cinematic.bars = _opening.bars() if _opening != null else 0.0
+	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
+	if _opening != null and _opening.take_title():
+		var here := _world.land.atlas.plan.zone_at(Vector2i((Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE + Vector2(_world.map.origin)) / _world.land.atlas.plan.cell_tiles))
+		if here != WorldPlan.NO_ZONE:
+			_cinematic.start("zone:", _world.land.atlas.plan.zones[here].name)
+			_cinematic.hold = _opening.title_hold
 	var tune := tuning()
 	_cinematic.screen = _size
-	_cinematic.unit = _scale
+	_cinematic.unit = _base_scale()
 	_cinematic.show_bars = tune.letterbox
 	_cinematic.show_text = tune.big_text
 	var was_filling := _cinematic.bar_fill() > 0.0
@@ -759,6 +822,7 @@ func new_map() -> void:
 	var was_outdoors := is_outdoors()
 	save_land()
 	_window = null
+	_opening = null
 	_shown_place = null
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
@@ -874,6 +938,7 @@ func is_outdoors() -> bool:
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_swap_anim = minf(SWAP_ANIM_TIME, _swap_anim + dt)
+	_update_opening(dt)
 	_scale = _pixel_scale()
 	if smoke:
 		_drive_smoke(dt)
@@ -882,6 +947,7 @@ func _process(delta: float) -> void:
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
 	_step_world(dt)
+	_hide_ui_in_opening()
 	_follow_window()
 	_carry_effects()
 	if _world.swap_requested:
@@ -908,12 +974,22 @@ func _process(delta: float) -> void:
 		if _settings.haptics:
 			Input.vibrate_handheld(20 + 10 * level)
 	_sfx.play_all(_world.sounds)
+	_update_surf(dt)
 	_update_cinematic(dt)
 	_update_eyes(dt)
 	_last_level = level
 	queue_redraw()
 	_hud.queue_redraw()
 	_void_mask.queue_redraw()
+
+
+## The ocean's waves come and go, with their sounds.
+func _update_surf(dt: float) -> void:
+	if _world.paused or not tuning().ocean_waves or _world.land == null or _world.land.loading:
+		return
+	var id := _surf.update(_world.map, Vector2(_world.player.x, _world.player.y), dt, tuning().wave_time)
+	if id != "":
+		_sfx.play(id, _surf.volume)
 
 
 ## Runs the game rules for a frame: in fixed steps (TUNE, on by default) or one step of the
@@ -1021,6 +1097,11 @@ func _update_move_target() -> void:
 ## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
 func _input(event: InputEvent) -> void:
 	if _panel.visible or _gear.visible or _log.expanded:
+		return
+	if _opening != null and _opening.playing():
+		# A tap skips to the hero standing up (not one left over from pressing WALK).
+		if event is InputEventScreenTouch and event.is_pressed() and _opening.age > 1.0:
+			_opening.skip()
 		return
 	if event is InputEventKey and (event as InputEventKey).keycode == KEY_M and event.is_pressed() and not event.is_echo():
 		if not close_map():
@@ -1160,7 +1241,7 @@ func _draw_world() -> void:
 		_draw_debug_overlay()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_update_lights(origin, s)
-	_sight.place(origin, s, _size)
+	_sight.place(origin, s, _size, float(_base_scale()))
 
 
 func _draw_tiles(cam: Vector2, s: float) -> void:
@@ -1353,6 +1434,9 @@ func _draw_player(origin: Vector2, s: float) -> void:
 
 func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	if _opening != null and _opening.pose() != "":
+		_draw_pose(_opening.pose(), Vector2(p.x, p.y - p.radius - 1.0), origin, s)
+		return
 	for t: Vector3 in _trail:
 		_draw_hero(p, Vector2(t.x, t.y), origin, s, true, Color(1, 1, 1, 0.5 * (1.0 - t.z / 0.15)))
 	if _world.charge_level() > 0 or (p.holding and p.charge_time > GameWorld.CHARGE_SLOW_DELAY):
@@ -1387,6 +1471,20 @@ func _draw_player_body(origin: Vector2, s: float) -> void:
 	if not sword_behind:
 		_draw_sword(sword, origin, s)
 	_draw_tired(p)
+
+
+## The hero lying, sitting up... ([HeroPoses]), standing at [param feet] otherwise, with the
+## weapon and shield dropped in the sand beside them.
+func _draw_pose(id: String, feet: Vector2, origin: Vector2, s: float) -> void:
+	var tex := _hero.pose(id)
+	if tex == null:
+		return
+	var at := Vector2(floorf(feet.x), -floorf(feet.y))
+	if not _weapon.unarmed and not _weapon.ranged:
+		_draw_sword(Vector4(at.x - 22.0, -at.y - 6.0, 1.0, -1.0), origin, s)
+	if _world.has_shield():
+		_draw_sprite("shield", at.x + 24.0, -at.y + 15.0, false, false, origin, s, 1)
+	draw_texture(tex, at - Vector2(_hero.pose_feet(id)))
 
 
 ## In deep water: head and shoulders above it, the rest a faint shape under the surface, arms
@@ -2634,6 +2732,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("land"):
 		_stage_land()
 		return
+	if pose.begins_with("opening"):
+		_stage_opening()
+		return
 	if pose.begins_with("map"):
 		_stage_map()
 		return
@@ -3281,6 +3382,7 @@ func _stage_worldgen() -> void:
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_map" its map, "land_map_zoom" closer.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
+		tuning().opening_scene = false
 		open_world_preview()
 		_preview.finish()
 		if pose.begins_with("land="):
@@ -3307,6 +3409,20 @@ func _stage_land() -> void:
 		tuning().show_debug_overlay = false
 	# The land itself without the zone's name across it.
 	elif _smoke_frames > (105 if pose.begins_with("land_map") else 400) and not _world.land.loading:
+		shot_ready = true
+
+
+## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in.
+func _stage_opening() -> void:
+	var to := pose.get_slice("=", 1).to_float()
+	if _smoke_frames == 30:
+		tuning().show_debug_overlay = false
+		tuning().opening_scene = true
+		open_world_preview()
+		_preview.finish()
+		_preview.start_walk()
+	elif _smoke_frames > 30 and not _world.land.loading and (_opening == null or _opening.age >= to):
+		_frozen = true
 		shot_ready = true
 
 
@@ -3406,9 +3522,9 @@ func _stage_moment(boss: bool, leaving: bool) -> void:
 		var def := _world.boss_def()
 		if not _cinematic.showing():
 			_cinematic.start("boss:" + def.id if boss else ("area:dungeon/1" if pose == "moment_floor" else "area:outdoors"), def.display_name)
-		_cinematic.age = Cinematic.FADE_IN + Cinematic.BAR_FILL_TIME * 0.6
+		_cinematic.age = _cinematic.fade_in + Cinematic.BAR_FILL_TIME * 0.6
 		if leaving:
-			_cinematic.age = Cinematic.FADE_IN + _cinematic.hold + Cinematic.FADE_OUT * 0.5
+			_cinematic.age = _cinematic.fade_in + _cinematic.hold + _cinematic.fade_out * 0.5
 
 
 func _stage_boss(bare: bool) -> void:
@@ -3667,7 +3783,7 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	if not _world.swim.active:
+	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or not _visible_at(e.x, e.y):
@@ -3944,6 +4060,12 @@ func _update_ground() -> void:
 		_ground.set_shade(_shade_kept, Vector2i(map.width, map.height), _backdrop_color())
 		_shade_for = map
 		_shade_key = shade_key
+	if _shore_for != map or _shore_on != tune.ocean_waves:
+		_ground.set_shore(map, _textures.get("sand"), _textures.get("shallow"), tune.ocean_waves)
+		_shore_for = map
+		_shore_on = tune.ocean_waves
+		reshow = true
+	_ground.set_waves(_surf.waves)
 	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
 	var t := float(GridPhysics.TILE)
 	var s := float(_scale)
@@ -4007,9 +4129,15 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			var g := map.ground_at(tx, ty)
-			if g.wade or (not g.walkable and not g.blocks_shots):
+			if (g.wade or (not g.walkable and not g.blocks_shots)) and _wave_depth(tx * 16.0 + 8.0, ty * 16.0 + 8.0) > 0.3:
 				_draw_water_glint(tx, ty)
 	_draw_hill_fx()
+
+
+## How deep (tiles in from the water's edge) that spot is in the ocean's waves now, negative
+## where they have drawn back. INF away from ocean beaches.
+func _wave_depth(x: float, y: float) -> float:
+	return ShoreWaves.depth(_world.map, x, y, _surf.waves) if tuning().ocean_waves else INF
 
 
 ## Water sparkles: a light dash that comes and goes in each cell, out of step.
@@ -4071,6 +4199,9 @@ func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
 	var ty := floori((feet + 2.0) / GridPhysics.TILE)
 	var g := map.ground_at(tx, ty)
 	if g == null or g.hides <= 0.0:
+		return
+	# The waves have drawn back from under them.
+	if g.wade and _wave_depth(x, feet) < 0.0:
 		return
 	var colors: Array[Color] = []
 	colors.assign(_ground_colors.get(map.ground[ty * map.width + tx], []))
