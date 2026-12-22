@@ -134,10 +134,7 @@ func _make(seed_value: int) -> void:
 	_folder = LandStore.folder_for(seed_value, options)
 	var folder := _folder
 	_task = WorkerThreadPool.add_task(func() -> void:
-		# A world that was walked in stays the way it was.
-		_made = LandStore.stored_plan(folder, _def)
-		if _made == null:
-			_made = WorldPlanner.plan(_def, options, seed_value)
+		_made = LandStore.plan_for(folder, _def, options, seed_value)
 		_made_images = [paint(_def, _made, false), paint(_def, _made, true)], false, "plan world")
 	queue_redraw()
 

@@ -164,6 +164,15 @@ var _shade_key: String = ""
 var tuning_overrides: Dictionary = {}
 ## Dev screenshots: start outdoors.
 var start_outdoors: bool = false
+## Self-playing runs start in the old dungeon (what most poses are staged in) unless this is on.
+var smoke_on_beach: bool = false
+## The larger world being planned for a new game (-1 = none), where it is stored, and the plan.
+var _plan_task: int = -1
+var _plan_folder: String = ""
+var _planned: WorldPlan = null
+var _world_def: WorldDef = null
+## A new game is on its way to the beach: nothing to see yet.
+var _starting: bool = false
 
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
@@ -283,9 +292,13 @@ func _ready() -> void:
 		_load_texture("stairs", "res://assets/sprites/stairs/%s.json" % _dungeon_defs[0].stairs_look, {})
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
 	_remember_seed(seed_value)
-	_world = GameWorld.new(_make_world(seed_value), tuning(), _defs, seed_value)
+	var beach := _starts_on_beach()
+	_world = GameWorld.new(_waiting_room() if beach else _make_world(seed_value), tuning(), _defs, seed_value)
 	_world.sight.background = true
-	_start_world()
+	if beach:
+		_plan_world(seed_value)
+	else:
+		_start_world()
 	_world.pickup_defs = _pickup_defs
 	if start_outdoors:
 		travel()
@@ -504,8 +517,56 @@ func open_world_preview() -> void:
 	_preview.open(world_seed(), Rect2(_safe), _unit())
 
 
+func _starts_on_beach() -> bool:
+	return smoke_on_beach if smoke else tuning().beach_start
+
+
+## Where the rules keep the hero until the larger world is there.
+static func _waiting_room() -> DungeonMap:
+	return DungeonMap.generate(32, 32, 1)
+
+
+## Starts a new game in the larger world of [param seed_value]: plans it in the background,
+## then [method _start_when_planned] puts the hero on its beach.
+func _plan_world(seed_value: int) -> void:
+	_finish_plan()
+	_starting = true
+	_world.cues.clear()
+	_world_layout = null
+	if _world_def == null:
+		_world_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
+	if _world_def == null:
+		push_error("Bad world: " + PixelAssets.last_error)
+		_starting = false
+		return
+	var def := _world_def
+	var options := WorldPlanner.Options.from_tuning(tuning())
+	var folder := LandStore.folder_for(seed_value, options)
+	_plan_folder = folder
+	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value), true, "plan world")
+
+
+func _finish_plan() -> void:
+	if _plan_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_plan_task)
+		_plan_task = -1
+
+
+func _start_when_planned() -> void:
+	if not _starting:
+		return
+	if _plan_task >= 0:
+		# Self-playing runs count frames, so they don't go on without it.
+		if not smoke and not WorkerThreadPool.is_task_completed(_plan_task):
+			return
+		_finish_plan()
+		walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start))
+	elif not _world.land.loading:
+		_starting = false
+
+
 ## Walks in the larger world [param plan], from [param tile]. Its land is made as you go and
-## stored in [param folder] (see [LandStore]). TUNE "New map" goes back to the usual world.
+## stored in [param folder] (see [LandStore]).
 func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i) -> void:
 	save_land()
 	_window = null
@@ -561,8 +622,9 @@ func _update_opening(dt: float) -> void:
 ## Nothing of the buttons and bars shows while the opening's black bars are in.
 func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
-	_hud.visible = not hidden
-	_ui_layer.visible = not hidden
+	# The HUD says that the world is being made.
+	_hud.visible = _starting or not hidden
+	_ui_layer.visible = not _starting and not hidden
 
 
 ## Has the hill shading of new land painted in the background, as TUNE has it now.
@@ -816,8 +878,8 @@ func clear_enemies() -> void:
 	_world.clear_enemies()
 
 
-## TUNE "New map": a whole new world (dungeon and outdoors from one new seed). If you are
-## outdoors you stay outdoors, in the new outdoors.
+## TUNE "New map": a whole new world from a new seed. In the old one (dungeon and outdoors)
+## you stay outdoors if you are.
 func new_map() -> void:
 	var was_outdoors := is_outdoors()
 	save_land()
@@ -826,6 +888,12 @@ func new_map() -> void:
 	_shown_place = null
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
+	if _starts_on_beach():
+		if _outdoor_builder != null:
+			_outdoor_builder.finish()
+		_world.regenerate(_waiting_room(), seed_value)
+		_plan_world(seed_value)
+		return
 	_world.regenerate(_make_world(seed_value), seed_value)
 	_start_world()
 	if was_outdoors:
@@ -887,6 +955,7 @@ func _join_now() -> void:
 
 
 func _exit_tree() -> void:
+	_finish_plan()
 	save_land()
 	if _world != null:
 		_world.sight.reset()
@@ -938,6 +1007,7 @@ func is_outdoors() -> bool:
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_swap_anim = minf(SWAP_ANIM_TIME, _swap_anim + dt)
+	_start_when_planned()
 	_update_opening(dt)
 	_scale = _pixel_scale()
 	if smoke:
@@ -945,7 +1015,7 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
-	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen
+	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0
 	_step_world(dt)
 	_hide_ui_in_opening()
 	_follow_window()
@@ -1096,7 +1166,7 @@ func _update_move_target() -> void:
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
 ## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
 func _input(event: InputEvent) -> void:
-	if _panel.visible or _gear.visible or _log.expanded:
+	if _starting or _panel.visible or _gear.visible or _log.expanded:
 		return
 	if _opening != null and _opening.playing():
 		# A tap skips to the hero standing up (not one left over from pressing WALK).
@@ -2473,9 +2543,10 @@ func _draw_debug_overlay() -> void:
 
 func _draw_ui() -> void:
 	var u := _unit()
-	if _world.land != null and _world.land.loading:
-		_hud.draw_rect(Rect2(Vector2.ZERO, _size), c_outline)
-		var text := "FINDING THE WAY..."
+	if _starting or (_world.land != null and _world.land.loading):
+		# The opening fades in from black.
+		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
+		var text := "MAKING THE WORLD..." if _starting else "FINDING THE WAY..."
 		PixelText.draw(_hud, _font, text, (_size / 2.0 - Vector2(PixelText.width(_font, text) * u / 2.0, 0.0)).round(), u, c_gold)
 		return
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
@@ -2544,6 +2615,9 @@ func _drive_smoke(dt: float) -> void:
 	_smoke_frames += 1
 	if pose != "":
 		_drive_pose()
+		return
+	if smoke_on_beach:
+		_drive_beach()
 		return
 	_move_index = 0
 	_anchor = Vector2(_size.x * 0.3, _size.y * 0.7)
@@ -2657,6 +2731,30 @@ func _drive_smoke(dt: float) -> void:
 		travel()
 	if _smoke_frames == 600:
 		print("SMOKE OK frames=%d enemies=%d hp=%d" % [_smoke_frames, _world.enemies.size(), _world.player.hp])
+
+
+## The way a real game starts: planned, the opening, a walk, the map, and another new world.
+func _drive_beach() -> void:
+	if _starting:
+		_smoke_frames -= 1
+		return
+	_anchor = Vector2(_size.x * 0.3, _size.y * 0.7)
+	_move_pos = _anchor + Vector2(cos(_smoke_time), sin(_smoke_time)) * 80.0
+	match _smoke_frames:
+		60, 310:
+			if _opening == null or not _opening.playing():
+				push_error("SCRIPT ERROR: no opening on the beach")
+			_opening.skip()
+		70, 320:
+			_move_index = 0
+		200:
+			open_map()
+		210:
+			close_map()
+		250:
+			new_map()
+		400:
+			print("SMOKE OK beach frames=%d tile=%s hp=%d" % [_smoke_frames, _world.map.origin, _world.player.hp])
 
 
 func _select_weapon(id: String) -> void:
@@ -3415,13 +3513,8 @@ func _stage_land() -> void:
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in.
 func _stage_opening() -> void:
 	var to := pose.get_slice("=", 1).to_float()
-	if _smoke_frames == 30:
-		tuning().show_debug_overlay = false
-		tuning().opening_scene = true
-		open_world_preview()
-		_preview.finish()
-		_preview.start_walk()
-	elif _smoke_frames > 30 and not _world.land.loading and (_opening == null or _opening.age >= to):
+	tuning().show_debug_overlay = false
+	if not _starting and (_opening == null or _opening.age >= to):
 		_frozen = true
 		shot_ready = true
 

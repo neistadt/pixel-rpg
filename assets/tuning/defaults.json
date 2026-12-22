@@ -143,5 +143,6 @@
   "riverAmount": 1.0,
   "dangerPockets": 0.12,
   "dungeonDensity": 0.5,
-  "passTiles": 240
+  "passTiles": 240,
+  "beachStart": true
 }

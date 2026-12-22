@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "passTiles",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "passTiles", "beachStart",
 ]
 
 var move_speed: float = 0.0
@@ -60,6 +60,8 @@ var title_wipe: float = 1.4
 var zoom_punch: int = 1
 ## The larger world starts with the hero waking on the beach, like a film (see [Opening]).
 var opening_scene: bool = true
+## A new game starts on the beach of a larger world; off = in the old dungeon with its outdoors.
+var beach_start: bool = true
 ## The ocean draws back from its beaches and washes in again (see [ShoreWaves]), every
 ## [member wave_time] seconds.
 var ocean_waves: bool = true

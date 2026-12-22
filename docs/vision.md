@@ -166,8 +166,10 @@ truth; propose changes via PR, don't silently diverge.
   names, then the walkable tiles. All but the tiles are planned once per seed by `WorldPlanner`
   into a `WorldPlan` (16x16 tiles per cell); what there is to choose from is
   `assets/content/world.json`. Built so far: the plan and its preview (TUNE Worldgen, with all
-  sizes and amounts as sliders). WALK in the preview goes into that world; the usual game
-  still starts in the dungeon and its own outdoors.
+  sizes and amounts as sliders). WALK in the preview goes into that world. A new game starts
+  on its beach (David, Dec 22); TUNE Worldgen "Start on the beach" off brings back the old
+  dungeon with its own outdoors, for testing. REPLAY on the title goes back to the beach of the
+  same world, with its land and map as they were left.
 - Walking in it (David, Dec 22: it must run smoothly, everywhere must be walkable, and land you
   come back to must be the same):
   - `LandMaker` makes 32x32-tile chunks from the plan, the same in any order. Inside a chunk all
