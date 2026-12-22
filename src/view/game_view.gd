@@ -2909,7 +2909,7 @@ func _drive_pose() -> void:
 	if pose.begins_with("swim"):
 		_stage_swim()
 		return
-	if pose == "ledge":
+	if pose == "ledge" or pose.begins_with("gap"):
 		_stage_ledge(60)
 		return
 	if pose.begins_with("swap_"):
@@ -3544,7 +3544,7 @@ func _stage_land() -> void:
 		if pose.begins_with("land="):
 			_preview.pick(int(pose.get_slice("=", 1)))
 		_preview.start_walk()
-	elif pose == "land_ledge":
+	elif pose == "land_ledge" or pose.begins_with("land_gap"):
 		_stage_ledge(200)
 	elif pose.begins_with("land_dungeon"):
 		_stage_land_dungeon()
@@ -4543,8 +4543,18 @@ func _stage_swim() -> void:
 		shot_ready = true
 
 
+func _staged_hop(at: Vector2, way: Vector2) -> Vector2:
+	if not pose.contains("gap"):
+		return _world.ledge_drop(at.x, at.y, way * 90.0)
+	var gap := Vector2i((at / GridPhysics.TILE).floor()) + Vector2i(way)
+	if _world.map.is_swim(gap.x, gap.y) == pose.ends_with("rock"):
+		return Vector2.INF
+	return _world.gap_landing(at.x, at.y, way * 90.0)
+
+
 ## Screenshots of a hop down a ledge, caught near the top of the jump. Needs --outdoors.
 ## Mid-hop down the nearest ledge, going the way --face says (down). From frame [param at].
+## With a "gap" pose it is a hop over the nearest one-tile gap: "gap_water" or "gap_rock".
 func _stage_ledge(at_frame: int) -> void:
 	var map := _world.map
 	tuning().show_debug_overlay = false
@@ -4560,7 +4570,7 @@ func _stage_ledge(at_frame: int) -> void:
 		var best := INF
 		for i: int in map.floor_cells():
 			var at := Vector2((i % map.width + 0.5) * GridPhysics.TILE, (i / map.width + 0.5) * GridPhysics.TILE)
-			var land := _world.ledge_drop(at.x, at.y, way * 90.0)
+			var land := _staged_hop(at, way)
 			var d := Vector2(i % map.width - start.x, i / map.width - start.y).length()
 			if land != Vector2.INF and d < best:
 				best = d
@@ -4569,7 +4579,10 @@ func _stage_ledge(at_frame: int) -> void:
 		p.invulnerable = 0.0
 		p.aim = way
 		_world.camera = Vector2(p.x, p.y)
-		_world.hop_to(_world.ledge_drop(p.x, p.y, way * 90.0))
+		if best == INF:
+			push_error("No such hop near here; try another --seed or --face")
+			return
+		_world.hop_to(_staged_hop(Vector2(p.x, p.y), way))
 	elif _smoke_frames > at_frame and not _frozen and _world.ledge_hop >= GameWorld.LEDGE_HOP_TIME * 0.45:
 		_frozen = true
 		shot_ready = true

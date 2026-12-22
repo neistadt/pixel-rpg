@@ -1818,17 +1818,21 @@ func hop_height() -> float:
 
 ## Pushing against a small cliff from the high side (TUNE "Hop down small cliffs") jumps
 ## you down to the lower ground past it. You can never climb back up that way: only stairs
-## go up, so the hop shows which side is high.
+## go up, so the hop shows which side is high. Pushing against a gap one tile wide jumps you
+## over it (TUNE "Hop over one-tile gaps").
 func _check_ledge(dt: float, desired: Vector2, r: GridPhysics.MoveResult) -> void:
-	var d := ledge_drop(player.x, player.y, desired)
-	if not _tuning.ledge_hop or player.dash_timer > 0.0 or _hop_blocked() or (not r.hit_x and not r.hit_y) or d == Vector2.INF:
+	var d := gap_landing(player.x, player.y, desired)
+	var over_gap := d != Vector2.INF
+	if not over_gap and _tuning.ledge_hop:
+		d = ledge_drop(player.x, player.y, desired)
+	if player.dash_timer > 0.0 or _hop_blocked() or (not r.hit_x and not r.hit_y) or d == Vector2.INF:
 		_ledge_push = 0.0
 		return
 	_ledge_push += dt
 	if _ledge_push < LEDGE_PUSH_TIME:
 		return
 	_ledge_push = 0.0
-	hop_to(d)
+	hop_to(d, "hopped over a gap" if over_gap else "hopped down a ledge")
 
 
 ## Starts a hop to [param land] (world px): down a ledge, into the water or out of it.
@@ -1878,6 +1882,33 @@ func ledge_drop(x: float, y: float, desired: Vector2) -> Vector2:
 		if not g.blocks_shots:
 			return Vector2.INF
 	return Vector2.INF
+
+
+## Where a hop from (x, y) steering [param desired] over a gap one tile wide would land, or
+## Vector2.INF if there is none that way: deep water, or a cleft in the rock lower than where
+## you stand, with open ground on your own level right behind it. Being level, it can always
+## be hopped back, so it never traps anyone.
+func gap_landing(x: float, y: float, desired: Vector2) -> Vector2:
+	var t := float(GridPhysics.TILE)
+	var cell := Vector2i(floori(x / t), floori(y / t))
+	if not _tuning.gap_hop or map.tiers.is_empty() or desired.length() < 1.0 or map.is_solid(cell.x, cell.y):
+		return Vector2.INF
+	var d := Vector2i(signi(roundi(desired.x)), 0) if absf(desired.x) > absf(desired.y) else Vector2i(0, signi(roundi(desired.y)))
+	var gap := cell + d
+	var far := gap + d
+	for c: Vector2i in [cell, gap, far]:
+		if map.ground_at(c.x, c.y) == null or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
+			return Vector2.INF
+	var here := int(map.tiers[cell.y * map.width + cell.x])
+	var over := map.ground_at(gap.x, gap.y)
+	# Rock as high as you is a wall, not a gap.
+	if over.walkable or not (over.swim or int(map.tiers[gap.y * map.width + gap.x]) < here):
+		return Vector2.INF
+	if map.is_solid(far.x, far.y) or map.is_exit(far.x, far.y) or int(map.tiers[far.y * map.width + far.x]) != here:
+		return Vector2.INF
+	var middle := (Vector2(far) + Vector2(0.5, 0.5)) * t
+	var straight := Vector2(middle.x, y) if d.x != 0 else Vector2(x, middle.y)
+	return middle if GridPhysics.overlaps(map, straight.x, straight.y, player.radius, player.radius) else straight
 
 
 func _update_ledge_hop(dt: float) -> void:

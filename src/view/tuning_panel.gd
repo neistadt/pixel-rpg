@@ -264,6 +264,7 @@ func _tab_outdoors() -> void:
 	_toggle("Height: cliffs lit on top, dark at the foot", "cliff_bevel")
 	_toggle("Height: high ground casts shadows on low ground", "cliff_shadows")
 	_toggle("Hop down small cliffs (push against them from above)", "ledge_hop")
+	_toggle("Hop over one-tile gaps (water, clefts between ledges)", "gap_hop")
 	_toggle("Slope shading (sun from the upper left)", "slope_shading")
 	_slider("Slope shading strength", 0.0, 3.0, 0.1, "slope_shade_strength")
 	_toggle("Hills: half-step pieces (off = smooth hills)", "hill_pieces")

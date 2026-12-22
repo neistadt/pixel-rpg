@@ -118,6 +118,9 @@ func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult)
 	# Out of breath: not going in.
 	if not active and (not w.tuning().swimming or w.stamina.tired):
 		busy = true
+	# Water one tile wide is hopped over instead.
+	if not active and w.gap_landing(p.x, p.y, desired) != Vector2.INF:
+		busy = true
 	var to := Vector2.INF
 	if not busy and (r.hit_x or r.hit_y):
 		to = hop_spot(w.map, Vector2(p.x, p.y), desired, p.radius, not active)
