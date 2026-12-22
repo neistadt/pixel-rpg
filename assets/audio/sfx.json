@@ -58,8 +58,8 @@
     {"wave": "triangle", "freq": 640, "freqEnd": 380, "attack": 0.001, "sustain": 0.004, "decay": 0.03, "volume": 0.16},
     {"wave": "noise", "freq": 2600, "freqEnd": 1500, "attack": 0.001, "sustain": 0.003, "decay": 0.015, "volume": 0.1}]},
   "stepMud": {"variants": 3, "rate": 11025, "layers": [
-    {"wave": "noise", "freq": 5000, "attack": 0.006, "sustain": 0.02, "decay": 0.06, "volume": 0.24, "lowpass": 350, "lowpassPeak": 1000},
-    {"wave": "noise", "freq": 420, "freqEnd": 900, "attack": 0.03, "sustain": 0.01, "decay": 0.025, "volume": 0.16, "lowpass": 600, "lowpassPeak": 1500, "at": 0.1}]},
+    {"wave": "triangle", "freq": 300, "freqEnd": 130, "attack": 0.004, "sustain": 0.01, "decay": 0.06, "volume": 0.13},
+    {"wave": "noise", "freq": 5000, "attack": 0.012, "sustain": 0.03, "decay": 0.09, "volume": 0.19, "lowpass": 250, "lowpassPeak": 750}]},
   "stepWater": {"rate": 11025, "layers": [
     {"wave": "sine", "freq": 460, "freqEnd": 880, "attack": 0.008, "sustain": 0.01, "decay": 0.05, "volume": 0.14},
     {"wave": "sine", "freq": 700, "freqEnd": 1250, "attack": 0.008, "sustain": 0.01, "decay": 0.04, "volume": 0.09, "at": 0.06}]},
