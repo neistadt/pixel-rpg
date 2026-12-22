@@ -44,6 +44,8 @@ class Enemy:
 	enum LeapState { READY, CROUCH, AIR }
 	enum FistState { READY, WINDUP, SWING }
 	enum ClingState { READY, AIM, FLY, ATTACHED, HOP }
+	## What an animal is up to (see [Wildlife]). GONE = got away: it is taken off the map.
+	enum Mood { CALM, HIDDEN, WARN, FLEE, ANGRY, GONE }
 	var def: EnemyDef
 	var hp: int = 1
 	## Punch damage that hasn't added up to a whole hit point yet.
@@ -118,6 +120,33 @@ class Enemy:
 	## hurts. A boss's minions also collapse at [member collapse_at] seconds into its death.
 	var held: bool = false
 	var collapse_at: float = -1.0
+	## Animals (see [Wildlife]): their mood and how long they have been in it.
+	var mood: Mood = Mood.CALM
+	var mood_time: float = 0.0
+	## Head down between strolls.
+	var grazing: bool = false
+	## The [member uid] of the leader of its herd or pack (0 = alone), and how many they were.
+	var pack: int = 0
+	var pack_size: int = 1
+	## The water or tall grass it runs for (Vector2.INF = just away).
+	var refuge: Vector2 = Vector2.INF
+	## Height above the ground (px) of one that flies.
+	var altitude: float = 0.0
+	## Seconds until it picks its way again, and which way round it goes (1 or -1).
+	var steer_time: float = 0.0
+	var spin: float = 1.0
+	## Seconds until it may attack again, how many times it has, and how fast it is at it.
+	var strike_cooldown: float = 0.0
+	var strikes: int = 0
+	var dash_speed: float = 0.0
+	## Seconds until it is heard again (far below 0 = not decided yet).
+	var call_in: float = -1000.0
+	## Has let out what lived in it.
+	var spilled: bool = false
+	## Px walked, for drawing its legs.
+	var stride: float = 0.0
+	## A pounce clears whatever is below it.
+	var leap_clears: bool = false
 	## Serial number for the event log (see [method tag]); [GameWorld] restarts the count.
 	var uid: int = 0
 	static var next_uid: int = 1
@@ -131,6 +160,10 @@ class Enemy:
 		hp = enemy_def.hp
 		inv_mass = enemy_def.inv_mass()
 		radius = enemy_def.radius
+		home = Vector2(px, py)
+		if enemy_def.wild != null:
+			spin = 1.0 if uid % 2 == 0 else -1.0
+			altitude = enemy_def.wild.flies if not enemy_def.wild.perches else 0.0
 		if enemy_def.shell != null:
 			shell_hp = enemy_def.shell.hp
 		if enemy_def.burst != null:
@@ -139,6 +172,10 @@ class Enemy:
 	## In the air: nothing touches it and (unless tuned otherwise) nothing hits it.
 	func airborne() -> bool:
 		return leap_state == LeapState.AIR
+
+	## Flying too high to touch.
+	func aloft() -> bool:
+		return altitude > Wildlife.OUT_OF_REACH
 
 	## Clinging on the far side of the hero, so drawn behind them.
 	func behind_player() -> bool:

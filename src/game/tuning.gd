@@ -28,6 +28,7 @@ const FIELDS: Array[String] = [
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
+	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
@@ -75,6 +76,15 @@ var step_volume: float = 0.6
 var steps_inside: bool = false
 ## How loud the birds outside are (0 = none; see [Birds]).
 var bird_volume: float = 0.6
+## Animals live in the easier zones of a larger world (see [Habitat]); off = the same monsters
+## as everywhere.
+var animals: bool = true
+## How many of them there are in the land around the hero (about 160x160 tiles).
+var animal_count: int = 70
+## Open question: how much of what turns up there are slimes and other monsters after all (0-1).
+var monster_share: float = 0.0
+## How loud animals are (0 = off).
+var animal_volume: float = 0.7
 ## Going through a doorway the eyes adjust: outdoors starts washed out bright, inside starts
 ## nearly black, then each settles over [member eye_adapt_time] seconds.
 var eye_adaptation: bool = true

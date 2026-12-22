@@ -227,6 +227,7 @@ func _tab_juice() -> void:
 	_slider("Footsteps volume (0 = off)", 0.0, 1.0, 0.05, "step_volume")
 	_toggle("Footsteps inside dungeons too", "steps_inside")
 	_slider("Birds volume (0 = off)", 0.0, 1.0, 0.05, "bird_volume")
+	_slider("Animals volume (0 = off)", 0.0, 1.0, 0.05, "animal_volume")
 
 
 func _tab_lighting() -> void:
@@ -322,6 +323,9 @@ func _tab_worldgen() -> void:
 
 
 func _tab_enemies() -> void:
+	_toggle("Animals live in the easier zones (off = monsters everywhere)", "animals")
+	_slider("Animals around you", 0.0, 200.0, 5.0, "animal_count")
+	_slider("Monsters mixed in among the animals (share)", 0.0, 1.0, 0.05, "monster_share")
 	_spawn_picker()
 	_spawn_buttons()
 	_toggle("Shield blocks explosions", "shield_blocks_explosions")

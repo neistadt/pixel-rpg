@@ -90,6 +90,27 @@ static func parse_sprite(text: String) -> IndexedSprite:
 	return sprite
 
 
+## The other pictures of a sprite ("frames": name -> list of pixel rows, same size and palette):
+## name -> Array[IndexedSprite]. Empty if it has none, or if one is broken (see [member last_error]).
+static func parse_frames(text: String) -> Dictionary:
+	var d: Dictionary = parse_json(text)
+	var result: Dictionary = {}
+	var frames: Dictionary = d.get("frames", {})
+	for name: String in frames:
+		var sprites: Array[IndexedSprite] = []
+		for rows: Variant in frames[name]:
+			var one := d.duplicate()
+			one.erase("frames")
+			one["pixels"] = rows
+			var sprite := parse_sprite(JSON.stringify(one))
+			if sprite == null:
+				last_error = "Frame '%s': %s" % [name, last_error]
+				return {}
+			sprites.append(sprite)
+		result[name] = sprites
+	return result
+
+
 static func parse_palette(value: Variant) -> Dictionary:
 	var palette: Dictionary = {}
 	if typeof(value) != TYPE_DICTIONARY:

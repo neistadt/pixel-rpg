@@ -279,8 +279,8 @@ truth; propose changes via PR, don't silently diverge.
   arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
   through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
-- Steps left: missions and closed zones. Monsters by zone difficulty wait: David
-  wants to design monster types at length first.
+- Steps left: missions and closed zones. The easy zones hold animals (see "Animals"); monsters
+  picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
 
 ## Map (Dec 22, David)
@@ -399,6 +399,23 @@ truth; propose changes via PR, don't silently diverge.
   toggle: running dry mid-charge releases the move reached (on) or fizzles.
 - Enemy mass, size (radius and sprite scale) and immovability are content data in
   `assets/content/enemies.json`.
+
+## Animals
+
+- The easy zones (difficulty 1 to 4) are home to 18 kinds of normal animals (David, Dec 22:
+  "Build them all!"), later zones get tougher things. Three tempers: shy ones run (rabbit, field
+  mouse, deer, grouse, shore crab, frog), others fight back when bothered (buck, mountain goat,
+  badger, goose, wild horse, bees), and some attack (wild boar, wolf, snake, bear, mountain lion,
+  hawk). The nearer the start, the more harmless; wolf packs, mountain lions and the rare bear
+  only at difficulty 4.
+- All data: `assets/content/animals.json` (its `notes` explain every key), pictures in
+  `assets/sprites/animals/`, sounds in `assets/audio/animals.json`. The rules are `Wildlife`
+  (what they do) and `Habitat` (who lives where: land, ground, near water or a ledge, difficulty).
+- Every attack has a tell: antlers down, a hiss, a rattle, a rearing bear, a "!" above those that warn.
+- Four-legged animals walk and gallop as real ones do, each foot landing on its own (David, Dec 22:
+  "not two front legs at a time"): 8 pictures a stride, played by the ground covered.
+- Unlike monsters, calm or fleeing animals don't hurt to touch, and auto-aim prefers attackers.
+  They drop only hearts. TUNE Enemies: on/off, how many, a share of monsters among them; Juice: volume.
 
 ## Enemy traits
 

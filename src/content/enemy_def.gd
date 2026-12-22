@@ -158,9 +158,13 @@ var corpse_path: String = ""
 ## [member drop_chance] (before the hero's need and TUNE scale it). Bigger enemies roll more.
 var drop_chance: float = 0.0
 var drop_rolls: int = 1
+## The only pickup it drops ([member PickupDef.id]), "" = any.
+var drop_only: String = ""
 var fist: Fist = null
 var shooter: Shooter = null
 var burst: Burst = null
+## An animal: how it behaves and where it lives (null = a monster).
+var wild: WildDef = null
 
 
 func inv_mass() -> float:
@@ -192,6 +196,7 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		var drops: Dictionary = item.get("drops", {})
 		e.drop_chance = float(drops.get("chance", 0.0))
 		e.drop_rolls = int(drops.get("rolls", 1))
+		e.drop_only = str(drops.get("only", ""))
 		_parse_traits(e, item)
 		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
 		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0:
@@ -208,6 +213,10 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 			valid = false
 		if e.burst != null and (e.burst.minions.is_empty() or e.burst.max_count < e.burst.min_count):
 			valid = false
+		if item.has("wild"):
+			e.wild = WildDef.parse(item["wild"])
+			if e.wild == null or (e.wild.strike != null and e.wild.strike.kind == WildDef.Attack.POUNCE and e.leap == null):
+				valid = false
 		if not valid:
 			PixelAssets.last_error = "Enemy '%s' is invalid" % e.id
 			return []

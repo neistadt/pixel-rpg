@@ -54,7 +54,7 @@ static func roll(def: EnemyDef, need: Need, pickups: Array[PickupDef], rate: flo
 		var top := 0.0
 		for p: PickupDef in pickups:
 			var n := need.of(p)
-			if n > 0.0:
+			if n > 0.0 and (def.drop_only == "" or def.drop_only == p.id):
 				wanted.append(p)
 				needs.append(n)
 				top = maxf(top, n)
