@@ -107,6 +107,29 @@ func test_everywhere_can_be_walked_to() -> void:
 		_check_walkable(plan, Whole.new(_make_all(LandMaker.new(plan, _world, _terrain)), plan.size * plan.cell_tiles / S), "seed %d" % s)
 
 
+## Grows [param reached] by hops over one-tile clefts in the rock (see [method GameWorld.gap_landing]).
+func _hop_clefts(land: Whole, reached: PackedByteArray) -> void:
+	var w := land.width
+	var queue := PackedInt32Array()
+	for i: int in reached.size():
+		if reached[i] == 1:
+			queue.append(i)
+	while not queue.is_empty():
+		var i := queue[queue.size() - 1]
+		queue.resize(queue.size() - 1)
+		for step: int in [1, -1, w, -w]:
+			var j := i + step
+			if land.solid[j] == 1:
+				if _terrain.grounds[land.ground[j]].swim or land.tiers[j] >= land.tiers[i]:
+					continue
+				j += step
+				if land.tiers[j] != land.tiers[i]:
+					continue
+			if land.solid[j] == 0 and reached[j] == 0:
+				reached[j] = 1
+				queue.append(j)
+
+
 ## With every pass blocked, nobody walks or hops from the start to the far side of a ridge.
 func test_mountains_are_only_entered_by_a_pass() -> void:
 	var plan := _plan(42, 640)
@@ -119,6 +142,7 @@ func test_mountains_are_only_entered_by_a_pass() -> void:
 			for x: int in range(way.position.x, way.end.x):
 				land.solid[y * land.width + x] = 1
 	var reached := land.reached(plan.tile_of(plan.start))
+	_hop_clefts(land, reached)
 	var far := 0
 	var crossed := 0
 	for i: int in plan.kind.size():
