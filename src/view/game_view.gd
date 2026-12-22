@@ -6,9 +6,6 @@ extends Node2D
 ## Tap to swing, hold to charge (release for the charged move), swipe off it to dash-attack.
 ## Everything is drawn in _draw() from the world state, at a whole-number pixel scale.
 
-## Looks of a flight of stairs, by TUNE "Stairs style": `assets/sprites/stairs/<name>.json`,
-## the flight below you (2 x 4 tiles) and beside it the flight above you.
-const STAIR_STYLES: Array[String] = ["rails", "slabs", "worn", "narrowing", "carpet"]
 const MAP_SIZE := 96
 ## How high a jumping enemy flies at the top of its leap (world px, times its scale).
 const LEAP_HEIGHT := 18.0
@@ -214,8 +211,6 @@ func _ready() -> void:
 	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
-	for style: String in STAIR_STYLES:
-		_load_texture("stairs_" + style, "res://assets/sprites/stairs/%s.json" % style, {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
 	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
 	if weapons.is_empty():
@@ -262,6 +257,8 @@ func _ready() -> void:
 	_dungeon_defs = DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json"))
 	if _dungeon_defs.is_empty():
 		push_error("Bad dungeons: " + PixelAssets.last_error)
+	else:
+		_load_texture("stairs", "res://assets/sprites/stairs/%s.json" % _dungeon_defs[0].stairs_look, {})
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed())
 	_remember_seed(seed_value)
 	_world = GameWorld.new(_make_world(seed_value), tuning(), _defs, seed_value)
@@ -1085,7 +1082,7 @@ func _draw_tiles(cam: Vector2, s: float) -> void:
 		y1 = mini(y1, d.end.y - 1)
 	var floor_tex: Texture2D = _textures["floor"]
 	var wall_tex: Texture2D = _textures["wall"]
-	var stairs_tex: Texture2D = _textures["stairs_" + STAIR_STYLES[clampi(tuning().stairs_style, 0, STAIR_STYLES.size() - 1)]]
+	var stairs_tex: Texture2D = _textures.get("stairs")
 	var shade := tuning().wall_shade
 	# From outside the mountain covers the dungeon (see [member DungeonMap.roof]).
 	var outside := is_outdoors()

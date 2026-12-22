@@ -278,7 +278,6 @@ func _tab_world() -> void:
 	_slider("Dungeon difficulty: harder goes deeper (takes effect on New map)", 1.0, 5.0, 1.0, "dungeon_difficulty")
 	_slider("Dungeon floors (0 = by difficulty; takes effect on New map)", 0.0, 8.0, 1.0, "dungeon_floors")
 	_slider("Stairs down per floor, at most (takes effect on New map)", 1.0, 4.0, 1.0, "stairs_per_floor")
-	_slider("Stairs style (0 side rails, 1 stone slabs, 2 worn stone, 3 narrowing stone, 4 red carpet)", 0.0, 4.0, 1.0, "stairs_style")
 	_col.add_child(_button("Go to the stairs down", func() -> void:
 		_game.go_to_stairs()
 		visible = false

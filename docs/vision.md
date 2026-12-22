@@ -127,8 +127,8 @@ truth; propose changes via PR, don't silently diverge.
   3...). Nothing loads or swaps on the stairs, and other floors' enemies stand still.
 - Stairs (`Stairwell`): two flights around a landing, drawn so they never read as wall
   bricks. One picture per look (`assets/sprites/stairs/`), going down on its left half and going
-  up on its right. Open question, TUNE "Stairs style": side rails, stone slabs, worn stone,
-  narrowing stone (default) or red carpet. The same stairwell is built into both
+  up on its right. Each zone type names its look (`stairsLook` in `dungeons.json`): dungeons
+  have worn grey stone (no moss: no sunlight down there); the red carpet is kept for a future castle. The same stairwell is built into both
   floors; from the middle of the landing neither end is in view, and there the hero, the
   camera and anything on the stairs move to the other floor's copy, so nothing visible changes.
   Both copies must look identical: same torch, same shading, no other torches near.

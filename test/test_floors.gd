@@ -247,8 +247,8 @@ func _defs() -> Array[EnemyDef]:
 	return EnemyDef.parse_all(asset("content/enemies.json"))
 
 
-func test_every_stairs_style_has_a_picture_of_both_flights() -> void:
-	for style: String in GameView.STAIR_STYLES:
+func test_every_stairs_look_has_a_picture_of_both_flights() -> void:
+	for style: String in [_def().stairs_look, "carpet"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/stairs/%s.json" % style))
 		check(sprite != null, "%s: %s" % [style, PixelAssets.last_error])
 		if sprite != null:
