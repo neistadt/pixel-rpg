@@ -240,6 +240,7 @@ func _add_journeys(out: Array[String]) -> void:
 		minutes += float(r["seconds"]) / 60.0
 	out.append("Journeys (wander, find a dungeon, beat its boss; %d runs): %d found a dungeon (after %s min, median), %d beat a boss, one death every %s min." %
 		[all.size(), found.size(), _num(median(found)), roundi(_share(all, "boss beaten") * all.size()), _num(minutes / deaths if deaths > 0 else INF)])
+	_add_leveling(out, all)
 	var killers: Dictionary = {}
 	for r: Dictionary in all:
 		for by: String in str(r["killers"]).split(" ", false):
@@ -249,3 +250,31 @@ func _add_journeys(out: Array[String]) -> void:
 	if not names.is_empty():
 		out.append("Killed by: " + ", ".join(names.slice(0, 8).map(func(n: String) -> String: return "%s %d" % [n, killers[n]])) + ".")
 	out.append("")
+
+
+## What was too hard for the bots, and what getting stronger took (see [BotPlan]).
+func _add_leveling(out: Array[String], all: Array[Dictionary]) -> void:
+	var gave_up: Dictionary = {}
+	var explored := 0.0
+	var ground := 0.0
+	var seconds := 0.0
+	for r: Dictionary in all:
+		for what: String in str(r.get("gave_up", "")).split(" ", false):
+			var name := what.get_slice("@", 0)
+			gave_up[name] = int(gave_up.get(name, 0)) + 1
+		explored += float(r.get("explore_s", 0.0))
+		ground += float(r.get("grind_s", 0.0))
+		seconds += float(r["seconds"])
+	var parts: Array[String] = []
+	for name: String in gave_up:
+		parts.append("%s %d times" % [name, gave_up[name]])
+	out.append("Too hard at first: %s. Getting stronger took %s of the time exploring and %s grinding." %
+		[", ".join(parts) if not parts.is_empty() else "nothing", _percent(explored / seconds), _percent(ground / seconds)])
+	var levels: Array[String] = []
+	for skill: String in ["clumsy", "average", "skilled"]:
+		var at: Array[float] = []
+		for r: Dictionary in all:
+			if r["skill"] == skill and r["result"] == "boss beaten":
+				at.append(float(r["level"]))
+		levels.append("%s %s" % [skill, _num(median(at))])
+	out.append("Level when they beat the boss (median): %s." % ", ".join(levels))

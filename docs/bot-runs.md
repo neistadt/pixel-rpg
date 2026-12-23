@@ -27,7 +27,7 @@ Nine kinds of bot: clumsy, average or skilled, with a sword, a bow, or both
 | `duel` | one enemy (or one swarm) in a small arena | 60 s |
 | `group` | three common enemies | 90 s |
 | `boss` | the dungeon's boss, at the level journeys arrive with | 4 min |
-| `journey` | a new game: washed ashore, wander, find a dungeon, beat its boss | 20 min |
+| `journey` | a new game: washed ashore, wander, find a dungeon, beat its boss | 30 min |
 
 What is wanted (`tools/balance_plan.json`, David, Dec 23, "feels right for now"; an average player
 in a zone at their level): an enemy takes 3-6 s, a group costs about a third of the health, a boss takes 2-4
@@ -38,6 +38,14 @@ they act on what was on the screen a moment ago, move two thumbs at a limited sp
 distances, miss tells and drift off now and then. On a journey nobody tells them where a dungeon
 is: they only know what the hero has seen, keep a rough heading, and turn when it leads nowhere.
 They don't learn: the tenth try at a boss is played like the first.
+
+They do notice when something is too hard (`BotPlan`; David, Dec 23): after a few losses (`patience`
+in `bots.json`) to the boss, in one dungeon or outdoors, they leave it be until they are a level
+stronger. Meanwhile they do the first of these they can: missions (once the game has them),
+exploring (the rest of the dungeon, other dungeons, new land), and only when that is too hard as
+well, grinding the easy places around the beach. **Nobody should have to grind much**: the summary says
+what was too hard and how much of the time went into exploring and grinding. A new activity that makes
+the hero stronger goes into that order.
 
 ## Read the results
 
@@ -56,7 +64,8 @@ They don't learn: the tenth try at a boss is played like the first.
    scripts/bot_query.py "SELECT t, kind, what, hp FROM events WHERE run='...' AND t BETWEEN 60 AND 75"
    ```
 
-- `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never).
+- `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never;
+  `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger).
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
 - `events`: everything that happened (below), with the hero's health, level, place and tile then.
 
@@ -102,7 +111,7 @@ that matters in play goes on its `WORLD` list.
 
 ## Code
 
-- `src/bots/`: `Bot` (fighting) and `BotGuide` (finding the way) decide, `HeroControls` are the
+- `src/bots/`: `Bot` (fighting), `BotGuide` (finding the way) and `BotPlan` (what to do when something is too hard) decide, `HeroControls` are the
   thumbs, `BotRun` plays one run, `RunReport` writes the summary.
 - `tools/bot_runs.gd`: the script that plays many. `src/view/runs_view.gd`, `replay_bar.gd` and
   `GameView.replay`: watching.

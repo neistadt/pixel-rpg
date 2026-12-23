@@ -208,3 +208,44 @@ func test_the_summary_says_what_is_off() -> void:
 	eq(found.size(), 1, "findings %s" % str(found))
 	check(found[0].contains("slime 1.5 s"), found[0])
 	eq(RunReport.rows_of("a,b\n1,2\n")[0], {"a": "1", "b": "2"}, "csv")
+
+
+func test_a_bot_leaves_what_is_too_hard_until_it_is_stronger() -> void:
+	var plan := BotPlan.new(3)
+	check(not plan.lost_to(BotPlan.BOSS, 2, 10.0) and not plan.lost_to(BotPlan.BOSS, 2, 20.0), "tries again")
+	check(not plan.lost_to(BotPlan.BOSS, 3, 30.0), "a level later the count starts over")
+	plan.lost_to(BotPlan.BOSS, 3, 40.0)
+	check(plan.lost_to(BotPlan.BOSS, 3, 50.0), "enough")
+	check(plan.too_hard(BotPlan.BOSS, 3) and not plan.too_hard(BotPlan.BOSS, 4), "until the next level")
+	eq(plan.decisions(), "boss@50s:lv3", "for the data")
+	var cell := Vector2i(4, 5)
+	check(not plan.avoids(cell, 3), "its dungeon is still worth exploring")
+	plan._seen_all[Vector3i(4, 5, 1)] = true
+	check(plan.avoids(cell, 3) and not plan.avoids(cell, 4), "until it has seen it all")
+
+
+func test_a_bot_grinds_only_when_exploring_is_too_hard_too() -> void:
+	var run := BotRun.new(_order(BotRun.DUEL, ["slime"]), _shared())
+	var plan := BotPlan.new(1)
+	eq(plan.doing(run.world), BotPlan.GOAL, "first the goal")
+	plan.lost_to(BotPlan.BOSS, 1, 0.0)
+	eq(plan.doing(run.world), BotPlan.EXPLORE, "then exploring")
+	plan.lost_to(BotPlan.LAND, 1, 0.0)
+	eq(plan.doing(run.world), BotPlan.GRIND, "grinding comes last")
+	run.world.leveling.level = 2
+	eq(plan.doing(run.world), BotPlan.GOAL, "stronger: back to the goal")
+
+
+func test_a_bot_finds_its_way_back() -> void:
+	var plan := BotPlan.new(3)
+	# East, then north around a lake, with a dead end on the way.
+	for x: int in range(0, 101, 5):
+		plan.walked(Vector2i(x, 0))
+	for y: int in range(0, 61, 5):
+		plan.walked(Vector2i(100, y))
+	var way := plan.way_back(Vector2i(100, 60), Vector2i(1, 1))
+	eq(way[0], Vector2i(100, 60), "from here")
+	eq(way[-1], Vector2i(0, 0), "to there")
+	check(way.has(Vector2i(100, 0)), "around the corner")
+	plan.walked(Vector2i(500, 500))
+	eq(plan.way_back(Vector2i(500, 500), Vector2i(0, 0)).size(), 0, "no way to where it was carried from")

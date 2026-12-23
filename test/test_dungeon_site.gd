@@ -126,6 +126,7 @@ func test_down_the_stairs_and_back() -> void:
 	eq(g.hero_depth(), 1, "on B1")
 	check(g.enemies.has(other) and not g.enemies.has(left_behind), "who is on the stairs comes along")
 	check(g.boss_alive(), "a boss at the bottom")
+	_check_a_bot_turns_back(g)
 	for _i: int in 30:
 		g.update(1.0 / 60.0)
 	check(g.below == site, "still there")
@@ -306,3 +307,16 @@ func test_the_map_shows_the_outside_or_the_inside() -> void:
 	tap.call(view.land._to_screen(Vector2(site.front())))
 	check(view._menu.visible and view._menu._list.get_child_count() > offered + 1, "asks")
 	view.free()
+
+
+## A bot that can't beat the boss yet sees the rest of the dungeon, then leaves, and doesn't go
+## back down to a floor it knows on the way.
+func _check_a_bot_turns_back(g: GameWorld) -> void:
+	var plan := BotPlan.new(1)
+	check(plan.goes_down(g, 1) and not plan.leaves(g), "down to the boss")
+	plan.lost_to(BotPlan.BOSS, g.leveling.level, 0.0)
+	check(plan.goes_down(g, 1) and not plan.leaves(g), "first the rest of the dungeon")
+	plan._seen_all[Vector3i(g.below.cell.x, g.below.cell.y, 2)] = true
+	check(not plan.goes_down(g, 1) and not plan.leaves(g), "not down again, this floor is new")
+	plan.nothing_new(g)
+	check(plan.leaves(g) and plan.avoids(g.below.cell, g.leveling.level), "out, and elsewhere")

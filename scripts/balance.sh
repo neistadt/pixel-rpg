@@ -2,7 +2,7 @@
 # Balance runs (docs/bot-runs.md): bots play fights and whole journeys in the real rules, on all
 # cores, and end in a one-page summary with all the data next to it. Needs
 # scripts/setup_godot.sh first.
-#   scripts/balance.sh [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--minutes=20]
+#   scripts/balance.sh [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--minutes=30]
 #                      [--seed=1] [--set=<tuning key>=<value>,...] [--only=<part of a run's name>]
 #   scripts/balance.sh drops     the older drop frequency simulation (hearts, arrows, quiver)
 # A quick look: scripts/balance.sh --duels=2 --groups=4 --bosses=4 --journeys=0  (under a minute)

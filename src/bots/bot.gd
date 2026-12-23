@@ -51,6 +51,7 @@ var doing: String = ""
 var _view: Vector2
 var _rate: float
 var _rng := RandomNumberGenerator.new()
+var plan: BotPlan
 var _guide: BotGuide
 var _looks: Array[Look] = []
 var _controls := HeroControls.new()
@@ -84,13 +85,15 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 	_view = view_tiles * T
 	_rate = rate
 	_rng.seed = seed_value
-	_guide = BotGuide.new(_rng)
+	plan = BotPlan.new(how.patience)
+	_guide = BotGuide.new(_rng, plan)
 
 
 ## The thumbs for the next step.
 func decide(w: GameWorld) -> HeroControls:
 	_step += 1
 	_controls.acts = 0
+	plan.at(w, 1.0 / _rate)
 	var hero := Vector2(w.player.x, w.player.y)
 	if _was_at != Vector2.INF and hero.distance_to(_was_at) > 60.0:
 		# Carried off (stairs, a new start): what it saw means nothing now.

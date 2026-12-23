@@ -12,7 +12,7 @@ on:
         default: "2"
       minutes:
         description: "Longest journey, in minutes of play"
-        default: "20"
+        default: "30"
       fights:
         description: "Group and boss fights per kind of bot, and half as many duels per enemy"
         default: "20"

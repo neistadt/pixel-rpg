@@ -10,7 +10,7 @@ const BOSS := "boss"
 ## Washed ashore, wanders, finds a dungeon and tries to beat its boss.
 const JOURNEY := "journey"
 ## Longest runs, in seconds of the game's time.
-const LIMITS: Dictionary = {DUEL: 60.0, GROUP: 90.0, BOSS: 240.0, JOURNEY: 1200.0}
+const LIMITS: Dictionary = {DUEL: 60.0, GROUP: 90.0, BOSS: 240.0, JOURNEY: 1800.0}
 ## Goes on this long after the end, so that it can be seen.
 const AFTER := 1.5
 const AFTER_BOSS := 5.0
@@ -244,6 +244,8 @@ func _read_rows() -> void:
 			deaths += 1
 			killers.append(r.what.get_slice(" ", 0))
 			recording.marks.append([step, "died"])
+			if order.kind == JOURNEY and bot.plan.lost(world):
+				recording.marks.append([step, "too hard"])
 		elif r.kind == "boss met":
 			recording.marks.append([step, "boss"])
 		elif r.kind == "place":
@@ -272,4 +274,5 @@ func info() -> Dictionary:
 		"start_level": order.level, "seed": order.seed_value, "result": result, "seconds": snappedf(world.time, 0.1), "deaths": deaths,
 		"level": world.leveling.level, "xp": world.leveling.total, "hp": maxi(0, world.player.hp), "hp_max": world.player.max_hp,
 		"dungeon_at": snappedf(dungeon_at, 0.1), "killers": " ".join(killers),
+		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
 	}
