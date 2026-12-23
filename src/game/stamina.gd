@@ -8,13 +8,15 @@ extends RefCounted
 const MAX := 100.0
 
 var value: float = MAX
+## How much there can be, with the points put into it (see [HeroStats]).
+var most: float = MAX
 var tired: bool = false
 ## Seconds left before stamina starts refilling.
 var pause: float = 0.0
 
 
 func fraction() -> float:
-	return clampf(value / MAX, 0.0, 1.0)
+	return clampf(value / most, 0.0, 1.0)
 
 
 ## Spends [param amount] (no-op with stamina turned off). True if this ran it dry, so the
@@ -40,14 +42,14 @@ func update(dt: float, t: Tuning) -> bool:
 	if pause > 0.0:
 		pause -= dt
 		return false
-	value = minf(MAX, value + t.stamina_regen_rate * dt)
-	if tired and value >= MAX * clampf(t.stamina_tired_until, 0.05, 1.0) - 0.001:
+	value = minf(most, value + t.stamina_regen_rate * dt)
+	if tired and value >= most * clampf(t.stamina_tired_until, 0.05, 1.0) - 0.001:
 		tired = false
 		return true
 	return false
 
 
 func refill() -> void:
-	value = MAX
+	value = most
 	tired = false
 	pause = 0.0

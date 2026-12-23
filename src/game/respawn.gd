@@ -64,7 +64,7 @@ func _calm(w: GameWorld) -> void:
 func revive(w: GameWorld) -> void:
 	var p := w.player
 	_calm(w)
-	p.hp = Actors.Player.MAX_HP
+	p.hp = p.max_hp
 	w.refill_quiver()
 	w.stamina.refill()
 	if w.land != null and not (w.below != null and w.tuning().respawn_on_floor):

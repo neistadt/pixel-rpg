@@ -199,6 +199,13 @@ func _tab_levels() -> void:
 	_toggle("A new level fills health and stamina", "level_up_heals")
 	_toggle("Animals that only run away give XP", "shy_animals_xp")
 	_toggle("XP numbers float up from beaten enemies", "xp_numbers")
+	_slider("Points for each level", 0.0, 10.0, 1.0, "points_per_level")
+	_slider("What a point does (x)", 0.5, 5.0, 0.5, "point_strength")
+	_slider("Critical hits: damage (x)", 1.0, 5.0, 0.25, "crit_damage")
+	_col.add_child(_button("Take all points back", func() -> void:
+		_game.world().stats.take_all_back(_game.world())
+		visible = false
+	))
 	_col.add_child(_button("Gain a level", func() -> void:
 		_game.world().leveling.skip_ahead(_game.world())
 		visible = false

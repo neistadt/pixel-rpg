@@ -80,7 +80,7 @@ func reward(w: GameWorld, e: Actors.Enemy) -> void:
 	if amount <= 0:
 		return
 	if w.tuning().xp_numbers:
-		w.gains.append(Actors.Gain.new(e.x, e.y + e.radius, "+%d XP" % amount, false, true))
+		w.gains.append(Actors.Gain.new(e.x, e.y + e.radius, "+%d XP" % amount, Actors.Gain.Kind.XP))
 	w.log_event("%s gives %d XP" % [e.tag(), amount])
 	add(w, amount)
 
@@ -118,7 +118,7 @@ func _celebrate(w: GameWorld) -> void:
 	w.cue("zoom:0.5")
 	if not w.tuning().level_up_heals:
 		return
-	w.player.hp = Actors.Player.MAX_HP
+	w.player.hp = w.player.max_hp
 	# Never in the water: there stamina only drains.
 	if not w.swim.active:
 		w.stamina.refill()

@@ -1,7 +1,7 @@
 class_name SavedGame
 extends RefCounted
 ## Where the hero left off in a larger world, for CONTINUE on the title: where they stand (on
-## the land or in a dungeon), hit points, arrows, stamina, level and XP, bosses beaten and their look. It is
+## the land or in a dungeon), hit points, arrows, stamina, level, XP and points, bosses beaten and their look. It is
 ## one small file in the world's folder ([LandStore]), next to the land itself. Enemies and
 ## loot on the floor aren't kept: those are new after closing the game. The gear is saved on
 ## its own (see [Equipment]).
@@ -42,6 +42,8 @@ var beaten: Dictionary = {}
 var level: int = 1
 var xp: int = 0
 var xp_total: int = 0
+## See [member HeroStats.placed].
+var points: Dictionary = {}
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -76,6 +78,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.level = w.leveling.level
 	g.xp = w.leveling.xp
 	g.xp_total = w.leveling.total
+	g.points = w.stats.placed.duplicate()
 	return g
 
 
@@ -87,14 +90,16 @@ func tile() -> Vector2i:
 ## Puts the hero of [param w], who has just come to [method tile], back as they were.
 func put(w: GameWorld) -> void:
 	var p := w.player
-	p.hp = clampi(hp, 1, Actors.Player.MAX_HP)
+	w.leveling.restore(level, xp, xp_total)
+	w.stats.placed = points.duplicate()
+	w.stats.apply(w)
+	p.hp = clampi(hp, 1, p.max_hp)
 	p.aim = aim
 	p.facing_left = facing_left
 	p.invulnerable = Respawn.SAFE_TIME
 	w.arrows_left = clampi(arrows, 0, w.quiver_size())
-	w.stamina.value = clampf(stamina, 0.0, Stamina.MAX)
+	w.stamina.value = clampf(stamina, 0.0, w.stamina.most)
 	w.stamina.tired = tired
-	w.leveling.restore(level, xp, xp_total)
 	var spot := at - Vector2(w.map.origin) * GridPhysics.TILE
 	if in_dungeon:
 		var site := _site(w.map)
@@ -118,7 +123,7 @@ func put(w: GameWorld) -> void:
 	if w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
 		w.swim.active = true
 		w.swim.entry = swim_from - Vector2(w.map.origin) * GridPhysics.TILE
-		w.swim.entry_hp = clampi(swim_hp, 1, Actors.Player.MAX_HP)
+		w.swim.entry_hp = clampi(swim_hp, 1, p.max_hp)
 
 
 func _site(map: DungeonMap) -> DungeonSite:
@@ -141,7 +146,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points,
 	})
 
 
@@ -173,6 +178,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.level = int(d.get("level", 1))
 	g.xp = int(d.get("xp", 0))
 	g.xp_total = int(d.get("xpTotal", 0))
+	g.points = d.get("points", {})
 	return g
 
 

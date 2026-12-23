@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "notes": "What the hero's points can go into (HeroStats), in the order shown. does: one short line. shows: how the value reads, {n} is the number. base: the value without points (only for showing, except health and stamina, which come from the rules). each: what one point adds (health: hit points; stamina: of the 100 it starts with; crit: chance in %; speed, damage: % more; block: blocks cost 1/(1+n%) of the stamina). most: points it can take.",
+  "stats": [
+    {"id": "health", "name": "Health", "does": "Take more hits", "shows": "{n} HP", "each": 1, "most": 20},
+    {"id": "stamina", "name": "Stamina", "does": "Charge and swim longer", "shows": "{n}", "each": 10, "most": 20},
+    {"id": "speed", "name": "Speed", "does": "Move faster", "shows": "+{n}%", "each": 2, "most": 20},
+    {"id": "damage", "name": "Damage", "does": "Hit harder", "shows": "+{n}%", "each": 10, "most": 20},
+    {"id": "crit", "name": "Critical", "does": "Chance to hit twice as hard", "shows": "{n}%", "each": 3, "most": 20},
+    {"id": "block", "name": "Blocking", "does": "Blocks tire you less", "shows": "-{n}%", "each": 10, "most": 20}
+  ]
+}

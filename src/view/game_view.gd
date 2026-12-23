@@ -205,6 +205,12 @@ var _tune_button: Button
 var _log: EventLogView
 var _panel: TuningPanel
 var _gear: GearPanel
+## Where points are spent, the MENU's button to it, and the one on the HUD while there are
+## points left (where it is, and the finger on it).
+var _stats: StatsView
+var _hero_button: Button
+var _points_rect: Rect2 = Rect2()
+var _points_index: int = -1
 var _gear_button: Button
 ## The minimap and world map, and the small button left of the minimap that TUNE, GEAR and
 ## LOG fold into (David, Dec 22).
@@ -335,6 +341,9 @@ func _ready() -> void:
 	else:
 		_start_world()
 	_world.pickup_defs = _pickup_defs
+	_world.stats.defs = StatDef.parse_all(PixelAssets.read_text("res://assets/content/stats.json"))
+	if _world.stats.defs.is_empty():
+		push_error("Bad stats: " + PixelAssets.last_error)
 	if start_outdoors:
 		travel()
 	apply_equipment(true)
@@ -511,6 +520,16 @@ func _build_ui() -> void:
 	_gear_button.custom_minimum_size = Vector2(90, 40) * ui_scale
 	_ui_layer.add_child(_gear_button)
 	_gear_button.pressed.connect(_toggle_gear)
+	_hero_button = Button.new()
+	_hero_button.text = "HERO"
+	_hero_button.modulate = Color(1, 1, 1, 0.6)
+	_hero_button.add_theme_font_size_override("font_size", int(16 * ui_scale))
+	_hero_button.custom_minimum_size = Vector2(90, 40) * ui_scale
+	_ui_layer.add_child(_hero_button)
+	_hero_button.pressed.connect(open_stats)
+	_stats = StatsView.new(_font)
+	_stats.play = play_sound
+	_ui_layer.add_child(_stats)
 	_log = EventLogView.new(ui_scale)
 	_ui_layer.add_child(_log)
 	_ui_layer.add_child(_log.button)
@@ -544,6 +563,7 @@ func _release_controls() -> void:
 	_move_index = -1
 	_button_index = -1
 	_map_index = -1
+	_points_index = -1
 	_world.cancel_charge()
 
 
@@ -757,6 +777,9 @@ func close_map() -> bool:
 	if _preview != null and _preview.visible:
 		_preview.visible = false
 		return true
+	if _stats.open:
+		_stats.close()
+		return true
 	var was_open := _map.open
 	_map.close()
 	return was_open
@@ -766,8 +789,10 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	_menu_button.visible = not screen_open and not _map.open
-	var shown := screen_open or (_menu_open and not _map.open)
+	var covered := _map.open or _stats.open
+	_menu_button.visible = not screen_open and not covered
+	var shown := screen_open or (_menu_open and not covered)
+	_hero_button.visible = shown and not screen_open
 	_tune_button.visible = shown
 	_gear_button.visible = shown
 	_log.button.visible = _log.button.visible and shown
@@ -782,7 +807,7 @@ func _place_buttons() -> void:
 		corner.x = _map.mini_rect.position.x - gap
 	_menu_button.position = corner - Vector2(_menu_button.size.x, 0.0)
 	var y := corner.y + _menu_button.size.y + gap
-	for b: Button in [_tune_button, _gear_button, _log.button]:
+	for b: Button in [_hero_button, _tune_button, _gear_button, _log.button]:
 		b.position = Vector2(corner.x - b.size.x, y)
 		y += b.size.y + gap
 
@@ -790,6 +815,12 @@ func _place_buttons() -> void:
 ## Screen pixels per HUD art pixel.
 func _unit() -> float:
 	return float(maxi(2, int(minf(_size.x, _size.y)) / 180))
+
+
+## The screen to spend points on.
+func open_stats() -> void:
+	_release_controls()
+	_stats.show_for(_world)
 
 
 func _toggle_gear() -> void:
@@ -822,6 +853,7 @@ func relayout() -> void:
 		_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear_button.reset_size()
+		_hero_button.reset_size()
 		_log.button.reset_size()
 		_menu_button.reset_size()
 		_refresh_map()
@@ -835,6 +867,7 @@ func relayout() -> void:
 ## around it (TUNE can resize the minimap or turn it off).
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
+	_stats.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
 	# The log's lines go below the boss bar and the minimap; the whole log below its button.
 	var strip := maxf(_boss_bar_y() + _unit() * 6.0, _map.mini_rect.end.y + _unit() * 3.0)
@@ -902,6 +935,9 @@ func _update_cinematic(dt: float) -> void:
 	_world.cues.clear()
 	if _level_cue != "" and not _cinematic.showing():
 		_cinematic.start(_level_cue, _level_cue.trim_prefix("level:"))
+		var left := _world.stats.left(_world.leveling.level, tuning())
+		if left > 0:
+			_cinematic.subtitle = "%d points to spend" % left if left > 1 else "1 point to spend"
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
 	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
@@ -1105,7 +1141,7 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
-	_world.paused = _map.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0
+	_world.paused = _map.open or _stats.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0
 	_step_world(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
@@ -1289,15 +1325,21 @@ func _input(event: InputEvent) -> void:
 		if not close_map():
 			open_map()
 		return
+	if _stats.open:
+		_stats.handle(event)
+		return
 	if _map.open:
 		_map.handle(event)
 		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
-			for b: Button in [_menu_button, _tune_button, _gear_button, _log.button]:
+			for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 				if b.visible and b.get_global_rect().has_point(touch.position):
 					return
+			if _points_index < 0 and _points_rect.has_point(touch.position):
+				_points_index = touch.index
+				return
 			if _map_index < 0 and _map.mini_rect.has_point(touch.position):
 				_map_index = touch.index
 				return
@@ -1317,6 +1359,10 @@ func _input(event: InputEvent) -> void:
 			if touch.index == _button_index:
 				_button_index = -1
 				_world.release_attack()
+			if touch.index == _points_index:
+				_points_index = -1
+				if _points_rect.has_point(touch.position):
+					open_stats()
 			if touch.index == _map_index:
 				_map_index = -1
 				if _map.mini_rect.has_point(touch.position):
@@ -3090,6 +3136,17 @@ func _drive_pose() -> void:
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
 		return
+	if pose == "points":
+		# The screen to spend them on: some kept from before, two placed just now.
+		if _smoke_frames == 60:
+			_world.leveling.restore(6, 100, 0)
+			for id: String in ["health", "damage", "damage", "stamina"]:
+				_world.stats.place(_world, id)
+			open_stats()
+			for id: String in ["crit", "crit", "damage"]:
+				_world.stats.place(_world, id)
+		shot_ready = _smoke_frames > 65
+		return
 	if pose.begins_with("level_"):
 		_stage_level_up()
 		return
@@ -3271,7 +3328,7 @@ func _stage_drops(after: float) -> void:
 			k.landed = true
 			k.age = 1.0
 			_world.pickups.append(k)
-		var gain := Actors.Gain.new(p.x, p.y + 10.0, "+4", false)
+		var gain := Actors.Gain.new(p.x, p.y + 10.0, "+4", Actors.Gain.Kind.ARROWS)
 		gain.age = 0.25
 		_world.gains.append(gain)
 		_smoke_pose_at = _smoke_time + after
@@ -3471,12 +3528,12 @@ func _draw_vitals(u: float) -> void:
 	var y := float(_safe.position.y) + u * 3.0
 	var w := u * 64.0
 	var hp_h := u * 9.0
-	var hp_frac := clampf(float(p.hp) / Actors.Player.MAX_HP, 0.0, 1.0)
+	var hp_frac := clampf(float(p.hp) / p.max_hp, 0.0, 1.0)
 	var hp_fill := c_shadow
 	if p.hp <= 1 and int(_world.time * 4.0) % 2 == 0:
 		hp_fill = c_orange
 	_draw_meter(Rect2(x, y, w, hp_h), hp_frac, hp_fill, u)
-	var label := "HP %d/%d" % [maxi(p.hp, 0), Actors.Player.MAX_HP]
+	var label := "HP %d/%d" % [maxi(p.hp, 0), p.max_hp]
 	var tx := floorf(x + (w - PixelText.width(_font, label) * u) / 2.0)
 	var ty := y + u
 	PixelText.draw(_hud, _font, label, Vector2(tx + u, ty + u), u, c_outline)
@@ -3490,6 +3547,8 @@ func _draw_vitals(u: float) -> void:
 	# Only with a bow in the ranged set.
 	if _equipment.ranged_weapon() != null:
 		_draw_quiver(x, below, u)
+		below += u * 11.0
+	_draw_points_button(x, below, u)
 
 
 ## The hero's level, and a thin bar filling up toward the next one. It flashes as XP comes in.
@@ -3501,6 +3560,22 @@ func _draw_level(x: float, y: float, w: float, u: float) -> void:
 	var bar := x + (PixelText.width(_font, label) + 4) * u
 	var fill := c_white if lv.since_gain < 0.12 else c_xp
 	_draw_meter(Rect2(bar, y + u * 2.0, x + w - bar, u * 3.0), lv.fraction(tuning()), fill, u)
+
+
+## Points left to spend: a gold button that opens the screen for it.
+func _draw_points_button(x: float, y: float, u: float) -> void:
+	_points_rect = Rect2()
+	var left := _world.stats.left(_world.leveling.level, tuning())
+	# Not in a boss fight: its health bar is there.
+	if left <= 0 or _world.stats.defs.is_empty() or _world.map.door_locked:
+		return
+	var label := "+%d %s" % [left, "POINT" if left == 1 else "POINTS"]
+	var r := Rect2(x - u, y, (PixelText.width(_font, label) + 8) * u, u * 13.0)
+	_hud.draw_rect(r, c_outline)
+	_hud.draw_rect(r.grow(-u), c_gold.lightened(0.25 + 0.25 * sin(_world.time * 4.0)))
+	PixelText.draw(_hud, _font, label, r.position + Vector2(4.0, 3.0) * u, u, c_outline)
+	# Bigger than drawn, for thumbs.
+	_points_rect = r.grow(u * 4.0)
 
 
 func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
@@ -3651,13 +3726,13 @@ func _draw_pickups() -> void:
 
 
 ## "+1" numbers floating up where something was picked up: red for health, gold for arrows;
-## light blue for XP from a beaten enemy.
+## light blue for XP from a beaten enemy, orange for a critical hit.
 func _draw_gains() -> void:
 	for g: Actors.Gain in _world.gains:
 		var t := g.age / Actors.Gain.DURATION
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
-		var color := c_debug if g.xp else (c_shadow if g.heal else c_gold)
+		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange}.get(g.kind, c_gold)
 		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
 		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
 		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))

@@ -54,7 +54,7 @@ func rebuild() -> void:
 	var melee := eq.melee_weapon()
 	var ranged := eq.ranged_weapon()
 	var carried := _game.world().carried_weight()
-	_col.add_child(_label("Weight carried: %.1f kg (swims for about %.0f s)" % [carried, Stamina.MAX / maxf(0.1, Swimming.drain(carried, _game.tuning()))]))
+	_col.add_child(_label("Weight carried: %.1f kg (swims for about %.0f s)" % [carried, _game.world().stamina.most / maxf(0.1, Swimming.drain(carried, _game.tuning()))]))
 	_header("Weapon sets")
 	var in_use := "Ranged set" if eq.ranged_active else "Melee set"
 	if eq.can_swap():
