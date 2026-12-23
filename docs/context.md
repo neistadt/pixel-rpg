@@ -140,6 +140,8 @@ Keep it current when something important changes.
 - XP and levels (Dec 22): see vision "XP and levels". `scripts/screenshot.sh ... --pose=level_gain|level_up_40`
   stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
+- First beach as a tutorial (Dec 23): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
+  --pose=cove=sword|armed|gate|crabs|mud|exit` stages each piece of the way out.
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.
   `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in.

@@ -334,7 +334,10 @@ func test_a_scout_wants_what_is_dark_and_new() -> void:
 func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 	var o := _order(BotRun.JOURNEY, [], 3)
 	o.limit = 25.0
-	var run := BotRun.new(o, _shared(), FOLDER)
+	# An open beach, without the first one's rocks around it.
+	var rules := RunRules.new()
+	rules.scenery.cove = null
+	var run := BotRun.new(o, rules, FOLDER)
 	var aims: Dictionary = {}
 	while not run.done():
 		run.advance()

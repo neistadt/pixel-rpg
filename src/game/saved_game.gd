@@ -3,8 +3,7 @@ extends RefCounted
 ## Where the hero left off in a larger world, for CONTINUE on the title: where they stand (on
 ## the land or in a dungeon), hit points, arrows, stamina, level, XP and points, bosses beaten and their look. It is
 ## one small file in the world's folder ([LandStore]), next to the land itself. Enemies and
-## loot on the floor aren't kept: those are new after closing the game. The gear is saved on
-## its own (see [Equipment]).
+## loot on the floor aren't kept: those are new after closing the game.
 
 const FILE := "game.bin"
 ## Raise it when what is stored changes its meaning. Not for added entries: read those with
@@ -44,6 +43,10 @@ var xp: int = 0
 var xp_total: int = 0
 ## See [member HeroStats.placed].
 var points: Dictionary = {}
+## What the hero has ([method Equipment.to_dict]; empty: saved before games had their own), and
+## who is beaten on the first beach ([member WashedAshore.beaten]).
+var gear: Dictionary = {}
+var ashore: Dictionary = {}
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -79,6 +82,8 @@ static func of(w: GameWorld) -> SavedGame:
 	g.xp = w.leveling.xp
 	g.xp_total = w.leveling.total
 	g.points = w.stats.placed.duplicate()
+	g.gear = w.gear.to_dict() if w.gear != null else {}
+	g.ashore = w.ashore.beaten.duplicate()
 	return g
 
 
@@ -146,7 +151,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total, "points": points,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore,
 	})
 
 
@@ -179,6 +184,8 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.xp = int(d.get("xp", 0))
 	g.xp_total = int(d.get("xpTotal", 0))
 	g.points = d.get("points", {})
+	g.gear = d.get("gear", {})
+	g.ashore = d.get("ashore", {})
 	return g
 
 

@@ -13,6 +13,7 @@ const FOLDER := "user://worlds"
 const GROUP := 8
 const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
+const COVE_FILE := "cove.bin"
 ## Added to the name of the file before the newest one, where that is kept.
 const OLD := ".old"
 ## Chunks this far from the hero (in chunks) leave the memory.
@@ -27,6 +28,11 @@ var read: int = 0
 ## What stands about in this world, or null for nothing (see [method start_scene]).
 var scenery: SceneryDef = null
 var _start_scene: Scenery.Placed = null
+## The rock around the start ([method start_cove]), and whether it was looked for yet.
+var _cove: Cove = null
+var _cove_known: bool = false
+## Nobody ever walked in this world before.
+var _new_world: bool = true
 ## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
 ## get (0 = as many as their zone's difficulty says) and the most ways down per floor.
 var dungeon_defs: Dictionary = {}
@@ -72,7 +78,8 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 	_levels = world.difficulty_levels
 	_folder = folder
 	_maker = LandMaker.new(plan, world, terrain)
-	if _folder != "" and not FileAccess.file_exists(_folder.path_join(PLAN_FILE)):
+	_new_world = _folder == "" or not FileAccess.file_exists(_folder.path_join(PLAN_FILE))
+	if _folder != "" and _new_world:
 		DirAccess.make_dir_recursive_absolute(_folder)
 		_write(PLAN_FILE, plan.to_bytes(world))
 
@@ -102,6 +109,22 @@ func start_scene() -> Scenery.Placed:
 		if scenery != null and scenery.scenes.has("shipwreck"):
 			_start_scene = Scenery.on_shore(self, scenery.scenes["shipwreck"], _start_scene.hero)
 	return _start_scene
+
+
+## The rock around the beach where the hero washed ashore, or null: worlds from before it was
+## built stay as they are, and in some there is no room for it.
+func start_cove() -> Cove:
+	if _cove_known:
+		return _cove
+	_cove_known = true
+	var path := _folder.path_join(COVE_FILE)
+	if _folder != "" and FileAccess.file_exists(path):
+		_cove = Cove.from_bytes(FileAccess.get_file_as_bytes(path))
+	elif _new_world and scenery != null and scenery.cove != null:
+		_cove = Cove.around(self, start_scene(), scenery.cove)
+		if _cove != null and _folder != "":
+			_write(COVE_FILE, _cove.to_bytes())
+	return _cove
 
 
 ## There are dungeons like [param defs] in this world.

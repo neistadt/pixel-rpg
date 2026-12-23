@@ -113,6 +113,8 @@ var fort: FortSite = null
 var storey: int = 0
 ## Things standing or lying about, back to front (their tiles are solid already).
 var props: Array[Scenery.Prop] = []
+## The shut-in beach the world starts on, if it is around here.
+var cove: Cove = null
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false

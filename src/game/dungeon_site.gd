@@ -161,10 +161,14 @@ class Around:
 func find_place(store: LandStore, tile: Vector2i) -> bool:
 	var far := search()
 	var land := Around.new(store, tile - Vector2i.ONE * (far + AROUND) - size() / 2, far * 2 + AROUND * 2 + maxi(size().x, size().y))
+	var cove := store.start_cove()
 	var options: Array[Vector3i] = []
 	for dy: int in range(0, far * 2 + 1, 2):
 		for dx: int in range(0, far * 2 + 1, 2):
 			var at := Vector2i(AROUND + dx, AROUND + dy)
+			# Nor in front of the way off the first beach.
+			if cove != null and cove.area().grow(4).intersects(Rect2i(land.corner + at, size())):
+				continue
 			var cost := _cost(land, at)
 			if cost >= 0:
 				options.append(Vector3i(cost + int(Vector2(dx - far, dy - far).length() * 3.0), at.x, at.y))
@@ -210,8 +214,8 @@ func _keeps_ways(land: Around, at: Vector2i) -> bool:
 	# From the mouth, and then from wherever you can come in from farther away, which finds
 	# corners of other levels that only the way over the rock's place led to.
 	for from_edges: bool in [false, true]:
-		var before := _reach(land, region, from, Vector2i(-1000, 0), from_edges)
-		var after := _reach(land, region, from, at, from_edges)
+		var before := reach(land, region, from, Callable(), from_edges)
+		var after := reach(land, region, from, func(c: Vector2i) -> bool: return covers(c - at), from_edges)
 		for i: int in before.size():
 			if before[i] == 1 and after[i] == 0 and not covers(Vector2i(i % region.size.x, i / region.size.x) + region.position - at):
 				return false
@@ -219,17 +223,16 @@ func _keeps_ways(land: Around, at: Vector2i) -> bool:
 
 
 ## 1 for each cell of [param region] (row by row) that can be walked to from [param from] with
-## the rock at [param hill], or also from all around ([param from_edges]).
-func _reach(land: Around, region: Rect2i, from: Vector2i, hill: Vector2i, from_edges: bool) -> PackedByteArray:
+## rock wherever [param covered] says so (func(cell) -> bool), or also from all around ([param from_edges]).
+static func reach(land: Around, region: Rect2i, from: Vector2i, covered: Callable, from_edges: bool) -> PackedByteArray:
 	var w := region.size.x
 	# 2 = not to be walked on; so are the sides, which saves looking for them.
 	var came := PackedByteArray()
 	came.resize(w * region.size.y)
-	var standing := Rect2i(hill, size()).intersects(region)
 	for y: int in region.size.y:
 		for x: int in w:
 			var c := region.position + Vector2i(x, y)
-			if land.open[c.y * land.side + c.x] == 0 or (standing and covers(c - hill)):
+			if land.open[c.y * land.side + c.x] == 0 or (covered.is_valid() and covered.call(c)):
 				came[y * w + x] = 2
 	var start := (from.y - region.position.y) * w + from.x - region.position.x
 	came[start] = 1

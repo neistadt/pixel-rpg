@@ -304,6 +304,8 @@ func _ready() -> void:
 	_equipment = Equipment.new(weapons, shields, arrows)
 	if replay == null:
 		Stores.EquipmentStore.load_into(_equipment)
+		if resume != null and not resume.gear.is_empty():
+			_equipment.apply_dict(resume.gear)
 	else:
 		_equipment.apply_dict(replay.gear)
 	# Screenshots: "--weapon=fists,bow" fills both sets (the last one is in use); "no_bow"
@@ -730,6 +732,9 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	_panel.visible = false
 	_opening = null
 	_save_in = SAVE_EVERY
+	if game == null and tile == stream.home and replay == null and tuning().bare_start and weapon_override == "" and shield_override == "":
+		_equipment.apply_dict(Equipment.NOTHING)
+		apply_equipment(true)
 	if game == null and tuning().opening_scene and tile == stream.home:
 		play_opening()
 
@@ -1213,6 +1218,9 @@ func _process(delta: float) -> void:
 	_hide_ui_in_opening()
 	_follow_window()
 	_carry_effects()
+	if _world.gear_changed:
+		_world.gear_changed = false
+		apply_equipment(true)
 	if _world.swap_requested:
 		_world.swap_requested = false
 		if _equipment.ranged_active:
@@ -3257,6 +3265,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("opening"):
 		_stage_opening()
 		return
+	if pose.begins_with("cove"):
+		_stage_cove()
+		return
 	if pose.begins_with("map"):
 		_stage_map()
 		return
@@ -3851,8 +3862,28 @@ func _draw_pickups() -> void:
 		var bottom := ground + 1.0 + lift
 		_draw_sprite(key, left + w / 2.0, bottom + h / 2.0, false, false, _world_origin, float(_scale), 1)
 		# A glint sweeps over it now and then once it has settled.
-		if k.landed and fmod(k.age, 1.6) < 0.12:
+		if k.def.weapon != "":
+			_draw_gleam(Vector2(k.x, ground + 1.0 + lift), k.age)
+		elif k.landed and fmod(k.age, 1.6) < 0.12:
 			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
+
+
+## A weapon lying there catches the light: a star that opens and closes at its tip, and sparks
+## around it, so that it is seen from afar. [param at] is the middle of its foot.
+func _draw_gleam(at: Vector2, age: float) -> void:
+	var t := fmod(age, 1.8)
+	var tip := (at + Vector2(3.0, 8.0)).floor()
+	if t < 0.6:
+		var arm := roundi(sin(PI * t / 0.6) * 5.0)
+		for k: int in range(1, arm + 1):
+			var c := c_white if k < 3 else c_gold
+			for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+				_pixel(tip + d * k, c)
+		_pixel(tip, c_white)
+	for i: int in 3:
+		var u := fmod(age * 0.7 + i / 3.0, 1.0)
+		if u < 0.7:
+			_pixel((at + Vector2(-7.0 + i * 7.0, 1.0 + u * 14.0)).floor(), Color(c_gold, 1.0 - u))
 
 
 ## "+1" numbers floating up where something was picked up: red for health, gold for arrows;
@@ -4025,6 +4056,38 @@ func _stage_opening() -> void:
 	if not _starting and (_opening == null or _opening.age >= to):
 		_frozen = true
 		shot_ready = true
+
+
+## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,
+## or a piece of the way out ("cove=gate", "cove=crabs", "cove=mud", "cove=exit").
+func _stage_cove() -> void:
+	tuning().opening_scene = false
+	tuning().show_debug_overlay = false
+	_opening = null
+	if _starting or _world.land.loading:
+		_smoke_frames = 0
+		return
+	_cinematic.stop()
+	var what := pose.get_slice("=", 1)
+	var cove := _world.map.cove
+	if _smoke_frames == 5 and cove != null:
+		var off := Vector2(_world.map.origin)
+		if what == "sword" or what == "armed":
+			_place_hero(_world.land.store.start_scene().loot_at - off + (Vector2.ZERO if what == "armed" else Vector2(1.7, -0.7)))
+		else:
+			_equipment.take("short_sword")
+			apply_equipment(true)
+			var middle := Vector2.ZERO
+			var n := 0
+			for y: int in cove.size.y:
+				for x: int in cove.size.x:
+					if cove.piece_at(cove.corner + Vector2i(x, y)) == what:
+						middle += Vector2(cove.corner) + Vector2(x + 0.5, y + 0.5)
+						n += 1
+			_place_hero(middle / maxi(1, n) - off + (Vector2(0.0, -2.6) if what == "gate" else Vector2.ZERO))
+	_frozen = _smoke_frames > 60
+	# Long enough for the zone's name to be gone.
+	shot_ready = _smoke_frames > 64
 
 
 ## Screenshots of the world's first dungeon: "land_dungeon" in front of its hill,

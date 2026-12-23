@@ -84,6 +84,9 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows)
 	if not style.melee:
 		gear.ranged_active = true
+	if order.kind == JOURNEY and tuning.bare_start and style.melee and not style.bow:
+		# As everybody starts. There is no bow to be found yet, so those who need one bring theirs.
+		gear.apply_dict(Equipment.NOTHING)
 	gear.give_to(world)
 	_give_level(style)
 	world.refill_quiver()

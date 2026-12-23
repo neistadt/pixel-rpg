@@ -328,6 +328,7 @@ func _tab_world() -> void:
 ## The larger world: its plan, and walking in it.
 func _tab_worldgen() -> void:
 	_toggle("Start on the beach of the larger world (off = in the old dungeon; takes effect on New map)", "beach_start")
+	_toggle("Start with nothing: find a sword, get past the crabs (new worlds)", "bare_start")
 	_slider("Saved worlds to keep (now %d). 0 = all; else a new game deletes the ones played longest ago, for good" % LandStore.worlds().size(), 0.0, 10.0, 1.0, "worlds_kept")
 	_col.add_child(_button("Show the world preview", func() -> void: _game.open_world_preview()))
 	_toggle("Debug map (also a button on the full map): shows all zones, tap to go there", "warp_map")

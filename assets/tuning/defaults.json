@@ -156,6 +156,7 @@
   "fortDensity": 0.25,
   "passTiles": 240,
   "beachStart": true,
+  "bareStart": true,
   "worldsKept": 5,
   "xpFactor": 1.0,
   "xpFirstLevel": 30,

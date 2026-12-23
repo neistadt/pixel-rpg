@@ -8,6 +8,10 @@ const SEARCH := 24
 ## ...with the ocean at most this far from its first item, the wreck itself.
 const OCEAN_NEAR := 9
 const SHALLOW := -2
+## Farther from the ocean than this (tiles) the waves don't come.
+const DRY := 2
+## The find lies about this far from the hero (tiles).
+const FIND_FROM_HERO := 3.5
 ## Each tile between the wreck and the water counts for this many between it and the planned
 ## start: it lies right at the waterline where the shore allows (David, Dec 22).
 const BY_WATER := 4.0
@@ -40,6 +44,12 @@ class Placed:
 	## the scene needs, however narrow it was.
 	var beach: Dictionary = {}
 	var ground: String = ""
+	## The tile in its middle, and those that have to stay open around its things.
+	var center: Vector2i = Vector2i.ZERO
+	var kept: Array[Vector2i] = []
+	## A pickup in it ([member SceneryDef.Find.pickup]; "" = none) and where (tiles of the world).
+	var loot: String = ""
+	var loot_at: Vector2 = Vector2.ZERO
 
 
 ## Places [param scene] on the shore as near as possible to [param tile]. The same land
@@ -125,7 +135,13 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 		p.at = Vector2(corner + best_at) + item.at
 		placed.props.append(p)
 	placed.ground = scene.ground
+	placed.center = corner + best_at + scene.size / 2
+	for n: Vector2i in need:
+		placed.kept.append(corner + best_at + n)
 	var level := open[(best_at.y + scene.hero.y) * side + best_at.x + scene.hero.x]
+	if scene.find != null:
+		_place_find(placed, scene, corner, best_at, func(c: Vector2i) -> bool:
+			return open[c.y * side + c.x] == level and to_ocean[c.y * side + c.x] > DRY)
 	var center := Vector2(best_at) + Vector2(scene.size) / 2.0
 	for y: int in side:
 		for x: int in side:
@@ -136,6 +152,43 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 	# Back to front, as they are drawn.
 	placed.props.sort_custom(func(a: Prop, b: Prop) -> bool: return a.at.y > b.at.y)
 	return placed
+
+
+## Puts the scene's find near the hero, clear of everything else. [param dry]: func(cell) -> bool.
+static func _place_find(placed: Placed, scene: SceneryDef.Scene, corner: Vector2i, scene_at: Vector2i, dry: Callable) -> void:
+	var find := scene.find
+	var hero := Vector2(scene_at + scene.hero) + Vector2(0.5, 0.5)
+	var best := INF
+	var best_at := Vector2i.ZERO
+	for dy: int in range(-7, 8):
+		for dx: int in range(-7, 8):
+			var room := Rect2i(scene_at + scene.hero + Vector2i(dx, dy), find.size)
+			var far := (Vector2(room.position) + Vector2(find.size) / 2.0).distance_to(hero)
+			# Rather beside or below the hero than up behind the wreck.
+			var cost := absf(far - FIND_FROM_HERO) + maxf(0.0, dy) * 0.3
+			if cost >= best or far < 2.0:
+				continue
+			var clear := true
+			for y: int in find.size.y:
+				for x: int in find.size.x:
+					clear = clear and dry.call(room.position + Vector2i(x, y))
+			for item: SceneryDef.Item in scene.items:
+				var size := item.prop.size if item.prop.size != Vector2i.ZERO else Vector2i(2, 1)
+				clear = clear and not Rect2(Vector2(scene_at) + item.at, size).grow(0.4).intersects(Rect2(room))
+			if clear:
+				best = cost
+				best_at = room.position
+	if best == INF:
+		best_at = scene_at + scene.hero + Vector2i(1, -1)
+	var p := Prop.new()
+	p.def = find.prop
+	p.at = Vector2(corner + best_at)
+	placed.props.append(p)
+	placed.loot = find.pickup
+	placed.loot_at = p.at + find.at
+	for y: int in range(-1, find.size.y + 1):
+		for x: int in range(-1, find.size.x + 1):
+			placed.kept.append(corner + best_at + Vector2i(x, y))
 
 
 static func _fits(open: PackedInt32Array, side: int, at: Vector2i, need: Dictionary, hero: Vector2i) -> bool:

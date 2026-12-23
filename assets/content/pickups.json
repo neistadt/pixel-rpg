@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "What beaten enemies can drop (each enemy's drops {chance, rolls} in enemies.json says how often). heal: hit points a pickup gives back; arrows: arrows it puts in the quiver. weight: how likely this kind is, relative to the others, when a drop happens. A kind the hero has no room for (full health, full quiver) never drops, and the less of it the hero has, the likelier it gets (TUNE Drops).",
+  "notes": "What beaten enemies can drop (each enemy's drops {chance, rolls} in enemies.json says how often). heal: hit points a pickup gives back; arrows: arrows it puts in the quiver. weapon: a weapon (weapons.json) the hero takes in hand; it stays where it lies until then. weight: how likely this kind is, relative to the others, when a drop happens (0 = never drops). A kind the hero has no room for (full health, full quiver) never drops, and the less of it the hero has, the likelier it gets (TUNE Drops).",
   "pickups": [
     {
       "id": "heart",
@@ -15,6 +15,13 @@
       "sprite": "sprites/pickup_arrows.json",
       "arrows": 4,
       "weight": 1
+    },
+    {
+      "id": "short_sword",
+      "name": "Short Sword",
+      "sprite": "sprites/sword_diag.json",
+      "weapon": "short_sword",
+      "weight": 0
     }
   ]
 }

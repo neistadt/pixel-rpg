@@ -13,6 +13,9 @@ const NO_PROPS: Array[String] = []
 const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
 
+## Nothing at all, as a new game starts ([method apply_dict]).
+const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": ""}
+
 var weapons: Array[WeaponDef] = []
 var shields: Array[ShieldDef] = []
 var arrows: Array[ArrowDef] = []
@@ -104,8 +107,18 @@ func swap_set() -> bool:
 	return true
 
 
+## Puts the weapon [param id] into its set and in hand. False if there is no such weapon.
+func take(id: String) -> bool:
+	for i: int in weapons.size():
+		if weapons[i].id == id:
+			weapon_index = i
+			return true
+	return false
+
+
 ## Puts what is equipped in the hands of the hero of [param w], which drops any charge.
 func give_to(w: GameWorld) -> void:
+	w.gear = self
 	w.weapon = weapon()
 	w.shield = shield()
 	w.quiver = quiver()

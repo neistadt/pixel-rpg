@@ -1,6 +1,7 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it.",
+  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero.",
   "props": [
+    {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
     {"id": "barrel", "sprite": "sprites/scenery/barrel.json", "blocks": ["#"]},
     {"id": "planks", "sprite": "sprites/scenery/planks.json"},
@@ -12,6 +13,20 @@
       {"prop": "barrel", "at": [8, 4]},
       {"prop": "planks", "at": [0.5, 2.3]},
       {"prop": "oar", "at": [6.4, 1.6]}
-    ]}
+    ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}}
+  },
+  "cove": {
+    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground, and who is there (at = tiles along it and off its middle). Uneven pieces have ragged sides.",
+    "beach": [10, 8],
+    "wall": 5,
+    "way": [
+      {"id": "gate", "length": 5, "width": 2, "ground": "sand", "foes": [{"enemy": "old_crab", "at": [2.5, 0]}]},
+      {"id": "crabs", "length": 11, "width": 9, "ground": "sand", "uneven": true, "foes": [
+        {"enemy": "beach_crab", "at": [4.5, -2.2]}, {"enemy": "beach_crab", "at": [5, 0]}, {"enemy": "beach_crab", "at": [4.5, 2.2]},
+        {"enemy": "beach_crab", "at": [7.5, -1.2]}, {"enemy": "beach_crab", "at": [7.5, 1.2]}]},
+      {"id": "pass", "length": 4, "width": 2, "ground": "dirt"},
+      {"id": "mud", "length": 8, "width": 6, "ground": "mud", "uneven": true},
+      {"id": "exit", "length": 4, "width": 3, "ground": "dirt"}
+    ]
   }
 }

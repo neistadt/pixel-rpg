@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "bareStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -65,6 +65,8 @@ var zoom_punch: int = 1
 var opening_scene: bool = true
 ## A new game starts on the beach of a larger world; off = in the old dungeon with its outdoors.
 var beach_start: bool = true
+## A new game there starts with nothing in hand, on a shut-in beach that teaches the moves.
+var bare_start: bool = true
 ## Starting a new game deletes the saved worlds played longest ago until this many are left
 ## (0 = keeps all). David picked 5 (Dec 22).
 var worlds_kept: int = 5

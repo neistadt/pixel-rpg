@@ -1,7 +1,7 @@
 class_name PickupDef
 extends RefCounted
 ## Something a beaten enemy can drop, defined as data (assets/content/pickups.json): a heart
-## that heals or a bundle of arrows for the quiver.
+## that heals, a bundle of arrows for the quiver, or a weapon lying about.
 
 var id: String = ""
 var display_name: String = ""
@@ -10,7 +10,10 @@ var sprite_path: String = ""
 var heal: int = 0
 ## Arrows it puts in the quiver.
 var arrows: int = 0
-## How likely this kind is, relative to the others, when an enemy drops something.
+## The weapon the hero takes in hand with it ([member WeaponDef.id]), "" = none. It stays where it
+## lies until then.
+var weapon: String = ""
+## How likely this kind is, relative to the others, when an enemy drops something (0 = never).
 var weight: float = 1.0
 
 
@@ -26,8 +29,9 @@ static func parse_all(text: String) -> Array[PickupDef]:
 		p.sprite_path = str(item.get("sprite", ""))
 		p.heal = int(item.get("heal", 0))
 		p.arrows = int(item.get("arrows", 0))
+		p.weapon = str(item.get("weapon", ""))
 		p.weight = float(item.get("weight", 1.0))
-		if p.id == "" or p.sprite_path == "" or p.weight <= 0.0 or p.heal < 0 or p.arrows < 0 or p.heal + p.arrows <= 0:
+		if p.id == "" or p.sprite_path == "" or p.weight < 0.0 or p.heal < 0 or p.arrows < 0 or (p.heal + p.arrows <= 0 and p.weapon == ""):
 			PixelAssets.last_error = "Pickup '%s' is invalid" % p.id
 			return []
 		result.append(p)

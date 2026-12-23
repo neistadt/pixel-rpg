@@ -1,0 +1,208 @@
+extends TestCase
+## The shut-in beach a new world starts on, and the start with nothing in hand.
+
+const FOLDER := "user://test_worlds/cove"
+
+var _world: WorldDef = null
+var _terrain: TerrainDef = null
+var _scenery: SceneryDef = null
+
+
+func _store(seed_value: int, folder: String = "") -> LandStore:
+	_world = WorldDef.parse(asset("content/world.json"))
+	_terrain = TerrainDef.parse(asset("content/terrain.json"))
+	_scenery = SceneryDef.parse(asset("content/scenery.json"))
+	check(_scenery != null and _scenery.cove != null, "data: " + PixelAssets.last_error)
+	var plan := LandStore.plan_for(folder, _world, WorldPlanner.Options.from_tuning(defaults()), seed_value)
+	var store := LandStore.new(plan, _world, _terrain, folder)
+	store.scenery = _scenery
+	return store
+
+
+func _gear() -> Equipment:
+	return Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")))
+
+
+## A new game with nothing in hand, on the beach of [param store].
+func _game(store: LandStore, gear: Equipment = null) -> GameWorld:
+	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
+	defs.append_array(EnemyDef.parse_all(asset("content/animals.json")))
+	var t := defaults()
+	t.animal_count = 0
+	t.enemy_count = 0
+	var w := GameWorld.new(DungeonMap.generate(32, 32, 1), t, defs, 1)
+	w.pickup_defs = PickupDef.parse_all(asset("content/pickups.json"))
+	if gear == null:
+		gear = _gear()
+		gear.apply_dict(Equipment.NOTHING)
+	gear.give_to(w)
+	var stream := LandStream.new(store)
+	stream.in_step = true
+	stream.home = store.plan.tile_of(store.plan.start)
+	w.enter_land(stream, 1, stream.home)
+	while stream.loading:
+		w.update(0.0)
+	return w
+
+
+func _guard(w: GameWorld, id: String) -> Actors.Enemy:
+	for e: Actors.Enemy in w.enemies:
+		if e.def.id == id:
+			return e
+	return null
+
+
+func _stand(w: GameWorld, at: Vector2) -> void:
+	w.player.x = at.x
+	w.player.y = at.y
+
+
+## Cells that can be walked or swum to from [param from], all water counted as open.
+func _reached(map: DungeonMap, from: Vector2i) -> Dictionary:
+	var seen: Dictionary = {from: true}
+	var queue: Array[Vector2i] = [from]
+	var k := 0
+	while k < queue.size():
+		var at := queue[k]
+		k += 1
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var c := at + d
+			if not seen.has(c) and (not map.is_solid(c.x, c.y) or map.is_swim(c.x, c.y)) and map.ground_at(c.x, c.y) != null:
+				seen[c] = true
+				queue.append(c)
+	return seen
+
+
+func test_the_only_way_off_the_first_beach_is_past_the_old_crab() -> void:
+	for seed_value: int in [42, 5, 20]:
+		var store := _store(seed_value)
+		var name := "seed %d" % seed_value
+		var cove := store.start_cove()
+		check(cove != null, name + ": there is one")
+		if cove == null:
+			continue
+		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+		var hero := store.start_scene().hero - map.origin
+		var out := cove.exit - map.origin
+		var all := _reached(map, hero)
+		check(all.has(out), name + ": you can get out")
+		check(all.has(Vector2i((store.start_scene().loot_at).floor()) - map.origin), name + ": and to the sword")
+		# With the gate shut, not even by swimming.
+		for y: int in cove.size.y:
+			for x: int in cove.size.x:
+				if cove.piece_at(cove.corner + Vector2i(x, y)) == "gate":
+					var c := cove.corner + Vector2i(x, y) - map.origin
+					map._solid[c.y * map.width + c.x] = 1
+		var shut := _reached(map, hero)
+		check(not shut.has(out), name + ": only through the gate")
+		check(shut.size() > 80, name + ": there is a beach to walk on")
+		for i: int in cove.foes.size():
+			var at := Vector2i(cove.posts[i].floor())
+			check(cove.is_inside(at), "%s: %s stands inside" % [name, cove.foes[i]])
+
+
+func test_the_sword_lies_there_until_it_is_taken() -> void:
+	var w := _game(_store(42))
+	check(w.weapon.unarmed and not w.has_shield() and w.gear.ranged_weapon() == null, "nothing in hand")
+	eq(w.pickups.size(), 1, "the sword")
+	var sword := w.pickups[0]
+	for _i: int in 120 * 20:
+		w.update(1.0 / 120.0)
+	eq(w.pickups.size(), 1, "it doesn't fade")
+	_stand(w, Vector2(sword.x, sword.y))
+	w.update(1.0 / 120.0)
+	eq(w.pickups.size(), 0, "taken")
+	eq(w.weapon.id, "short_sword", "in hand")
+	check(w.gear_changed, "the view is told")
+	w.ashore.settle(w)
+	eq(w.pickups.size(), 0, "there is only one")
+	var armed := _game(_store(42), _gear())
+	eq(armed.pickups.size(), 0, "none for who has a weapon already")
+
+
+func test_bare_hands_do_nothing_to_the_old_crab_but_a_sword_does() -> void:
+	var w := _game(_store(42))
+	var crab := _guard(w, "old_crab")
+	check(crab != null, "it is there")
+	if crab == null:
+		return
+	var hp := crab.hp
+	# Just outside, on the beach's side of it.
+	var way := (Vector2(w.player.x, w.player.y) - Vector2(crab.x, crab.y)).normalized()
+	way = Vector2(signf(way.x), 0.0) if absf(way.x) > absf(way.y) else Vector2(0.0, signf(way.y))
+	_stand(w, Vector2(crab.x, crab.y) + way * 19.0)
+	for i: int in 120 * 6:
+		if i % 60 == 0:
+			w.queue_attack()
+		w.update(1.0 / 120.0)
+		_stand(w, Vector2(crab.x, crab.y) + way * 19.0)
+	eq(crab.hp, hp, "punches bounce off")
+	eq(w.player.hp, w.player.max_hp, "it doesn't hurt anybody")
+	w.gear.take("short_sword")
+	w.gear.give_to(w)
+	for i: int in 120 * 4:
+		if i % 60 == 0:
+			w.queue_attack()
+		w.update(1.0 / 120.0)
+	check(_guard(w, "old_crab") == null, "the sword beats it")
+	w.ashore.settle(w)
+	check(_guard(w, "old_crab") == null, "for good")
+
+
+func test_nobody_squeezes_or_dashes_past_the_old_crab() -> void:
+	var w := _game(_store(42))
+	var crab := _guard(w, "old_crab")
+	var cove := w.map.cove
+	var way := (Vector2(cove.posts[1]) - cove.posts[0]).normalized()
+	way = Vector2(signf(way.x), 0.0) if absf(way.x) > absf(way.y) else Vector2(0.0, signf(way.y))
+	for off: float in [-10.0, 0.0, 10.0]:
+		_stand(w, Vector2(crab.x, crab.y) - way * 26.0 + way.orthogonal() * off)
+		w.has_move_target = true
+		for i: int in 120 * 3:
+			w.move_target = Vector2(w.player.x, w.player.y) + way * 60.0
+			if i % 90 == 0:
+				w.dash(way, false)
+			w.update(1.0 / 120.0)
+		var past := (Vector2(w.player.x, w.player.y) - Vector2(crab.x, crab.y)).dot(way)
+		check(past < 0.0, "still before it, from %d px off (%.0f)" % [off, past])
+
+
+func test_who_is_beaten_and_what_is_carried_is_saved() -> void:
+	var store := _store(42)
+	var w := _game(store)
+	w.gear.take("short_sword")
+	w.gear.give_to(w)
+	_guard(w, "old_crab").hp = 0
+	w.update(1.0 / 120.0)
+	var g := SavedGame.from_bytes(SavedGame.of(w).to_bytes())
+	eq(str(g.gear["melee"]), "short_sword", "the gear")
+	var gear := _gear()
+	gear.apply_dict(g.gear)
+	check(not gear.can_swap() and not gear.shield_equipped(), "and only that")
+	var again := _game(store, gear)
+	check(_guard(again, "old_crab") != null, "a new game has it back")
+	again.resume(again.land, g)
+	while again.land.loading:
+		again.update(0.0)
+	check(_guard(again, "old_crab") == null, "the saved one hasn't")
+	check(_guard(again, "beach_crab") != null, "the others are still there")
+
+
+func test_old_worlds_keep_their_open_beach_and_new_ones_their_cove() -> void:
+	_forget()
+	var store := _store(42, FOLDER)
+	var cove := store.start_cove()
+	check(cove != null and FileAccess.file_exists(FOLDER.path_join(LandStore.COVE_FILE)), "stored")
+	var again := _store(42, FOLDER).start_cove()
+	check(again != null and again.cells == cove.cells and again.corner == cove.corner, "read back the same")
+	# As it was before there were any.
+	DirAccess.remove_absolute(FOLDER.path_join(LandStore.COVE_FILE))
+	eq(_store(42, FOLDER).start_cove(), null, "none in a world from before")
+	_forget()
+
+
+func _forget() -> void:
+	if DirAccess.dir_exists_absolute(FOLDER):
+		for file: String in DirAccess.get_files_at(FOLDER):
+			DirAccess.remove_absolute(FOLDER.path_join(file))
+		DirAccess.remove_absolute(FOLDER)

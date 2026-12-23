@@ -37,13 +37,11 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	for t: Vector2i in scene.beach:
 		if area.has_point(t):
 			ground[(t.y - area.position.y) * CELLS + t.x - area.position.x] = beach
+	var cove := store.start_cove()
 	for p: Scenery.Prop in scene.props:
 		if not area.grow(8).has_point(Vector2i(p.at)):
 			continue
 		props.append(p)
-		for c: Vector2i in p.cells():
-			if area.has_point(c):
-				solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
 	var map := DungeonMap.new(CELLS, CELLS, solid, CELLS / 2, CELLS / 2)
 	map.windowed = true
 	map.origin = corner * S
@@ -58,6 +56,14 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	map.heights.resize(CELLS * CELLS)
 	for i: int in CELLS * CELLS:
 		map.heights[i] = heights[i] / 32.0
+	if cove != null:
+		cove.stamp(map)
+		map.cove = cove
+	# The wreck stands on the beach, whatever was there before.
+	for p: Scenery.Prop in props:
+		for c: Vector2i in p.cells():
+			if area.has_point(c):
+				map._solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)

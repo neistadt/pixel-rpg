@@ -21,6 +21,18 @@ class Item:
 	var at: Vector2 = Vector2.ZERO
 
 
+## A prop on dry sand near the hero, and beside it a pickup ([PickupDef]) that lies there until
+## the hero has a weapon.
+class Find:
+	extends RefCounted
+	var prop: PropDef
+	var pickup: String = ""
+	## The pickup, from the prop's lower left corner (tiles).
+	var at: Vector2 = Vector2.ZERO
+	## The room both take (tiles).
+	var size: Vector2i = Vector2i.ONE
+
+
 class Scene:
 	extends RefCounted
 	var size: Vector2i = Vector2i.ONE
@@ -29,11 +41,15 @@ class Scene:
 	## The ground it should be on.
 	var ground: String = ""
 	var items: Array[Item] = []
+	## Null: nothing.
+	var find: Find = null
 
 
 var props: Array[PropDef] = []
 ## Name -> [Scene].
 var scenes: Dictionary = {}
+## What shuts in the beach a new world starts on, or null.
+var cove: CoveDef = null
 
 
 ## Null if anything is invalid (see PixelAssets.last_error).
@@ -71,10 +87,23 @@ static func parse(text: String) -> SceneryDef:
 			item.at = _pair(entry.get("at", []))
 			valid = valid and item.prop != null
 			scene.items.append(item)
+		if from.has("find"):
+			var d_find: Dictionary = from["find"]
+			scene.find = Find.new()
+			scene.find.prop = by_id.get(str(d_find.get("prop", "")))
+			scene.find.pickup = str(d_find.get("pickup", ""))
+			scene.find.at = _pair(d_find.get("at", []))
+			scene.find.size = Vector2i(_pair(d_find.get("size", [])))
+			valid = valid and scene.find.prop != null
 		if not valid:
 			PixelAssets.last_error = "Scene '%s' is invalid" % id
 			return null
 		s.scenes[id] = scene
+	if d.has("cove"):
+		s.cove = CoveDef.parse(d["cove"])
+		if s.cove == null:
+			PixelAssets.last_error = "The cove is invalid"
+			return null
 	return s
 
 

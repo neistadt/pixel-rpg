@@ -61,7 +61,7 @@ func _run(world: GameWorld, seconds: float) -> void:
 
 func test_pickups_and_drop_rates_are_data() -> void:
 	var pickups := _pickups()
-	eq(pickups.size(), 2, "heart and arrows")
+	eq(pickups.size(), 3, "heart, arrows and the first sword")
 	eq(pickups[0].heal, 1, "a heart heals 1")
 	check(pickups[1].arrows > 0, "a bundle holds arrows")
 	for p: PickupDef in pickups:
