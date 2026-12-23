@@ -28,7 +28,7 @@ func test_chunk_keys_cover_the_view() -> void:
 
 
 func _look() -> Array:
-	return [true, GroundBaker.CliffStyle.CONNECTED, true, true, true, true]
+	return [true, GroundBaker.CliffStyle.CONNECTED, true, true, true, true, true]
 
 
 func test_chunks_near_the_view_are_baked_and_far_ones_dropped() -> void:

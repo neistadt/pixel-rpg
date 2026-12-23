@@ -86,6 +86,11 @@ func _cost(land: Around, at: Vector2i) -> int:
 
 # ------------------------------------------------------------------ in the land
 
+## Its towers hide what is right behind them, and what stands before the gate needs room.
+func clearing() -> Rect2i:
+	return area().grow(3).grow_individual(0, APPROACH, 0, plan.levels() * FortPlan.STOREY)
+
+
 func stamp(window: DungeonMap) -> void:
 	_make_zones(window)
 	window.floors[0].enemies += _enemies()
@@ -199,6 +204,8 @@ func _raised(window: DungeonMap, storey: int, at: Vector2i) -> DungeonMap:
 	m.shore = window.shore
 	m.shore_spots = window.shore_spots
 	m.surface = window.surface
+	m.trees = window.trees
+	m.crowns = window.crowns
 	m.seen.resize(n)
 	m.halls = [Rect2i(at, plan.size)]
 	m.fort = self

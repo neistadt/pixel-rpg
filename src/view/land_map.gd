@@ -262,7 +262,7 @@ func _clamped(at: Vector2) -> Vector2:
 func _paint(i: int) -> void:
 	var spot := _atlas.spots[i]
 	var g := WorldAtlas.ground_of(spot)
-	var c := _colors[g] if g < _colors.size() else DIM
+	var c := MapView.WOODS if g == WorldAtlas.WOODS else _colors[g] if g < _colors.size() else DIM
 	c = Color(c * (0.9 + MapView.LEVEL * 0.7 * WorldAtlas.level_of(spot)), 1.0).clamp()
 	var tile := _atlas.tile_of(i)
 	var zone := _atlas.plan.zone_at(Vector2i((Vector2(tile) / _atlas.plan.cell_tiles).floor()))

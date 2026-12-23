@@ -113,6 +113,14 @@ var fort: FortSite = null
 var storey: int = 0
 ## Things standing or lying about, back to front (their tiles are solid already).
 var props: Array[Scenery.Prop] = []
+## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
+## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
+## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).
+var trees: PackedByteArray = PackedByteArray()
+var crowns: PackedByteArray = PackedByteArray()
+## Half a trunk (px). With the hero's radius it is more than half a cell: nobody as big as the
+## hero gets their middle into a tree's cell.
+const TRUNK := 4.0
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
@@ -131,6 +139,26 @@ func is_solid(tx: int, ty: int) -> bool:
 		return true
 	var i := ty * width + tx
 	return _solid[i] == 1 or (door_locked and door_cells.has(i))
+
+
+## What grows on that cell: 0 = nothing (see [member trees]).
+func tree_at(tx: int, ty: int) -> int:
+	if trees.is_empty() or storey > 0 or tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return 0
+	return trees[ty * width + tx]
+
+
+## Does a box around (x, y) (world px) touch the trunk on cell ([param tx], [param ty])?
+static func trunk_hits(tx: int, ty: int, x: float, y: float, half_w: float, half_h: float) -> bool:
+	return absf(x - (tx + 0.5) * GridPhysics.TILE) < half_w + TRUNK and absf(y - (ty + 0.5) * GridPhysics.TILE) < half_h + TRUNK
+
+
+## Does a tree stop a shot at (x, y) (world px)?
+func tree_stops(x: float, y: float) -> bool:
+	var tx := floori(x / GridPhysics.TILE)
+	var ty := floori(y / GridPhysics.TILE)
+	var kind := tree_at(tx, ty)
+	return kind > 0 and terrain.trees[kind - 1].tall and trunk_hits(tx, ty, x, y, 1.0, 1.0)
 
 
 ## Deep water the hero can swim in (solid to everything else).

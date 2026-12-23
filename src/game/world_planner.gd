@@ -21,6 +21,8 @@ const PASS_TILES := 240
 const MOUNTAIN_DUNGEONS := 0.2
 ## The same for forts.
 const FORTS := 0.25
+## The same for forests, which are zones of their own.
+const FORESTS := 0.25
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
@@ -39,6 +41,8 @@ class Options:
 	var pockets: float = 0.12
 	## Tiles from one mountain pass to the next along a border; 0 = mountains are open.
 	var pass_tiles: int = PASS_TILES
+	## Share of the zones that are forest.
+	var forests: float = FORESTS
 	## Feature id -> share of zones, instead of the data's.
 	var density: Dictionary = {}
 
@@ -49,6 +53,8 @@ class Options:
 		# Later additions only count when changed, so that worlds from before them are found.
 		if pass_tiles != PASS_TILES:
 			parts.append(pass_tiles)
+		if not is_equal_approx(forests, FORESTS):
+			parts.append("forests %s" % forests)
 		return "%08x" % str(parts).hash()
 
 
@@ -61,6 +67,7 @@ class Options:
 		o.rivers = t.river_amount
 		o.pockets = t.danger_pockets
 		o.pass_tiles = t.pass_tiles
+		o.forests = t.forest_share
 		o.density = {"dungeon": t.dungeon_density}
 		if not is_equal_approx(t.mountain_dungeon_density, MOUNTAIN_DUNGEONS):
 			o.density["mountain_dungeon"] = t.mountain_dungeon_density
@@ -151,6 +158,7 @@ func _run() -> WorldPlan:
 	_pick_lands()
 	_pick_start()
 	_measure_walk()
+	_grow_forests()
 	_set_difficulty()
 	_place_features()
 	_name_zones()
@@ -623,9 +631,37 @@ func _pick_lands() -> void:
 	for z: int in _plan.zones.size():
 		for l: int in _def.lands.size():
 			var land := _def.lands[l]
+			if land.share > 0.0:
+				continue
 			if float(shares[z][land.measure]) / _plan.zones[z].cells >= land.at_least:
 				_plan.zones[z].land = l
 				break
+
+
+## Lands with a share take zones over from others: the one nearest to the start, so that there is
+## always one to find early on, then any. Its own dice leave the rest of the world as it was.
+func _grow_forests() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([_plan.world_seed, "forests"])
+	for l: int in _def.lands.size():
+		var land := _def.lands[l]
+		if land.share <= 0.0:
+			continue
+		# The data's share, unless TUNE says otherwise.
+		var share := land.share * _o.forests / FORESTS
+		var free: Array[Vector2] = []
+		for z: int in _plan.zones.size():
+			if z != _plan.start_zone() and land.from.has(_def.lands[_plan.zones[z].land].id):
+				free.append(Vector2(dice.randf(), z))
+		var nearest := -1
+		for k: int in free.size():
+			if nearest < 0 or _plan.zones[int(free[k].y)].distance < _plan.zones[int(free[nearest].y)].distance:
+				nearest = k
+		if nearest >= 0:
+			free[nearest].x = -1.0
+		free.sort()
+		for k: int in mini(free.size(), roundi(share * _plan.zones.size())):
+			_plan.zones[int(free[k].y)].land = l
 
 
 func _on_shore(i: int) -> bool:
