@@ -77,6 +77,8 @@ class Settings:
 	## that world again (REPLAY) instead of a new one.
 	var world_seed: int = 0
 	var same_world: bool = false
+	## New games start with the tutorial (else past it, sword in hand).
+	var tutorial: bool = true
 	## When the newest crash already copied from the title screen happened (unix msec).
 	var crash_seen: int = 0
 
@@ -94,6 +96,7 @@ class Settings:
 			tune_tab = str(d.get("tuneTab", ""))
 			world_seed = int(d.get("worldSeed", 0))
 			same_world = bool(d.get("sameWorld", false))
+			tutorial = bool(d.get("tutorial", true))
 			crash_seen = int(d.get("crashSeen", 0))
 
 	func save() -> void:
@@ -101,5 +104,5 @@ class Settings:
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "crashSeen": crash_seen}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "tutorial": tutorial, "crashSeen": crash_seen}))
 		f.close()

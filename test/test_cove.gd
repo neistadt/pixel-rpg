@@ -24,7 +24,7 @@ func _gear() -> Equipment:
 
 
 ## A new game with nothing in hand, on the beach of [param store].
-func _game(store: LandStore, gear: Equipment = null) -> GameWorld:
+func _game(store: LandStore, gear: Equipment = null, tile: Vector2i = Vector2i.MAX) -> GameWorld:
 	var defs := EnemyDef.parse_all(asset("content/enemies.json"))
 	defs.append_array(EnemyDef.parse_all(asset("content/animals.json")))
 	var t := defaults()
@@ -39,7 +39,7 @@ func _game(store: LandStore, gear: Equipment = null) -> GameWorld:
 	var stream := LandStream.new(store)
 	stream.in_step = true
 	stream.home = store.plan.tile_of(store.plan.start)
-	w.enter_land(stream, 1, stream.home)
+	w.enter_land(stream, 1, stream.home if tile == Vector2i.MAX else tile)
 	while stream.loading:
 		w.update(0.0)
 	return w
@@ -278,3 +278,16 @@ func _forget() -> void:
 		for file: String in DirAccess.get_files_at(FOLDER):
 			DirAccess.remove_absolute(FOLDER.path_join(file))
 		DirAccess.remove_absolute(FOLDER)
+
+
+func test_past_the_tutorial_the_hero_is_out_with_the_sword() -> void:
+	var store := _store(42)
+	var gear := _gear()
+	gear.apply_dict(Equipment.NOTHING)
+	gear.take("short_sword")
+	var w := _game(store, gear, store.start_cove().exit)
+	var tile := Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin
+	eq(tile, store.start_cove().exit, "at the way out")
+	check(["", "exit"].has(w.map.cove.piece_at(tile)), "past the mud")
+	eq(w.weapon.id, "short_sword", "in hand")
+	eq(w.pickups.size(), 0, "none on the beach")

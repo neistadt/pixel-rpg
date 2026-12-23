@@ -78,6 +78,8 @@
   "swimming": true,
   "swimDrain": 6,
   "swimDrainPerKg": 0.5,
+  "mudSlow": 0.6,
+  "mudLasts": 14,
   "quiverSize": 20,
   "weaponSwapTime": 0.25,
   "emptyQuiverSwaps": false,

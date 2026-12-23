@@ -151,6 +151,11 @@ func learn(w: GameWorld, r: PlayLog.Row) -> bool:
 			return learning.saw(BotLearning.SHIELD, r.t, _rng)
 		"dash":
 			return learning.saw(BotLearning.DASH, r.t, _rng)
+		"tip":
+			# It is shown how, like everybody.
+			w.tips.read(w)
+			var shown := str(BotLearning.TIPS.get(r.what, ""))
+			return shown != "" and learning.told(shown, r.t)
 		"swap":
 			return learning.saw(BotLearning.SWAP, r.t, _rng)
 		"attack":

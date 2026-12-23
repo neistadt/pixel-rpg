@@ -187,6 +187,12 @@ func uproot(tile: Vector2i) -> void:
 				up.trees[i] = 0
 
 
+## Deep mud, which everybody can walk into.
+func is_mire(tx: int, ty: int) -> bool:
+	var g := ground_at(tx, ty)
+	return g != null and g.mire
+
+
 ## Deep water the hero can swim in (solid to everything else).
 func is_swim(tx: int, ty: int) -> bool:
 	var g := ground_at(tx, ty)

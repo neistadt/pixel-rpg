@@ -47,6 +47,9 @@ var points: Dictionary = {}
 ## who is beaten on the first beach ([member WashedAshore.beaten]).
 var gear: Dictionary = {}
 var ashore: Dictionary = {}
+## The tutorial ([method Tips.to_dict]).
+var tips: Dictionary = {}
+var mud: Dictionary = {}
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -84,6 +87,8 @@ static func of(w: GameWorld) -> SavedGame:
 	g.points = w.stats.placed.duplicate()
 	g.gear = w.gear.to_dict() if w.gear != null else {}
 	g.ashore = w.ashore.beaten.duplicate()
+	g.tips = w.tips.to_dict()
+	g.mud = w.mud.to_dict()
 	return g
 
 
@@ -105,6 +110,7 @@ func put(w: GameWorld) -> void:
 	w.arrows_left = clampi(arrows, 0, w.quiver_size())
 	w.stamina.value = clampf(stamina, 0.0, w.stamina.most)
 	w.stamina.tired = tired
+	w.mud.apply_dict(mud)
 	var spot := at - Vector2(w.map.origin) * GridPhysics.TILE
 	if in_dungeon:
 		var site := _site(w.map)
@@ -125,8 +131,10 @@ func put(w: GameWorld) -> void:
 	p.x = spot.x
 	p.y = spot.y
 	w.camera = spot
-	if w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
+	var in_mud := w.map.is_mire(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE))
+	if in_mud or w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
 		w.swim.active = true
+		w.swim.in_mud = in_mud
 		w.swim.entry = swim_from - Vector2(w.map.origin) * GridPhysics.TILE
 		w.swim.entry_hp = clampi(swim_hp, 1, p.max_hp)
 
@@ -151,7 +159,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud,
 	})
 
 
@@ -186,6 +194,8 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.points = d.get("points", {})
 	g.gear = d.get("gear", {})
 	g.ashore = d.get("ashore", {})
+	g.tips = d.get("tips", {})
+	g.mud = d.get("mud", {})
 	return g
 
 

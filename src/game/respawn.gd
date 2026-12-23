@@ -58,6 +58,7 @@ func _calm(w: GameWorld) -> void:
 		if e.attached():
 			Clingers.unstick(w, e)
 	w.swim.reset()
+	w.mud.reset()
 	p.vx = 0.0
 	p.vy = 0.0
 	p.stagger = 0.0

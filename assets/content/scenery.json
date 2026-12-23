@@ -30,7 +30,9 @@
         {"enemy": "beach_crab", "at": [8, 5.5]}, {"enemy": "beach_crab", "at": [3.5, 3]}, {"enemy": "beach_crab", "at": [3.5, -3]}]},
       {"id": "path", "length": 3, "width": 2, "ground": "dirt", "optional": true},
       {"id": "grove", "length": 9, "width": 11, "ground": "short_grass,grass,grass,pebbles", "trees": "oak,oak,birch,pine,berry_bush", "uneven": true, "optional": true},
-      {"id": "mud", "length": 8, "width": 6, "ground": "mud", "uneven": true},
+      {"id": "mud", "length": 1, "width": 6, "ground": "mud"},
+      {"id": "deep_mud", "length": 5, "width": 6, "ground": "deep_mud"},
+      {"id": "bank", "length": 2, "width": 6, "ground": "mud"},
       {"id": "exit", "length": 3, "width": 3, "ground": "dirt"}
     ]
   }

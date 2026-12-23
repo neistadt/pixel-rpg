@@ -1,0 +1,119 @@
+class_name Tips
+extends RefCounted
+## The tutorial, as far as the rules go (David, Dec 23): notices when a move would help that the
+## player hasn't made yet, and asks for its tip once ([member wanted]). Whoever shows it (the
+## view pauses the game for it) says so with [method read]. What was seen and done is saved with
+## the game.
+
+## How often it looks around (s).
+const LOOK_EVERY := 0.1
+## Wandering off: this much farther from the sword than they have been (tiles). Some wake up far from it.
+const OFF := 3.0
+
+var book: TipDef.Book = null
+var on: bool = false
+## Tip id -> true: shown already, and moves the player has made.
+var seen: Dictionary = {}
+var done: Dictionary = {}
+## The tip to show now, "" = none.
+var wanted: String = ""
+## World time from which there may be another one, and of the next look around.
+var _quiet_until: float = 0.0
+var _look_at: float = 0.0
+## How near the hero has been to the sword (px).
+var _nearest: float = INF
+
+
+## From the beginning, as in a new game.
+func restart(play: bool) -> void:
+	on = play
+	seen.clear()
+	done.clear()
+	wanted = ""
+	_quiet_until = 0.0
+	_look_at = 0.0
+	_nearest = INF
+
+
+## The one that was wanted is up (or was read).
+func read(w: GameWorld) -> void:
+	wanted = ""
+	_quiet_until = w.time + (book.gap if book != null else 0.0)
+
+
+## A row of the play log: did the player show that they know a move?
+func saw(kind: String, what: String) -> void:
+	if not on or book == null:
+		return
+	var row := (kind + " " + what).strip_edges()
+	for t: TipDef in book.tips:
+		if not done.has(t.id) and t.done_by.any(func(by: String) -> bool: return row.begins_with(by)):
+			done[t.id] = true
+
+
+func update(w: GameWorld) -> void:
+	if not on or book == null or wanted != "" or w.time < _look_at:
+		return
+	_look_at = w.time + LOOK_EVERY
+	# Not in the middle of a move.
+	if w.time < _quiet_until or w.player.holding or w.is_dashing() or w.swim.active and not w.swim.in_mud or w.ledge_hop >= 0.0 or w.player.hp <= 0:
+		return
+	for t: TipDef in book.tips:
+		if seen.has(t.id) or done.has(t.id) or t.after.any(func(id: String) -> bool: return not seen.has(id) and not done.has(id)):
+			continue
+		if w.swim.active != (t.when == "in_mud"):
+			continue
+		if _is_time(w, t):
+			seen[t.id] = true
+			wanted = t.id
+			w.note("tip", t.id)
+			return
+
+
+func _is_time(w: GameWorld, t: TipDef) -> bool:
+	var reach := t.distance * GridPhysics.TILE
+	match t.when:
+		"left_sword":
+			if not w.weapon.unarmed:
+				return false
+			for k: Actors.Pickup in w.pickups:
+				if k.def.weapon != "":
+					var far := Vector2(k.x - w.player.x, k.y - w.player.y).length()
+					_nearest = minf(_nearest, far)
+					return far >= maxf(reach, _nearest + OFF * GridPhysics.TILE)
+			return false
+		"fists_blocked":
+			return w.weapon.unarmed and _foes(w, reach, true) > 0
+		"in_mud":
+			return w.swim.in_mud
+		"muddy":
+			# Once they have the breath for it.
+			return w.mud.coat > 0.3 and not w.weapon.unarmed and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7
+		"foe_near", "crowd":
+			return not w.weapon.unarmed and not w.weapon.ranged and _foes(w, reach, false) >= t.foes
+	return false
+
+
+## How many are within [param reach] that a fight could be with.
+func _foes(w: GameWorld, reach: float, only_blockers: bool) -> int:
+	var n := 0
+	for e: Actors.Enemy in w.enemies:
+		if Vector2(e.x - w.player.x, e.y - w.player.y).length() > reach or Wildlife.is_hidden(e):
+			continue
+		var fights := e.def.fist_proof or not only_blockers and not Wildlife.harmless(e)
+		if fights and w.in_sight(e.x, e.y):
+			n += 1
+	return n
+
+
+func to_dict() -> Dictionary:
+	return {"on": on, "seen": seen.keys(), "done": done.keys()}
+
+
+## Games from before there was a tutorial go on without it.
+func apply_dict(d: Dictionary) -> void:
+	restart(bool(d.get("on", false)))
+	for id: String in d.get("seen", []):
+		seen[id] = true
+	for id: String in d.get("done", []):
+		done[id] = true

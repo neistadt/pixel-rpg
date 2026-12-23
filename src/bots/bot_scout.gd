@@ -231,7 +231,7 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 				if (stride > 1 and map.is_solid(at.x + d.x, at.y + d.y)) or (k >= 4 and not _corner_is_clear(map, at, c)):
 					continue
 				var g := map.ground_at(c.x, c.y)
-				var n := at_cost + ((STEP if k < 4 else CORNER) + (WADE if g != null and g.wade else 0) + (CUT if branches else 0)) * stride
+				var n := at_cost + ((STEP if k < 4 else CORNER) + (WADE if g != null and (g.wade or g.mire) else 0) + (CUT if branches else 0)) * stride
 				if n >= int(cost.get(j, 1 << 30)) or BotGuide._in_fort(map, c) or BotGuide._on_stairs(map, c):
 					continue
 				cost[j] = n

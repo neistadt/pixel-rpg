@@ -36,6 +36,7 @@
     {"id": "lakeland", "name": "Lakeland", "color": "#4fa39a", "measure": "lake", "atLeast": 0.09,
       "trees": {"branches": 0.0004, "open": 0.017, "dense": 0.28, "woodsFrom": 0.35, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["dead", 0.7], ["bush", 2], ["birch", 6], ["oak", 3]]},
       "patches": [
+      {"ground": "deep_mud", "noise": "wet", "above": 0.52},
       {"ground": "mud", "noise": "wet", "above": 0.35},
       {"ground": "forest_floor", "noise": "woods", "above": 0.43},
       {"ground": "tall_grass", "noise": "lush", "above": 0.18},
@@ -54,6 +55,7 @@
       "trees": {"branches": 0.0012, "open": 0.05, "dense": 0.9, "woodsFrom": -0.3, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["berry_bush", 0.4], ["bush", 1.2], ["birch", 3], ["oak", 8], ["stump", 0.4], ["dead", 0.4], ["pine", 7]]},
       "patches": [
       {"ground": "dirt", "noise": "path", "near": 0.09, "scale": 0.35},
+      {"ground": "deep_mud", "noise": "wet", "above": 0.92},
       {"ground": "mud", "noise": "wet", "above": 0.8},
       {"ground": "tall_grass", "noise": "lush", "above": 0.55},
       {"ground": "forest_floor", "noise": "woods", "above": -0.3},
@@ -62,6 +64,7 @@
     {"id": "plains", "name": "Plains", "color": "#6fae4e", "measure": "any", "atLeast": 0.0,
       "trees": {"branches": 0.0003, "open": 0.011, "dense": 0.3, "woodsFrom": 0.42, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["bush", 2], ["berry_bush", 0.5], ["birch", 3], ["oak", 6]]},
       "patches": [
+      {"ground": "deep_mud", "noise": "wet", "above": 0.74},
       {"ground": "mud", "noise": "wet", "above": 0.6},
       {"ground": "tall_grass", "noise": "lush", "above": 0.4},
       {"ground": "forest_floor", "noise": "woods", "above": 0.5},

@@ -67,7 +67,7 @@ static func standing_spot(map: DungeonMap, tile: Vector2i) -> Vector2i:
 				if maxi(absi(dx), absi(dy)) != r:
 					continue
 				var g := map.ground_at(at.x + dx, at.y + dy)
-				if g != null and g.walkable and not g.wade and not map.is_solid(at.x + dx, at.y + dy):
+				if g != null and g.walkable and not g.wade and not g.mire and not map.is_solid(at.x + dx, at.y + dy):
 					return Vector2i(at.x + dx, at.y + dy)
 	return at
 
