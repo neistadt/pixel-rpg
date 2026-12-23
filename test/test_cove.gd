@@ -249,6 +249,31 @@ func test_a_beach_cut_off_from_the_gap_is_joined_again() -> void:
 	_forget()
 
 
+func test_the_mud_has_no_straight_edges() -> void:
+	for seed_value: int in [42, 81]:
+		var cove := _store(seed_value).start_cove()
+		# How far along the way the deep mud begins and ends, from side to side.
+		var way := Vector2i.ZERO
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if cove.piece_at(Vector2i(cove.posts[0].floor()) + d) == "gate" and cove.piece_at(Vector2i(cove.posts[0].floor()) + d * 5) == "valley":
+				way = d
+		var near: Dictionary[int, int] = {}
+		var far: Dictionary[int, int] = {}
+		for y: int in cove.size.y:
+			for x: int in cove.size.x:
+				if cove.piece_at(cove.corner + Vector2i(x, y)) == "deep_mud":
+					var u := x * way.x + y * way.y
+					var v := x * way.y + y * way.x
+					near[v] = mini(int(near.get(v, 1000)), u)
+					far[v] = maxi(int(far.get(v, -1000)), u)
+		var begins: Dictionary[int, bool] = {}
+		var ends: Dictionary[int, bool] = {}
+		for v: int in near:
+			begins[near[v]] = true
+			ends[far[v]] = true
+		check(begins.size() >= 3 and ends.size() >= 3, "seed %d: it winds (%d, %d)" % [seed_value, begins.size(), ends.size()])
+
+
 func test_a_cove_from_before_the_valley_still_loads() -> void:
 	var cove := _store(42).start_cove()
 	var stored: Array = bytes_to_var(cove.to_bytes())

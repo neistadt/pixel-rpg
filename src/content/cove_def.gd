@@ -24,6 +24,8 @@ class Piece:
 	## Wide open country between two narrower pieces, with ragged edges. It may be made smaller where
 	## there is no room for all of it.
 	var open: bool = false
+	## How far (tiles) the edge where it begins wanders to and fro; its sides are ragged then.
+	var wander: float = 0.0
 	## Part of its tiles something grows on.
 	var grown: float = 0.09
 	var foes: Array[Foe] = []
@@ -71,6 +73,7 @@ static func parse(d: Dictionary) -> CoveDef:
 		p.ground = str(entry.get("ground", ""))
 		p.trees = str(entry.get("trees", ""))
 		p.open = bool(entry.get("open", false))
+		p.wander = float(entry.get("wander", 0.0))
 		p.grown = float(entry.get("grown", p.grown))
 		p.foes = _foes(entry)
 		for f: Dictionary in entry.get("spots", []):
