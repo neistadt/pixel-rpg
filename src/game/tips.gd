@@ -9,6 +9,8 @@ extends RefCounted
 const LOOK_EVERY := 0.1
 ## Wandering off: this much farther from the sword than they have been (tiles). Some wake up far from it.
 const OFF := 3.0
+## In the log: a tip was tapped away before anyone could have looked at it.
+const SKIPPED := "tip_skipped"
 
 var book: TipDef.Book = null
 var on: bool = false

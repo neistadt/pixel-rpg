@@ -152,8 +152,13 @@ func learn(w: GameWorld, r: PlayLog.Row) -> bool:
 		"dash":
 			return learning.saw(BotLearning.DASH, r.t, _rng)
 		"tip":
-			# It is shown how, like everybody.
 			w.tips.read(w)
+			if w.tips.book == null or w.tips.book.by_id(r.what) == null:
+				return false
+			# It is shown how, like everybody, if it looks (David, Dec 23: some tap it away).
+			if learning.skips(r.what, _rng):
+				w.note(Tips.SKIPPED, r.what)
+				return false
 			var shown := str(BotLearning.TIPS.get(r.what, ""))
 			return shown != "" and learning.told(shown, r.t)
 		"swap":
