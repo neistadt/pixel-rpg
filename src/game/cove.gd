@@ -199,15 +199,22 @@ static func _lay(land: DungeonSite.Around, def: CoveDef, o: Option, reach: int, 
 	var rock: Dictionary = {}
 	var low := center
 	var high := center
+	var around: Array[Vector2i] = []
+	for dy: int in range(-def.wall, def.wall + 1):
+		for dx: int in range(-def.wall, def.wall + 1):
+			if dx * dx + dy * dy <= def.wall * def.wall + 2:
+				around.append(Vector2i(dx, dy))
 	for c: Vector2i in open:
-		for dy: int in range(-def.wall, def.wall + 1):
-			for dx: int in range(-def.wall, def.wall + 1):
-				var r := c + Vector2i(dx, dy)
-				if open.has(r) or rock.has(r) or dx * dx + dy * dy > def.wall * def.wall + 2 or (r - center).x * o.inland.x + (r - center).y * o.inland.y >= u0:
-					continue
-				rock[r] = true
-				low = low.min(r)
-				high = high.max(r)
+		# Only its edge has any beside it.
+		if open.has(c + Vector2i.UP) and open.has(c + Vector2i.DOWN) and open.has(c + Vector2i.LEFT) and open.has(c + Vector2i.RIGHT):
+			continue
+		for off: Vector2i in around:
+			var r := c + off
+			if rock.has(r) or open.has(r) or (r.x - center.x) * o.inland.x + (r.y - center.y) * o.inland.y >= u0:
+				continue
+			rock[r] = true
+			low = low.min(r)
+			high = high.max(r)
 	cove.corner = low + land.corner
 	cove.size = high - low + Vector2i.ONE
 	cove.cells.resize(cove.size.x * cove.size.y)

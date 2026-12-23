@@ -211,3 +211,14 @@ func test_fists_are_the_empty_melee_hand() -> void:
 	check(fists.icon_path != "", "fist icon for the SWAP button")
 	eq_.swap_set()
 	eq(eq_.other_weapon().id, "fists", "SWAP shows the fist while the bow is out")
+
+
+func test_a_new_game_starts_in_torn_clothes() -> void:
+	var e := _equipment()
+	check(not e.rags, "whole clothes otherwise")
+	e.apply_dict(Equipment.NOTHING)
+	check(e.rags and e.slot_item("Body") == "Torn clothes", "torn")
+	e.take("short_sword")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+	check(b.rags, "saved, sword or not")

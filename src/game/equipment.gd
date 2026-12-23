@@ -14,7 +14,7 @@ const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
 
 ## Nothing at all, as a new game starts ([method apply_dict]).
-const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": ""}
+const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": "", "rags": true}
 
 var weapons: Array[WeaponDef] = []
 var shields: Array[ShieldDef] = []
@@ -39,6 +39,8 @@ var weapon_index: int:
 ## -1: nothing in that slot (no shield, no arrows in the quiver).
 var shield_index: int = 0
 var arrow_index: int = 0
+## In torn clothes, as the sea left them (until there is something to wear in the Body slot).
+var rags: bool = false
 var _weapon_data: Array[WeaponDef] = []
 var _shield_data: Array[ShieldDef] = []
 var _arrow_data: Array[ArrowDef] = []
@@ -73,6 +75,7 @@ func reset() -> void:
 	ranged_active = false
 	shield_index = 0
 	arrow_index = 0
+	rags = false
 
 
 func weapon() -> WeaponDef:
@@ -182,6 +185,8 @@ func arrow_weight() -> float:
 ## What a slot holds, for the gear screen.
 func slot_item(slot: String) -> String:
 	match slot:
+		"Body":
+			return "Torn clothes" if rags else "(empty)"
 		"Right hand":
 			return weapon().display_name + (" (both hands)" if weapon().two_handed else "")
 		"Left hand":
@@ -356,7 +361,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"weapon": weapon().id, "melee": melee_weapon().id,
+	return {"rags": rags, "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -364,6 +369,7 @@ func to_dict() -> Dictionary:
 
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
 func apply_dict(d: Dictionary) -> void:
+	rags = bool(d.get("rags", false))
 	var tweaks: Dictionary = d.get("weapons", {})
 	for i: int in weapons.size():
 		var w := weapons[i]

@@ -97,7 +97,7 @@ func rebuild() -> void:
 
 	_header("Armor")
 	for slot: String in Equipment.ARMOR_SLOTS:
-		_dim("%s: (empty)" % slot)
+		_dim("%s: %s" % [slot, eq.slot_item(slot)])
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", int(8 * _ui_scale))

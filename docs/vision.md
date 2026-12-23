@@ -255,7 +255,8 @@ truth; propose changes via PR, don't silently diverge.
   Only this camera move uses scales between whole numbers.
 - The beginning teaches by playing (David, Dec 23), in three steps, all built: the bare start,
   the tips and deep mud.
-  - The hero wakes with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
+  - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
+    to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
   - Rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way

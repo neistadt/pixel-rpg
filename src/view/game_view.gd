@@ -92,6 +92,9 @@ var _swap_old_atk: Texture2D = null
 var _swap_old_swap: Texture2D = null
 var _textures: Dictionary = {}
 var _hero: HeroSprites
+## What they are drawn from, and both ways they can be dressed (whole or torn clothes -> [HeroSprites]).
+var _sex_race_seed: Array = []
+var _dressed: Dictionary = {}
 var _mud_look := MudLook.new()
 var _weapon: WeaponDef = WeaponDef.basic()
 var _equipment: Equipment
@@ -302,7 +305,8 @@ func _ready() -> void:
 		sex = parts[0]
 		race = parts[1] if parts.size() > 1 else race
 		look_seed = int(parts[2]) if parts.size() > 2 else look_seed
-	_hero = art_from._hero if art_from != null else HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
+	_sex_race_seed = [sex, race, look_seed]
+	_dress(false)
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
@@ -479,6 +483,7 @@ func swap_sets() -> void:
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
+	_dress(_equipment.rags)
 	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke and replay == null:
@@ -502,6 +507,16 @@ func apply_equipment(reload_art: bool) -> void:
 	# ATK shows the weapon in use, SWAP the other set's.
 	_load_icon("atk_icon", _weapon)
 	_load_icon("swap_icon", _equipment.other_weapon())
+
+
+## The hero in whole or torn clothes.
+func _dress(rags: bool) -> void:
+	if art_from != null:
+		_hero = art_from._hero
+		return
+	if not _dressed.has(rags):
+		_dressed[rags] = HeroSprites.new(HeroSprites.roll(str(_sex_race_seed[0]), str(_sex_race_seed[1]), int(_sex_race_seed[2]), rags))
+	_hero = _dressed[rags]
 
 
 ## A weapon's button icon (its icon sprite, else its diagonal or upright sprite). Fists take
