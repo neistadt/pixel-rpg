@@ -287,7 +287,7 @@ truth; propose changes via PR, don't silently diverge.
     spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
   - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
   - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
-    (on = it starts over), moves to watch again. The inventory and missions come here. MENU keeps the testing tools.
+    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and missions come here. MENU keeps the testing tools.
 - Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
   `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is
   meant to be reused for death, with blood layered on.

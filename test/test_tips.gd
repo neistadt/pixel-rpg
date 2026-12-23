@@ -196,3 +196,20 @@ func test_a_bot_learns_from_a_tip() -> void:
 	check(l.told(BotLearning.DASH, 3.0) and l.knows(BotLearning.DASH), "told is known")
 	check(not l.told(BotLearning.DASH, 4.0), "no news")
 	check(not l.told(BotLearning.SWAP, 4.0), "nothing to swap")
+
+
+func test_switching_the_tutorial_keeps_the_moves_to_watch_again() -> void:
+	var tips := Tips.new()
+	tips.restart(true)
+	tips.seen["swing"] = true
+	tips.done["dash"] = true
+	for play: bool in [false, true, false, true]:
+		tips.switch(play)
+		eq(tips.on, play, "switched")
+		check(tips.knows("swing") and tips.knows("dash") and not tips.knows("spin"), "still there")
+	check(tips.seen.is_empty() and tips.done.is_empty(), "and it shows them once more")
+	var again := Tips.new()
+	again.apply_dict(tips.to_dict())
+	check(again.knows("swing") and again.knows("dash"), "saved")
+	again.restart(true)
+	check(not again.knows("swing"), "a new game starts with none")

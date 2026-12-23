@@ -27,7 +27,7 @@ func _choose(id: String) -> void:
 		points_wanted.emit()
 	elif id == "tutorial":
 		# Switched on again it starts over.
-		_world.tips.restart(not _world.tips.on)
+		_world.tips.switch(not _world.tips.on)
 		_world.note("tip", "on" if _world.tips.on else "off")
 	elif id.begins_with("tip:"):
 		tip_wanted.emit(id.trim_prefix("tip:"))
@@ -38,7 +38,7 @@ func _moves() -> Array[TipDef]:
 	var out: Array[TipDef] = []
 	var tips := _world.tips
 	for t: TipDef in tips.book.tips if tips.book != null else ([] as Array[TipDef]):
-		if t.menu != "" and (tips.seen.has(t.id) or tips.done.has(t.id)):
+		if t.menu != "" and tips.knows(t.id):
 			out.append(t)
 	return out
 
