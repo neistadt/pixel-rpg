@@ -72,7 +72,7 @@ static func _fly(map: DungeonMap, k: Actors.Pickup, dt: float) -> void:
 ## Takes a pickup if the hero has room for what it gives. False leaves it on the floor.
 static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	var p := w.player
-	var heal := mini(k.def.heal, Actors.Player.MAX_HP - p.hp)
+	var heal := mini(k.def.heal, p.max_hp - p.hp)
 	var more := mini(k.def.arrows, w.quiver_size() - w.arrows_left)
 	if heal <= 0 and more <= 0:
 		return false
@@ -81,8 +81,8 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	w.sound("pickup")
 	if heal > 0:
 		w.log_event("hero picks up %s, hp %d->%d" % [k.def.id, p.hp - heal, p.hp])
-		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % heal, true))
+		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % heal, Actors.Gain.Kind.HEAL))
 	if more > 0:
 		w.log_event("hero picks up %s, arrows %d->%d" % [k.def.id, w.arrows_left - more, w.arrows_left])
-		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, false))
+		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, Actors.Gain.Kind.ARROWS))
 	return true

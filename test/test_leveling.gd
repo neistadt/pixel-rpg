@@ -61,7 +61,7 @@ func test_beaten_enemies_give_xp() -> void:
 	var w := _world()
 	_beat(w, "slime")
 	eq(w.leveling.total, w.def_by_id("slime").xp, "a slime")
-	check(w.gains.size() == 1 and w.gains[0].xp, "its number floats up")
+	check(w.gains.size() == 1 and w.gains[0].kind == Actors.Gain.Kind.XP, "its number floats up")
 
 
 func test_exploding_enemies_give_xp_once() -> void:

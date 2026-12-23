@@ -161,5 +161,8 @@
   "xpCurve": 1.5,
   "levelUpHeals": true,
   "shyAnimalsXp": true,
-  "xpNumbers": true
+  "xpNumbers": true,
+  "pointsPerLevel": 2,
+  "pointStrength": 1.0,
+  "critDamage": 2.0
 }

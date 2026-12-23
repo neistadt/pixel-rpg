@@ -138,7 +138,7 @@ Keep it current when something important changes.
 - Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
   in `SavedGame` (as an added entry with a fallback, so older saves still load).
 - XP and levels (Dec 22): see vision "XP and levels". `scripts/screenshot.sh ... --pose=level_gain|level_up_40`
-  stages it (level_up_40: 40% into the light).
+  stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.

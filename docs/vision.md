@@ -413,7 +413,13 @@ truth; propose changes via PR, don't silently diverge.
   It waits for a boss's death or another title to be over. HUD: "LV 5" and a thin bar under stamina.
 - Open questions, TUNE toggles: a new level fills health and stamina (on); animals that only
   run away give XP (on, very little).
-- Next: points to spend for each level, also for the levels gained before that is built.
+- Points (`HeroStats`, `assets/content/stats.json`): 2 for each level, placed freely into health (+1 hit
+  point each), stamina (+10), speed (+2%), damage (+10%), critical hits (+3% chance of double damage)
+  and blocking (blocks cost less stamina); 20 in one at most. Damage adds up in fractions on each
+  enemy, so every point counts. TUNE Levels: points per level, how much one does, critical damage.
+- They are spent on their own screen (`StatsView`): the gold button under the bars while there are any,
+  or MENU, HERO. Points placed can be taken back until the screen is closed. Later: undone for gold
+  (TUNE has a button that takes all back for now).
 
 ## Animals
 

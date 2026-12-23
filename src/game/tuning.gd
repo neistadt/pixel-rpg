@@ -33,6 +33,7 @@ const FIELDS: Array[String] = [
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
+	"pointsPerLevel", "pointStrength", "critDamage",
 ]
 
 var move_speed: float = 0.0
@@ -276,6 +277,11 @@ var xp_curve: float = 1.5
 ## gives XP.
 var level_up_heals: bool = true
 var shy_animals_xp: bool = true
+## Points to spend for each level, how much one does (times the data's), and how much harder a
+## critical hit is (see [HeroStats]).
+var points_per_level: int = 2
+var point_strength: float = 1.0
+var crit_damage: float = 2.0
 ## "+4 XP" floats up from beaten enemies.
 var xp_numbers: bool = true
 ## Seconds a pickup stays on the floor before fading (0 = forever).

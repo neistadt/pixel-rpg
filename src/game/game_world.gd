@@ -141,6 +141,8 @@ var arrows_equipped: bool = true
 var stamina: Stamina = Stamina.new()
 ## The hero's level and XP (see [Leveling]).
 var leveling: Leveling = Leveling.new()
+## What the points from levels went into (see [HeroStats]).
+var stats: HeroStats = HeroStats.new()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -642,6 +644,8 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	respawn.reset()
 	carried = Vector2.ZERO
 	leveling.reset()
+	stats.reset()
+	stats.apply(self)
 	_reset_area(start_map)
 	# Not wherever the last world ended: respawning looks at the floor you are on.
 	player.x = _cell_center(map.start_x)
@@ -710,6 +714,8 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	_places.clear()
 	beaten.clear()
 	leveling.reset()
+	stats.reset()
+	stats.apply(self)
 	_resuming = null
 	land = stream
 	land.go_to(tile)
@@ -1136,7 +1142,7 @@ func shield_hit(what: String) -> void:
 	log_event("shield blocks %s" % what)
 	if fresh:
 		sound("block")
-		spend_stamina(_tuning.stamina_block_cost, "block")
+		spend_stamina(_tuning.stamina_block_cost * stats.block_cost(_tuning), "block")
 
 
 func update(dt: float) -> void:
@@ -1200,6 +1206,7 @@ func update(dt: float) -> void:
 	_update_chunks(dt)
 	Drops.update(self, dt)
 	leveling.update(self, dt)
+	stats.apply(self)
 	_update_boss_door()
 	_introduce_boss()
 	_update_waves(dt)
@@ -1242,7 +1249,7 @@ func _update_player(dt: float) -> void:
 				cancel_charge()
 	# Charging slows you down; the shield still follows your steering.
 	var speed_factor := _tuning.charge_move_factor if p.holding and p.charge_time > CHARGE_SLOW_DELAY else 1.0
-	speed_factor *= Clingers.slow_factor(self)
+	speed_factor *= Clingers.slow_factor(self) * stats.speed(_tuning)
 	if stamina.tired:
 		speed_factor *= _tuning.stamina_tired_speed
 	speed_factor *= ground_speed(p.x, p.y, desired)
@@ -1374,15 +1381,16 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 			continue
 		_hit(e, to / d if d > 0.01 else dir, damage, knock, "none", "swing")
 		landed = true
-	if Clingers.hit(self, damage, every_clinger):
+	if Clingers.hit(self, floori(damage * stats.power(_tuning) + 0.0001), every_clinger):
 		landed = true
 	return landed
 
 
 ## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
 ## enemies fly less far, immovable ones not at all.
-## [param source] names the attack in the event log.
-func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit") -> void:
+## [param source] names the attack in the event log. The hero's own hits ([param by_hero]) grow
+## with their points and can be critical.
+func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit", by_hero: bool = true) -> void:
 	if not _hittable(e):
 		return
 	if _armor_blocks(e, away):
@@ -1390,6 +1398,8 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		sound("clank")
 		log_event("%s %s blocked by armor" % [source, e.tag()])
 		return
+	if by_hero:
+		damage = _hero_damage(e, damage)
 	if e.shelled():
 		var shell_before := e.shell_hp
 		_hit_shell(e, damage)
@@ -2357,7 +2367,7 @@ func _burst(e: Actors.Enemy) -> void:
 		var d := to.length()
 		if other == e or d > ex.blast_radius + other.radius:
 			continue
-		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0, "none", e.tag() + " blast")
+		_hit(other, to / d if d > 0.01 else Vector2.RIGHT, ex.damage, 2.0, "none", e.tag() + " blast", false)
 
 
 
@@ -2855,7 +2865,7 @@ func _spawn_swarm(def: EnemyDef, at: Vector2, count: int) -> void:
 
 ## What the hero has and has room for, as [Loot] sees it.
 func loot_need() -> Loot.Need:
-	return Loot.Need.new(player.hp, Actors.Player.MAX_HP, arrows_left, quiver_size())
+	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size())
 
 
 ## Rolls what a beaten enemy drops and pops it out of the body at [param at] (see [Drops]).
@@ -2891,14 +2901,28 @@ func _punch() -> void:
 		_impact(0.5)
 
 
+## [param base] damage by the hero on [param e] with their points: harder, and now and then a
+## critical hit. Fractions add up on each enemy ([member Actors.Enemy.chip]).
+func _hero_damage(e: Actors.Enemy, base: float) -> int:
+	var amount := base * stats.power(_tuning)
+	var chance := stats.crit_chance(_tuning)
+	if base > 0.0 and chance > 0.0 and _rng.randf() < chance:
+		amount *= _tuning.crit_damage
+		gains.append(Actors.Gain.new(e.x, e.y + e.radius, "CRIT!", Actors.Gain.Kind.CRIT))
+		sound("crit")
+		log_event("critical hit on %s" % e.tag())
+	e.chip += amount
+	var damage := floori(e.chip + 0.0001)
+	e.chip -= damage
+	return damage
+
+
 ## A punch does only TUNE "Punch damage" (a fraction of a hit). Fractions add up on each
 ## enemy, so every few punches take off a whole hit point.
 func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) -> void:
-	e.chip += _tuning.punch_damage
-	var damage := floori(e.chip + 0.0001)
-	e.chip -= damage
+	var damage := _hero_damage(e, _tuning.punch_damage) if _hittable(e) else 0
 	if damage > 0:
-		_hit(e, away, damage, knock, "none", source)
+		_hit(e, away, damage, knock, "none", source, false)
 		return
 	if not _hittable(e) or e.attached():
 		return

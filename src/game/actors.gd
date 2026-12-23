@@ -7,6 +7,8 @@ class Player:
 	extends Body
 	const MAX_HP := 5
 	var hp: int = MAX_HP
+	## With the points put into health (see [HeroStats]).
+	var max_hp: int = MAX_HP
 	var invulnerable: float = 0.0
 	var facing_left: bool = false
 	## Direction the player is steering; attacks (without auto-aim) and the shield use it.
@@ -478,18 +480,16 @@ class Pickup:
 ## A "+1" floating up where a pickup was collected, for drawing.
 class Gain:
 	extends RefCounted
+	enum Kind { ARROWS, HEAL, XP, CRIT }
 	const DURATION := 0.8
 	var x: float
 	var y: float
 	var text: String
-	var heal: bool
-	## XP from a beaten enemy.
-	var xp: bool
+	var kind: Kind
 	var age: float = 0.0
 
-	func _init(px: float, py: float, label: String, is_heal: bool, is_xp: bool = false) -> void:
+	func _init(px: float, py: float, label: String, what: Kind) -> void:
 		x = px
 		y = py
 		text = label
-		heal = is_heal
-		xp = is_xp
+		kind = what
