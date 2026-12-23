@@ -15,6 +15,8 @@ var on: bool = false
 ## Tip id -> true: shown already, and moves the player has made.
 var seen: Dictionary = {}
 var done: Dictionary = {}
+## The same from before the tutorial was last switched: still there to watch again ([method knows]).
+var _before: Dictionary = {}
 ## The tip to show now, "" = none.
 var wanted: String = ""
 ## World time from which there may be another one, and of the next look around.
@@ -29,10 +31,26 @@ func restart(play: bool) -> void:
 	on = play
 	seen.clear()
 	done.clear()
+	_before.clear()
 	wanted = ""
 	_quiet_until = 0.0
 	_look_at = 0.0
 	_nearest = INF
+
+
+## The player switches it on or off. Switched on, it shows everything once more; what they have seen stays
+## theirs to watch again either way (David, Dec 23).
+func switch(play: bool) -> void:
+	var had := _before.duplicate()
+	had.merge(seen)
+	had.merge(done)
+	restart(play)
+	_before = had
+
+
+## Has the player seen that tip or made its move, ever in this game?
+func knows(id: String) -> bool:
+	return seen.has(id) or done.has(id) or _before.has(id)
 
 
 ## The one that was wanted is up (or was read).
@@ -107,7 +125,7 @@ func _foes(w: GameWorld, reach: float, only_blockers: bool) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"on": on, "seen": seen.keys(), "done": done.keys()}
+	return {"on": on, "seen": seen.keys(), "done": done.keys(), "before": _before.keys()}
 
 
 ## Games from before there was a tutorial go on without it.
@@ -117,3 +135,5 @@ func apply_dict(d: Dictionary) -> void:
 		seen[id] = true
 	for id: String in d.get("done", []):
 		done[id] = true
+	for id: String in d.get("before", []):
+		_before[id] = true
