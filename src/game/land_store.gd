@@ -43,6 +43,11 @@ var tree_amount: float = 1.0:
 	set(value):
 		tree_amount = value
 		_maker.tree_amount = value
+## How many broken branches lie about in new land (1 = as the data says).
+var branch_amount: float = 1.0:
+	set(value):
+		branch_amount = value
+		_maker.branch_amount = value
 var _levels: int
 ## Plan cell -> [DungeonSite], or null where the land had no room.
 var _dungeons: Dictionary = {}
@@ -209,6 +214,15 @@ func remember_seen(at: Vector2i, seen: PackedByteArray) -> void:
 	if c.seen != seen:
 		c.seen = seen
 		c.changed = true
+
+
+## The hero cleared away what grew on [param tile] (of the world): it stays gone.
+func uproot(tile: Vector2i) -> void:
+	var at := LandChunk.of_tile(tile)
+	var c := chunk(at)
+	var inside := tile - at * LandChunk.SIZE
+	c.trees[inside.y * LandChunk.SIZE + inside.x] |= LandChunk.CUT
+	c.changed = true
 
 
 ## Writes what changed.

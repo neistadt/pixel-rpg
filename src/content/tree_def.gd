@@ -9,6 +9,10 @@ var id: String = ""
 var sprites: Array[String] = []
 ## Its trunk stops arrows and shots, and its crown covers who is behind it.
 var tall: bool = false
+## Broken branches: they fill their whole tile, stop arrows, and only a blade clears them away ([Woods]).
+var breakable: bool = false
+## They lie across a narrow way ([method LandMaker._shut_ways]) instead of out in the open.
+var across: bool = false
 
 
 ## Empty (and PixelAssets.last_error) if any entry is invalid.
@@ -20,6 +24,8 @@ static func parse_all(entries: Array) -> Array[TreeDef]:
 		for path: Variant in item.get("sprites", []):
 			t.sprites.append(str(path))
 		t.tall = bool(item.get("tall", false))
+		t.breakable = bool(item.get("breakable", false))
+		t.across = bool(item.get("across", false))
 		if t.id == "" or t.sprites.is_empty():
 			PixelAssets.last_error = "Tree '%s' is invalid" % t.id
 			return []

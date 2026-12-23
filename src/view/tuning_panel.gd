@@ -344,6 +344,8 @@ func _tab_worldgen() -> void:
 	_slider("Forests (share of zones; new worlds)", 0.0, 0.7, 0.05, "forest_share")
 	_slider("Trees (x; land you haven't been to yet)", 0.0, 2.0, 0.25, "tree_amount")
 	_toggle("Trees stop arrows and shots", "trees_stop_shots")
+	_slider("Broken branches (x; land you haven't been to yet)", 0.0, 10.0, 0.5, "branch_amount")
+	_slider("Sword blows to clear broken branches", 1.0, 5.0, 1.0, "branch_blows")
 	_slider("Trees in front of you: how visible (1 = they hide you)", 0.0, 1.0, 0.1, "tree_fade")
 	_toggle("Trees cast shadows on the ground", "tree_shadows")
 	_slider("Mountain passes: tiles from one to the next (0 = no rock around mountains)", 0.0, 800.0, 40.0, "pass_tiles")

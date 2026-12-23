@@ -145,7 +145,7 @@ func unpack_land(folder: String) -> void:
 			f.store_buffer(land[file])
 
 
-## Takes the world in [param folder] along, as if nobody had seen any of it yet.
+## Takes the world in [param folder] along, as if nobody had seen any of it or cleared anything away yet.
 func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 	for file: String in DirAccess.get_files_at(folder):
 		var bytes := FileAccess.get_file_as_bytes(folder.path_join(file))
@@ -156,6 +156,8 @@ func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 			for at: Vector2i in chunks:
 				var c := LandChunk.from_bytes(chunks[at], terrain)
 				c.seen.fill(0)
+				for i: int in LandChunk.CELLS:
+					c.trees[i] &= ~LandChunk.CUT
 				chunks[at] = c.to_bytes(terrain)
 			land[file] = var_to_bytes(chunks)
 		elif file.begins_with("dungeon_"):

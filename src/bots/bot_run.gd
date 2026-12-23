@@ -169,6 +169,7 @@ func _wash_ashore() -> void:
 	stream.in_step = true
 	stream.store.scenery = rules.scenery
 	stream.store.tree_amount = world.tuning().tree_amount
+	stream.store.branch_amount = world.tuning().branch_amount
 	stream.store.add_dungeons(rules.dungeons)
 	stream.store.dungeon_floors = world.tuning().dungeon_floors
 	stream.store.most_stairs = world.tuning().stairs_per_floor

@@ -63,7 +63,8 @@ Keep it current when something important changes.
   (portrait phones cut off the right side otherwise).
 - HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
   plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
-  `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
+  `assets/tuning/defaults.json`; just change them there: a device drops its own value for a field
+  when that field's default changes, and keeps the rest (`Tuning.with_overrides`).
 
 - Sword prototype (Dec 17): tap/hold/release charge levels (swing, spin, shockwave), swipe-off-ATK
   dash attack and a double-tap steering dash, each with TUNE controls, to test attack variety
@@ -125,7 +126,8 @@ Keep it current when something important changes.
   first step is `WorldPlanner` and its preview in TUNE Worldgen.
   `scripts/screenshot.sh ... --pose=worldgen|worldgen_danger [--set=worldTiles=4096]` stages it.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
-  `--pose=land=10` (zone 10). `--pose=land_forest=0` (1, 2...) stands in a forest. `--pose=land_animals=calm|wary|fierce|run`
+  `--pose=land=10` (zone 10). `--pose=land_forest=0` (1, 2...) stands in a forest, `land_branches=0`
+  (1, 2...) beside branches across a way (`land_branches_cut=0`: chopping them). `--pose=land_animals=calm|wary|fierce|run`
   shows the animals. `--pose=land_ledge --face=left` hops down a ledge there. `Sight` looks around on another thread
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as

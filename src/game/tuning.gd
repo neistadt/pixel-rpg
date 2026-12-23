@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "treeFade", "treeShadows", "beachStart", "bareStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -131,6 +131,9 @@ var forest_share: float = WorldPlanner.FORESTS
 var tree_amount: float = 1.0
 ## Trunks stop arrows and shots (off = they fly past).
 var trees_stop_shots: bool = true
+## How many broken branches lie about in new land (1 = normal), and how many blows of a blade clear them.
+var branch_amount: float = 1.0
+var branch_blows: int = 2
 ## How much a tree stays visible in front of the hero or an attacker (1 = it hides them).
 var tree_fade: float = 0.4
 var tree_shadows: bool = true
@@ -433,6 +436,37 @@ func equals(other: Tuning) -> bool:
 	return true
 
 
-## Bumped in defaults.json when new defaults should replace values saved on devices.
-static func defaults_version(d: Dictionary) -> int:
-	return int(d.get("defaultsVersion", 1))
+## The values that differ from [param defaults], each with the default it replaces, to save on
+## the device: {"moveSpeed": {"value": 150.0, "default": 120.0}}.
+func overrides(defaults: Tuning) -> Dictionary:
+	var d: Dictionary = {}
+	for key: String in FIELDS:
+		var prop := property_name(key)
+		if not _same(get(prop), defaults.get(prop)):
+			d[key] = {"value": get(prop), "default": defaults.get(prop)}
+	return d
+
+
+## [param defaults] with saved [method overrides] applied. An override whose default has changed
+## since is dropped, so new defaults show right away and the other overrides stay (David, Dec 23).
+static func with_overrides(saved: Dictionary, defaults: Tuning) -> Tuning:
+	var values: Dictionary = {}
+	var replaced: Dictionary = {}
+	for key: String in saved:
+		var entry: Dictionary = saved[key]
+		values[key] = entry["value"]
+		replaced[key] = entry["default"]
+	var t := from_dict(values, defaults)
+	var old_defaults := from_dict(replaced, defaults)
+	for key: String in FIELDS:
+		var prop := property_name(key)
+		if not _same(old_defaults.get(prop), defaults.get(prop)):
+			t.set(prop, defaults.get(prop))
+	return t
+
+
+## Fractions may lose their last digits in a saved file.
+static func _same(a: Variant, b: Variant) -> bool:
+	if typeof(a) == TYPE_FLOAT and typeof(b) == TYPE_FLOAT:
+		return is_equal_approx(float(a), float(b))
+	return a == b

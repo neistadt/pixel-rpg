@@ -145,6 +145,8 @@ const FORT_FLARE := 0.35
 ## This frame's props on screen that can be seen from where the hero is.
 var _near_props: Array[Scenery.Prop] = []
 var _trees: TreeLook = null
+## Wood, bark and leaves of struck branches.
+const SPLINTERS: Array[Color] = [Color(0.82, 0.65, 0.42), Color(0.43, 0.28, 0.2), Color(0.4, 0.65, 0.27), Color(0.31, 0.19, 0.15)]
 ## Trees don't hide enemies this close to the hero (px).
 const SHOW_FOES := 110.0
 ## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
@@ -721,6 +723,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
 	stream.store.tree_amount = tuning().tree_amount
+	stream.store.branch_amount = tuning().branch_amount
 	if not _dungeon_defs.is_empty():
 		stream.store.add_dungeons(_dungeon_defs)
 		stream.store.dungeon_floors = tuning().dungeon_floors
@@ -1589,6 +1592,7 @@ func _draw_world() -> void:
 	_draw_blasts()
 	_draw_drop_shadows()
 	_draw_splashes()
+	_draw_splinters()
 	_draw_deaths(origin, s)
 	_draw_pickups()
 	_draw_entities(origin, s)
@@ -1777,7 +1781,7 @@ func _find_trees(origin: Vector2, s: float) -> void:
 			bodies.append(Rect2(e.x - e.radius, -e.y - e.radius, e.radius * 2.0, e.radius * 2.0))
 	for k: Actors.Pickup in _world.pickups:
 		bodies.append(Rect2(k.x - 4.0, -k.y - 6.0, 8.0, 8.0))
-	_trees.gather(_world.map, Rect2(-origin / s, _size / s), bodies, tuning().tree_fade, get_process_delta_time())
+	_trees.gather(_world.map, Rect2(-origin / s, _size / s), bodies, tuning().tree_fade, get_process_delta_time(), _world.woods.shaking)
 
 
 func _draw_trees(low: float) -> void:
@@ -2089,6 +2093,19 @@ func _draw_splashes() -> void:
 			var out := (float(i) - 3.5) * 4.5
 			var up := (14.0 - absf(out) * 0.4) * sin(PI * minf(1.0, k * 1.2))
 			draw_rect(Rect2((at + Vector2(out * (0.4 + k), -up)).floor(), Vector2(1.0, 2.0)), Color(c_white, 1.0 - k * 0.6))
+
+
+## Struck branches: bits of wood and a few leaves fly up and fall.
+func _draw_splinters() -> void:
+	for sp: Vector3 in _world.woods.splinters:
+		var k := sp.z / Woods.SPLINTER_TIME
+		for i: int in 9:
+			var a := i * 2.4 + sp.x
+			var out := Vector2(cos(a), sin(a) * 0.6) * (4.0 + (i % 3) * 4.0) * (0.3 + k)
+			var at := (Vector2(sp.x, -sp.y) + out - Vector2(0.0, sin(PI * minf(1.0, k * 1.15)) * (7.0 + i % 4 * 2.0))).floor()
+			var c: Color = SPLINTERS[i % SPLINTERS.size()]
+			var fade := 1.0 - maxf(0.0, k - 0.6) / 0.4
+			draw_rect(Rect2(at, Vector2(3.0, 1.0) if i % 2 == 0 else Vector2(1.0, 2.0)), Color(c, fade))
 
 
 ## Out of stamina the hero pants: the body dips a pixel on each quick breath.
@@ -4090,6 +4107,8 @@ func _stage_land() -> void:
 				forests.append(z)
 		if not forests.is_empty():
 			warp_to(plan.tile_of(forests[int(pose.get_slice("=", 1)) % forests.size()].center))
+	elif pose.begins_with("land_branches"):
+		_stage_branches()
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -4292,6 +4311,49 @@ func _stage_land_mountain() -> void:
 	elif _smoke_frames == 300 and pose.contains("_map"):
 		open_map()
 	shot_ready = _smoke_frames > 480
+
+
+## "land_branches=2": beside the third lot of broken branches across a way near the start;
+## "land_branches_cut=2": in the middle of clearing it.
+func _stage_branches() -> void:
+	tuning().enemy_count = 0
+	if _smoke_frames == 60:
+		var store := _world.land.store
+		var left := int(pose.get_slice("=", 1))
+		var first := LandChunk.of_tile(store.plan.tile_of(store.plan.start))
+		for r: int in 14:
+			for c: Vector2i in FortPlan._of(Rect2i(first - Vector2i(r, r), Vector2i(r * 2 + 1, r * 2 + 1))):
+				if maxi(absi(c.x - first.x), absi(c.y - first.y)) != r:
+					continue
+				var chunk := store.chunk(c)
+				for i: int in LandChunk.CELLS:
+					if chunk.trees[i] == 0 or not _terrain.trees[chunk.trees[i] - 1].across:
+						continue
+					if left == 0:
+						print("SCREENSHOT branches at %s" % (c * LandChunk.SIZE + Vector2i(i % LandChunk.SIZE, i / LandChunk.SIZE)))
+						warp_to(c * LandChunk.SIZE + Vector2i(i % LandChunk.SIZE, i / LandChunk.SIZE))
+						return
+					left -= 1
+					break
+	elif _smoke_frames == 120 and pose.contains("cut"):
+		for tile: Vector2i in _near_branches():
+			_world.player.aim = (Vector2(tile) + Vector2(0.5, 0.5) - Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE).normalized()
+			# The first blow long ago, the second now.
+			_world.woods._blows[tile + _world.map.origin] = tuning().branch_blows - 1
+			_world.press_attack()
+			_world.release_attack()
+			break
+	elif pose.contains("cut") and not _world.woods.splinters.is_empty() and _world.woods.splinters[0].z > 0.1:
+		shot_ready = true
+
+
+func _near_branches() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var at := Vector2i(floori(_world.player.x / GridPhysics.TILE), floori(_world.player.y / GridPhysics.TILE))
+	for d: Vector2i in Woods.AROUND:
+		if _world.map.branches_at(at.x + d.x, at.y + d.y):
+			out.append(at + d)
+	return out
 
 
 ## Screenshots of animals around the hero at the start of the larger world, "land_animals=<who>":

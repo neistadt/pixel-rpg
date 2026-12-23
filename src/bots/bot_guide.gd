@@ -40,6 +40,11 @@ func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2) -> void:
 	_heading = Vector2.from_angle(rng.randf() * TAU)
 
 
+## It has a sword to clear broken branches with.
+func can_cut() -> void:
+	_scout.cuts = true
+
+
 ## Forget the way (after a fight, a fall, a jump).
 func lose_way() -> void:
 	_path = PackedVector2Array()

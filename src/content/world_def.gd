@@ -53,6 +53,8 @@ class Trees:
 	var open: float = 0.0
 	var dense: float = 0.0
 	var woods_from: float = 0.0
+	## Chance per tile of broken branches lying about.
+	var branches: float = 0.0
 	## Only on these grounds.
 	var grounds: PackedStringArray = []
 	## Tree ids and how common each is. Neighbors in the list are often found together.
@@ -63,6 +65,8 @@ class Trees:
 ## How the tiles you walk on are made from the plan (see [LandMaker]).
 class Walk:
 	extends RefCounted
+	## Chance per chunk that broken branches lie across a narrow way, where it has one.
+	var shut_ways: float = 0.0
 	## Plan height -> cliff level, as points of a line going up.
 	var levels: PackedVector2Array = []
 	## Levels the hills stray up and down, in low land, hills and mountains.
@@ -273,6 +277,7 @@ static func _parse_trees(d: Dictionary) -> Trees:
 	t.open = float(d.get("open", 0.0))
 	t.dense = float(d.get("dense", 0.0))
 	t.woods_from = float(d.get("woodsFrom", 0.0))
+	t.branches = float(d.get("branches", 0.0))
 	t.grounds = _strings(d.get("grounds", []))
 	for entry: Array in d.get("mix", []):
 		t.ids.append(str(entry[0]))
@@ -294,6 +299,7 @@ static func _parse_walk(d: Dictionary) -> Walk:
 	w.wander = float(d.get("wander", 0.0))
 	w.deep_from = float(d.get("deepFrom", w.deep_from))
 	w.rises = float(d.get("rises", 0.0))
+	w.shut_ways = float(d.get("shutWays", 0.0))
 	var river: Array = d.get("river", [])
 	var shore: Array = d.get("shore", [])
 	if w.levels.size() < 2 or river.size() != 3 or shore.size() != 4:

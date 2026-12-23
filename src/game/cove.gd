@@ -290,6 +290,10 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 				window.ground[i] = _rock(def, deep, x, y, up)
 				continue
 			if k == BEACH:
+				# Branches across a way take a sword to clear, which may lie on their other side.
+				var plant := growing[i] & ~LandChunk.CUT
+				if plant > 0 and def.trees[plant - 1].across:
+					growing[i] = 0
 				# The sea comes in, everything else is flat beach.
 				if g.wade or g.swim:
 					window.tiers[i] = level

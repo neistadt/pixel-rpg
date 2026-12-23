@@ -453,7 +453,10 @@ func _update_arrows(dt: float) -> void:
 				_end_arrow(a)
 				break
 			if _tuning.trees_stop_shots and map.tree_stops(nx, ny):
-				note("tree", "arrow")
+				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
+					woods.shrug_off(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)), "arrow")
+				else:
+					note("tree", "arrow")
 				_end_arrow(a)
 				break
 			a.x = nx
@@ -828,6 +831,7 @@ func _move_window(next: DungeonMap) -> void:
 	_hop_from += by
 	_hop_to += by
 	swim.shift(by)
+	woods.shift(by)
 	respawn.shift(by)
 	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, claws, deaths, pickups, gains, corpses]:
 		for thing: Object in list:
@@ -1195,7 +1199,7 @@ func update(dt: float) -> void:
 			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
 			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
 	if land != null:
-		woods.update(self)
+		woods.update(self, dt)
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
@@ -1425,6 +1429,8 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 		landed = true
 	if Clingers.hit(self, floori(damage * stats.power(_tuning) + 0.0001), every_clinger):
 		landed = true
+	if woods.strike(self, dir, arc, reach, damage):
+		landed = true
 	return landed
 
 
@@ -1575,6 +1581,8 @@ func _dash_hits() -> void:
 			_punch_hit(e, dir, move.knockback, "dash punch")
 		else:
 			_hit(e, dir, move.damage, move.knockback, "none", "dash")
+		landed = true
+	if woods.dash(self, move.damage) and not weapon.unarmed:
 		landed = true
 	if landed:
 		_impact(1.0)
@@ -2670,7 +2678,10 @@ func _update_shots(dt: float) -> void:
 				b.done = true
 				break
 			if _tuning.trees_stop_shots and map.tree_stops(b.x, b.y):
-				note("tree", "shot")
+				if map.branches_at(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
+					woods.shrug_off(self, Vector2i(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)), "shot")
+				else:
+					note("tree", "shot")
 				b.done = true
 				break
 			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:
@@ -2966,6 +2977,7 @@ func _punch() -> void:
 				continue
 		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback, "punch")
 		landed = true
+	woods.strike(self, dir, PUNCH_ARC, reach, 0)
 	if landed:
 		_impact(0.5)
 
