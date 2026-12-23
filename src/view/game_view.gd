@@ -992,7 +992,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _world.tips.wanted == "" or _tip.open or _hero_menu.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1202,6 +1202,9 @@ func new_map() -> void:
 	if _starts_on_beach():
 		if _outdoor_builder != null:
 			_outdoor_builder.finish()
+		# Whatever pauses the game would keep the new land from ever being ready.
+		while close_map():
+			pass
 		_world.regenerate(_waiting_room(), seed_value)
 		_plan_world(seed_value)
 		return
@@ -3413,7 +3416,13 @@ func _drive_beach() -> void:
 			open_map()
 		210:
 			close_map()
+		245:
+			# Starting over with a tip on the screen.
+			close_map()
+			_world.tips.wanted = "sword"
 		250:
+			if not _tip.open:
+				push_error("SCRIPT ERROR: no tip before starting over")
 			new_map()
 		330:
 			_world.tips.wanted = "sword"
@@ -3427,6 +3436,7 @@ func _drive_beach() -> void:
 			close_map()
 		400:
 			print("SMOKE OK beach frames=%d tile=%s hp=%d" % [_smoke_frames, _world.map.origin, _world.player.hp])
+			get_tree().quit()
 
 
 func _select_weapon(id: String) -> void:
