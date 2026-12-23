@@ -59,5 +59,6 @@ func test_flicker_stays_in_range_and_moves() -> void:
 func test_lighting_defaults() -> void:
 	var t := defaults()
 	check(t.lighting, "lighting on by default")
-	check(t.wall_torches and t.hero_light and t.element_lights and t.drop_shadows, "starter effects on")
+	check(t.wall_torches and t.element_lights and t.drop_shadows, "starter effects on")
+	check(not t.hero_light, "the hero gives off no light")
 	check(t.darkness > 0.0 and t.darkness < 1.0, "darkness is partial")

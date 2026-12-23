@@ -48,9 +48,12 @@ void fragment() {
 	vec2 cell = floor((pos - origin) / pixel);
 	vec2 p = origin + (cell + 0.5) * pixel;
 	vec3 lit = vec3(0.0);
+	vec3 inner = vec3(0.0);
 	for (int i = 0; i < light_count; i++) {
 		float f = clamp(1.0 - length(p - lights[i].xy) / lights[i].z, 0.0, 1.0);
-		lit += colors[i].rgb * (f * f * (3.0 - 2.0 * f));
+		vec3 add = colors[i].rgb * (f * f * (3.0 - 2.0 * f));
+		lit += add * (1.0 - lights[i].w);
+		inner += add * lights[i].w;
 	}
 	// Only the added light is stepped, so unlit floor stays a flat, even shade.
 	if (bands > 0.0) {
@@ -62,6 +65,8 @@ void fragment() {
 		float inside = texture(zone_map, vec2(world.x / cells.x, 1.0 - world.y / cells.y)).r;
 		base = mix(outdoor * outdoor_gain, ambient * indoor_gain, inside);
 		lit *= mix(outdoor_gain, indoor_gain, inside);
+		// Daylight falling in: only the inside gets brighter by it, evenly.
+		lit += inner * inside;
 	}
 	vec3 sum = base + lit;
 	if (glow) {
@@ -78,6 +83,8 @@ class Light:
 	var at: Vector2
 	var radius: float
 	var color: Color
+	## Daylight falling in from outside: lights only the inside.
+	var daylight: bool = false
 
 	func _init(position: Vector2, reach: float, light_color: Color) -> void:
 		at = position
@@ -109,7 +116,7 @@ func set_lights(size: Vector2, origin: Vector2, pixel: float, ambient: Color, ba
 	var count := mini(lights.size(), MAX_LIGHTS)
 	for i: int in count:
 		var l := lights[i]
-		positions[i] = Vector4(l.at.x, l.at.y, maxf(1.0, l.radius), 0.0)
+		positions[i] = Vector4(l.at.x, l.at.y, maxf(1.0, l.radius), 1.0 if l.daylight else 0.0)
 		colors[i] = Vector4(l.color.r, l.color.g, l.color.b, 0.0)
 	_material.set_shader_parameter("ambient", Vector3(ambient.r, ambient.g, ambient.b))
 	_material.set_shader_parameter("light_count", count)

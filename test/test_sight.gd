@@ -152,3 +152,12 @@ func test_normal_hills_never_hide_anything_outdoors() -> void:
 	m._solid[2 * m.width + 3] = 1
 	check(not Sight.blocks(m, 3, 2, 0, 3), "a two-level hill doesn't hide what's behind it")
 	check(Sight.blocks(m, 3, 2, 0, 2), "with the TUNE height at 2 it does")
+
+
+func test_narrow_things_do_not_block_the_view() -> void:
+	var m := _map(["########", "#......#", "#.#..#.#", "#....#.#", "#......#", "########"])
+	check(Sight.is_narrow(m, 2, 3), "a pillar is narrow")
+	check(Sight.is_narrow(m, 5, 3) and Sight.is_narrow(m, 5, 2), "so is one of two cells")
+	check(not Sight.is_narrow(m, 0, 3), "a wall is not")
+	var long := _map(["#######", "#.....#", "#.###.#", "#.....#", "#######"])
+	check(not Sight.is_narrow(long, 2, 2) and not Sight.is_narrow(long, 3, 2), "three in a row are a wall")

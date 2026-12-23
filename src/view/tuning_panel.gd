@@ -274,6 +274,8 @@ func _tab_lighting() -> void:
 	_slider("Remembered places brightness", 0.0, 1.0, 0.05, "seen_brightness")
 	_slider("Remembered places fade in (s)", 0.0, 1.0, 0.05, "sight_fade")
 	_toggle("Soft shadow edges (off = crisp lines)", "soft_sight")
+	_slider("Blur at the edge of sight (tiles)", 0.0, 3.0, 0.1, "sight_blur")
+	_toggle("Daylight falls into dungeons", "daylight_in")
 
 
 func _tab_outdoors() -> void:

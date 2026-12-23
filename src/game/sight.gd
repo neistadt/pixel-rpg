@@ -212,7 +212,7 @@ static func prepare(map: DungeonMap) -> void:
 			if zoned:
 				if map.zone[i] != DungeonMap.ZONE_OUTDOORS:
 					# The dungeon: all rock blocks; the floor marks the walls around it.
-					if map._solid[i] == 1 and map.blocks_flight(tx, ty) and not (forts and _is_face(map, tx, ty)):
+					if map._solid[i] == 1 and map.blocks_flight(tx, ty) and not (forts and _is_face(map, tx, ty)) and not is_narrow(map, tx, ty):
 						flight[i] = 1
 					else:
 						_mark_walls(map, tx, ty, top_of)
@@ -270,7 +270,7 @@ static func prepare_storey(map: DungeonMap, land: DungeonMap, area: Rect2i) -> v
 		for tx: int in range(area.position.x, area.end.x):
 			var i := ty * w + tx
 			top_of[i] = 0
-			flight[i] = 1 if map.zone[i] != DungeonMap.ZONE_OUTDOORS and map.blocks_flight(tx, ty) and not _is_face(map, tx, ty) else 0
+			flight[i] = 1 if map.zone[i] != DungeonMap.ZONE_OUTDOORS and map.blocks_flight(tx, ty) and not _is_face(map, tx, ty) and not is_narrow(map, tx, ty) else 0
 	for ty: int in range(area.position.y, area.end.y):
 		for tx: int in range(area.position.x, area.end.x):
 			if flight[ty * w + tx] == 0:
@@ -279,6 +279,21 @@ static func prepare_storey(map: DungeonMap, land: DungeonMap, area: Rect2i) -> v
 	map.sight_top = top_of
 	map.sight_blocks = land.sight_blocks
 	map.sight_rocks = land.sight_rocks
+
+
+## A pillar or a lone rock, one or two cells big: you look around it (David, Dec 23).
+static func is_narrow(map: DungeonMap, tx: int, ty: int) -> bool:
+	var at := Vector2i(tx, ty)
+	var next := _blocking_beside(map, at)
+	return next.is_empty() or (next.size() == 1 and _blocking_beside(map, next[0]).size() == 1)
+
+
+static func _blocking_beside(map: DungeonMap, at: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if map.blocks_flight(at.x + d.x, at.y + d.y):
+			out.append(at + d)
+	return out
 
 
 ## A fort's north walls are two cells thick, and you see both rows of their face: the lower one
@@ -299,7 +314,7 @@ static func _mark_walls(map: DungeonMap, tx: int, ty: int, top_of: PackedByteArr
 	for y: int in range(maxi(0, ty - 1), mini(map.height, ty + 2)):
 		for x: int in range(maxi(0, tx - 1), mini(map.width, tx + 2)):
 			var n := y * map.width + x
-			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS and (not see_through or (map.blocks_flight(x, y) and not _is_face(map, x, y))):
+			if map._solid[n] == 1 and map.zone[n] != DungeonMap.ZONE_OUTDOORS and (not see_through or (map.blocks_flight(x, y) and not _is_face(map, x, y))) and not is_narrow(map, x, y):
 				top_of[n] = 254
 
 
@@ -385,7 +400,7 @@ static func blocks(map: DungeonMap, tx: int, ty: int, eye_at: int, levels: int =
 	if map.tiers.is_empty() or tx < 0 or ty < 0 or tx >= map.width or ty >= map.height:
 		return true
 	if map.zone_at(tx, ty) != DungeonMap.ZONE_OUTDOORS:
-		return map.touches_floor(tx, ty)
+		return map.touches_floor(tx, ty) and not is_narrow(map, tx, ty)
 	var own := int(map.tiers[ty * map.width + tx])
 	if own == Terrain.HIGH:
 		return false
