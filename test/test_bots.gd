@@ -461,3 +461,31 @@ func test_bots_dont_pace_over_the_same_patch() -> void:
 		strolled += run.tracks.by_doing.get("stroll", Vector2i.ZERO)
 	check(strolled.x > 40, "strolls: %s" % strolled)
 	check(strolled.y < strolled.x * 0.2, "over fresh ground: %s" % strolled)
+
+
+func test_bots_tap_some_tips_away_and_learn_nothing_from_them() -> void:
+	var book := _shared().bots
+	check(book.skill("clumsy").skips_tips > book.skill("average").skips_tips and book.skill("average").skips_tips > book.skill("skilled").skips_tips, "the clumsy ones most")
+	for skips: float in [0.0, 1.0]:
+		var how := BotSkill.new()
+		how.skips_tips = skips
+		var w := BotRun.new(_order(BotRun.DUEL, ["frog"], 1), _shared(), FOLDER).world
+		w.tips.book = _shared().tips
+		var bot := Bot.new(how, book.style("sword"), book.view, 60, 1, book.pace)
+		w.play_log.rows.clear()
+		w.note("tip", "dash")
+		eq(bot.learn(w, w.play_log.rows[0]), skips == 0.0, "learns from it")
+		eq(bot.learning.knows(BotLearning.DASH), skips == 0.0, "knows how to dash")
+		eq(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == Tips.SKIPPED and r.what == "dash"), skips == 1.0, "noted")
+		w.note("tip", "on")
+		bot.learn(w, w.play_log.rows[-1])
+		eq(bot.learning.skipped.size(), int(skips), "the switch is no tip")
+
+
+func test_the_summary_says_which_tips_were_tapped_away() -> void:
+	var runs: Array[Dictionary] = []
+	for skipped: String in ["dash spin", "", "dash"]:
+		runs.append({"run": skipped, "kind": "journey", "skill": "average", "style": "mix", "foes": "", "result": "time up", "start_level": "1", "dungeon_at": "-1", "deaths": "0", "seconds": "600", "killers": "", "level": "2", "skipped": skipped})
+	var fights: Array[Dictionary] = []
+	var page := RunReport.new(runs, fights, {}).text("t")
+	check(page.contains("Tips tapped away unread: dash 2 of 3, spin 1 of 3."), page)

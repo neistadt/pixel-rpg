@@ -13,6 +13,8 @@ const SCENE := Vector2(112.0, 80.0)
 const HAND := Vector2(70.0, 80.0)
 ## Taps meant for the fight don't close it.
 const WAIT := 0.5
+## Closed sooner than this, nobody looked at it (s).
+const LOOK := 1.5
 ## How far a swipe goes, and how long it takes.
 const SWIPE := 24.0
 const SWIPE_TIME := 0.18
@@ -78,6 +80,11 @@ func _drop_scene() -> void:
 	_port = null
 	_game = null
 	_player = null
+
+
+## Was it closed too soon to have been looked at?
+func was_skipped() -> bool:
+	return _since < LOOK
 
 
 ## Screenshots: the scene is past [param seconds].

@@ -10,7 +10,7 @@ extends SceneTree
 const PLAN := "res://tools/balance_plan.json"
 const SKILLS: Array[String] = ["average", "clumsy", "skilled"]
 const STYLES: Array[String] = ["sword", "bow", "mix"]
-const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers", "gave_up", "explore_s", "grind_s", "learned", "fought_s", "walked", "again"]
+const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers", "gave_up", "explore_s", "grind_s", "learned", "fought_s", "walked", "again", "skipped"]
 
 var _args: Dictionary = {}
 var _out: String = ""

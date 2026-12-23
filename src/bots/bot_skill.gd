@@ -32,6 +32,8 @@ var patience: int = 3
 var curious: float = 6.0
 ## Ground ids that are something to see, the same for all.
 var sights: PackedStringArray = []
+## Chance to tap a tip of the tutorial away without looking at it.
+var skips_tips: float = 0.0
 ## How fast it learns: 1 = like most people, 2 = twice as fast (see [BotLearning]).
 var learns: float = 1.0
 

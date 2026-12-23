@@ -289,5 +289,5 @@ func info() -> Dictionary:
 		"dungeon_at": snappedf(dungeon_at, 0.1), "killers": " ".join(killers),
 		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
 		"learned": bot.learning.found_text(), "fought_s": roundi(bot.learning.fought),
-		"walked": tracks.came, "again": tracks.again,
+		"walked": tracks.came, "again": tracks.again, "skipped": " ".join(bot.learning.skipped),
 	}

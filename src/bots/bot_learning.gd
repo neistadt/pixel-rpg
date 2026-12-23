@@ -48,6 +48,8 @@ var found: Dictionary = {}
 ## The last one found, and when.
 var newest: String = ""
 var newest_at: float = -1.0
+## Tips it tapped away (their ids).
+var skipped: Array[String] = []
 var _uses: Dictionary = {}
 var _best: BotSkill
 var _features: Array[String] = []
@@ -108,6 +110,14 @@ func told(feature: String, time: float) -> bool:
 	found[feature] = time
 	newest = feature
 	newest_at = time
+	return true
+
+
+## The tip [param id] comes up. Does it tap that away without looking?
+func skips(id: String, rng: RandomNumberGenerator) -> bool:
+	if rng.randf() >= _best.skips_tips:
+		return false
+	skipped.append(id)
 	return true
 
 

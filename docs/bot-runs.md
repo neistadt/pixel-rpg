@@ -54,7 +54,7 @@ They learn (`BotLearning`; David, Dec 23). A new game starts with someone who ca
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
 `bots.json`. Nobody tells them about the rest: they find out by accident (holding ATK too long, tapping in a
 panic), by seeing it work (a shot that lands though it was aimed elsewhere, a blow the shield stops) or by
-trying a button when it is quiet, or because a tip of the tutorial shows them (`tip`), and then use it more and more. A bow bot therefore starts with its
+trying a button when it is quiet, or because a tip of the tutorial shows them (`tip`; David, Dec 23: some are tapped away unread, `skipsTips` in `bots.json`: clumsy bots half of them, average ones a quarter, skilled ones hardly any), and then use it more and more. A bow bot therefore starts with its
 sword. How fast each kind learns is `learns`. Fights that start at a level get the practice journeys have by then
 (`learning` in `bots.json`; at level 1 it is their first minute of fighting). The summary says which features they found out about and after how long:
 **what few of them find, players may never find either**. They don't learn a certain boss by heart: the tenth
@@ -95,7 +95,7 @@ the hero stronger goes into that order.
   `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger; `learned`: "dash@122s" = found out then, "dash" =
   knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end;
   `walked`, `again`: patches of 3x3 tiles they came to outdoors while nobody bothered them, and those of them they had left
-  less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`).
+  less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`; `skipped`: the tips it tapped away).
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
 - `events`: everything that happened (below), with the hero's health, level, place and tile then.
 
@@ -128,6 +128,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
 | `tip` | tip of the tutorial that came up (`tips.json`); on, off = the player switched it | |
+| `tip_skipped` | tip that was tapped away without looking at it (a bot's choice; a player's within 1.5 s) | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |

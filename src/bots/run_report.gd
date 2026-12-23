@@ -311,3 +311,9 @@ func _add_learning(out: Array[String], all: Array[Dictionary]) -> void:
 			parts.append("%s %d of %d (after %s min)" % [f, at.size(), could, _num(median(at))])
 	if not parts.is_empty():
 		out.append("Found out by themselves: %s." % ", ".join(parts))
+	var skipped: Dictionary[String, int] = {}
+	for r: Dictionary in all:
+		for id: String in str(r.get("skipped", "")).split(" ", false):
+			skipped[id] = skipped.get(id, 0) + 1
+	if not skipped.is_empty():
+		out.append("Tips tapped away unread: %s." % ", ".join(skipped.keys().map(func(id: String) -> String: return "%s %d of %d" % [id, skipped[id], all.size()])))

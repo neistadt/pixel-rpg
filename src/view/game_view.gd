@@ -999,6 +999,9 @@ func show_tip(id: String) -> void:
 
 
 func _on_tip_closed(no_more: bool) -> void:
+	# Not one from the menu.
+	if _world.tips.wanted != "" and _tip.was_skipped():
+		_world.note(Tips.SKIPPED, _world.tips.wanted)
 	_world.tips.read(_world)
 	if no_more:
 		_world.tips.on = false
