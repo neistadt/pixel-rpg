@@ -13,6 +13,8 @@ extends PixelScreen
 signal continue_requested(game: SavedGame)
 ## The hero step comes next. Whether it is a REPLAY is in [member Stores.Settings.same_world].
 signal new_game_requested
+## The recorded bot runs ([RunsView]).
+signal runs_requested
 
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
@@ -264,6 +266,8 @@ func _draw() -> void:
 	if _report != null:
 		_draw_report_button(size)
 
+	_draw_runs_button(size)
+
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
 
@@ -312,6 +316,18 @@ func _draw_report_button(size: Vector2) -> void:
 	_choice_rects["report"] = rect.grow(6.0 * dp)
 
 
+## Top right, as small as the app report: the bots' recorded runs.
+func _draw_runs_button(size: Vector2) -> void:
+	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
+	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
+	var safe := DisplayServer.get_display_safe_area() if OS.has_feature("mobile") else Rect2i(Vector2i.ZERO, Vector2i(size))
+	var w := (PixelText.width(_font, "BOT RUNS") + 8.0) * unit
+	var at := Vector2(minf(size.x - 40.0 * dp, safe.end.x - 8.0 * dp) - w, maxf(40.0 * dp, safe.position.y + 8.0 * dp))
+	var rect := Rect2(at, Vector2(w, (float(_font.height) + 6.0) * unit))
+	_draw_box(rect, "BOT RUNS", unit, false)
+	_choice_rects["runs"] = rect.grow(6.0 * dp)
+
+
 ## The hero of the game CONTINUE goes on with, or the last one made.
 func _show_hero() -> void:
 	var look: Dictionary = {} if _games.is_empty() else _games[_game].look
@@ -339,6 +355,8 @@ func _choose(key: String) -> void:
 		"copy":
 			DisplayServer.clipboard_set(str(_shown_seed()))
 			_copied_until = Time.get_ticks_msec() + 1500
+		"runs":
+			runs_requested.emit()
 		"report":
 			_copy_report()
 

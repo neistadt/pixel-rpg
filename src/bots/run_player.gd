@@ -28,7 +28,7 @@ func _init(recording: RunRecording) -> void:
 
 
 func done() -> bool:
-	return step >= run.steps
+	return _going_to < 0 and step >= run.steps
 
 
 ## The land around the hero is being read.

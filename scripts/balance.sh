@@ -20,6 +20,8 @@ fi
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
+# Godot would take the CSV files for translations.
+touch "$OUT/.gdignore"
 out="$(cd "$OUT" && pwd)"
 pids=()
 for ((i = 0; i < JOBS; i++)); do

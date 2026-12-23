@@ -1,0 +1,105 @@
+class_name ReplayBar
+extends Control
+## The buttons under a recorded run that is watched again ([member GameView.replay]) and the line
+## that says who plays and where in the run it is.
+
+signal back_pressed
+
+const SPEEDS: Array[int] = [1, 2, 4]
+
+var player: RunPlayer
+var paused: bool = false
+## How many times faster than it was played.
+var speed: int = 1
+var _world: GameWorld
+var _font: PixelAssets.PixelFont
+var _pause: Button
+var _speed: Button
+var _buttons: Array[Button] = []
+var _unit: float = 2.0
+var _safe: Rect2 = Rect2()
+
+
+func _init(of: RunPlayer, w: GameWorld, font: PixelAssets.PixelFont, ui_scale: float) -> void:
+	player = of
+	_world = w
+	_font = font
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_add("BACK", ui_scale, func() -> void: back_pressed.emit())
+	_pause = _add("PAUSE", ui_scale, toggle_pause)
+	_speed = _add("SPEED x1", ui_scale, next_speed)
+	_add("NEXT EVENT", ui_scale, func() -> void: player.jump_to_next_mark(_world))
+
+
+func _add(label: String, ui_scale: float, pressed: Callable) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.modulate = Color(1, 1, 1, 0.75)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", int(14 * ui_scale))
+	b.custom_minimum_size = Vector2(60, 40) * ui_scale
+	b.pressed.connect(pressed)
+	add_child(b)
+	_buttons.append(b)
+	return b
+
+
+## At the end PLAY starts over.
+func toggle_pause() -> void:
+	if player.done():
+		player.jump(_world, 0)
+		paused = false
+	else:
+		paused = not paused
+
+
+func next_speed() -> void:
+	speed = SPEEDS[(SPEEDS.find(speed) + 1) % SPEEDS.size()]
+
+
+## Where everything goes: along the bottom of [param safe].
+func refresh(safe: Rect2, unit: float) -> void:
+	_safe = safe
+	_unit = unit
+	_pause.text = "AGAIN" if player.done() else "PLAY" if paused else "PAUSE"
+	_speed.text = "SPEED x%d" % speed
+	var gap := 8.0
+	var w := -gap
+	for b: Button in _buttons:
+		w += b.size.x + gap
+	var x := safe.get_center().x - w / 2.0
+	for b: Button in _buttons:
+		b.position = Vector2(x, safe.end.y - b.size.y)
+		x += b.size.x + gap
+	queue_redraw()
+
+
+## Is there a button at [param at]?
+func covers(at: Vector2) -> bool:
+	return _buttons.any(func(b: Button) -> bool: return b.get_global_rect().has_point(at))
+
+
+static func clock(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+
+static func style_name(id: String) -> String:
+	return "sword and bow" if id == "mix" else id
+
+
+## "AVERAGE BOT, SWORD  1:05 / 20:00"
+func line() -> String:
+	var info := player.run.info
+	return "%s BOT, %s   %s / %s" % [str(info.get("skill", "")).to_upper(), style_name(str(info.get("style", ""))).to_upper(),
+		clock(float(player.step) / player.run.step_rate), clock(player.run.seconds())]
+
+
+func _draw() -> void:
+	var text := line()
+	var size_px := Vector2(PixelText.width(_font, text), _font.height)
+	var u := clampf(floorf(_safe.size.x * 0.95 / size_px.x), 1.0, _unit)
+	var at := Vector2(_safe.get_center().x - size_px.x * u / 2.0, _buttons[0].position.y - (size_px.y + 4.0) * u).round()
+	var back := Rect2(at, size_px * u).grow(2.0 * u)
+	draw_rect(back, Color(Color.html("#1a1c2c"), 0.8))
+	PixelText.draw(self, _font, text, at, u, Color.html("#ffcd75"))

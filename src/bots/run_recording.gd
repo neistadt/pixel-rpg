@@ -11,7 +11,7 @@ const FORMAT := 1
 ## Rule steps between two snapshots.
 const FRAME_EVERY := 240
 ## Nothing larger is opened.
-const MOST_BYTES := 256 * 1024 * 1024
+const MOST_BYTES := 64 * 1024 * 1024
 ## The rules' data a recording brings along, so that later changes don't change the run.
 const CONTENT: Array[String] = ["content/enemies.json", "content/animals.json", "content/weapons.json",
 	"content/shields.json", "content/arrows.json", "content/pickups.json", "content/stats.json"]

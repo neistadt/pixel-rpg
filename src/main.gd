@@ -5,7 +5,7 @@ extends Node
 ## dungeon; with `--beach` too it starts where a real game does.
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
-## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] saves the screen after a couple of
+## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -13,6 +13,8 @@ var _current: Node = null
 
 var _screenshot_path: String = ""
 var _screenshot_frames: int = 0
+## Screenshots of a recorded run: the second to jump to once it has started (-1 = none).
+var _replay_from: float = -1.0
 
 
 func _ready() -> void:
@@ -43,8 +45,21 @@ func _start_screenshot(args: PackedStringArray) -> void:
 				title.report_override = arg.trim_prefix("--report=")
 		_swap(title)
 		return
+	if args.has("--runs"):
+		var runs := RunsView.new()
+		for arg: String in args:
+			if arg.begins_with("--list="):
+				runs.list_override = arg.trim_prefix("--list=")
+		_swap(runs)
+		return
 	var game := GameView.new()
-	game.smoke = true
+	for arg: String in args:
+		if arg.begins_with("--replay="):
+			game.replay = RunRecording.from_bytes(FileAccess.get_file_as_bytes(arg.trim_prefix("--replay=")))
+			_replay_from = 0.0
+		elif arg.begins_with("--from="):
+			_replay_from = arg.trim_prefix("--from=").to_float()
+	game.smoke = game.replay == null
 	for arg: String in args:
 		if arg.begins_with("--hero="):
 			game.hero_override = arg.trim_prefix("--hero=")
@@ -82,8 +97,13 @@ func _start_screenshot(args: PackedStringArray) -> void:
 func _process(_delta: float) -> void:
 	if _screenshot_path == "":
 		return
-	_screenshot_frames += 1
 	var game := _current as GameView
+	if _replay_from >= 0.0 and game != null and game.replay != null:
+		if game.world().land != null and game.world().land.loading:
+			return
+		game.watch_from(_replay_from)
+		_replay_from = -1.0
+	_screenshot_frames += 1
 	var posed := game != null and game.pose != ""
 	if (posed and game.shot_ready) or (not posed and _screenshot_frames == 150) or _screenshot_frames == 590:
 		get_viewport().get_texture().get_image().save_png(_screenshot_path)
@@ -98,7 +118,23 @@ func _show_title() -> void:
 	var title := TitleView.new()
 	title.continue_requested.connect(func(game: SavedGame) -> void: _start_game(false, false, game))
 	title.new_game_requested.connect(_show_hero_step)
+	title.runs_requested.connect(_show_runs)
 	_swap(title)
+
+
+## The recorded bot runs to watch, from the title.
+func _show_runs() -> void:
+	var runs := RunsView.new()
+	runs.back_requested.connect(_show_title)
+	runs.watch_requested.connect(_watch)
+	_swap(runs)
+
+
+func _watch(run: RunRecording) -> void:
+	var game := GameView.new()
+	game.replay = run
+	game.replay_closed.connect(_show_runs)
+	_swap(game)
 
 
 func _show_hero_step() -> void:
@@ -129,9 +165,13 @@ func _notification(what: int) -> void:
 		(_current as GameView).save_land()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _current is GameView:
-			if not (_current as GameView).close_map():
+			if (_current as GameView).close_map():
+				return
+			if (_current as GameView).replay != null:
+				_show_runs()
+			else:
 				_show_title()
-		elif _current is HeroView:
+		elif _current is HeroView or _current is RunsView:
 			_show_title()
 		else:
 			get_tree().quit()

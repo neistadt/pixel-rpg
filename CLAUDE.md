@@ -20,11 +20,15 @@
   help validate a specific change, or when he asks.
 - Native Android code lives in Godot Android plugins under `plugins/` (Kotlin, built by CI
   into `addons/<name>/bin/`). Keep it minimal; prefer GDScript.
+- Every feature that matters to how the game plays logs what it does through `GameWorld.note`,
+  with enough data to evaluate bot runs, and is listed in `docs/bot-runs.md`. The log must not
+  depend on who plays (later, real players). Read that file before touching balance: it says how to
+  run the bots and search the results without reading them all.
 - Prefer simple, direct solutions over clever ones. Don't add plugins or dependencies the
   current phase doesn't need.
 - The prototype is offline: no network calls from the game, except the dev-only update
-  check against this repo's GitHub releases (`src/update/`, title screen,
-  `plugins/pixel_updater_android`).
+  check and the recorded bot runs, both from this repo's GitHub releases (`src/update/`, title
+  screen, `plugins/pixel_updater_android`; `src/view/runs_view.gd`).
 - Content and sprites are data (JSON in `assets/`). Don't hardcode content in GDScript.
 - Never commit secrets, keystores or API keys.
 - Change `LICENSE.md` only when David asks for it.
