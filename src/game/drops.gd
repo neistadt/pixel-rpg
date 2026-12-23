@@ -25,6 +25,7 @@ static func drop(w: GameWorld, def: EnemyDef, at: Vector2) -> void:
 		var height := def.radius * 0.8
 		w.pickups.append(Actors.Pickup.new(got[i], at.x, at.y, Vector2.from_angle(angle) * speed, height, rng.randf_range(85.0, 110.0)))
 		w.log_event("%s drops %s" % [def.id, got[i].id])
+		w.note("drop", got[i].id)
 
 
 ## Moves the drops, fades old ones (TUNE) and lets the hero pick up what's in reach.
@@ -81,8 +82,10 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	w.sound("pickup")
 	if heal > 0:
 		w.log_event("hero picks up %s, hp %d->%d" % [k.def.id, p.hp - heal, p.hp])
+		w.note("pickup", k.def.id, heal)
 		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % heal, Actors.Gain.Kind.HEAL))
 	if more > 0:
 		w.log_event("hero picks up %s, arrows %d->%d" % [k.def.id, w.arrows_left - more, w.arrows_left])
+		w.note("pickup", k.def.id, more)
 		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, Actors.Gain.Kind.ARROWS))
 	return true

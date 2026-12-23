@@ -394,14 +394,7 @@ func swap_sets() -> void:
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
-	_world.weapon = _weapon
-	_world.shield = _equipment.shield()
-	_world.quiver = _equipment.quiver()
-	_world.shield_equipped = _equipment.shield_equipped()
-	_world.arrows_equipped = _equipment.arrows_equipped()
-	_world.gear_weight = _equipment.weight()
-	_world.arrow_weight = _equipment.arrow_weight()
-	_world.cancel_charge()
+	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke:
 		Stores.EquipmentStore.save(_equipment)

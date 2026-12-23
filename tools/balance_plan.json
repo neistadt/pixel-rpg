@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "notes": "What the balance runs play and what they are held against (docs/bot-runs.md). targets: from David, Dec 23 2026, for an average player in a zone at their level; each is [least, most] and the first is what a finding is called. bossLevel: the hero level of the boss fights, about what the journeys arrive with. groupSize: enemies in a group fight, picked by how common they are.",
+  "groupSize": 3,
+  "bossLevel": 3,
+  "targets": {
+    "beatSeconds": [3.0, 6.0],
+    "groupCost": [0.2, 0.45],
+    "bossTries": [2.0, 4.0],
+    "firstLevelsMinutes": [5.0, 15.0]
+  }
+}

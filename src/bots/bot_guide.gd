@@ -1,0 +1,263 @@
+class_name BotGuide
+extends RefCounted
+## Where a bot walks when nobody bothers it: it is washed ashore, knows nothing of the land, and
+## wanders until it sees a way into a dungeon; there it looks for the stairs down, and on the
+## deepest floor for the boss's door. It only knows what the hero has seen ([WorldChart]), like
+## someone looking at the screen and the map.
+
+const T := GridPhysics.TILE
+const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+## Unknown land straight ahead is better than behind by this many tiles, outdoors and inside.
+const KEEP_GOING := Vector2(30.0, 8.0)
+## Plans again after this long (s).
+const REPLAN := 2.5
+## Standing still for this long while walking (s) is being stuck.
+const STUCK := 1.2
+
+## What it is after now, for the log: "wander", "entrance", "explore", "stairs", "boss".
+var aim: String = ""
+var _rng: RandomNumberGenerator
+var _path: PackedVector2Array = []
+var _path_map: DungeonMap = null
+var _replan_at: float = 0.0
+var _heading: Vector2 = Vector2.ZERO
+var _was: Vector2 = Vector2.ZERO
+var _still_since: float = 0.0
+var _nudge_until: float = 0.0
+var _nudge: Vector2 = Vector2.ZERO
+
+
+func _init(rng: RandomNumberGenerator) -> void:
+	_rng = rng
+	_heading = Vector2.from_angle(rng.randf() * TAU)
+
+
+## Forget the way (after a fight, a fall, a jump).
+func lose_way() -> void:
+	_path = PackedVector2Array()
+	_replan_at = 0.0
+
+
+## The way to walk now (a direction, or zero).
+func way(w: GameWorld) -> Vector2:
+	var at := Vector2(w.player.x, w.player.y)
+	if w.time < _nudge_until:
+		return _nudge
+	if at.distance_to(_was) > 6.0:
+		_was = at
+		_still_since = w.time
+	elif w.time - _still_since > STUCK:
+		_still_since = w.time
+		_nudge_until = w.time + 0.35
+		_nudge = Vector2.from_angle(_rng.randf() * TAU)
+		lose_way()
+		return _nudge
+	if w.map != _path_map or w.time >= _replan_at or _path.is_empty() or at.distance_to(_path[-1]) < T * 0.7:
+		_plan(w)
+	return path_way(w.map, at, _path)
+
+
+## Along [param path] from [param at]: toward the farthest point of it that can be walked to in a
+## straight line.
+static func path_way(map: DungeonMap, at: Vector2, path: PackedVector2Array) -> Vector2:
+	if path.is_empty():
+		return Vector2.ZERO
+	var near := 0
+	for i: int in path.size():
+		if at.distance_squared_to(path[i]) < at.distance_squared_to(path[near]):
+			near = i
+	var to := path[mini(near + 1, path.size() - 1)]
+	for i: int in range(near + 2, mini(near + 10, path.size())):
+		if not clear(map, at, path[i]):
+			break
+		to = path[i]
+	return (to - at).normalized() if at.distance_to(to) > 2.0 else Vector2.ZERO
+
+
+## Can the hero walk from [param a] to [param b] in a straight line?
+static func clear(map: DungeonMap, a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 6.0))
+	for i: int in range(1, n + 1):
+		var p := a.lerp(b, float(i) / n)
+		# A little less than the hero, who may be standing against a wall.
+		if GridPhysics.overlaps(map, p.x, p.y, 4.9, 4.9):
+			return false
+	return true
+
+
+static func cell_of(at: Vector2) -> Vector2i:
+	return Vector2i(floori(at.x / T), floori(at.y / T))
+
+
+static func middle(c: Vector2i) -> Vector2:
+	return (Vector2(c) + Vector2(0.5, 0.5)) * T
+
+
+# ------------------------------------------------------------------ where to
+
+func _plan(w: GameWorld) -> void:
+	_path_map = w.map
+	_replan_at = w.time + REPLAN
+	var from := cell_of(Vector2(w.player.x, w.player.y))
+	var to := _goal(w, from)
+	if to != Vector2i(-1, -1):
+		_path = search(w.map, from, to)
+		if not _path.is_empty():
+			return
+	aim = "wander" if w.hero_zone() == DungeonMap.ZONE_OUTDOORS else "explore"
+	_path = _to_unknown(w, from)
+	if _path.size() > 1:
+		var ahead := (_path[-1] - _path[0]).normalized()
+		_heading = (_heading + ahead * 0.5).normalized()
+
+
+## The cell to go to for something it knows about, or (-1, -1).
+func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
+	var map := w.map
+	for s: Stairwell in map.stairs:
+		var below := w.below != null
+		if s.site != null:
+			# One copy is up here and one down there.
+			if s.rect(below).has_point(from):
+				aim = "stairs"
+				return cell_of(s.outside(true)) if below else _foot(s)
+			continue
+		if s.rect(false).has_point(from):
+			aim = "stairs"
+			return _foot(s)
+		if s.rect(true).has_point(from):
+			aim = "stairs"
+			return cell_of(s.outside(true))
+	if w.hero_zone() == DungeonMap.ZONE_OUTDOORS:
+		var best := Vector2i(-1, -1)
+		for s: Stairwell in map.stairs:
+			if s.site is FortSite:
+				continue
+			for mouth: DungeonSite.Mouth in s.site.mouths():
+				var door := s.site.corner + mouth.door - map.origin
+				if w.chart.state_at(door.x, door.y) == WorldChart.SEEN and (best.x < 0 or from.distance_squared_to(door) < from.distance_squared_to(best)):
+					best = s.site.corner + mouth.cells(2)[0] - map.origin
+					aim = "entrance"
+		return best
+	var depth := w.hero_depth()
+	for s: Stairwell in map.stairs:
+		if s.site != null and (w.below != null or not s.site.is_inside(from + map.origin)):
+			continue
+		if s.site == null and s.depth != depth:
+			continue
+		for c: Vector2i in s.opening(false):
+			if w.chart.state_at(c.x, c.y) == WorldChart.SEEN:
+				aim = "stairs"
+				return _foot(s)
+	if map.has_boss_room() and w.boss_alive() and depth == map.depth_at(map.boss_room.position.y):
+		for i: int in map.door_cells:
+			if w.chart.state_at(i % map.width, i / map.width) == WorldChart.SEEN:
+				aim = "boss"
+				return map.boss_room.get_center() - Vector2i(0, 3)
+	return Vector2i(-1, -1)
+
+
+## The last step of the upper copy: on the way there the hero passes on to the lower one.
+static func _foot(s: Stairwell) -> Vector2i:
+	var steps := Stairwell.steps(s.flip)
+	for c: Vector2i in steps:
+		if int(steps[c]) == Stairwell.FLIGHT * 2 + 1:
+			return s.upper + c
+	return s.upper
+
+
+# ------------------------------------------------------------------ finding a way
+
+## The cells (their middles) from [param from] to [param to] over any open ground; empty = no way.
+static func search(map: DungeonMap, from: Vector2i, to: Vector2i, most: int = 60000) -> PackedVector2Array:
+	var w := map.width
+	var goal := to.y * w + to.x
+	var start := from.y * w + from.x
+	var came: Dictionary = {start: -1}
+	var queue := PackedInt32Array([start])
+	var k := 0
+	while k < queue.size() and k < most:
+		var i := queue[k]
+		k += 1
+		if i == goal:
+			return _walk_back(w, came, i)
+		for d: Vector2i in SIDES:
+			var c := Vector2i(i % w + d.x, i / w + d.y)
+			var j := c.y * w + c.x
+			if not came.has(j) and not map.is_solid(c.x, c.y) and not _in_fort(map, c):
+				came[j] = i
+				queue.append(j)
+	return PackedVector2Array()
+
+
+static func _walk_back(w: int, came: Dictionary, last: int) -> PackedVector2Array:
+	var path := PackedVector2Array()
+	var i := last
+	while i >= 0:
+		path.append(middle(Vector2i(i % w, i / w)))
+		i = int(came[i])
+	path.reverse()
+	return path
+
+
+## To the edge of what it knows, rather ahead than back, and to nowhere special if it knows it all.
+func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
+	var map := w.map
+	var width := map.width
+	var outside := w.hero_zone() == DungeonMap.ZONE_OUTDOORS
+	var state := w.chart.state
+	if state.size() != width * map.height:
+		return PackedVector2Array()
+	var ahead := KEEP_GOING.x if outside else KEEP_GOING.y
+	var start := from.y * width + from.x
+	var came: Dictionary = {start: -1}
+	var far: Dictionary = {start: 0}
+	var queue := PackedInt32Array([start])
+	var best := -1
+	var best_cost := INF
+	var k := 0
+	while k < queue.size():
+		var i := queue[k]
+		k += 1
+		var steps := int(far[i])
+		if steps > best_cost:
+			break
+		var at := Vector2i(i % width, i / width)
+		var edge := false
+		for d: Vector2i in SIDES:
+			var c := at + d
+			if c.x < 0 or c.y < 0 or c.x >= width or c.y >= map.height:
+				continue
+			var j := c.y * width + c.x
+			if state[j] != WorldChart.SEEN:
+				edge = true
+				continue
+			if came.has(j) or map.is_solid(c.x, c.y) or (map.zone_at(c.x, c.y) == DungeonMap.ZONE_OUTDOORS) != outside:
+				continue
+			if _in_fort(map, c) or _on_stairs(map, c):
+				continue
+			came[j] = i
+			far[j] = steps + 1
+			queue.append(j)
+		if edge and steps > 1:
+			var dir := (Vector2(at) - Vector2(from)).normalized()
+			var cost := steps + ahead * (1.0 - dir.dot(_heading)) + _rng.randf() * 6.0
+			if cost < best_cost:
+				best_cost = cost
+				best = i
+	if best < 0:
+		# Everything here is known: any place, to come by something new.
+		best = queue[_rng.randi_range(0, queue.size() - 1)]
+		_heading = Vector2.from_angle(_rng.randf() * TAU)
+	return _walk_back(width, came, best)
+
+
+static func _in_fort(map: DungeonMap, c: Vector2i) -> bool:
+	for f: FortSite in map.forts:
+		if f.area().has_point(c + map.origin):
+			return true
+	return false
+
+
+static func _on_stairs(map: DungeonMap, c: Vector2i) -> bool:
+	return map.stairwell_at(c.x, c.y).has_area()

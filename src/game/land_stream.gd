@@ -26,6 +26,9 @@ var target: Vector2i = Vector2i.ZERO
 var home: Vector2i = Vector2i.ZERO
 ## Tests: do the work right away instead of on another thread.
 var in_step: bool = false
+## A recorded run is played again ([RunPlayer]): the next window comes in the very step it did
+## then, even if that means waiting for it.
+var punctual: bool = false
 ## Dungeons the hero has been in since they were last stored -> the cells seen of them.
 var _explored: Dictionary = {}
 var _task: int = -1
@@ -81,6 +84,11 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 			want += Vector2i(int(inside.x >= S - AHEAD) - int(inside.x < AHEAD), int(inside.y >= S - AHEAD) - int(inside.y < AHEAD))
 		if (loading or want * S != map.origin) and (_made == null or _corner != want):
 			_start(want, map.origin, seen)
+	if punctual and _task >= 0 and not loading and here * S != map.origin:
+		_finish_land()
+		if _corner != here:
+			_start(here, map.origin, seen)
+			_finish_land()
 	if _made == null or _corner != here or here * S == map.origin and not loading:
 		return null
 	if not loading:

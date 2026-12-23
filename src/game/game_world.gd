@@ -155,6 +155,8 @@ var _slow_motion_length: float = 0.0
 ## Debug event log (damage, deaths, clinger grip), oldest first, as "<seconds> <text>".
 ## Shown by the debug overlay; see [method log_event].
 var events: Array[String] = []
+## What happens in play, as rows to count and search (see [method note]).
+var play_log: PlayLog = PlayLog.new()
 ## Sounds the rules asked for since the view last played them (ids in
 ## assets/audio/sfx.json). The view empties it every frame.
 var sounds: Array[String] = []
@@ -281,6 +283,13 @@ func log_event(text: String) -> void:
 		events.pop_front()
 
 
+## Keeps a row of what happened for [member play_log]: [param kind] of thing, to or by
+## [param what], and how much. Costs nothing while nobody collects them.
+func note(kind: String, what: String = "", amount: float = 0.0) -> void:
+	if play_log.on:
+		play_log.add(self, kind, what, amount)
+
+
 ## Buffered briefly, so a press slightly before the cooldown ends still counts.
 func queue_attack() -> void:
 	_attack_buffer = ATTACK_BUFFER
@@ -367,6 +376,7 @@ func _shoot(level: int) -> void:
 		_out_of_arrows()
 		return
 	arrows_left -= 1
+	note("attack", "shot %d" % level)
 	sound("shoot")
 	var dir := shot_dir()
 	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed, weapon.shot_range)
@@ -416,6 +426,7 @@ func start_swap() -> void:
 	cancel_charge()
 	_attack_buffer = 0.0
 	player.cooldown = maxf(player.cooldown, _tuning.weapon_swap_time)
+	note("swap", "bow" if weapon.ranged else "melee")
 	swap_requested = false
 
 
@@ -504,6 +515,7 @@ func dash(dir: Vector2, strike: bool) -> bool:
 	p.dash_timer = _tuning.dash_time
 	p.dash_cooldown = _tuning.dash_time + _tuning.dash_cooldown
 	p.dash_strike = strike
+	note("attack" if strike else "dash", "dash strike" if strike else "")
 	p.stagger = 0.0
 	sound("dash")
 	if absf(d.x) > 0.1:
@@ -596,6 +608,7 @@ func _update_zone() -> void:
 	if fort != _in_fort:
 		if fort != null:
 			cue("area:fort")
+			note("place", "fort")
 			_zone = z
 		elif below != null:
 			_zone = -1
@@ -608,6 +621,7 @@ func _update_zone() -> void:
 		_zone = z
 	if z != _zone:
 		_zone = z
+		note("place", PlayLog.place_of(self))
 		if land != null and below == null:
 			# Back in the open its zone is announced; a hall is no place of its own, but the
 			# ground floor of a mountain is.
@@ -1130,6 +1144,7 @@ func carried_weight() -> float:
 func spend_stamina(amount: float, why: String) -> bool:
 	if stamina.spend(amount, _tuning):
 		log_event("hero out of stamina (%s): tired" % why)
+		note("tired", why)
 		return true
 	return false
 
@@ -1142,6 +1157,7 @@ func shield_hit(what: String) -> void:
 	log_event("shield blocks %s" % what)
 	if fresh:
 		sound("block")
+		note("block", _kind_of(what))
 		spend_stamina(_tuning.stamina_block_cost * stats.block_cost(_tuning), "block")
 
 
@@ -1159,6 +1175,7 @@ func update(dt: float) -> void:
 		if came_to != WorldPlan.NO_ZONE:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
 			cue("zone:" + land.atlas.plan.zones[came_to].name)
+			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
@@ -1312,8 +1329,10 @@ func _attack() -> void:
 		return
 	p.cooldown = _tuning.attack_cooldown
 	if weapon.unarmed:
+		note("attack", "punch")
 		_punch()
 		return
+	note("attack", "swing")
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
 	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
@@ -1331,6 +1350,7 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var dir := _attack_dir()
 	var reach := _tuning.attack_range * weapon.reach * move.reach
 	sound("swingBig")
+	note("attack", "charged %d" % (weapon.charged.find(move) + 1))
 	if top:
 		cue("zoom:0.35")
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
@@ -1397,6 +1417,7 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		_guard(e, away, knock)
 		sound("clank")
 		log_event("%s %s blocked by armor" % [source, e.tag()])
+		note("armor", e.def.id)
 		return
 	if by_hero:
 		damage = _hero_damage(e, damage)
@@ -1405,6 +1426,7 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		_hit_shell(e, damage)
 		sound("clank")
 		log_event("%s %s shell -%d, %d->%d" % [source, e.tag(), damage, shell_before, maxi(e.shell_hp, 0)])
+		note("hit", e.def.id, damage)
 		return
 	# A clinger on the hero: its grip takes the hit first (an area attack).
 	if e.attached():
@@ -1420,6 +1442,7 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 	e.hp -= damage
 	e.flash = 0.12
 	log_event("%s %s -%d, hp %d->%d" % [source, e.tag(), damage, hp_before, maxi(e.hp, 0)])
+	note("hit", e.def.id, damage)
 	sound("hit")
 	var stubborn := e.def.wild != null and e.def.wild.stubborn
 	if not e.def.immovable and not (stubborn and e.state == Actors.Enemy.State.DASH):
@@ -1487,6 +1510,7 @@ func _tick_damage(e: Actors.Enemy, damage: int, why: String) -> void:
 	var hp_before := e.hp
 	e.hp -= damage
 	log_event("%s %s -%d, hp %d->%d" % [why, e.tag(), damage, hp_before, maxi(e.hp, 0)])
+	note("hit", e.def.id, damage)
 
 
 ## A burning enemy takes [constant FIRE_DAMAGE] every [constant BURN_TICK] seconds.
@@ -2023,6 +2047,7 @@ func hop_to(land: Vector2, what: String = "hopped down a ledge") -> void:
 	_hop_to = land
 	cancel_charge()
 	log_event("hero " + what)
+	note("hop", what)
 
 
 ## Busy with something that rules out a hop (charging, staggered).
@@ -2197,13 +2222,21 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 	p.hp -= damage
 	log_event("%s hero -%d, hp %d->%d" % [source, damage, hp_before, maxi(p.hp, 0)])
 	sound("hurt")
+	note("hurt", _kind_of(source), damage)
 	p.invulnerable = INVULN_TIME
 	shake = maxf(shake, 3.0)
 	if p.hp <= 0:
 		log_event("hero dies, respawns")
+		note("died", _kind_of(source))
 		respawn.revive(self)
 		return true
 	return false
+
+
+## "red_slime#12 bump" -> "red_slime bump": what did it, for counting.
+static func _kind_of(source: String) -> String:
+	var from := source.find("#")
+	return source if from < 0 else source.left(from) + source.substr(from).trim_prefix("#").lstrip("0123456789")
 
 
 ## Throws the player away from [param from] (world point).
@@ -2440,6 +2473,7 @@ func _introduce_boss() -> void:
 	_boss_introduced.append(map)
 	var def := boss_def()
 	log_event("boss intro: " + def.id)
+	note("boss met", def.id)
 	cue("boss:" + def.id)
 
 
