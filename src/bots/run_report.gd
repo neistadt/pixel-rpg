@@ -240,6 +240,7 @@ func _add_journeys(out: Array[String]) -> void:
 		minutes += float(r["seconds"]) / 60.0
 	out.append("Journeys (wander, find a dungeon, beat its boss; %d runs): %d found a dungeon (after %s min, median), %d beat a boss, one death every %s min." %
 		[all.size(), found.size(), _num(median(found)), roundi(_share(all, "boss beaten") * all.size()), _num(minutes / deaths if deaths > 0 else INF)])
+	_add_tracks(out, all)
 	_add_leveling(out, all)
 	_add_learning(out, all)
 	var killers: Dictionary = {}
@@ -251,6 +252,17 @@ func _add_journeys(out: Array[String]) -> void:
 	if not names.is_empty():
 		out.append("Killed by: " + ", ".join(names.slice(0, 8).map(func(n: String) -> String: return "%s %d" % [n, killers[n]])) + ".")
 	out.append("")
+
+
+## How much they went back and forth over the same ground (see [BotTracks]).
+func _add_tracks(out: Array[String], all: Array[Dictionary]) -> void:
+	var walked := 0
+	var again := 0
+	for r: Dictionary in all:
+		walked += int(r.get("walked", 0))
+		again += int(r.get("again", 0))
+	if walked > 0:
+		out.append("Of the ground they came to outdoors they had left %s less than a minute before (about 10%% is normal; much more is pacing)." % _percent(float(again) / walked))
 
 
 ## What was too hard for the bots, and what getting stronger took (see [BotPlan]).

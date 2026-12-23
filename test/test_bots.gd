@@ -429,3 +429,35 @@ func test_a_bot_takes_its_time_on_the_first_beach() -> void:
 	run.clean_up()
 	check(int(aims.get("stroll", 0)) > 120 * 4, "looks around where it woke up: %s" % str(aims))
 	check(int(aims.get("stroll", 0)) < 120 * 50, "but not all the time: %s" % str(aims))
+
+
+func test_tracks_count_going_back_and_forth() -> void:
+	var on := BotTracks.new()
+	for x: int in 60:
+		on.at(Vector2i(x, 0), x * 0.2, "stroll")
+	eq([on.came, on.again], [20, 0], "straight on")
+	var pacing := BotTracks.new()
+	for i: int in 120:
+		pacing.at(Vector2i(absi(i % 60 - 30), 0), i * 0.2, "stroll")
+	check(pacing.share() > 0.5, "back and forth: %s" % pacing.share())
+	var later := BotTracks.new()
+	for i: int in 60:
+		later.at(Vector2i(absi(i - 30), 0), i * 10.0, "stroll")
+	check(later.share() < 0.3, "much later is no pacing: %s" % later.share())
+	on.at(Vector2i(500, 0), 13.0, "stroll")
+	on.at(Vector2i(0, 0), 14.0, "stroll")
+	eq(on.again, 0, "carried off: starts over")
+
+
+func test_bots_dont_pace_over_the_same_patch() -> void:
+	var strolled := Vector2i.ZERO
+	for seed_value: int in [1, 3]:
+		var o := _order(BotRun.JOURNEY, [], seed_value)
+		o.limit = 60.0
+		var run := BotRun.new(o, _shared(), FOLDER)
+		while not run.done():
+			run.advance()
+		run.clean_up()
+		strolled += run.tracks.by_doing.get("stroll", Vector2i.ZERO)
+	check(strolled.x > 40, "strolls: %s" % strolled)
+	check(strolled.y < strolled.x * 0.2, "over fresh ground: %s" % strolled)

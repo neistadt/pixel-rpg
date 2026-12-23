@@ -11,6 +11,8 @@ const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vect
 const KEEP_GOING := 8.0
 ## Grinds on this much ground around it (cells).
 const GRIND_CELLS := 1500
+## Gives up on getting to a place to grind at after this long (s).
+const GRIND_LEG := 15.0
 ## Plans again after this long (s).
 const REPLAN := 2.5
 ## Standing still for this long while walking (s) is being stuck.
@@ -30,6 +32,9 @@ var _was: Vector2 = Vector2.ZERO
 var _still_since: float = 0.0
 var _nudge_until: float = 0.0
 var _nudge: Vector2 = Vector2.ZERO
+## Where it goes to grind next (a tile of the world), and until when it tries to get there.
+var _grind_to: Vector2i = Vector2i.MAX
+var _grind_until: float = -1.0
 
 
 ## [param view]: how far it sees from the hero, across and up (px); [param curious], [param sights]: see [BotSkill].
@@ -356,9 +361,22 @@ func _known_ground(w: GameWorld, from: Vector2i, most: int) -> Dictionary:
 ## To some place nearby that it knows: whoever has come there since is easy prey.
 func _around(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	var came := _known_ground(w, from, GRIND_CELLS)
+	var width := w.map.width
+	# First to where it was going, rather than turning around at every plan.
+	var on := _grind_to - w.map.origin
+	if _grind_to != Vector2i.MAX and w.time < _grind_until and Vector2(on - from).length() > 1.5 and came.has(on.y * width + on.x):
+		return _walk_back(width, came, on.y * width + on.x)
 	var cells: Array = came.keys()
-	# Rather farther off: the ones listed last.
-	return _walk_back(w.map.width, came, int(cells[_rng.randi_range(cells.size() / 2, cells.size() - 1)]))
+	var to := from
+	for _try: int in 12:
+		# Rather farther off: the ones listed last.
+		var i := int(cells[_rng.randi_range(cells.size() / 2, cells.size() - 1)])
+		to = Vector2i(i % width, i / width)
+		if not _plan_of.trod(to + w.map.origin, w.time, BotTracks.SOON):
+			break
+	_grind_to = to + w.map.origin
+	_grind_until = w.time + GRIND_LEG
+	return _walk_back(width, came, to.y * width + to.x)
 
 
 ## The cell it knows nearest to [param to], which may be off the map around the hero; (-1, -1) if

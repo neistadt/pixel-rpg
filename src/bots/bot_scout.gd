@@ -3,7 +3,7 @@ extends RefCounted
 ## How a bot explores the land (David, Dec 23, after watching the first ones march in straight lines).
 ## Like a person with the minimap in the corner, it
 ## - goes to have a look at what is new to it: a kind of creature, a fort, a pond, a wood;
-## - doesn't rush (David, Dec 23): it finds its feet first, and strolls around for a while wherever it
+## - doesn't rush (David, Dec 23): it finds its feet first, and strolls on over fresh ground for a while wherever it
 ##   comes to something new or to another part of the land;
 ## - follows a shore or river for a while rather than wading through;
 ## - fills in the dark places of the minimap that are near, a big one rather than a sliver, and
@@ -51,8 +51,15 @@ const SIGHT_CELLS := 10
 ## Parts of the land are this big (tiles): in each it strolls around once.
 const PART := 24
 ## Strolls this far (tiles), and stops this often (s) meanwhile.
-const STROLL := 6
+const STROLL := 7
 const STROLL_STOP := 3.5
+## Looks at so many spots for the next bit of a stroll, doesn't always take the best, and gives up on getting
+## there after this long (s).
+const STROLL_TRIES := 12
+const STROLL_WHIM := 0.6
+const STROLL_LEG := 8.0
+## Ground it walked over in the last so many seconds is nothing new.
+const REMEMBERS := 180.0
 ## Takes this part of its curiosity for a new part of the land, and so many times of it to find its feet.
 const PART_TIME := 0.7
 const WAKE_TIME := 1.5
@@ -91,9 +98,10 @@ var _sight: String = ""
 var _sight_since: float = 0.0
 ## Parts of the land it has strolled around in.
 var _parts: Dictionary = {}
-## Strolls around here (a tile of the world) until then.
-var _stroll_at: Vector2i = Vector2i.ZERO
+## Strolls around until then; where to now (a tile of the world), and until when it tries to get there.
 var _stroll_until: float = -1.0
+var _stroll_to: Vector2i = Vector2i.MAX
+var _steps_until: float = -1.0
 
 
 func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2, curious: float = 0.0, sights: PackedStringArray = []) -> void:
@@ -191,10 +199,10 @@ func _take_in(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	var here := w.map.ground_at(from.x, from.y)
 	var tile := from + w.map.origin
 	if here != null and _sights.has(here.id) and not _grounds.has(here.id):
-		_been_to(w, here.id, tile)
+		_been_to(w, here.id)
 	var part := Vector2i((Vector2(tile) / PART).floor())
 	if not _parts.has(part):
-		_stroll(w, tile, WAKE_TIME if _parts.is_empty() else PART_TIME)
+		_stroll(w, WAKE_TIME if _parts.is_empty() else PART_TIME)
 		_parts[part] = true
 	if w.time < _stroll_until:
 		var path := _some_steps(w, from)
@@ -207,27 +215,56 @@ func _take_in(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	return way_there
 
 
-func _been_to(w: GameWorld, id: String, tile: Vector2i) -> void:
-	_stroll(w, tile, 1.0)
+func _been_to(w: GameWorld, id: String) -> void:
+	_stroll(w, 1.0)
 	_grounds[id] = true
 	_sight = ""
 
 
-func _stroll(w: GameWorld, tile: Vector2i, times: float) -> void:
-	_stroll_at = tile
+func _stroll(w: GameWorld, times: float) -> void:
 	_stroll_until = maxf(_stroll_until, w.time + _curious * times * _rng.randf_range(0.5, 1.5))
 
 
-## A few steps to somewhere near.
+## On to somewhere near that it hasn't walked over yet, about the way it was going. Once there is nothing like
+## that, it has seen enough here (David, Dec 23: not back and forth over the same patch).
 func _some_steps(w: GameWorld, from: Vector2i) -> PackedVector2Array:
-	for _try: int in 8:
-		var c := _stroll_at - w.map.origin + Vector2i(_rng.randi_range(-STROLL, STROLL), _rng.randi_range(-STROLL, STROLL))
-		if Vector2(c - from).length() < 2.5 or not _can_stand(w, c):
+	var origin := w.map.origin
+	# First to where it was going.
+	if _stroll_to != Vector2i.MAX and w.time < _steps_until and Vector2(_stroll_to - origin - from).length() > 1.5 and _can_stand(w, _stroll_to - origin):
+		var on := BotGuide.search(w.map, from, _stroll_to - origin, 400)
+		if not on.is_empty():
+			return on
+	var best := PackedVector2Array()
+	var best_score := 0.0
+	for _try: int in STROLL_TRIES:
+		var c := from + Vector2i(_rng.randi_range(-STROLL, STROLL), _rng.randi_range(-STROLL, STROLL))
+		if Vector2(c - from).length() < 3.0 or _plan.trod(c + origin, w.time, REMEMBERS) or not _can_stand(w, c):
 			continue
 		var path := BotGuide.search(w.map, from, c, 400)
-		if not path.is_empty() and path.size() < STROLL * 4:
-			return path
-	return PackedVector2Array()
+		if path.is_empty() or path.size() > STROLL * 2:
+			continue
+		var score := 1.0 + _heading.dot(Vector2(c - from).normalized()) * 0.5 - _trodden(w, path) * 2.0 + _rng.randf() * STROLL_WHIM
+		if score > best_score:
+			best = path
+			best_score = score
+			_stroll_to = c + origin
+	if best.is_empty():
+		_stroll_until = -1.0
+		_stroll_to = Vector2i.MAX
+		return best
+	_steps_until = w.time + STROLL_LEG
+	_heading = (_heading * 0.5 + Vector2(_stroll_to - origin - from).normalized()).normalized()
+	return best
+
+
+## How much of [param path] leads over ground it just walked on, 0-1 (not counting where it is).
+func _trodden(w: GameWorld, path: PackedVector2Array) -> float:
+	var here := BotPlan.patch_of(BotGuide.cell_of(path[0]) + w.map.origin)
+	var n := 0
+	for p: Vector2 in path:
+		var tile := BotGuide.cell_of(p) + w.map.origin
+		n += int(BotPlan.patch_of(tile) != here and _plan.trod(tile, w.time, REMEMBERS))
+	return float(n) / path.size()
 
 
 static func _can_stand(w: GameWorld, c: Vector2i) -> bool:
@@ -264,7 +301,7 @@ func _to_a_sight(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 		_sight_since = w.time
 	# It is there, or can't get any nearer.
 	if from.distance_squared_to(near[best]) <= 4 or w.time - _sight_since > LOOK_TIME * 2.0:
-		_been_to(w, best, from + map.origin)
+		_been_to(w, best)
 		return _some_steps(w, from)
 	var to := near[best]
 	if not _can_stand(w, to):

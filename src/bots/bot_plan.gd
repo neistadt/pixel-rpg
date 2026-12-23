@@ -39,6 +39,8 @@ var _facing: Variant = LAND
 var _trail: Array[Vector2i] = []
 var _next: Array[Dictionary] = []
 var _last: int = -1
+## Patches of land it walked over ([method patch_of]) -> when it was last there.
+var _trod: Dictionary[Vector2i, float] = {}
 
 
 func _init(patience: int) -> void:
@@ -50,7 +52,9 @@ func at(w: GameWorld, seconds: float) -> void:
 	if w.below == null:
 		_facing = LAND
 		if w.land != null and not w.land.loading:
-			walked(Vector2i((Vector2(w.player.x, w.player.y) / GridPhysics.TILE).floor()) + w.map.origin)
+			var tile := Vector2i((Vector2(w.player.x, w.player.y) / GridPhysics.TILE).floor()) + w.map.origin
+			walked(tile)
+			_trod[patch_of(tile)] = w.time
 	elif w.map.in_boss_room(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)):
 		_facing = BOSS
 	else:
@@ -72,6 +76,15 @@ func walked(tile: Vector2i) -> void:
 		_next[here][_last] = true
 		_next[_last][here] = true
 	_last = here
+
+
+static func patch_of(tile: Vector2i) -> Vector2i:
+	return Vector2i((Vector2(tile) / BotTracks.PATCH).floor())
+
+
+## Did it walk over the patch around [param tile] in the last [param seconds] before [param now]?
+func trod(tile: Vector2i, now: float, seconds: float) -> bool:
+	return now - float(_trod.get(patch_of(tile), -INF)) < seconds
 
 
 ## The places it went through before that lead from [param tile] to [param to], or nothing.
