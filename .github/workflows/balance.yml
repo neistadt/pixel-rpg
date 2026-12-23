@@ -2,7 +2,7 @@ name: Balance runs
 
 # Bots play the game to test its balance (docs/bot-runs.md). Start it by hand: Actions, Balance
 # runs, Run workflow. The summary shows on the run's page; the recordings go to the game's BOT
-# RUNS screen and the data to the "bot-runs" release.
+# RUNS screen and the data to the "bot-runs" release, and keeps every batch as "bot-runs-<number>".
 
 on:
   workflow_dispatch:
@@ -67,12 +67,5 @@ jobs:
       - name: Publish the recordings and the data
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          cd build/bot-runs
-          zip -q data.zip summary.md runs.csv fights.csv events.csv
-          # A fresh release each time, so that nothing of the last runs stays behind.
-          gh release delete bot-runs --yes --cleanup-tag 2>/dev/null || true
-          gh release create bot-runs --prerelease --latest=false --target "$GITHUB_SHA" --title "Bot runs" --notes-file summary.md \
-            summary.md data.zip replays/*.run
-          # The list last: once it is there, everything on it is.
-          gh release upload bot-runs replays/runs.json
+          TRY: ${{ inputs.set }}
+        run: scripts/publish_bot_runs.sh "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$TRY"

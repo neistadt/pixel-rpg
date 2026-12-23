@@ -8,7 +8,9 @@ the data behind it when something needs explaining.
 ## Start one
 
 - From a phone: GitHub, Actions, "Balance runs", Run workflow. The summary shows on the run's
-  page. The release `bot-runs` holds the newest recordings and data (`data.zip`).
+  page. The release `bot-runs` holds the newest recordings and data (`data.zip`); the phone looks there.
+- Every batch is also kept as its own release, `bot-runs-<number>` (the newest 50; `scripts/publish_bot_runs.sh`),
+  with the commit and the values tried in its title and the summary as its text.
 - Locally: `scripts/balance.sh` (all cores), results in `build/bot-runs/`. Under a minute:
   `scripts/balance.sh --duels=2 --groups=4 --bosses=0 --journeys=0`.
 - To try a change before making it: `--set=enemyCount=12,knockback=120` (keys of
@@ -63,6 +65,10 @@ the hero stronger goes into that order.
    scripts/bot_query.py "SELECT run, fight, start, foes, hp_lost FROM fights ORDER BY hp_lost DESC LIMIT 10"
    scripts/bot_query.py "SELECT t, kind, what, hp FROM events WHERE run='...' AND t BETWEEN 60 AND 75"
    ```
+
+- Before and after a change: `--batches` lists what is kept, and `--batch=9 --against=7` puts two side
+  by side (the tables of 7 are `old.runs`, `old.fights`, `old.events`). Play both with the same journeys,
+  minutes and fights: then the same bots play the same fights.
 
 - `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never;
   `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger).
