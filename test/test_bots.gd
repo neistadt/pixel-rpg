@@ -308,3 +308,36 @@ func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	w.save_land()
 	stream.finish()
 	eq(_stored_worlds(), worlds, "no new world is kept")
+
+
+func test_a_scout_wants_what_is_dark_and_new() -> void:
+	var size := 60
+	var state := PackedByteArray()
+	state.resize(size * size)
+	for y: int in size:
+		for x: int in 30:
+			state[y * size + x] = WorldChart.SEEN
+	near(BotScout._darkness(state, size, size, Vector2i(12, 30)), 0.0, 0.001, "all known around")
+	check(BotScout._darkness(state, size, size, Vector2i(29, 30)) > 0.35, "the edge of the dark")
+	var plan := BotPlan.new(3)
+	for x: int in range(0, 200, 10):
+		plan.walked(Vector2i(x, 0))
+	check(plan.was_near(Vector2i(20, 5)) and not plan.was_near(Vector2i(190, 5)) and not plan.was_near(Vector2i(20, 60)), "been there")
+	var rng := RandomNumberGenerator.new()
+	var scout := BotScout.new(rng, plan, Vector2(200.0, 100.0))
+	var frog := Actors.Enemy.new(_shared().enemy("frog"), 0.0, 0.0)
+	scout._saw(frog)
+	scout._saw(frog)
+	eq(scout._looked["frog"], 1, "one frog is one frog")
+
+
+func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
+	var o := _order(BotRun.JOURNEY, [], 3)
+	o.limit = 25.0
+	var run := BotRun.new(o, _shared(), FOLDER)
+	var aims: Dictionary = {}
+	while not run.done():
+		run.advance()
+		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
+	run.clean_up()
+	check(aims.has("water"), "what it did: %s" % str(aims))
