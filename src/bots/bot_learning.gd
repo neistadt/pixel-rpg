@@ -22,6 +22,8 @@ const SAYS: Dictionary = {AUTO_AIM: "ATTACKS AIM THEMSELVES", SHIELD: "THE SHIEL
 const SAY_FOR := 5.0
 ## Chance that an average bot understands what it just saw happen, each time.
 const NOTICED: Dictionary = {AUTO_AIM: 0.08, SHIELD: 0.15, DASH: 0.6, CHARGE: 0.5, SWAP: 1.0, SWIPE: 0.5}
+## What a tip of the tutorial shows (tip id -> feature).
+const TIPS: Dictionary = {"dash": DASH, "spin": CHARGE}
 ## A feature it just found is used this much, and it takes about so many uses to get used to it.
 const AT_FIRST := 0.35
 const USES := 8.0
@@ -95,6 +97,13 @@ func saw(feature: String, time: float, rng: RandomNumberGenerator) -> bool:
 		_uses[feature] = float(_uses.get(feature, 0.0)) + 1.0
 		return false
 	if rng.randf() > float(NOTICED[feature]) * _best.learns:
+		return false
+	return told(feature, time)
+
+
+## Somebody showed it [param feature]. True if that was news.
+func told(feature: String, time: float) -> bool:
+	if found.has(feature) or not _features.has(feature):
 		return false
 	found[feature] = time
 	newest = feature

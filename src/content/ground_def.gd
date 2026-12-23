@@ -18,6 +18,8 @@ var hides: float = 0.0
 var wade: bool = false
 ## Deep water: nobody walks on it, but the hero can hop in and swim (see [Swimming]).
 var swim: bool = false
+## Deep mud: walked into, but only swum through, slowly and tiring (see [Mud]).
+var mire: bool = false
 ## How much hills pull you downhill on it: 0 = sure footing (most ground), 1 = the full
 ## TUNE "Hills pull downhill" (mud).
 var slide: float = 0.0
@@ -50,6 +52,7 @@ static func parse_all(entries: Array) -> Array[GroundDef]:
 		g.hides = float(item.get("hides", 0.0))
 		g.wade = bool(item.get("wade", false))
 		g.swim = bool(item.get("swim", false))
+		g.mire = bool(item.get("mire", false))
 		g.slide = float(item.get("slide", 0.0))
 		g.blocks_shots = bool(item.get("blocksShots", false))
 		g.layer = int(item.get("layer", -1))

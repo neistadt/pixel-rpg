@@ -25,7 +25,7 @@ static func take(w: GameWorld, ranged: bool) -> Dictionary:
 		"door": w.map.door_locked, "met": w._boss_introduced.has(w.map),
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
 		"stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
-		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()),
+		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
 		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(),
 		"beaten": w.beaten.duplicate(true), "entrances": w.respawn._entrances.duplicate(),
 		"waiting": w._pending_spawns.duplicate(), "waitingZones": w._pending_zones.duplicate(),
@@ -60,6 +60,7 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 	_unpack(w.leveling, Leveling.new(), s["leveling"])
 	w.stats.placed = (s["points"] as Dictionary).duplicate()
 	_unpack(w.swim, Swimming.new(), s["swim"])
+	_unpack(w.mud, Mud.new(), s.get("mud", {}))
 	w.ashore.beaten = (s.get("ashore", {}) as Dictionary).duplicate()
 	var gear: Dictionary = s.get("gear", {})
 	if w.gear != null and not gear.is_empty() and str(gear["melee"]) != w.gear.melee_weapon().id:

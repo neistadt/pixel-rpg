@@ -120,6 +120,8 @@ class Creation:
 	var races: Dictionary = {}
 	## Ramp group -> option ids rolled for every character (e.g. cloth).
 	var ramp_pools: Dictionary = {}
+	## Part id -> the one in its place in torn clothes ("" = none).
+	var rags: Dictionary = {}
 
 
 class Choice:
@@ -141,6 +143,7 @@ static func parse_creation(text: String) -> Creation:
 	creation.races = _parse_choices(d.get("races", {}))
 	var pools: Dictionary = d.get("pools", {})
 	creation.ramp_pools = _string_lists(pools.get("ramps", {}))
+	creation.rags = d.get("rags", {})
 	if creation.layers.is_empty() or creation.sexes.is_empty() or creation.races.is_empty():
 		last_error = "Creation needs layers, sexes and races"
 		return null
@@ -196,6 +199,19 @@ static func roll(creation: Creation, sex: String, race: String, seed_value: int)
 		if not options.is_empty():
 			look.ramps[group] = options[rng.randi_range(0, options.size() - 1)]
 	return look
+
+
+## The same look in torn clothes.
+static func ragged(creation: Creation, look: Look) -> Look:
+	var out := Look.new()
+	out.id = look.id + "_rags"
+	out.label = look.label
+	out.ramps = look.ramps.duplicate()
+	for part: String in look.parts:
+		var worn := str(creation.rags.get(part, part))
+		if worn != "":
+			out.parts.append(worn)
+	return out
 
 
 ## Base colors plus the look's chosen ramps. Null if a ramp choice doesn't exist.

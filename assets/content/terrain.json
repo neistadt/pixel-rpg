@@ -6,6 +6,7 @@
     {"id": "short_grass", "step": "stepShortGrass", "overhang": 2, "layer": 4, "name": "Short grass", "sprites": ["sprites/ground/short_grass_a.json", "sprites/ground/short_grass_b.json"]},
     {"id": "tall_grass", "step": "stepTallGrass", "overhang": 4, "layer": 6, "name": "Tall grass", "sprites": ["sprites/ground/tall_grass_a.json", "sprites/ground/tall_grass_b.json"], "speed": 0.85, "hides": 0.4},
     {"id": "mud", "step": "stepMud", "overhang": 1, "layer": 3, "name": "Mud", "sprites": ["sprites/ground/mud_a.json", "sprites/ground/mud_b.json"], "speed": 0.8, "slide": 1.0},
+    {"id": "deep_mud", "step": "stepMud", "layer": 2, "name": "Deep mud", "sprites": ["sprites/ground/deep_mud_a.json", "sprites/ground/deep_mud_b.json"], "speed": 0.25, "hides": 0.45, "mire": true},
     {"id": "dirt", "step": "stepDirt", "layer": 3, "name": "Dirt", "sprites": ["sprites/ground/dirt_a.json", "sprites/ground/dirt_b.json"]},
     {"id": "sand", "step": "stepSand", "overhang": 1, "layer": 2, "name": "Sand", "sprites": ["sprites/ground/sand_a.json", "sprites/ground/sand_b.json"], "speed": 0.85},
     {"id": "pebbles", "step": "stepPebbles", "layer": 3, "name": "Pebbles", "sprites": ["sprites/ground/pebbles_a.json", "sprites/ground/pebbles_b.json"], "speed": 0.95},

@@ -123,7 +123,7 @@ func stamp(window: DungeonMap) -> void:
 			if fits and t.at.y < 0:
 				var g := window.ground_at(n.x, n.y)
 				var i := n.y * window.width + n.x
-				fits = window._solid[i] == 0 and window.tiers[i] == level and window.rise[i] == 0 and g.walkable and not g.wade
+				fits = window._solid[i] == 0 and window.tiers[i] == level and window.rise[i] == 0 and g.walkable and not g.wade and not g.mire
 		if fits:
 			_stand(window, t)
 			for b: Vector2i in t.piece.blocks if t.at.y < 0 else ([] as Array[Vector2i]):

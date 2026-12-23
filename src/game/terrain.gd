@@ -520,7 +520,7 @@ static func _banks(def: TerrainDef, rise: PackedByteArray, tiers: PackedByteArra
 ## Land that can rise a half step: walkable, not water, stairs or the door.
 static func _hill_ground(def: TerrainDef, gi: int) -> bool:
 	var g := def.grounds[gi]
-	return g.walkable and not g.wade and g.layer >= 0
+	return g.walkable and not g.wade and not g.mire and g.layer >= 0
 
 
 static func _index(tx: int, ty: int, w: int, h: int) -> int:

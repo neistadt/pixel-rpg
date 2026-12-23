@@ -1,0 +1,135 @@
+class_name TipDef
+extends RefCounted
+## A tip of the tutorial, defined as data (assets/content/tips.json, which explains every entry).
+
+## What can bring one up (see [Tips]).
+const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy"]
+const ACTS: Array[String] = ["press", "release", "swipe", "walk", "stop"]
+
+
+## Something the thumb does in the scene.
+class Act:
+	extends RefCounted
+	var at: float = 0.0
+	var what: String = ""
+	var way: Vector2 = Vector2.ZERO
+	## The word beside the thumb from now on (null: stays).
+	var say: Variant = null
+
+
+## Someone or something in the scene, in tiles.
+class Thing:
+	extends RefCounted
+	var id: String = ""
+	var at: Vector2 = Vector2.ZERO
+
+
+## The little scene.
+class Scene:
+	extends RefCounted
+	var bare: bool = false
+	var hero: Vector2 = Vector2.ZERO
+	var foes: Array[Thing] = []
+	var loot: Thing = null
+	## Deep mud from this column up to that one ((0, 0): none), and the hero comes covered in it.
+	var mud: Vector2 = Vector2.ZERO
+	var muddy: bool = false
+	## Shows the stamina bar.
+	var stamina: bool = false
+	var length: float = 0.0
+	var acts: Array[Act] = []
+
+	## The steering thumb plays it, not the one on the attack button.
+	func steers() -> bool:
+		return acts.any(func(a: Act) -> bool: return a.what == "walk")
+
+
+## All of them, in order, and the seconds of peace between two.
+class Book:
+	extends RefCounted
+	var gap: float = 0.0
+	var tips: Array[TipDef] = []
+
+	func by_id(id: String) -> TipDef:
+		for t: TipDef in tips:
+			if t.id == id:
+				return t
+		return null
+
+
+var id: String = ""
+var title: String = ""
+var text: String = ""
+var menu: String = ""
+var when: String = ""
+var distance: float = 0.0
+var foes: int = 1
+var after: Array[String] = []
+var done_by: Array[String] = []
+var scene: Scene = null
+
+
+## Null if any entry is invalid (see PixelAssets.last_error).
+static func parse(json: String) -> Book:
+	var d: Dictionary = PixelAssets.parse_json(json)
+	var book := Book.new()
+	book.gap = float(d.get("gap", 0.0))
+	var entries: Array = d.get("tips", [])
+	for item: Dictionary in entries:
+		var t := TipDef.new()
+		t.id = str(item.get("id", ""))
+		t.title = str(item.get("title", ""))
+		t.text = str(item.get("text", ""))
+		t.menu = str(item.get("menu", ""))
+		var by: Dictionary = item.get("when", {})
+		t.when = str(by.get("what", ""))
+		t.distance = float(by.get("distance", 0.0))
+		t.foes = int(by.get("foes", 1))
+		t.after.assign(item.get("after", []))
+		t.done_by.assign(item.get("doneBy", []))
+		t.scene = _scene(item.get("scene", {}))
+		if t.id == "" or t.title == "" or t.text == "" or not WHENS.has(t.when) or (t.distance <= 0.0 and not t.when.contains("mud")) or t.scene == null or t.after.any(func(a: String) -> bool: return book.by_id(a) == null):
+			PixelAssets.last_error = "Tip '%s' is invalid" % t.id
+			return null
+		book.tips.append(t)
+	if book.tips.is_empty():
+		PixelAssets.last_error = "No tips"
+		return null
+	return book
+
+
+static func _scene(d: Dictionary) -> Scene:
+	var s := Scene.new()
+	s.bare = str(d.get("gear", "")) == "fists"
+	s.hero = _point(d.get("hero", []))
+	s.mud = _point(d.get("mud", []))
+	s.muddy = bool(d.get("muddy", false))
+	s.stamina = bool(d.get("stamina", false))
+	s.length = float(d.get("length", 0.0))
+	for f: Dictionary in d.get("foes", []):
+		s.foes.append(_thing(f))
+	if d.has("loot"):
+		s.loot = _thing(d["loot"])
+	var last := 0.0
+	for a: Dictionary in d.get("do", []):
+		var act := Act.new()
+		act.at = float(a.get("at", 0.0))
+		act.what = str(a.get("act", ""))
+		act.way = _point(a.get("way", []))
+		act.say = a.get("say", null)
+		if not ACTS.has(act.what) or act.at < last or act.at >= s.length:
+			return null
+		last = act.at
+		s.acts.append(act)
+	return s if s.hero != Vector2.ZERO and not s.acts.is_empty() else null
+
+
+static func _thing(d: Dictionary) -> Thing:
+	var t := Thing.new()
+	t.id = str(d.get("id", ""))
+	t.at = _point(d.get("at", []))
+	return t
+
+
+static func _point(list: Array) -> Vector2:
+	return Vector2(float(list[0]), float(list[1])) if list.size() == 2 else Vector2.ZERO

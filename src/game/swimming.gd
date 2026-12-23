@@ -20,8 +20,14 @@ const STROKE_RATE := 1.1
 const TREAD_RATE := 0.7
 const HAND_IN := 0.6
 
+## In deep mud it costs this many times as much, and the first time ever it leaves this much (see [Mud]).
+const MUD_DRAIN := 3.0
+const MUD_SPARES := 8.0
+
 ## In the water (also while going under).
 var active: bool = false
+## What the hero swims in is deep mud.
+var in_mud: bool = false
 ## Seconds into going under (negative = not).
 var drowning: float = -1.0
 ## Where the hero stood before hopping in (world px), and their hit points then.
@@ -30,10 +36,13 @@ var entry_hp: int = 0
 ## Splashes for drawing: x, y (world px) and age (s).
 var splashes: Array[Vector3] = []
 var _push: float = 0.0
+## Where the hero was last on firm ground (world px).
+var _firm: Vector2 = Vector2.ZERO
 
 
 func reset() -> void:
 	active = false
+	in_mud = false
 	drowning = -1.0
 	_push = 0.0
 	splashes.clear()
@@ -42,6 +51,7 @@ func reset() -> void:
 ## Everything on the map moved (see [method GameWorld._move_window]).
 func shift(by: Vector2) -> void:
 	entry += by
+	_firm += by
 	for i: int in splashes.size():
 		splashes[i] += Vector3(by.x, by.y, 0.0)
 
@@ -68,6 +78,13 @@ static func stroke_phase(time: float, i: int, moving: bool) -> float:
 ## The water sounds of this step, all light bubbles (David: hissing noise sounded like fire):
 ## one whenever a hand goes in, or, treading water, a softer one once a cycle.
 func paddle(w: GameWorld, dt: float) -> void:
+	if in_mud:
+		if w.player.moving:
+			for i: int in 2:
+				var at := stroke_phase(w.time, i, true)
+				if at >= HAND_IN and at - dt * STROKE_RATE < HAND_IN:
+					w.sound("stepMud")
+		return
 	for i: int in 2:
 		var now := stroke_phase(w.time, i, w.player.moving)
 		var step := dt * (STROKE_RATE if w.player.moving else TREAD_RATE)
@@ -81,14 +98,19 @@ func paddle(w: GameWorld, dt: float) -> void:
 
 ## Being in the water costs stamina. True once the hero has none left and goes under.
 func tire(w: GameWorld, dt: float) -> bool:
-	w.spend_stamina(drain(w.carried_weight(), w.tuning()) * dt, "swimming")
+	var cost := drain(w.carried_weight(), w.tuning()) * dt
+	if in_mud:
+		cost *= MUD_DRAIN
+		if not w.mud.crossed:
+			cost = minf(cost, maxf(0.0, w.stamina.value - MUD_SPARES))
+	w.spend_stamina(cost, "mud" if in_mud else "swimming")
 	if not w.tuning().stamina_enabled or w.stamina.value > 0.0:
 		return false
 	drowning = 0.0
 	w.player.invulnerable = 0.0
 	w.cancel_charge()
 	w.log_event("hero goes under")
-	w.note("drowned")
+	w.note("drowned", "mud" if in_mud else "")
 	return true
 
 
@@ -112,6 +134,8 @@ func drown(w: GameWorld, dt: float) -> void:
 ## [param desired] against water, a shore or a small cliff.
 func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult) -> void:
 	var p := w.player
+	if _check_mud(w):
+		return
 	if active and not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
 		_leave(w, _inside_cell(p))
 		return
@@ -140,10 +164,40 @@ func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult)
 		w.hop_to(to, "jumped into deep water, carrying %.1f kg" % w.carried_weight())
 
 
+## Deep mud has no edge to hop over: the hero sinks in where it starts and struggles out where it
+## ends. True while they are in it.
+func _check_mud(w: GameWorld) -> bool:
+	var p := w.player
+	var at := Vector2i(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE))
+	var mire := w.map.is_mire(at.x, at.y)
+	if mire and not in_mud and w.ledge_hop < 0.0:
+		if not active:
+			entry = _firm if _firm.distance_to(Vector2(p.x, p.y)) < GridPhysics.TILE * 2.0 else Vector2(p.x, p.y)
+			entry_hp = p.hp
+		active = true
+		in_mud = true
+		# No dash gets across, and nothing can be held.
+		p.dash_timer = 0.0
+		w.cancel_charge()
+		_splash(w, "stepMud")
+		w.sound("land")
+		w.note("mud", "in")
+	elif in_mud and not mire:
+		in_mud = false
+		active = w.map.is_swim(at.x, at.y)
+		w.mud.crossed = true
+		_splash(w, "stepMud")
+		w.note("mud", "out", w.stamina.value)
+	if not active:
+		_firm = Vector2(p.x, p.y)
+	return in_mud
+
+
 ## A hop ended: in the water the hero starts swimming.
 func landed(w: GameWorld) -> void:
 	var p := w.player
 	if not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
+		_check_mud(w)
 		return
 	active = true
 	_splash(w, "splash")

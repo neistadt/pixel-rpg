@@ -31,14 +31,16 @@ static func creation() -> PaperDoll.Creation:
 
 
 ## The look a sex, race and seed roll to. Falls back to the first sex and race.
-static func roll(sex: String, race: String, seed_value: int) -> PaperDoll.Look:
+## [param rags]: in torn clothes.
+static func roll(sex: String, race: String, seed_value: int, rags: bool = false) -> PaperDoll.Look:
 	var c := creation()
 	if c == null:
 		push_error("Bad creation data: " + PaperDoll.last_error)
 		return null
 	var s: String = sex if c.sexes.has(sex) else str(c.sexes.keys()[0])
 	var r: String = race if c.races.has(race) else str(c.races.keys()[0])
-	return PaperDoll.roll(c, s, r, seed_value)
+	var rolled := PaperDoll.roll(c, s, r, seed_value)
+	return PaperDoll.ragged(c, rolled) if rags and rolled != null else rolled
 
 
 func _init(hero_look: PaperDoll.Look) -> void:

@@ -92,6 +92,10 @@ var _swap_old_atk: Texture2D = null
 var _swap_old_swap: Texture2D = null
 var _textures: Dictionary = {}
 var _hero: HeroSprites
+## What they are drawn from, and both ways they can be dressed (whole or torn clothes -> [HeroSprites]).
+var _sex_race_seed: Array = []
+var _dressed: Dictionary = {}
+var _mud_look := MudLook.new()
 var _weapon: WeaponDef = WeaponDef.basic()
 var _equipment: Equipment
 ## Randomness for flickering effects (sparks, flames); reseeded so they jitter per frame.
@@ -199,6 +203,10 @@ var replay: RunRecording = null
 ## RunPlayer.run]), else null.
 var live_bot: LiveBot = null
 var _replayer: RunPlayer = null
+## The little scene of a tip, which this view then shows and nothing else (see [TipView]).
+var demo: TipPlayer = null
+## A view that has loaded all pictures already, to share them (for [member demo]).
+var art_from: GameView = null
 var _replay_bar: ReplayBar = null
 ## Where the land of the run that is watched is unpacked.
 const REPLAY_FOLDER := "user://replay/world"
@@ -228,6 +236,9 @@ var _gear: GearPanel
 ## points left (where it is, and the finger on it).
 var _stats: StatsView
 var _hero_button: Button
+## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
+var _hero_menu: HeroMenu
+var _tip: TipView
 var _points_rect: Rect2 = Rect2()
 var _points_index: int = -1
 var _gear_button: Button
@@ -264,8 +275,9 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
 	_settings = Stores.Settings.new()
-	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json"))
-	_sfx.add_in_background(PixelAssets.read_text("res://assets/audio/animals.json"))
+	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json") if demo == null else "{}")
+	if demo == null:
+		_sfx.add_in_background(PixelAssets.read_text("res://assets/audio/animals.json"))
 	add_child(_sfx)
 	apply_sound_settings()
 	if replay != null:
@@ -293,7 +305,8 @@ func _ready() -> void:
 		sex = parts[0]
 		race = parts[1] if parts.size() > 1 else race
 		look_seed = int(parts[2]) if parts.size() > 2 else look_seed
-	_hero = HeroSprites.new(HeroSprites.roll(sex, race, look_seed))
+	_sex_race_seed = [sex, race, look_seed]
+	_dress(false)
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
@@ -337,7 +350,10 @@ func _ready() -> void:
 		_load_texture("pickup:" + pd.id, "res://assets/" + pd.sprite_path, {})
 	_defs = EnemyDef.parse_all(_content("content/enemies.json"))
 	_defs.append_array(EnemyDef.parse_all(_content("content/animals.json")))
-	for def: EnemyDef in _defs:
+	if art_from != null:
+		for of: Array in [[_textures, art_from._textures], [_white_textures, art_from._white_textures], [_outlines, art_from._outlines], [_frames, art_from._frames]]:
+			(of[0] as Dictionary).merge(of[1] as Dictionary)
+	for def: EnemyDef in _defs if art_from == null else ([] as Array[EnemyDef]):
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
 		if def.wild != null:
 			_load_frames(def)
@@ -352,8 +368,10 @@ func _ready() -> void:
 		push_error("Bad scenery: " + PixelAssets.last_error)
 	for prop: SceneryDef.PropDef in _scenery.props if _scenery != null else []:
 		_load_texture("prop:" + prop.id, "res://assets/" + prop.sprite_path, {})
-	var forts := FortDef.parse(PixelAssets.read_text("res://assets/content/fort.json"))
-	if forts == null:
+	var forts := FortDef.parse(PixelAssets.read_text("res://assets/content/fort.json")) if demo == null else null
+	if demo != null:
+		pass
+	elif forts == null:
 		push_error("Bad forts: " + PixelAssets.last_error)
 	else:
 		_forts = FortLook.new(forts)
@@ -370,7 +388,9 @@ func _ready() -> void:
 	_remember_seed(seed_value)
 	var beach := resume != null or _starts_on_beach()
 	var start := _waiting_room() if beach or replay != null else _make_world(seed_value)
-	if replay != null and live_bot == null and replay.land.is_empty():
+	if demo != null:
+		start = TipPlayer.beach(_terrain, (demo as TipPlayer).def.scene.mud)
+	elif replay != null and live_bot == null and replay.land.is_empty():
 		start = RunRecording.unpack_arena(replay.arena)
 	_world = GameWorld.new(start, tuning(), _defs, seed_value)
 	_world.sight.background = true
@@ -379,6 +399,8 @@ func _ready() -> void:
 		_replayer = live_bot
 		live_bot.begin(_world, tuning().step_rate)
 		_plan_world(seed_value)
+	elif demo != null:
+		_replayer = demo
 	elif replay != null:
 		_replayer = RunPlayer.new(replay)
 	elif beach:
@@ -386,6 +408,9 @@ func _ready() -> void:
 	else:
 		_start_world()
 	_world.pickup_defs = _pickup_defs
+	_world.tips.book = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
+	if _world.tips.book == null:
+		push_error("Bad tips: " + PixelAssets.last_error)
 	_world.stats.defs = StatDef.parse_all(_content("content/stats.json"))
 	if _world.stats.defs.is_empty():
 		push_error("Bad stats: " + PixelAssets.last_error)
@@ -458,6 +483,7 @@ func swap_sets() -> void:
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
+	_dress(_equipment.rags)
 	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke and replay == null:
@@ -481,6 +507,16 @@ func apply_equipment(reload_art: bool) -> void:
 	# ATK shows the weapon in use, SWAP the other set's.
 	_load_icon("atk_icon", _weapon)
 	_load_icon("swap_icon", _equipment.other_weapon())
+
+
+## The hero in whole or torn clothes.
+func _dress(rags: bool) -> void:
+	if art_from != null:
+		_hero = art_from._hero
+		return
+	if not _dressed.has(rags):
+		_dressed[rags] = HeroSprites.new(HeroSprites.roll(str(_sex_race_seed[0]), str(_sex_race_seed[1]), int(_sex_race_seed[2]), rags))
+	_hero = _dressed[rags]
 
 
 ## A weapon's button icon (its icon sprite, else its diagonal or upright sprite). Fists take
@@ -580,15 +616,25 @@ func _build_ui() -> void:
 	_ui_layer.add_child(_gear_button)
 	_gear_button.pressed.connect(_toggle_gear)
 	_hero_button = Button.new()
-	_hero_button.text = "HERO"
-	_hero_button.modulate = Color(1, 1, 1, 0.6)
-	_hero_button.add_theme_font_size_override("font_size", int(16 * ui_scale))
-	_hero_button.custom_minimum_size = Vector2(90, 40) * ui_scale
+	_hero_button.icon = _hero_face()
+	_hero_button.expand_icon = true
+	_hero_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hero_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_hero_button.modulate = Color(1, 1, 1, 0.85)
+	_hero_button.custom_minimum_size = Vector2(60, 44) * ui_scale
 	_ui_layer.add_child(_hero_button)
-	_hero_button.pressed.connect(open_stats)
+	_hero_button.pressed.connect(open_hero_menu)
 	_stats = StatsView.new(_font)
 	_stats.play = play_sound
 	_ui_layer.add_child(_stats)
+	_hero_menu = HeroMenu.new(_font)
+	_hero_menu.play = play_sound
+	_hero_menu.points_wanted.connect(open_stats)
+	_hero_menu.tip_wanted.connect(show_tip)
+	_ui_layer.add_child(_hero_menu)
+	_tip = TipView.new(_font, self)
+	_tip.closed.connect(_on_tip_closed)
+	_ui_layer.add_child(_tip)
 	_log = EventLogView.new(ui_scale)
 	_ui_layer.add_child(_log)
 	_ui_layer.add_child(_log.button)
@@ -700,7 +746,7 @@ func _start_when_planned() -> void:
 			return
 		_finish_plan()
 		if resume == null:
-			walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start))
+			walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start), null, _settings.tutorial or smoke or live_bot != null)
 			if not smoke and live_bot == null:
 				LandStore.forget_worlds(tuning().worlds_kept, _plan_folder)
 		else:
@@ -712,8 +758,9 @@ func _start_when_planned() -> void:
 
 
 ## Walks in the larger world [param plan], from [param tile]. Its land is made as you go and
-## stored in [param folder] (see [LandStore]). With [param game] the hero goes on as saved.
-func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, game: SavedGame = null) -> void:
+## stored in [param folder] (see [LandStore]). With [param game] the hero goes on as saved. Without
+## [param tutorial] a new game starts past the first beach, sword in hand.
+func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, game: SavedGame = null, tutorial: bool = true) -> void:
 	save_land()
 	_window = null
 	_shown_place = null
@@ -736,14 +783,18 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	if game != null:
 		_world.resume(stream, game)
 	else:
-		_world.enter_land(stream, plan.world_seed, tile)
+		var cove := stream.store.start_cove() if not tutorial and tuning().bare_start else null
+		_world.enter_land(stream, plan.world_seed, cove.exit if cove != null else tile)
+		_world.tips.restart(tutorial and tile == stream.home and tuning().bare_start)
 	_panel.visible = false
 	_opening = null
 	_save_in = SAVE_EVERY
 	if game == null and tile == stream.home and replay == null and tuning().bare_start and weapon_override == "" and shield_override == "":
 		_equipment.apply_dict(Equipment.NOTHING)
+		if not tutorial:
+			_equipment.take("short_sword")
 		apply_equipment(true)
-	if game == null and tuning().opening_scene and tile == stream.home:
+	if game == null and tuning().opening_scene and tile == stream.home and tutorial:
 		play_opening()
 
 
@@ -781,6 +832,9 @@ func _hide_ui_in_opening() -> void:
 	hidden = hidden or pose.begins_with("land_animals")
 	_hud.visible = _starting or not hidden
 	_ui_layer.visible = not _starting and not hidden
+	if demo != null:
+		_hud.visible = false
+		_ui_layer.visible = false
 
 
 ## Has the hill shading of new land painted in the background, as TUNE has it now.
@@ -850,8 +904,14 @@ func close_map() -> bool:
 	if _preview != null and _preview.visible:
 		_preview.visible = false
 		return true
+	if _tip.open:
+		_tip.close()
+		return true
 	if _stats.open:
 		_stats.close()
+		return true
+	if _hero_menu.open:
+		_hero_menu.close()
 		return true
 	var was_open := _map.open
 	_map.close()
@@ -862,7 +922,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _tip.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -871,7 +931,7 @@ func _place_buttons() -> void:
 		return
 	_menu_button.visible = not screen_open and not covered
 	var shown := screen_open or (_menu_open and not covered)
-	_hero_button.visible = shown and not screen_open
+	_hero_button.visible = _menu_button.visible
 	_tune_button.visible = shown
 	_gear_button.visible = shown
 	_log.button.visible = _log.button.visible and shown
@@ -884,9 +944,10 @@ func _place_buttons() -> void:
 		return
 	if _map.mini_rect.has_area():
 		corner.x = _map.mini_rect.position.x - gap
-	_menu_button.position = corner - Vector2(_menu_button.size.x, 0.0)
-	var y := corner.y + _menu_button.size.y + gap
-	for b: Button in [_hero_button, _tune_button, _gear_button, _log.button]:
+	_hero_button.position = corner - Vector2(_hero_button.size.x, 0.0)
+	_menu_button.position = Vector2(corner.x - _menu_button.size.x, corner.y + _hero_button.size.y + gap)
+	var y := _menu_button.position.y + _menu_button.size.y + gap
+	for b: Button in [_tune_button, _gear_button, _log.button]:
 		b.position = Vector2(corner.x - b.size.x, y)
 		y += b.size.y + gap
 
@@ -900,6 +961,51 @@ func _unit() -> float:
 func open_stats() -> void:
 	_release_controls()
 	_stats.show_for(_world)
+
+
+## What the attack button shows, or null.
+func attack_icon() -> Texture2D:
+	return _textures.get("atk_icon", null)
+
+
+## The player's own menu.
+func open_hero_menu() -> void:
+	_release_controls()
+	_hero_menu.show_for(_world)
+
+
+## Pauses the game for the tip [param id].
+func show_tip(id: String) -> void:
+	var def := _world.tips.book.by_id(id) if _world.tips.book != null else null
+	if def == null:
+		return
+	_release_controls()
+	_tip.show_tip(def, _equipment.to_dict(), tuning(), _world.look)
+
+
+func _on_tip_closed(no_more: bool) -> void:
+	_world.tips.read(_world)
+	if no_more:
+		_world.tips.on = false
+		_world.note("tip", "off")
+
+
+## Shows the tip that the rules ask for.
+func _update_tips() -> void:
+	if _world.tips.wanted == "" or _tip.open or _hero_menu.open or _cinematic.letterboxed():
+		return
+	if replay != null or (smoke and pose != ""):
+		_world.tips.read(_world)
+		return
+	show_tip(_world.tips.wanted)
+
+
+## The hero's head, for the button of their menu.
+func _hero_face() -> Texture2D:
+	var face := AtlasTexture.new()
+	face.atlas = _hero.texture("down", 0)
+	face.region = Rect2(4, 1, 16, 14)
+	return face
 
 
 func _toggle_gear() -> void:
@@ -947,6 +1053,8 @@ func relayout() -> void:
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
 	_stats.refresh(_size, Rect2(_safe), _unit())
+	_hero_menu.refresh(_size, Rect2(_safe), _unit())
+	_tip.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
 	# The log's lines go below the boss bar and the minimap; the whole log below its button.
 	var strip := maxf(_boss_bar_y() + _unit() * 6.0, _map.mini_rect.end.y + _unit() * 3.0)
@@ -1220,7 +1328,8 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
-	_world.paused = _map.open or _stats.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_update_tips()
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
@@ -1459,8 +1568,14 @@ func _input(event: InputEvent) -> void:
 		if not close_map():
 			open_map()
 		return
+	if _tip.open:
+		_tip.handle(event)
+		return
 	if _stats.open:
 		_stats.handle(event)
+		return
+	if _hero_menu.open:
+		_hero_menu.handle(event)
 		return
 	if _map.open:
 		_map.handle(event)
@@ -1592,6 +1707,7 @@ func _draw_world() -> void:
 	_draw_blasts()
 	_draw_drop_shadows()
 	_draw_splashes()
+	_draw_mud()
 	_draw_splinters()
 	_draw_deaths(origin, s)
 	_draw_pickups()
@@ -1965,6 +2081,8 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 	var tex := _hero.texture(PaperDoll.direction_for(p.aim), 0, false)
 	if tex == null:
 		return
+	if swim.in_mud:
+		tex = _mud_look.coated(tex, 0.35)
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
 	var bob := roundf(sin(_world.time * 3.0))
@@ -1982,7 +2100,8 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 	var under := minf(6.0, h - above)
 	if PaperDoll.faces_left(p.aim):
 		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
-	draw_texture_rect_region(tex, Rect2(rect.position.x, line, w, under), Rect2(0.0, above, w, under), Color(0.45, 0.7, 1.0, 0.3))
+	if not swim.in_mud:
+		draw_texture_rect_region(tex, Rect2(rect.position.x, line, w, under), Rect2(0.0, above, w, under), Color(0.45, 0.7, 1.0, 0.3))
 	if above > 0.0:
 		draw_texture_rect_region(tex, rect, Rect2(0.0, 0.0, w, above))
 	draw_set_transform(origin, 0.0, Vector2(s, s))
@@ -1996,9 +2115,15 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 
 ## Two rings spreading from the waterline at [param at] (draw space), and foam along it.
 func _draw_rings(at: Vector2, foam: bool) -> void:
+	var mud := _world.swim.in_mud
 	for i: int in 2:
 		var k := fmod(_world.time * 0.7 + i * 0.5, 1.0)
-		_draw_ring(at, 8.0 + k * 9.0, 0.55 * (1.0 - k))
+		_draw_ring(at, 8.0 + k * (4.0 if mud else 9.0), 0.55 * (1.0 - k), MudLook.LIGHT if mud else c_white)
+	if mud:
+		# It closes around them in a thick rim.
+		draw_rect(Rect2(at.x - 8.0, at.y, 16.0, 2.0), MudLook.DARK)
+		draw_rect(Rect2(at.x - 7.0, at.y, 14.0, 1.0), MudLook.MIDDLE)
+		return
 	if foam:
 		for k: int in 13:
 			if (k + int(_world.time * 6.0)) % 4 != 0:
@@ -2006,14 +2131,14 @@ func _draw_rings(at: Vector2, foam: bool) -> void:
 
 
 ## A flat pixel ring on the water, [param r] wide to each side.
-func _draw_ring(at: Vector2, r: float, alpha: float) -> void:
+func _draw_ring(at: Vector2, r: float, alpha: float, color: Color = c_white) -> void:
 	var steps := int(r * 5.0)
 	var last := Vector2.INF
 	for i: int in steps:
 		var a := TAU * i / steps
 		var pt := (at + Vector2(cos(a) * r, sin(a) * r * 0.45)).floor()
 		if pt != last:
-			draw_rect(Rect2(pt, Vector2.ONE), Color(c_white, alpha))
+			draw_rect(Rect2(pt, Vector2.ONE), Color(color, alpha))
 		last = pt
 
 
@@ -2036,7 +2161,7 @@ func _draw_strokes(p: Actors.Player, at: Vector2) -> void:
 			# The hand goes in: a few drops.
 			var hit := (at + out + dir * 9.0).floor()
 			for d: Vector2 in [Vector2(-2, -1), Vector2(2, -1), Vector2(0, -3)]:
-				draw_rect(Rect2(hit + d * (1.0 + (k - Swimming.HAND_IN) * 5.0), Vector2.ONE), Color(c_white, 0.9))
+				draw_rect(Rect2(hit + d * (1.0 + (k - Swimming.HAND_IN) * 5.0), Vector2.ONE), MudLook.LIGHT if _world.swim.in_mud else Color(c_white, 0.9))
 
 
 func _draw_hand(at: Vector2, size: float) -> void:
@@ -2088,11 +2213,38 @@ func _draw_splashes() -> void:
 	for sp: Vector3 in _world.swim.splashes:
 		var k := sp.z / Swimming.SPLASH_TIME
 		var at := Vector2(sp.x, -(sp.y - 2.0))
-		_draw_ring(at, 6.0 + k * 14.0, 0.9 * (1.0 - k))
+		var color := MudLook.MIDDLE if _is_mud_near(sp.x, sp.y) else c_white
+		_draw_ring(at, 6.0 + k * 14.0, 0.9 * (1.0 - k), color)
 		for i: int in 8:
 			var out := (float(i) - 3.5) * 4.5
 			var up := (14.0 - absf(out) * 0.4) * sin(PI * minf(1.0, k * 1.2))
-			draw_rect(Rect2((at + Vector2(out * (0.4 + k), -up)).floor(), Vector2(1.0, 2.0)), Color(c_white, 1.0 - k * 0.6))
+			draw_rect(Rect2((at + Vector2(out * (0.4 + k), -up)).floor(), Vector2(1.0, 2.0)), Color(color, 1.0 - k * 0.6))
+
+
+func _is_mud_near(x: float, y: float) -> bool:
+	for d: Vector2i in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if _world.map.is_mire(floori(x / GridPhysics.TILE) + d.x, floori(y / GridPhysics.TILE) + d.y):
+			return true
+	return false
+
+
+## Mud dripping off the hero, or flying off all around when they spin.
+func _draw_mud() -> void:
+	var p := _world.player
+	var feet := Vector2(p.x, -(p.y - p.radius - 1.0))
+	if _world.mud.flung >= 0.0:
+		var k := _world.mud.flung / Mud.FLING
+		for i: int in 22:
+			var way := Vector2.from_angle(TAU * i / 22.0 + float(i * 7 % 5) * 0.09)
+			var far := (12.0 + float(i * 13 % 11) * 2.4) * (1.0 - (1.0 - k) * (1.0 - k))
+			var at := feet + Vector2(0.0, -9.0) + Vector2(way.x, way.y * 0.6) * far + Vector2(0.0, 9.0 * k * k - 6.0 * sin(k * PI))
+			var size := 2.0 if i % 3 != 0 else 3.0
+			draw_rect(Rect2(at.floor(), Vector2(size, size)), Color([MudLook.MIDDLE, MudLook.DARK, MudLook.LIGHT][i % 3] as Color, 1.0 - k * k * k))
+	elif _world.mud.coat > 0.0 and not _world.swim.active and _world.ledge_hop < 0.0:
+		for i: int in 3:
+			var k := fmod(_world.time * 0.9 + i * 0.37, 1.0)
+			var drop := feet + Vector2(float((i * 5 + int(_world.time * 0.9 + i * 0.37) * 3) % 13) - 6.0, -12.0 + 12.0 * k * k)
+			draw_rect(Rect2(drop.floor(), Vector2(1.0, 2.0 if k < 0.9 else 1.0)), MudLook.MIDDLE)
 
 
 ## Struck branches: bits of wood and a few leaves fly up and fall.
@@ -2279,6 +2431,8 @@ func _draw_hero(p: Actors.Player, at: Vector2, origin: Vector2, s: float, white:
 	var tex := _hero.texture(direction, PaperDoll.walk_frame(p.moving, _world.time), white, without_arm)
 	if tex == null:
 		return
+	if not white:
+		tex = _mud_look.coated(tex, _world.mud.coat)
 	var w := float(tex.get_width())
 	var h := float(tex.get_height())
 	var left := floorf(at.x - w / 2.0)
@@ -3261,6 +3415,16 @@ func _drive_beach() -> void:
 			close_map()
 		250:
 			new_map()
+		330:
+			_world.tips.wanted = "sword"
+		370:
+			if not _tip.open or not _tip.at(0.1):
+				push_error("SCRIPT ERROR: no tip on the beach")
+			close_map()
+		375:
+			open_hero_menu()
+		380:
+			close_map()
 		400:
 			print("SMOKE OK beach frames=%d tile=%s hp=%d" % [_smoke_frames, _world.map.origin, _world.player.hp])
 
@@ -3340,6 +3504,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("opening"):
 		_stage_opening()
+		return
+	if pose.begins_with("tip") or pose == "hero_menu":
+		_stage_tip()
 		return
 	if pose.begins_with("cove"):
 		_stage_cove()
@@ -4144,6 +4311,20 @@ func _stage_opening() -> void:
 		shot_ready = true
 
 
+## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;
+## "hero_menu" the player's menu.
+func _stage_tip() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 3 and pose.begins_with("tip"):
+		show_tip(pose.get_slice("=", 1))
+	elif _smoke_frames == 3:
+		_world.tips.on = true
+		for id: String in ["swing", "dash", "spin"]:
+			_world.tips.seen[id] = true
+		open_hero_menu()
+	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
+
+
 ## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,
 ## a piece of the way out ("cove=gate", "cove=crabs", "cove=mud"...), or "cove=ambush", "cove=closing": the crabs
 ## coming out of the sand and closing in.
@@ -4162,7 +4343,7 @@ func _stage_cove() -> void:
 		if what == "sword" or what == "armed":
 			_place_hero(_world.land.store.start_scene().loot_at - off + (Vector2.ZERO if what == "armed" else Vector2(1.7, -0.7)))
 		else:
-			what = "crabs" if what == "ambush" or what == "closing" else what
+			what = "crabs" if what == "ambush" or what == "closing" else "bank" if what == "muddy" else what
 			_equipment.take("short_sword")
 			apply_equipment(true)
 			var middle := Vector2.ZERO
@@ -4180,6 +4361,9 @@ func _stage_cove() -> void:
 						middle += d * 2.6
 						break
 			_place_hero(middle - off)
+			if pose.ends_with("muddy"):
+				_world.mud.coat = 1.0
+				_world.swim.reset()
 	_frozen = _smoke_frames > (28 if what == "ambush" else 110 if what == "closing" else 60)
 	# Long enough for the zone's name to be gone.
 	shot_ready = _frozen and _smoke_frames > 64
@@ -5116,6 +5300,8 @@ func _draw_ground(x0: int, x1: int, y0: int, y1: int) -> void:
 			var g := map.ground_at(tx, ty)
 			if (g.wade or (not g.walkable and not g.blocks_shots)) and _wave_depth(tx * 16.0 + 8.0, ty * 16.0 + 8.0) > 0.3:
 				_draw_water_glint(tx, ty)
+			elif g.mire:
+				_draw_mud_bubble(tx, ty)
 	_draw_hill_fx()
 
 
@@ -5134,6 +5320,22 @@ func _draw_water_glint(tx: int, ty: int) -> void:
 	var x := tx * 16 + h % 12 + 2
 	var y := ty * 16 + (h / 16) % 13 + 2
 	draw_rect(Rect2(x, -(y + 1), 3.0, 1.0), Color(c_white, 0.55))
+
+
+## Deep mud: here and there a slow bubble swells and pops.
+func _draw_mud_bubble(tx: int, ty: int) -> void:
+	var h := GroundBaker.map_hash(_world.map, tx, ty)
+	var k := fmod(_world.time * 0.35 + float(h % 97) * 0.21, 3.0)
+	if k >= 1.0:
+		return
+	var at := Vector2(tx * 16 + h % 10 + 3, -(ty * 16 + (h / 16) % 10 + 3))
+	var r := floorf(1.0 + k * 2.4)
+	if k > 0.92:
+		_draw_ring(at, 4.0, 0.8, MudLook.LIGHT)
+		return
+	draw_rect(Rect2(at - Vector2(r, r - 1.0), Vector2(r * 2.0 + 1.0, r * 2.0 - 1.0)), MudLook.MIDDLE)
+	draw_rect(Rect2(at - Vector2(r - 1.0, r), Vector2(r * 2.0 - 1.0, r * 2.0 + 1.0)), MudLook.MIDDLE)
+	draw_rect(Rect2(at - Vector2(r - 1.0, r - 1.0), Vector2(1.0, 1.0)), MudLook.LIGHT)
 
 
 ## The dungeon's door outdoors: daylight floods the doorway in the bottom wall.
@@ -5156,7 +5358,7 @@ func _draw_way_out(x0: int, x1: int, y0: int, y1: int) -> void:
 ## Tall grass or shallow water covers the hero's feet.
 func _cover_player() -> void:
 	var p := _world.player
-	if _world.hop_height() > 0.0:
+	if _world.hop_height() > 0.0 or _world.swim.active:
 		return
 	if p.invulnerable > 0.0 and int(_world.time * 12.0) % 2 == 0:
 		return
@@ -5198,6 +5400,10 @@ func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
 	var left := floorf(x - width / 2.0) - 1.0
 	var w := int(roundf(width)) + 2
 	var bottom := floorf(feet) - 1.0
+	if g.mire:
+		draw_rect(Rect2(left, -(bottom + cover), w, cover), MudLook.DARK)
+		draw_rect(Rect2(left + 1.0, -(bottom + cover), w - 2.0, 1.0), MudLook.LIGHT)
+		return
 	if g.wade:
 		draw_rect(Rect2(left, -(bottom + cover), w, cover), Color(colors[0], 0.75))
 		var ripple := int(_world.time * 6.0) % 3

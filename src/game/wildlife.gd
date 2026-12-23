@@ -632,7 +632,7 @@ static func _in_tall_grass(w: GameWorld, e: Actors.Enemy) -> bool:
 
 ## Ground that covers a body and isn't water.
 static func is_tall_grass(g: GroundDef) -> bool:
-	return g.hides > 0.0 and not g.wade
+	return g.hides > 0.0 and not g.wade and not g.mire
 
 
 ## The nearest water or tall grass that isn't toward the hero, or Vector2.INF.

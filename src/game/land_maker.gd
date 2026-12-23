@@ -18,7 +18,7 @@ extends RefCounted
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 4
+const VERSION := 5
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
@@ -979,7 +979,7 @@ func _finish(d: Draft, ground: PackedByteArray) -> LandChunk:
 			c.solid[i] = d.solid[from]
 			c.heights[i] = clampi(roundi(d.height[from] * 32.0), 0, 255)
 			var g := _terrain.grounds[ground[from]]
-			if d.solid[from] == 0 and not g.wade and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
+			if d.solid[from] == 0 and not g.wade and not g.mire and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
 				c.rise[i] = 1
 	_shut_way(d, c)
 	_plant(d, ground, c)

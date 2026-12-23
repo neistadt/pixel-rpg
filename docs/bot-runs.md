@@ -52,7 +52,7 @@ They learn (`BotLearning`; David, Dec 23). A new game starts with someone who ca
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
 `bots.json`. Nobody tells them about the rest: they find out by accident (holding ATK too long, tapping in a
 panic), by seeing it work (a shot that lands though it was aimed elsewhere, a blow the shield stops) or by
-trying a button when it is quiet, and then use it more and more. A bow bot therefore starts with its
+trying a button when it is quiet, or because a tip of the tutorial shows them (`tip`), and then use it more and more. A bow bot therefore starts with its
 sword. How fast each kind learns is `learns`. Fights that start at a level get the practice journeys have by then
 (`learning` in `bots.json`; at level 1 it is their first minute of fighting). The summary says which features they found out about and after how long:
 **what few of them find, players may never find either**. They don't learn a certain boss by heart: the tenth
@@ -114,13 +114,16 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `block` | what was blocked | |
 | `ambush` | who came out of the sand all around the hero | how many |
 | `tired` | what used up the stamina | |
-| `dash`, `hop`, `swap`, `drowned` | how, to what | |
+| `dash`, `hop`, `swap` | how, to what | |
+| `drowned` | "mud" if in mud | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
-| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), meadow, crabs, path, grove, mud, exit, out | |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), meadow, crabs, path, grove, mud, deep_mud, bank, exit, out | |
+| `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
+| `tip` | tip of the tutorial that came up (`tips.json`); on, off = the player switched it | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |

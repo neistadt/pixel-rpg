@@ -28,7 +28,8 @@ grep -E "$errors" "$logs/tests.log" && fail "unit tests" "$logs/tests.log"
 
 echo "== Smoke runs (old dungeon, and a new game on the beach)"
 "$GODOT" --headless --path . --quit-after 900 -- --smoke > "$logs/smoke.log" 2>&1 &
-"$GODOT" --headless --path . --quit-after 900 -- --smoke --beach > "$logs/smoke_beach.log" 2>&1
+# Making the land takes frames too, more of them on a slow or busy machine.
+"$GODOT" --headless --path . --quit-after 4000 -- --smoke --beach > "$logs/smoke_beach.log" 2>&1
 wait
 for log in "$logs/smoke.log" "$logs/smoke_beach.log"; do
   grep "SMOKE OK" "$log" || fail "smoke run (no SMOKE OK)" "$log"

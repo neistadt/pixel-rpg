@@ -1,6 +1,7 @@
 {
   "formatVersion": 1,
-  "notes": "Character creation: the player picks a sex and a race, and the rest is rolled from these pools. Parts stack in 'layers' order. A pool may list a part more than once to make it likelier.",
+  "notes": "Character creation: the player picks a sex and a race, and the rest is rolled from these pools. Parts stack in 'layers' order. A pool may list a part more than once to make it likelier. rags: what the parts are replaced with for a hero in torn clothes (\"\" = left out).",
+  "rags": {"tunic_male": "tunic_male_torn", "tunic_female": "tunic_female_torn", "boots": ""},
   "layers": [
     "body",
     "boots",

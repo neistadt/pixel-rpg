@@ -175,6 +175,8 @@ func _wash_ashore() -> void:
 	stream.store.most_stairs = world.tuning().stairs_per_floor
 	stream.home = plan.tile_of(plan.start)
 	world.enter_land(stream, order.seed_value, stream.home)
+	world.tips.book = rules.tips
+	world.tips.restart(true)
 	while stream.loading:
 		world.update(0.0)
 

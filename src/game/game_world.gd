@@ -142,6 +142,8 @@ var gear: Equipment = null
 var gear_changed: bool = false
 ## The start of a new game.
 var ashore: WashedAshore = WashedAshore.new()
+## The tutorial.
+var tips: Tips = Tips.new()
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -191,6 +193,8 @@ var _hop_to: Vector2 = Vector2.ZERO
 var _ledge_push: float = 0.0
 ## Swimming in deep water, and going under (see [Swimming]).
 var swim: Swimming = Swimming.new()
+## Mud on the hero.
+var mud: Mud = Mud.new()
 ## What the hero's gear weighs without the arrows, and each arrow in the quiver (kg, see
 ## [method Equipment.weight]). An inventory will add to it later.
 var gear_weight: float = 0.0
@@ -296,6 +300,7 @@ func log_event(text: String) -> void:
 func note(kind: String, what: String = "", amount: float = 0.0) -> void:
 	if play_log.on:
 		play_log.add(self, kind, what, amount)
+	tips.saw(kind, what)
 
 
 ## Buffered briefly, so a press slightly before the cooldown ends still counts.
@@ -748,6 +753,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	stats.apply(self)
 	_resuming = null
 	ashore.reset()
+	tips.restart(false)
 	land = stream
 	land.go_to(tile)
 
@@ -757,6 +763,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	enter_land(stream, game.world_seed, game.tile())
 	beaten = game.beaten.duplicate(true)
 	ashore.beaten = game.ashore.duplicate()
+	tips.apply_dict(game.tips)
 	_resuming = game
 
 
@@ -1232,6 +1239,7 @@ func update(dt: float) -> void:
 			live_claws.append(c)
 	claws = live_claws
 	swim.update_splashes(dt)
+	mud.update(self, dt)
 	shake = maxf(0.0, shake - dt * 25.0)
 	quiver_flash -= dt
 	player.shield_flash -= dt
@@ -1254,6 +1262,7 @@ func update(dt: float) -> void:
 	_update_waves(dt)
 	if staged:
 		return
+	tips.update(self)
 	_update_enemies(dt)
 	if _tuning.enemy_collisions:
 		_handle_enemy_contacts()
@@ -1296,6 +1305,8 @@ func _update_player(dt: float) -> void:
 	if stamina.tired:
 		speed_factor *= _tuning.stamina_tired_speed
 	speed_factor *= ground_speed(p.x, p.y, desired)
+	if not swim.active:
+		speed_factor *= mud.slows(_tuning)
 	var current := Vector2(p.vx, p.vy)
 	var accel := _tuning.acceleration
 	var v: Vector2
@@ -1377,6 +1388,8 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	var reach := _tuning.attack_range * weapon.reach * move.reach
 	sound("swingBig")
 	note("attack", "charged %d" % (weapon.charged.find(move) + 1))
+	if move.kind != WeaponDef.Kind.SWING:
+		mud.fling(self)
 	if top:
 		cue("zoom:0.35")
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):

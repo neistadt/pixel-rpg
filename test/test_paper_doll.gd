@@ -97,6 +97,7 @@ func test_every_sex_and_race_rolls_and_composes() -> void:
 					for frame: int in PaperDoll.FRAME_COUNT:
 						check(PaperDoll.compose(part_set, ramps, look, direction, frame) != null,
 							"%s %s %d %s %d (%s)" % [sex, race, seed_value, direction, frame, PaperDoll.last_error])
+						check(PaperDoll.compose(part_set, ramps, PaperDoll.ragged(creation, look), direction, frame) != null, "in torn clothes (%s)" % PaperDoll.last_error)
 
 
 func test_every_pool_entry_is_a_real_part_or_ramp() -> void:

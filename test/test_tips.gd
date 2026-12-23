@@ -1,0 +1,198 @@
+extends TestCase
+## The tutorial: when each tip comes up, and that its scene shows what it says.
+
+const DT := 1.0 / 120.0
+
+var _rules: RunRules = null
+
+
+func _shared() -> RunRules:
+	if _rules == null:
+		_rules = RunRules.new()
+	return _rules
+
+
+func _gear(bare: bool) -> Equipment:
+	var gear := Equipment.new(_shared().weapons, _shared().shields, _shared().arrows)
+	gear.apply_dict(Equipment.NOTHING)
+	if not bare:
+		gear.take("short_sword")
+	return gear
+
+
+## On the sand of the scenes, with nobody there.
+func _game(bare: bool, mud: Vector2 = Vector2.ZERO) -> GameWorld:
+	var t := defaults()
+	t.copy_from(Tuning.from_dict(TipPlayer.TUNING, t))
+	var w := GameWorld.new(TipPlayer.beach(_shared().terrain, mud), t, _shared().enemies, 1)
+	w.pickup_defs = _shared().pickups
+	_gear(bare).give_to(w)
+	w.tips.book = _shared().tips
+	w.tips.restart(true)
+	w.play_log.on = true
+	_run(w, 0.2)
+	return w
+
+
+func _run(w: GameWorld, seconds: float) -> void:
+	for _i: int in roundi(seconds / DT):
+		w.update(DT)
+
+
+func _foe(w: GameWorld, id: String, off: Vector2) -> Actors.Enemy:
+	var at := Vector2(w.player.x, w.player.y) + off * GridPhysics.TILE
+	var e := Actors.Enemy.new(w.def_by_id(id), at.x, at.y)
+	e.post = w.enemies.size()
+	e.strike_cooldown = 1000.0
+	w.enemies.append(e)
+	return e
+
+
+func test_the_tips_are_valid_data() -> void:
+	check(_shared().tips != null, PixelAssets.last_error)
+	for t: TipDef in _shared().tips.tips:
+		for f: TipDef.Thing in t.scene.foes:
+			check(_shared().enemy(f.id) != null, "%s: %s" % [t.id, f.id])
+	check(TipDef.parse('{"tips": [{"id": "x", "title": "X", "text": "x"}]}') == null, "one without a scene is rejected")
+
+
+func test_each_scene_shows_the_move_it_teaches() -> void:
+	for t: TipDef in _shared().tips.tips:
+		var player := TipPlayer.new(_gear(false).to_dict(), defaults(), {})
+		var w := _game(false, t.scene.mud)
+		w.tips.restart(false)
+		player.show(w, t)
+		w.tips.restart(true)
+		for round_no: int in 2:
+			w.play_log.rows.clear()
+			w.tips.done.clear()
+			while player.age < t.scene.length - DT:
+				player.before_step(w, false, func() -> void: pass)
+				w.update(DT)
+				player.after_step(w)
+			check(w.tips.done.has(t.id), "%s, time %d: the move is made" % [t.id, round_no + 1])
+			if not t.scene.foes.is_empty():
+				var hit := w.enemies.size() < t.scene.foes.size() or w.enemies.any(func(e: Actors.Enemy) -> bool: return e.mood == Actors.Enemy.Mood.FLEE)
+				check(hit, "%s, time %d: and it works" % [t.id, round_no + 1])
+			eq(w.player.hp, w.player.max_hp, t.id + ": nobody gets hurt")
+			# Starts over.
+			player.before_step(w, false, func() -> void: pass)
+			w.update(DT)
+			player.after_step(w)
+			while player.age >= t.scene.length - DT:
+				player.before_step(w, false, func() -> void: pass)
+				w.update(DT)
+				player.after_step(w)
+
+
+func test_walking_off_without_the_sword_brings_a_reminder_once() -> void:
+	var w := _game(true)
+	var at := Vector2(w.player.x, w.player.y)
+	for k: PickupDef in _shared().pickups:
+		if k.weapon != "":
+			var sword := Actors.Pickup.new(k, at.x + 3.0 * GridPhysics.TILE, at.y, Vector2.ZERO, 0.0, 0.0)
+			sword.landed = true
+			w.pickups.append(sword)
+	_run(w, 0.3)
+	eq(w.tips.wanted, "", "it is right there")
+	w.player.x -= 5.0 * GridPhysics.TILE
+	_run(w, 0.3)
+	eq(w.tips.wanted, "sword", "too far")
+	w.tips.read(w)
+	_run(w, 6.0)
+	eq(w.tips.wanted, "", "only once")
+	w.player.x = at.x + 3.0 * GridPhysics.TILE
+	_run(w, 0.3)
+	check(w.tips.done.has("sword") and w.tips.done.has("fists"), "taken: nothing left to say about it")
+
+
+func test_waking_up_far_from_the_sword_is_not_wandering_off() -> void:
+	var w := _game(true)
+	for k: PickupDef in _shared().pickups:
+		if k.weapon != "":
+			var sword := Actors.Pickup.new(k, w.player.x + 7.0 * GridPhysics.TILE, w.player.y, Vector2.ZERO, 0.0, 0.0)
+			sword.landed = true
+			w.pickups.append(sword)
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "just woke up")
+	w.player.x -= 3.5 * GridPhysics.TILE
+	_run(w, 0.3)
+	eq(w.tips.wanted, "sword", "the wrong way")
+
+
+func test_fighting_tips_come_one_after_the_other() -> void:
+	var w := _game(false)
+	_foe(w, "stubborn_crab", Vector2(2.5, 0.0))
+	_foe(w, "stubborn_crab", Vector2(-2.0, 0.0))
+	_foe(w, "stubborn_crab", Vector2(0.0, 2.0))
+	_run(w, 0.3)
+	eq(w.tips.wanted, "swing", "first things first")
+	w.tips.read(w)
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "a moment to try it")
+	_run(w, 5.0)
+	eq(w.tips.wanted, "dash", "many of them")
+	w.tips.read(w)
+	_run(w, 6.0)
+	eq(w.tips.wanted, "spin", "all around")
+
+
+func test_who_knows_a_move_is_not_told() -> void:
+	var w := _game(false)
+	w.queue_attack()
+	w.dash(Vector2.RIGHT, true)
+	_run(w, 1.0)
+	check(w.tips.done.has("swing") and w.tips.done.has("dash"), "both were made")
+	_foe(w, "stubborn_crab", Vector2(2.0, 0.0))
+	_run(w, 0.5)
+	eq(w.tips.wanted, "", "one is not a crowd")
+	_foe(w, "stubborn_crab", Vector2(-2.0, 0.0))
+	_run(w, 0.5)
+	eq(w.tips.wanted, "spin", "not made yet")
+
+
+func test_mud_is_explained_in_it_and_after_it() -> void:
+	# Columns 7 to 9 of the sand, right beside the hero.
+	var w := _game(false, Vector2(7.5, 10.5))
+	w.has_move_target = true
+	for _i: int in 2000:
+		w.move_target = Vector2(w.player.x + 200.0, w.player.y)
+		w.update(DT)
+		if w.tips.wanted != "":
+			break
+	eq(w.tips.wanted, "mud", "swimming in it")
+	w.tips.read(w)
+	for _i: int in 4000:
+		w.move_target = Vector2(w.player.x + 200.0, w.player.y)
+		w.update(DT)
+		if w.tips.wanted != "":
+			break
+	eq(w.tips.wanted, "mud_off", "covered in it")
+	check(not w.swim.active and w.mud.coat > 0.0, "out of it")
+
+
+func test_the_tutorial_can_be_off_and_starts_over_when_switched_on() -> void:
+	var w := _game(false)
+	w.tips.restart(false)
+	_foe(w, "stubborn_crab", Vector2(2.0, 0.0))
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "off")
+	var saved := Tips.new()
+	saved.restart(true)
+	saved.seen["swing"] = true
+	w.tips.apply_dict(saved.to_dict())
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "seen before the game was saved")
+	w.tips.restart(true)
+	_run(w, 0.5)
+	eq(w.tips.wanted, "swing", "once more")
+	w.tips.apply_dict({})
+	check(not w.tips.on, "older games go on without it")
+
+
+func test_a_bot_learns_from_a_tip() -> void:
+	var skill := _shared().bots.skill("average")
+	var l := BotLearning.new(skill, _shared().bots.style("sword"), _shared().bots.pace)
+	check(l.told(BotLearning.DASH, 3.0) and l.knows(BotLearning.DASH), "told is known")
+	check(not l.told(BotLearning.DASH, 4.0), "no news")
+	check(not l.told(BotLearning.SWAP, 4.0), "nothing to swap")

@@ -253,20 +253,34 @@ truth; propose changes via PR, don't silently diverge.
   in the sand; they get up while the zone's name comes and wipes away; then the view moves back.
   A tap skips to standing. Enemies wait (`GameWorld.staged`). TUNE Juice: on/off, play it again.
   Only this camera move uses scales between whole numbers.
-- The beginning teaches by playing (David, Dec 23), in three steps: the bare start (built), popups that
-  pause and show the move in the real engine (next), and deep mud (after that).
-  - The hero wakes with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
+- The beginning teaches by playing (David, Dec 23), in three steps, all built: the bare start,
+  the tips and deep mud.
+  - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
+    to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
   - Rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
     gets past, a sword makes it jump out and scuttle off. Then a meadow to wander, a wide open place where crabs
-    come out of the sand all around and close in slowly, another meadow, and mud. Lessons never follow back to back.
+    come out of the sand all around and close in slowly, another meadow, and deep mud across the way. Lessons never follow back to back.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.
   - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so
     does the rare new one where no cove fits; the sword is there all the same.
   - TUNE Worldgen "Start with nothing" turns the bare hands off.
+  - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
+    yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero
+    (`TipPlayer` plays it, `TipView` shows it), and a thumb on the button. Take the sword (after wandering off
+    without it), swing, dash, spin, stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
+    by itself; a test checks that every scene still shows its move.
+  - Deep mud (`Mud`, ground attribute `mire`): walked into without a hop, then swum through slowly, and it eats
+    stamina (`Swimming.MUD_DRAIN`). The first time ever it can't pull anyone under. Whoever comes out is covered in
+    it and slower (TUNE Stamina: how much, how long) until it wears off, or a spin flings it off. Water washes it off
+    too; players are to find that out alone, so no tip, hint or update note may say it (David, Dec 23). It lies in the wettest
+    spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
+  - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
+  - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
+    (on = it starts over), moves to watch again. The inventory and missions come here. MENU keeps the testing tools.
 - Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
   `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is
   meant to be reused for death, with blood layered on.
