@@ -15,9 +15,11 @@ title="Bot runs $batch (${commit:0:7}${tried:+, trying $tried})"
 zip -q data.zip summary.md runs.csv fights.csv events.csv
 
 publish() {
+  # No --target: Actions may not make a release at a commit whose workflows are older than main's,
+  # and main can move on while the bots play. The title says which commit was played.
   # Fresh each time, so that nothing of an older batch stays behind.
   gh release delete "$1" --yes --cleanup-tag 2>/dev/null || true
-  gh release create "$1" --prerelease --latest=false --target "$commit" --title "$2" --notes-file summary.md \
+  gh release create "$1" --prerelease --latest=false --title "$2" --notes-file summary.md \
     summary.md data.zip replays/*.run
   # The list last: once it is there, everything on it is.
   gh release upload "$1" replays/runs.json
