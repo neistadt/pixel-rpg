@@ -47,8 +47,8 @@ the beach; bow bots keep their gear, since there is no bow to find yet. They exp
 (`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
-(`sights` in `bots.json`), and stroll around there and in each new part of the land for a while (`curious` in `bots.json`,
-seconds). They walk up to forts but don't go in yet.
+(`sights` in `bots.json`), and stroll on over ground they haven't walked on yet, there and in each new part of the land for a while (`curious` in `bots.json`,
+seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet.
 
 They learn (`BotLearning`; David, Dec 23). A new game starts with someone who can move and tap ATK, and
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
@@ -93,7 +93,9 @@ the hero stronger goes into that order.
 
 - `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never;
   `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger; `learned`: "dash@122s" = found out then, "dash" =
-  knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end).
+  knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end;
+  `walked`, `again`: patches of 3x3 tiles they came to outdoors while nobody bothered them, and those of them they had left
+  less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`).
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
 - `events`: everything that happened (below), with the hero's health, level, place and tile then.
 

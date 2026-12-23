@@ -48,6 +48,7 @@ var world: GameWorld
 var gear: Equipment
 var bot: Bot
 var recording := RunRecording.new()
+var tracks := BotTracks.new()
 var result: String = ""
 ## Rule steps so far, and seconds each takes.
 var step: int = 0
@@ -208,6 +209,8 @@ func advance() -> void:
 	recording.note_controls(step, _controls)
 	_controls.apply(world, swap)
 	world.update(dt)
+	if world.below == null and world.land != null and not world.land.loading:
+		tracks.at(BotGuide.cell_of(Vector2(world.player.x, world.player.y)) + world.map.origin, world.time, bot.doing)
 	if world.swap_requested:
 		world.swap_requested = false
 		if gear.ranged_active:
@@ -286,4 +289,5 @@ func info() -> Dictionary:
 		"dungeon_at": snappedf(dungeon_at, 0.1), "killers": " ".join(killers),
 		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
 		"learned": bot.learning.found_text(), "fought_s": roundi(bot.learning.fought),
+		"walked": tracks.came, "again": tracks.again,
 	}
