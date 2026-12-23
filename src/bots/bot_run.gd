@@ -80,7 +80,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	world.look = {"sex": "female" if order.seed_value % 2 == 0 else "male", "race": ["human", "elf", "orc"][order.seed_value % 3], "seed": order.seed_value}
 	world.play_log.on = true
 	var style := rules.bots.style(order.style)
-	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]))
+	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]), rules.bots.pace)
 	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows)
 	if not style.melee:
 		gear.ranged_active = true
@@ -90,6 +90,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	if journey:
 		_wash_ashore()
 	else:
+		bot.start_at(order.level)
 		recording.arena = RunRecording.pack_arena(map)
 		_place_foes()
 	recording.tuning = tuning.to_dict()
@@ -240,6 +241,8 @@ func _read_rows() -> void:
 	while _rows_read < rows.size():
 		var r := rows[_rows_read]
 		_rows_read += 1
+		if bot.learn(world, r) and order.kind == JOURNEY:
+			recording.marks.append([step, RunPlayer.LEARNED + bot.learning.newest])
 		if r.kind == "died":
 			deaths += 1
 			killers.append(r.what.get_slice(" ", 0))
@@ -275,4 +278,5 @@ func info() -> Dictionary:
 		"level": world.leveling.level, "xp": world.leveling.total, "hp": maxi(0, world.player.hp), "hp_max": world.player.max_hp,
 		"dungeon_at": snappedf(dungeon_at, 0.1), "killers": " ".join(killers),
 		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
+		"learned": bot.learning.found_text(), "fought_s": roundi(bot.learning.fought),
 	}

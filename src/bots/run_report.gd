@@ -241,6 +241,7 @@ func _add_journeys(out: Array[String]) -> void:
 	out.append("Journeys (wander, find a dungeon, beat its boss; %d runs): %d found a dungeon (after %s min, median), %d beat a boss, one death every %s min." %
 		[all.size(), found.size(), _num(median(found)), roundi(_share(all, "boss beaten") * all.size()), _num(minutes / deaths if deaths > 0 else INF)])
 	_add_leveling(out, all)
+	_add_learning(out, all)
 	var killers: Dictionary = {}
 	for r: Dictionary in all:
 		for by: String in str(r["killers"]).split(" ", false):
@@ -278,3 +279,23 @@ func _add_leveling(out: Array[String], all: Array[Dictionary]) -> void:
 				at.append(float(r["level"]))
 		levels.append("%s %s" % [skill, _num(median(at))])
 	out.append("Level when they beat the boss (median): %s." % ", ".join(levels))
+
+
+## Which features the bots found out about by themselves (see [BotLearning]): what few find, or late,
+## players may never find either.
+func _add_learning(out: Array[String], all: Array[Dictionary]) -> void:
+	var parts: Array[String] = []
+	for f: String in BotLearning.FEATURES:
+		var at: Array[float] = []
+		var could := 0
+		for r: Dictionary in all:
+			for what: String in str(r.get("learned", "")).split(" ", false):
+				if what.trim_prefix("-").get_slice("@", 0) != f:
+					continue
+				could += 1
+				if not what.begins_with("-"):
+					at.append(float(what.get_slice("@", 1)) / 60.0)
+		if could > 0:
+			parts.append("%s %d of %d (after %s min)" % [f, at.size(), could, _num(median(at))])
+	if not parts.is_empty():
+		out.append("Found out by themselves: %s." % ", ".join(parts))

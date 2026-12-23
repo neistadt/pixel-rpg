@@ -17,12 +17,15 @@ const DOING: Dictionary = {
 var _skill: BotSkill
 var _style: BotSkill.Style
 var _view: Vector2
+var _pace: BotLearning.Pace
 var _bot: Bot = null
 var _time: float = 0.0
 var _won_at: float = -1.0
+## When it last found something out.
+var _news_at: float = -100.0
 
 
-func _init(skill: BotSkill, style: BotSkill.Style, view: Vector2, seed_value: int) -> void:
+func _init(skill: BotSkill, style: BotSkill.Style, view: Vector2, seed_value: int, pace: BotLearning.Pace) -> void:
 	var about := RunRecording.new()
 	about.info = {"kind": BotRun.JOURNEY, "skill": skill.id, "style": style.id}
 	about.world_seed = seed_value
@@ -31,19 +34,20 @@ func _init(skill: BotSkill, style: BotSkill.Style, view: Vector2, seed_value: in
 	_skill = skill
 	_style = style
 	_view = view
+	_pace = pace
 	_going_to = -1
 
 
 ## The same kind of bot, for another game.
 func another() -> LiveBot:
-	return LiveBot.new(_skill, _style, _view, randi_range(1, 999999))
+	return LiveBot.new(_skill, _style, _view, randi_range(1, 999999), _pace)
 
 
 ## It plays with the rules' step of this device (steps a second).
 func begin(w: GameWorld, rate: int) -> void:
 	run.step_rate = rate
 	w.play_log.on = true
-	_bot = Bot.new(_skill, _style, _view, rate, run.world_seed)
+	_bot = Bot.new(_skill, _style, _view, rate, run.world_seed, _pace)
 
 
 func is_live() -> bool:
@@ -72,6 +76,8 @@ func after_step(w: GameWorld) -> void:
 	step += 1
 	_time = float(step) / run.step_rate
 	for r: PlayLog.Row in w.play_log.rows:
+		if _bot.learn(w, r):
+			_news_at = _time
 		if r.kind == "died":
 			_bot.plan.lost(w)
 	# Nobody reads them later.
@@ -91,4 +97,7 @@ func jump_to_next_mark(_w: GameWorld) -> void:
 ## "3:12   LOOKING AROUND"
 func progress() -> String:
 	var now := "BOSS BEATEN" if _won_at >= 0.0 else str(DOING.get(_bot.doing if _bot != null else "", ""))
-	return "%s   %s" % [ReplayBar.clock(_time), now]
+	var news := ""
+	if _bot != null and _bot.learning.newest != "" and _time - _news_at < BotLearning.SAY_FOR:
+		news = BotLearning.news(_bot.learning.newest)
+	return "%s   %s%s" % [ReplayBar.clock(_time), now, news]

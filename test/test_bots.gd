@@ -280,7 +280,7 @@ func _stored_worlds() -> PackedStringArray:
 
 func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	var rules := _shared()
-	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots.style("mix"), rules.bots.view, 5)
+	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots.style("mix"), rules.bots.view, 5, rules.bots.pace)
 	var gear := _gear()
 	var w := GameWorld.new(BotRun.arena_map(), rules.tuning.duplicate_tuning(), rules.enemies, bot.run.world_seed)
 	w.pickup_defs = rules.pickups
@@ -341,3 +341,74 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
 	run.clean_up()
 	check(aims.has("water"), "what it did: %s" % str(aims))
+
+
+func _learning(style: String = "mix") -> BotLearning:
+	return BotLearning.new(_shared().bots.skill("average"), _shared().bots.style(style), _shared().bots.pace)
+
+
+func test_a_new_bot_is_clumsy_and_only_moves_and_taps() -> void:
+	var best := _shared().bots.skill("average")
+	var l := _learning()
+	var s := l.skill()
+	check(s.aim_error > best.aim_error * 2.0 and s.reaction > best.reaction and s.notices < best.notices * 0.5, "clumsy")
+	eq([s.blocks, s.dashes, s.charges], [0.0, 0.0, 0.0], "doesn't know these")
+	eq(l.found_text(), "-auto_aim -shield -dash -charge -swap -swipe", "nothing yet")
+	eq(_learning("sword").found_text(), "-auto_aim -shield -dash -charge", "no bow, nothing to find out about it")
+	l.fought = 100000.0
+	near(l.skill().aim_error, best.aim_error, 0.01, "as good as it gets")
+
+
+func test_a_bot_finds_out_and_gets_used_to_it() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1
+	var l := _learning()
+	var tries := 0
+	while not l.saw(BotLearning.DASH, 12.0, rng) and tries < 100:
+		tries += 1
+	check(l.knows(BotLearning.DASH), "found")
+	eq(l.newest, BotLearning.DASH, "newest")
+	check(l.found_text().contains("dash@12s"), l.found_text())
+	var first := l.skill().dashes
+	check(first > 0.0, "tries it")
+	for _i: int in 30:
+		check(not l.saw(BotLearning.DASH, 20.0, rng), "only news once")
+	check(l.skill().dashes > first * 2.0, "uses it more")
+	check(not _learning("sword").saw(BotLearning.SWAP, 1.0, rng), "nothing to swap")
+
+
+func test_fights_at_a_higher_level_start_with_practice() -> void:
+	var rng := RandomNumberGenerator.new()
+	var known: Array[int] = []
+	for level: int in [1, 5]:
+		var n := 0
+		for i: int in 40:
+			rng.seed = i
+			var l := _learning()
+			l.start_at(level, rng)
+			n += l.found.size()
+		known.append(n)
+	check(known[1] > known[0] * 1.5, "found by level 1 and 5: %s" % str(known))
+
+
+func test_the_summary_says_what_bots_find_out() -> void:
+	var runs: Array[Dictionary] = []
+	for learned: String in ["dash@60s -charge", "dash@180s -charge -swap"]:
+		runs.append({"run": learned, "kind": "journey", "skill": "average", "style": "mix", "foes": "", "result": "time up", "start_level": "1", "dungeon_at": "-1", "deaths": "0", "seconds": "600", "killers": "", "level": "2", "learned": learned})
+	var fights: Array[Dictionary] = []
+	var page := RunReport.new(runs, fights, {}).text("t")
+	check(page.contains("dash 2 of 2 (after 2 min), charge 0 of 2 (after - min), swap 0 of 1"), page)
+
+
+func test_watching_says_what_a_bot_finds_out() -> void:
+	var r := RunRecording.new()
+	r.step_rate = 60
+	r.steps = 6000
+	r.marks = [[600, RunPlayer.LEARNED + BotLearning.DASH]]
+	var player := RunPlayer.new(r)
+	player.step = 599
+	check(not player.progress().contains("FOUND OUT"), "not yet")
+	player.step = 700
+	check(player.progress().contains("FOUND OUT: DASHING"), player.progress())
+	player.step = 1200
+	check(not player.progress().contains("FOUND OUT"), "for a moment")

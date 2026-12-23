@@ -62,7 +62,7 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		elif arg.begins_with("--live-bot="):
 			var kind := arg.trim_prefix("--live-bot=").split(",")
 			var book := BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
-			game = _live_game(LiveBot.new(book.skill(kind[0]), book.style(kind[1]), book.view, 5))
+			game = _live_game(LiveBot.new(book.skill(kind[0]), book.style(kind[1]), book.view, 5, book.pace))
 			_replay_from = 0.0
 		elif arg.begins_with("--from="):
 			_replay_from = arg.trim_prefix("--from=").to_float()
