@@ -11,6 +11,10 @@ the data behind it when something needs explaining.
   page. The release `bot-runs` holds the newest recordings and data (`data.zip`); the phone looks there.
 - Every batch is also kept as its own release, `bot-runs-<number>` (the newest 50; `scripts/publish_bot_runs.sh`),
   with the commit and the values tried in its title and the summary as its text.
+- GitHub splits a batch over several machines (`balance.yml`: enough that every journey has a processor to
+  itself, at most 15), so more journeys hardly take longer. The results are the same as on one machine.
+- While it plays, BOT RUNS shows how far it is, and each run can be watched soon after it is finished
+  (`scripts/live_bot_runs.py`, `src/view/live_batch.gd`).
 - Locally: `scripts/balance.sh` (all cores), results in `build/bot-runs/`. Under a minute:
   `scripts/balance.sh --duels=2 --groups=4 --bosses=0 --journeys=0`.
 - To try a change before making it: `--set=enemyCount=12,knockback=120` (keys of

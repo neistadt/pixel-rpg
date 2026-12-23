@@ -109,6 +109,8 @@ func _play() -> void:
 		if def.boss:
 			bosses.append(def.id)
 	var orders := _orders(rules)
+	# For whoever shows how far it is (scripts/live_bot_runs.py).
+	_write("total", str(orders.size()))
 	for i: int in orders.size():
 		var o := orders[i]
 		if i % int(shard[1]) != mine or (only != "" and not o.id().contains(only)):
@@ -117,6 +119,7 @@ func _play() -> void:
 		run.play()
 		var info := run.info()
 		runs.store_line(_csv(RUN_COLUMNS.map(func(c: String) -> String: return str(info[c]))))
+		runs.flush()
 		var rows := run.world.play_log.rows
 		var list := FightList.of(rows, bosses)
 		for k: int in list.size():
@@ -129,6 +132,7 @@ func _play() -> void:
 			f.close()
 			var about := FileAccess.open(_out.path_join("replays/%s.json" % o.id()), FileAccess.WRITE)
 			about.store_string(JSON.stringify(info))
+			about.close()
 		run.clean_up()
 		if o.kind == BotRun.JOURNEY or i % 50 == mine:
 			print("%d/%d %s: %s after %d s" % [i + 1, orders.size(), o.id(), run.result, roundi(run.world.time)])

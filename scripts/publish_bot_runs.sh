@@ -26,6 +26,7 @@ publish() {
 }
 
 publish "bot-runs-$batch" "$title"
+# This also takes away live.json: nothing is playing any more.
 publish bot-runs "Newest bot runs (batch $batch)"
 
 # Only numbered batches, never the builds.

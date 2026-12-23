@@ -4,17 +4,32 @@
 # scripts/setup_godot.sh first.
 #   scripts/balance.sh [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--minutes=30]
 #                      [--seed=1] [--set=<tuning key>=<value>,...] [--only=<part of a run's name>]
+# On several machines (.github/workflows/balance.yml): MACHINE=0 MACHINES=6 plays a sixth of it, and
+#   scripts/balance.sh report    sums up once everybody's parts are in OUT
 #   scripts/balance.sh drops     the older drop frequency simulation (hearts, arrows, quiver)
 # A quick look: scripts/balance.sh --duels=2 --groups=4 --bosses=4 --journeys=0  (under a minute)
 set -euo pipefail
 GODOT="${GODOT:-$HOME/godot/godot}"
 OUT="${OUT:-build/bot-runs}"
 JOBS="${JOBS:-$(nproc)}"
+MACHINE="${MACHINE:-0}"
+MACHINES="${MACHINES:-1}"
 cd "$(dirname "$0")/.."
 play() { "$GODOT" --headless --path . -s "$@" 2>&1 | { grep -vE "^Godot Engine|^$GODOT|^$" || true; }; }
 
 if [ "${1:-}" = "drops" ]; then
   play res://tools/balance_drops.gd
+  exit
+fi
+
+report() {
+  play res://tools/bot_runs.gd -- "--out=$(cd "$OUT" && pwd)" --report "--commit=${GITHUB_SHA:-}" "$@"
+  echo "Everything is in $OUT"
+}
+
+if [ "${1:-}" = "report" ]; then
+  touch "$OUT/.gdignore"
+  report "${@:2}"
   exit
 fi
 
@@ -26,7 +41,7 @@ out="$(cd "$OUT" && pwd)"
 pids=()
 for ((i = 0; i < JOBS; i++)); do
   # Every process keeps its worlds in its own place.
-  XDG_DATA_HOME="$out/tmp$i" play res://tools/bot_runs.gd -- "--out=$out" "--shard=$i/$JOBS" "$@" | tee "$out/log.$i" &
+  XDG_DATA_HOME="$out/tmp$i" play res://tools/bot_runs.gd -- "--out=$out" "--shard=$((MACHINE + i * MACHINES))/$((JOBS * MACHINES))" "$@" | tee "$out/log.$i" &
   pids+=($!)
 done
 for pid in "${pids[@]}"; do wait "$pid"; done
@@ -39,5 +54,4 @@ if [ "$(cat "$out"/log.* | grep -cE "^shard [0-9]+ done")" -ne "$JOBS" ]; then
   exit 1
 fi
 rm -rf "$out"/tmp* "$out"/log.*
-play res://tools/bot_runs.gd -- "--out=$out" --report "--commit=${GITHUB_SHA:-}" "$@"
-echo "Everything is in $OUT"
+if [ "$MACHINES" -eq 1 ]; then report "$@"; fi
