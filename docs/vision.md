@@ -193,6 +193,11 @@ truth; propose changes via PR, don't silently diverge.
 - When you die, a boss starts over: full health and shell, back at its spot, its minions gone (David,
   Dec 23; TUNE "Bosses heal when you die"). Each try is a whole fight, so you win by playing better or
   coming back stronger, not by wearing it down.
+- Killed monsters stay dead in a broad region around the hero, everywhere alike, and only come back once the
+  hero has left it (David, Dec 23; `Fallen`). For now 200 tiles, about 27 s of walking (TUNE World "Stay dead", with
+  a switch for the old endless ones). A dungeon and all its floors are where its entrance is, so its stairs never
+  bring anybody back. Closing the game doesn't either. Nobody new ever appears in view, or
+  settles within 40 tiles of where one fell.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
 ## The larger world (Dec 22, David)
@@ -223,8 +228,8 @@ truth; propose changes via PR, don't silently diverge.
 - Continue (David, Dec 22): the title goes on where the hero left off (`SavedGame`, `game.bin` in the
   world's folder): place, also in a dungeon or in the water, hit points, arrows, stamina, look, and
   bosses beaten, which stay dead. Saved when the app is hidden, when you leave the game, when a boss
-  falls and every 10 seconds; the file before the newest is kept in case that one breaks. Enemies
-  and loot on the floor are new after closing the game. Gear is saved for all games together.
+  falls and every 10 seconds; the file before the newest is kept in case that one breaks. Living enemies
+  and loot on the floor are new after closing the game; killed ones stay dead. Gear is saved for all games together.
   REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
   dungeon start isn't saved. OTHER on the title looks through older games.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
@@ -318,7 +323,7 @@ truth; propose changes via PR, don't silently diverge.
   over the land, only where it closes no way off. Inside is a hall with stairs down; the floors
   (B1 and deeper, more in harder zones, boss at the bottom) are a map of their own. The switch
   happens halfway down the stairs, where neither end is in view, so nothing loads and nothing
-  shows. The land and every dungeon stay as they were left (`Place`) until the game closes (beaten bosses for good); a
+  shows. The land and every dungeon stay as they were left (`Place`) until the game closes (beaten bosses for good; other killed monsters until the hero goes far away); a
   dungeon's floors and what was seen of them are stored with the world, its enemies aren't yet.
   Entrances the hero has seen are marked on the map with an arch. In a dungeon the full map's
   LEVEL UP goes on from the ground floor (the hall) to the map of the whole land, with the hero at

@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
-	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
+	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
@@ -143,6 +143,10 @@ var pass_tiles: int = 240
 var respawn_on_floor: bool = true
 ## When you die, a boss gets its health and shell back and its minions are gone.
 var boss_heals: bool = true
+## Killed monsters stay dead until the hero is [member stay_dead_tiles] tiles away (see [Fallen];
+## off = a new one appears somewhere near after 3 s).
+var stay_dead: bool = true
+var stay_dead_tiles: int = 200
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

@@ -148,6 +148,8 @@
   "stairsPerFloor": 3,
   "respawnOnFloor": true,
   "bossHeals": true,
+  "stayDead": true,
+  "stayDeadTiles": 200,
   "worldTiles": 2048,
   "zoneTiles": 400,
   "zoneSmallest": 0.35,

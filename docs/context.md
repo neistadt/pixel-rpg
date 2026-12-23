@@ -219,7 +219,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (built), the dungeon inside the same world with eye
   adaptation at doorways (built: one world map with zones, see vision "Outdoors"), then enemy
-  respawn only after going very far (bosses never). David wants every future zone (villages,
+  respawn only after going far (bosses never; built Dec 23, `Fallen`). David wants every future zone (villages,
   castles, houses) joined the same way. Generation: a coarse large-world layer once per new game (saved), detail per chunk
   on the fly from it; save only changes. Continue/saving comes with chunks. Later wish:
   pseudo-cinematic effects (zoom, letterbox, big location/event text).

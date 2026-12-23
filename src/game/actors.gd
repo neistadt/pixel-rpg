@@ -122,6 +122,9 @@ class Enemy:
 	var bleed_tick: float = 0.0
 	## The [member uid] of the enemy that burst it out (burst trait), 0 if none.
 	var summoner: int = 0
+	## The place and zone it is one of the inhabitants of: [[method GameWorld.place_key], zone]. Empty
+	## for bosses and whoever is let out by somebody or put there for a reason.
+	var lives_in: Array = []
 	## Frozen in place while a boss dies (see [GameWorld.boss_fall]): it neither moves nor
 	## hurts. A boss's minions also collapse at [member collapse_at] seconds into its death.
 	var held: bool = false

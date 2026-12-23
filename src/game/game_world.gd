@@ -199,7 +199,9 @@ var mud: Mud = Mud.new()
 ## [method Equipment.weight]). An inventory will add to it later.
 var gear_weight: float = 0.0
 var arrow_weight: float = 0.0
-## Respawn countdowns, and the zone each one fills.
+## Killed monsters, which stay dead while the hero is around.
+var fallen: Fallen = Fallen.new()
+## Countdowns to a new enemy, and the zone each one fills.
 var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
 ## What happens after the hero dies (see [Respawn]).
@@ -674,6 +676,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	land = null
 	below = null
 	_places.clear()
+	fallen.clear()
 	_boss_introduced.clear()
 	respawn.reset()
 	woods = Woods.new()
@@ -707,7 +710,8 @@ func joined() -> bool:
 ## sits at [param at]. Everything already in the dungeon stays where it is (moved along if
 ## the dungeon moved), and the outdoors gets its own enemies.
 func join(world: DungeonMap, at: Vector2i) -> void:
-	var shift := Vector2(at - dungeon_at) * GridPhysics.TILE
+	var before := dungeon_at
+	var shift := Vector2(at - before) * GridPhysics.TILE
 	dungeon_at = at
 	if shift != Vector2.ZERO:
 		for e: Actors.Enemy in enemies:
@@ -715,6 +719,7 @@ func join(world: DungeonMap, at: Vector2i) -> void:
 			e.y += shift.y
 			e.home += shift
 		respawn.shift(shift)
+		fallen.shift(at - before)
 		for c: Actors.Corpse in corpses:
 			c.x += shift.x
 			c.y += shift.y
@@ -748,6 +753,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	below = null
 	_places.clear()
 	beaten.clear()
+	fallen.clear()
 	leveling.reset()
 	stats.reset()
 	stats.apply(self)
@@ -762,6 +768,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 func resume(stream: LandStream, game: SavedGame) -> void:
 	enter_land(stream, game.world_seed, game.tile())
 	beaten = game.beaten.duplicate(true)
+	fallen.apply_data(game.fallen)
 	ashore.beaten = game.ashore.duplicate()
 	tips.apply_dict(game.tips)
 	_resuming = game
@@ -777,8 +784,7 @@ func resume_below(site: DungeonSite, at: Vector2, floors_from: Dictionary) -> vo
 	player.x = at.x
 	player.y = at.y
 	camera = at
-	if fresh:
-		_populate()
+	_settle_in(fresh)
 	# None yet, so that its name comes up.
 	_zone = -1
 
@@ -816,6 +822,7 @@ func _arrive(next: DungeonMap) -> void:
 	player.vx = 0.0
 	player.vy = 0.0
 	camera = Vector2(player.x, player.y)
+	fallen.update(self)
 	_populate()
 	_zone = hero_zone()
 	land.atlas.forget_place()
@@ -871,7 +878,7 @@ func _move_window(next: DungeonMap) -> void:
 	_pending_zones.clear()
 	var alive := _count_enemies()
 	for z: int in map.zones():
-		_fill(z, enemy_quota(z) - int(alive.get(z, 0)), LandWindow.shared(cells))
+		_fill(z, _missing(z, alive), LandWindow.shared(cells))
 	ashore.settle(self)
 
 
@@ -917,8 +924,7 @@ func resume_storey(site: FortSite, storey: int, at: Vector2) -> void:
 	player.x = at.x
 	player.y = at.y
 	camera = at
-	if fresh:
-		_populate()
+	_settle_in(fresh)
 
 
 ## The hero leaves [param area] (world px) for another place by [param swap], which says if it is
@@ -944,8 +950,7 @@ func _take_stairs(area: Rect2, by: Vector2, swap: Callable) -> void:
 			else:
 				list.remove_at(k)
 	carry_hero(by)
-	if fresh:
-		_populate()
+	_settle_in(fresh)
 	for e: Actors.Enemy in along:
 		e.x += by.x
 		e.y += by.y
@@ -967,9 +972,7 @@ func _swap_place(to: DungeonSite) -> bool:
 func _change_place(key: Variant, there: DungeonMap, to: DungeonSite) -> bool:
 	if below != null:
 		land.explored(below, chart.state)
-	var here: Variant = below
-	if below == null and map.fort != null:
-		here = Vector3i(map.fort.cell.x, map.fort.cell.y, map.storey)
+	var here: Variant = below if below != null else place_key()
 	_places[here] = Place.of(self)
 	below = to
 	boss_fall = null
@@ -1112,8 +1115,34 @@ func _reset_area(area: DungeonMap) -> void:
 
 func _populate() -> void:
 	for z: int in map.zones():
-		_fill(z, enemy_quota(z))
+		_fill(z, enemy_quota(z) - fallen.count(self, z))
 	_spawn_boss()
+
+
+## The hero comes to another place, [param fresh] = for the first time since the game started: who
+## lives there is there. Else it is as they left it, with new ones for those they left far behind.
+func _settle_in(fresh: bool) -> void:
+	if fresh:
+		_populate()
+	elif _tuning.stay_dead and place_key() != null:
+		var alive := _count_enemies()
+		for z: int in map.zones():
+			_fill(z, _missing(z, alive))
+
+
+## Which place the current map is, in plain values: the land (null), the dungeon of a plan cell, or
+## a storey of the fort of one.
+func place_key() -> Variant:
+	if below != null:
+		return below.cell
+	if map.fort != null:
+		return Vector3i(map.fort.cell.x, map.fort.cell.y, map.storey)
+	return null
+
+
+## How many enemies zone [param z] could take: the dead keep their places.
+func _missing(z: int, alive: Dictionary) -> int:
+	return enemy_quota(z) - int(alive.get(z, 0)) - fallen.count(self, z)
 
 
 ## Puts [param count] enemies in zone [param z], outside [param known] cells.
@@ -1789,6 +1818,7 @@ func _update_enemies(dt: float) -> void:
 			sound("death")
 			leveling.reward(self, e)
 			ashore.fell(e)
+			fallen.add(self, e)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
 	enemies = alive
@@ -1966,7 +1996,11 @@ func _take_bump(e: Actors.Enemy, impulse: float) -> void:
 			e.timer = REST_TIME
 
 
+## Zones that hold fewer than they should get new ones after a while, never where the hero sees them
+## come. Killed ones aren't missing (see [Fallen]); with TUNE "Stay dead" off they are, and new ones
+## come as close as [constant MIN_SPAWN_DIST].
 func _handle_spawns(dt: float) -> void:
+	fallen.update(self)
 	var waiting: Array[float] = []
 	var zones: Array[int] = []
 	var ready: Array[int] = []
@@ -1982,27 +2016,37 @@ func _handle_spawns(dt: float) -> void:
 	# Each zone keeps its own enemy count.
 	var alive := _count_enemies()
 	for z: int in ready:
-		if int(alive.get(z, 0)) < enemy_quota(z):
-			_spawn_enemy(z)
+		if _missing(z, alive) > 0:
+			var before := enemies.size()
+			_spawn_enemy(z, Rect2i(), true)
+			if enemies.size() > before:
+				note("newcomer", enemies[before].def.id, Vector2(enemies[before].x - player.x, enemies[before].y - player.y).length() / GridPhysics.TILE)
 			alive[z] = int(alive.get(z, 0)) + 1
 	for z: int in map.zones():
-		var deficit := enemy_quota(z) - int(alive.get(z, 0)) - _pending_zones.count(z)
+		var deficit := _missing(z, alive) - _pending_zones.count(z)
 		for _i: int in maxi(0, deficit):
 			_pending_spawns.append(RESPAWN_DELAY)
 			_pending_zones.append(z)
 
 
-## Zone -> how many enemies are in it.
+## Zone -> how many enemies are in it, or, as long as the dead stay dead, how many of those that
+## live there: one that came up the stairs after the hero still has its place below.
 func _count_enemies() -> Dictionary:
 	var alive: Dictionary = {}
+	var key: Variant = place_key()
 	for e: Actors.Enemy in enemies:
+		if _tuning.stay_dead:
+			if not e.lives_in.is_empty() and is_same(e.lives_in[0], key):
+				alive[e.lives_in[1]] = int(alive.get(e.lives_in[1], 0)) + 1
+			continue
 		var z := map.zone_at(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
 		alive[z] = int(alive.get(z, 0)) + 1
 	return alive
 
 
 ## Spawns one enemy on zone [param z]'s floor (-1: anywhere), outside [param known] cells.
-func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
+## [param later]: the hero is there already, so it mustn't pop up in view.
+func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) -> void:
 	if _defs.is_empty():
 		return
 	var cells := map.floor_cells() if z < 0 else map.zone_floor(z)
@@ -2012,6 +2056,8 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
 	# Animals live only where they like it, so the spot decides who it is.
 	var wild := Habitat.is_wild(self, z)
 	var def: EnemyDef = null if wild else _pick_def(level.tough if level != null else 0.0)
+	var hidden := later and _tuning.stay_dead
+	var least := Habitat.OUT_OF_VIEW if wild or hidden else MIN_SPAWN_DIST
 	for _attempt: int in 12 if wild else 60:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
 		# The boss room is kept for the boss.
@@ -2028,14 +2074,22 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
 				continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)
-		var far_enough := Vector2(x - player.x, y - player.y).length() > (Habitat.OUT_OF_VIEW if wild else MIN_SPAWN_DIST)
-		if far_enough and not GridPhysics.overlaps(map, x, y, def.radius, def.radius):
+		if hidden and _tuning.field_of_view and in_sight(x, y):
+			continue
+		# A dungeon the hero comes to has its other inhabitants, but later on it stays as it is.
+		if (hidden or place_key() == null) and fallen.cleared(Fallen.tile_of(self, x, y)):
+			continue
+		if Vector2(x - player.x, y - player.y).length() > least and not GridPhysics.overlaps(map, x, y, def.radius, def.radius):
 			var e := Actors.Enemy.new(def, x, y)
+			var first := enemies.size()
 			enemies.append(e)
 			if def.wild != null:
 				Habitat.settle(self, e)
 			if def.swarm != null and _rng.randf() < def.swarm.chance * _tuning.swarm_chance_factor:
 				_spawn_swarm(def, Vector2(x, y), _rng.randi_range(def.swarm.min_count, def.swarm.max_count) - 1)
+			# On open land everybody takes up a place (see [method _fill]), elsewhere a swarm only one.
+			for k: int in range(first, enemies.size() if wild else first + 1):
+				enemies[k].lives_in = [place_key(), z if z >= 0 else map.zone_at(idx % map.width, idx / map.width)]
 			return
 
 
@@ -2435,6 +2489,7 @@ func _burst(e: Actors.Enemy) -> void:
 	log_event("%s bursts" % e.tag())
 	sound("boom")
 	leveling.reward(self, e)
+	fallen.add(self, e)
 	drop_loot(e.def, at)
 	shake = maxf(shake, _tuning.screen_shake * 2.5)
 	hitstop = maxf(hitstop, _tuning.hitstop)
