@@ -1,6 +1,5 @@
 {
   "formatVersion": 1,
-  "defaultsVersion": 3,
   "moveSpeed": 120,
   "acceleration": 900,
   "deadZone": 6,

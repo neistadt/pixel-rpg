@@ -63,7 +63,8 @@ Keep it current when something important changes.
   (portrait phones cut off the right side otherwise).
 - HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
   plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
-  `assets/tuning/defaults.json`; bump `defaultsVersion` to push new defaults to devices.
+  `assets/tuning/defaults.json`; just change them there: a device drops its own value for a field
+  when that field's default changes, and keeps the rest (`Tuning.with_overrides`).
 
 - Sword prototype (Dec 17): tap/hold/release charge levels (swing, spin, shockwave), swipe-off-ATK
   dash attack and a double-tap steering dash, each with TUNE controls, to test attack variety

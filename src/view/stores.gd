@@ -8,19 +8,20 @@ class TuningStore:
 	const PATH := "user://tuning.json"
 	var defaults: Tuning
 	var current: Tuning
-	var _defaults_version: int
 
-	## Saved values win, unless defaults.json has a newer defaultsVersion than the one the
-	## values were saved under. Then the new defaults replace them.
+	## Only the values changed in the panel are saved, and each wins until its own default in
+	## defaults.json changes (see [method Tuning.with_overrides]).
 	func _init(defaults_json: String) -> void:
-		var d: Dictionary = PixelAssets.parse_json(defaults_json)
-		defaults = Tuning.from_dict(d)
-		_defaults_version = Tuning.defaults_version(d)
+		defaults = Tuning.from_dict(PixelAssets.parse_json(defaults_json))
 		current = defaults.duplicate_tuning()
 		if FileAccess.file_exists(PATH):
 			var saved: Dictionary = PixelAssets.parse_json(FileAccess.get_file_as_string(PATH))
-			if int(saved.get("defaultsVersion", 1)) == _defaults_version:
-				var values: Dictionary = saved.get("tuning", {})
+			if saved.has("overrides"):
+				var kept: Dictionary = saved["overrides"]
+				current = Tuning.with_overrides(kept, defaults)
+			elif saved.has("tuning"):
+				# Files from before Dec 23 hold every value, without the defaults of the time.
+				var values: Dictionary = saved["tuning"]
 				current = Tuning.from_dict(values, defaults)
 		save()
 
@@ -28,7 +29,7 @@ class TuningStore:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
-		f.store_string(JSON.stringify({"defaultsVersion": _defaults_version, "tuning": current.to_dict()}))
+		f.store_string(JSON.stringify({"overrides": current.overrides(defaults)}))
 		f.close()
 
 	func reset() -> void:

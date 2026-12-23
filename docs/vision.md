@@ -531,7 +531,8 @@ truth; propose changes via PR, don't silently diverge.
   bumping burns/freezes/shocks you, pushing ranged and AoE).
 - TUNE "Enemy test": buttons drop one of each type in front of the hero, a picker limits random
   spawns to one type, and toggles hold the open questions.
-- Tuning defaults carry a `defaultsVersion`; bumping it replaces values saved on devices.
+- A value changed in TUNE is saved with the default it replaced. When an update changes that
+  default, the change is reset; all others stay (David, Dec 23).
 
 ## Engine and code layout
 

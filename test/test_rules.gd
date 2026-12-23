@@ -8,7 +8,6 @@ extends TestCase
 func test_defaults_have_every_field() -> void:
 	var d := PixelAssets.parse_json(asset("tuning/defaults.json"))
 	eq(Tuning.missing_fields(d).size(), 0, "missing fields: %s" % str(Tuning.missing_fields(d)))
-	eq(Tuning.defaults_version(d), 3, "defaults version")
 
 
 func test_saved_overrides_keep_defaults_for_missing_fields() -> void:
@@ -27,6 +26,43 @@ func test_round_trips_through_json() -> void:
 	var back := Tuning.from_dict(PixelAssets.parse_json(JSON.stringify(t.to_dict())))
 	check(t.equals(back), "round trip")
 	eq(typeof(back.enemy_count), TYPE_INT, "enemy count stays an int")
+
+
+func _saved_and_loaded(t: Tuning, old_defaults: Tuning, new_defaults: Tuning) -> Tuning:
+	var saved := PixelAssets.parse_json(JSON.stringify(t.overrides(old_defaults)))
+	return Tuning.with_overrides(saved, new_defaults)
+
+
+func test_only_changed_values_are_saved_as_overrides() -> void:
+	var t := defaults()
+	eq(t.overrides(defaults()).size(), 0, "nothing changed")
+	t.punch_damage = 0.5
+	t.steering_mode = "point"
+	eq(t.overrides(defaults()).keys(), ["steeringMode", "punchDamage"], "changed values")
+	check(_saved_and_loaded(t, defaults(), defaults()).equals(t), "kept while the defaults stay")
+
+
+func test_a_changed_default_resets_only_its_own_override() -> void:
+	var t := defaults()
+	t.move_speed = 150.0
+	t.punch_damage = 0.5
+	t.auto_aim = not t.auto_aim
+	t.enemy_count += 7
+	var updated := defaults()
+	updated.move_speed = 135.0
+	updated.enemy_count += 1
+	updated.dash_time = 0.2
+	var back := _saved_and_loaded(t, defaults(), updated)
+	near(back.move_speed, 135.0, 0.001, "new default replaces its override")
+	eq(back.enemy_count, updated.enemy_count, "whole numbers too")
+	near(back.dash_time, 0.2, 0.001, "a value never changed follows its default")
+	near(back.punch_damage, 0.5, 0.001, "other overrides stay")
+	eq(back.auto_aim, t.auto_aim, "other toggles stay")
+
+
+func test_overrides_of_removed_fields_are_ignored() -> void:
+	var saved := {"goneField": {"value": 3, "default": 1}}
+	check(Tuning.with_overrides(saved, defaults()).equals(defaults()), "defaults")
 
 
 # ---------------------------------------------------------------- movement
