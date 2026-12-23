@@ -6,6 +6,9 @@ extends RefCounted
 ## much further up the picture. Only images, no nodes: it can run on a worker thread.
 
 const T := 16
+## Pixels the two kinds of battlement are high, "merlon" and "crenel".
+const MERLON := 29
+const CRENEL := 21
 ## Pixels a storey is high.
 const STOREY := 48
 ## Room in the picture (tiles) for what sticks out on top, and for the shadow to the right and below.
@@ -84,10 +87,6 @@ static func _load(path: String) -> Image:
 	var image := PixelAssets.make_image(sprite)
 	image.convert(Image.FORMAT_RGBA8)
 	return image
-
-
-func tile(name: String) -> Image:
-	return _tiles[name]
 
 
 ## The whole fort from outside.

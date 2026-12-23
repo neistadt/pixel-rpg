@@ -144,8 +144,23 @@ var _dungeon_defs: Array[DungeonDef] = []
 ## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
 var _forts: FortLook = null
 var _in_fort: FortSite = null
+## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
+var _land_open: float = 1.0
 ## How much of the flare the outdoors has seen from a dungeon is left, seen from a fort.
 const FORT_FLARE := 0.35
+## How far the land outside shows from in a dungeon or fort (tiles past the mouth or window), and
+## right at a dungeon's mouth.
+const LAND_FROM_INSIDE := 8.0
+const LAND_FROM_MOUTH := 15.0
+## Seconds for all of the land to come into view when stepping out.
+const LAND_OPENS := 0.35
+## Daylight falling in at a dungeon's mouth: how far (px), and its color.
+const DAYLIGHT_REACH := 130.0
+const DAYLIGHT := Color(1.1, 1.02, 0.84)
+## With daylight falling in, how much of the glare outside is left.
+const GLARE_LEFT := 0.45
+## How much of the dungeons' darkness a fort has: it has windows and people live in it.
+const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
 var _near_props: Array[Scenery.Prop] = []
 var _trees: TreeLook = null
@@ -1355,6 +1370,11 @@ func _process(delta: float) -> void:
 	_refresh_map()
 	var tune := tuning()
 	var eye := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
+	_sight.blur = tune.sight_blur
+	# Out in the open the whole view is there at once, equally bright; only that brightness settles.
+	_land_open = move_toward(_land_open, 1.0 if is_outdoors() else 0.0, dt / LAND_OPENS)
+	_sight.land_reach = lerpf(_land_from_inside(eye), float(tune.sight_range_outdoors) + 1.0, _land_open * _land_open) if tune.daylight_in and _world.map.has_zones() and _land_open < 1.0 else SightLayer.NO_LIMIT
+	_sight.mouths = _mouths() if tune.daylight_in else PackedVector4Array()
 	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness * Stairwell.memory_level(_world) if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
 	_update_camera_base()
 	if not _world.paused:
@@ -4498,12 +4518,22 @@ func _stage_land_mountain() -> void:
 			print("SCREENSHOT caves: %d, this one %s into %s" % [s.site.mouths().size(), mouth.door, mouth.into])
 			var door := mouth.middle() + Vector2(s.site.corner - _world.map.origin)
 			_place_hero(door - Vector2(mouth.into) * 3.0)
-			for deep: int in 0 if not pose.contains("_mouth") and not pose.contains("_in") else (5 if pose.contains("_in") else 2):
+			for deep: int in 0 if not pose.contains("_mouth") and not pose.contains("_in") and not pose.contains("_step_") else (5 if pose.contains("_in") else 2):
 				_place_hero(door + Vector2(mouth.into) * deep)
 				_world.update_sight()
 			break
 	elif _smoke_frames == 300 and pose.contains("_map"):
 		open_map()
+	if pose.contains("_step_"):
+		# Just out of the mouth, with the eyes that many percent used to the light.
+		if _smoke_frames == 480:
+			for s: Stairwell in _world.map.stairs:
+				if s.site is MountainSite:
+					var mouth := s.site.mouths()[0]
+					_place_hero(mouth.middle() + Vector2(s.site.corner - _world.map.origin) - Vector2(mouth.into) * 2.0)
+					break
+		shot_ready = _smoke_frames > 482 and _eyes.level * 100.0 >= pose.get_slice("=", 0).get_slice("_step_", 1).to_float()
+		return
 	shot_ready = _smoke_frames > 480
 
 
@@ -4973,12 +5003,14 @@ func _element_light(element: String) -> Color:
 	return Color(0.7, 0.9, 1.0)
 
 
-func _add_light(lights: Array[LightOverlay.Light], world: Vector2, radius: float, color: Color, origin: Vector2, s: float) -> void:
+func _add_light(lights: Array[LightOverlay.Light], world: Vector2, radius: float, color: Color, origin: Vector2, s: float, daylight: bool = false) -> void:
 	var at := origin + Vector2(world.x, -world.y) * s
 	var r := radius * s
 	if at.x < -r or at.y < -r or at.x > _size.x + r or at.y > _size.y + r:
 		return
-	lights.append(LightOverlay.Light.new(at, r, color))
+	var light := LightOverlay.Light.new(at, r, color)
+	light.daylight = daylight
+	lights.append(light)
 
 
 ## Gathers this frame's lights (screen space) and hands them to the lighting passes.
@@ -5021,6 +5053,11 @@ func _update_lights(origin: Vector2, s: float) -> void:
 				_add_light(lights, at - Vector2(0.0, 10.0 if piece.hangs else 0.0), piece.glow * (0.92 + 0.08 * f), (Color(0.95, 0.58, 0.28) if piece.hangs else Color(0.75, 0.55, 0.3)) * f, origin, s)
 	if t.hero_light and not is_outdoors():
 		_add_light(lights, Vector2(p.x, p.y), t.hero_light_radius, Color(0.55, 0.5, 0.42), origin, s)
+	if t.daylight_in and zoned:
+		# Stronger the more the eyes are used to the dark; from outside the mouth stays dark.
+		var strong := DAYLIGHT * (1.0 - _eyes.level)
+		for mouth: Vector4 in _mouths():
+			_add_light(lights, Vector2(mouth.x, mouth.y) * GridPhysics.TILE, DAYLIGHT_REACH, strong, origin, s, true)
 	if t.element_lights:
 		_add_element_lights(lights, origin, s)
 	# Too many: keep the ones nearest the hero.
@@ -5028,7 +5065,7 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		var hero := origin + Vector2(p.x, -p.y) * s
 		lights.sort_custom(func(a: LightOverlay.Light, b: LightOverlay.Light) -> bool:
 			return a.at.distance_squared_to(hero) < b.at.distance_squared_to(hero))
-	var d := t.darkness
+	var d := t.darkness * (FORT_DARKNESS if _in_fort != null else 1.0)
 	var a := 1.0 - d
 	# Unlit places go a little cool, so warm torchlight stands out.
 	var ambient := Color(a * (1.0 - 0.15 * d), a * (1.0 - 0.08 * d), minf(1.0, a * (1.0 + 0.2 * d)))
@@ -5039,6 +5076,8 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		var w := t.sun_warmth
 		var sun := Color(1.0, 1.0 - 0.07 * w, 1.0 - 0.2 * w) if t.sun_light else ambient
 		var out_gain := _eyes.outdoor_gain() if t.sun_light else 1.0
+		if t.daylight_in and _in_fort == null:
+			out_gain = lerpf(1.0, out_gain, GLARE_LEFT)
 		if _in_fort != null:
 			# Not so blinding that nothing can be made out through a window.
 			out_gain = lerpf(1.0, out_gain, FORT_FLARE)
@@ -5049,6 +5088,28 @@ func _update_lights(origin: Vector2, s: float) -> void:
 		_glow.set_zones(zones, cells, sun, out_gain, in_gain)
 	_shade.set_lights(_size, origin, s, ambient, bands, lights)
 	_glow.set_lights(_size, origin, s, ambient, bands, lights)
+
+
+## How far the land outside shows to eyes used to the dark: more the nearer the way out is.
+func _land_from_inside(eye: Vector2) -> float:
+	var nearest := INF
+	for mouth: Vector4 in _mouths():
+		nearest = minf(nearest, eye.distance_to(Vector2(mouth.x, mouth.y)))
+	return lerpf(LAND_FROM_MOUTH, LAND_FROM_INSIDE, smoothstep(1.0, 8.0, nearest))
+
+
+## The mouths of the dungeons around: the middle, and the way in (tiles).
+func _mouths() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var map := _world.map
+	for well: Stairwell in map.stairs:
+		if well.site != null and not well.site is FortSite:
+			for mouth: DungeonSite.Mouth in well.site.mouths():
+				var at := mouth.middle() + Vector2(well.site.corner - map.origin)
+				out.append(Vector4(at.x, at.y, mouth.into.x, mouth.into.y))
+	if not map.exit_cells.is_empty() and map.zone_at(map.exit_cells[0] % map.width, map.exit_cells[0] / map.width) != DungeonMap.ZONE_OUTDOORS:
+		out.append(Vector4(map.exit_cells[0] % map.width + 1.0, map.exit_cells[0] / map.width + 0.5, 0.0, 1.0))
+	return out
 
 
 ## The dungeon's cells (white) on a one-world map, for the lighting (see [LightOverlay]).

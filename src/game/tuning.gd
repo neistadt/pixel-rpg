@@ -26,7 +26,7 @@ const FIELDS: Array[String] = [
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
-	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight",
+	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight", "sightBlur", "daylightIn",
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
@@ -374,6 +374,11 @@ var sight_fade: float = 0.2
 ## Soft shadow edges (a little penumbra, as if the eye were a small disk) instead of
 ## crisp lines. Sight is traced per screen pixel either way (David: smooth, not tiles).
 var soft_sight: bool = true
+## How far the edge of what is in sight blurs far from the hero (tiles; half of it close by).
+var sight_blur: float = 1.2
+## Daylight falls into a dungeon through its mouth, and from inside the land outside only shows
+## near it, instead of as a beam.
+var daylight_in: bool = true
 
 
 static func property_name(key: String) -> String:

@@ -16,14 +16,10 @@ var _task: int = -1
 var _painted: FortPainter.Picture = null
 var _painting: FortSite = null
 var _painting_storey: int = 0
-var _merlon: ImageTexture
-var _crenel: ImageTexture
 
 
 func _init(def: FortDef) -> void:
 	_painter = FortPainter.new(def)
-	_merlon = ImageTexture.create_from_image(_painter.tile("merlon"))
-	_crenel = ImageTexture.create_from_image(_painter.tile("crenel"))
 
 
 static func _forts(map: DungeonMap) -> Array[FortSite]:
@@ -129,8 +125,24 @@ func cover(on: CanvasItem, map: DungeonMap, body: Rect2, row: int) -> void:
 		for x: int in range(floori(body.position.x / T), ceili(body.end.x / T)):
 			var c := Vector2i(x, row - 1) + map.origin - site.corner
 			if site.plan.at(c, map.storey) == FortPlan.PARAPET:
-				var tex := _merlon if (c.x + c.y) % 2 == 0 else _crenel
-				on.draw_texture(tex, Vector2(x * T, -(row - 1) * T - tex.get_height()))
+				for part: Rect2i in battlement(p, c, map.storey):
+					on.draw_texture_rect_region(p.texture, Rect2(Vector2(part.position) + place, part.size), part)
+
+
+## What shows of the battlement on [param c] in the picture from outside [param p] (px), a tile's
+## height at a time: less where something nearer hides it. Taken from there it has the same shade
+## as all around, so nothing changes as someone walks along it.
+static func battlement(p: FortPainter.Picture, c: Vector2i, storey: int) -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	var bottom := p.ground - c.y * T - storey * FortPainter.STOREY
+	var top := bottom - (FortPainter.MERLON if (c.x + c.y) % 2 == 0 else FortPainter.CRENEL)
+	var row := bottom / T - 1
+	while (row + 1) * T > top:
+		if p.hidden_by(Vector2i(c.x, row)) >= c.y:
+			var from := maxi(top, row * T)
+			out.append(Rect2i(c.x * T, from, T, (row + 1) * T - from))
+		row -= 1
+	return out
 
 
 ## Is anything of [param body], standing in row [param row], behind a wall or roof?

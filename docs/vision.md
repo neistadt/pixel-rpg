@@ -40,11 +40,14 @@ truth; propose changes via PR, don't silently diverge.
   cool ambient and lights brighten it, computed per art pixel in stepped bands with dithered
   edges (`src/view/light_overlay.gd`: a multiply pass, plus an additive glow pass for hot
   cores). Flickering torches hang on wall faces above floor, spaced apart (`src/game/torches.gd`;
-  boss-arena torches burn green); the hero carries a soft lantern glow; elemental waves,
+  boss-arena torches burn green); the hero gives off no light (David, Dec 23; TUNE "Hero lantern" brings the old glow back); elemental waves,
   blasts, slime balls, elemental arrows, burning/stunned/frozen enemies, fusing exploders and
   a charging weapon light their surroundings. Characters cast drop shadows and the floor at a
   wall's foot is shaded. Light never shows through solid rock. Not built: torch-cast wall
   shadows (costly on phones), fog, vignette, hit flashes.
+- Sight reads as awareness, never as a light the hero shines (David, Dec 23): what is in view fades out softly, more so
+  farther away (`SightLayer`, TUNE Lighting "Blur at the edge of sight"). Things one or two cells big (pillars, lone rocks) never
+  hide what is behind them (`Sight.is_narrow`); real walls do. Forts are half as dark as dungeons.
 - Later ideas, not built: zoom-ins for special moves/level-ups with high-res effects and
   optional edge smoothing; a slight whole-screen zoom for bosses.
 - Server renders PNG previews for moderation and thumbnails (later).
@@ -63,7 +66,9 @@ truth; propose changes via PR, don't silently diverge.
   first cells, seen dark. Light is per pixel and per zone (`LightOverlay` zone map) with
   eye adaptation (`EyeAdaptation`): from inside the outdoors glares washed-out bright, from
   outside the dungeon looks nearly black; stepping through, the eyes settle over TUNE Juice
-  "Eyes adjust time". TUNE "Outdoors" has "Go outdoors / back in" and "Go to the door".
+  "Eyes adjust time". No beam comes out of a dungeon (David, Dec 23; TUNE Lighting "Daylight falls into dungeons"):
+  daylight falls in through the mouth, the land shows as a soft, wide half circle around it that grows as you get
+  near, and stepping out all of it comes into view at once, evenly bright, before the eyes settle. TUNE "Outdoors" has "Go outdoors / back in" and "Go to the door".
 - The mountain is real height seen from outside (Dec 21, David: a layered rock face over the
   entrance, tall enough for a dungeon under it, never walkable): `Overworld` stores a cover
   layer (`DungeonMap.cover_ground`/`cover_tiers`) of stepped ledges and rock faces drawn with

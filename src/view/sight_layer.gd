@@ -16,10 +16,15 @@ uniform float reach = 14.0;
 uniform bool soft = true;
 // Nothing in range blocks sight (open country): skip tracing rays.
 uniform bool open = false;
+// How far the open land shows past the mouth of a dungeon or a window (tiles), or around the
+// hero when just out of it. It fades out over that way, so it never reads as a beam.
+uniform float land_reach = 1000.0;
+// Mouths of the dungeon the hero is in (middle, and the way in): the land around each shows as
+// a soft half circle, however much of it a straight line reaches.
+uniform int mouth_count = 0;
+uniform vec4 mouths[8];
 // Seen from outside, the mountain over the dungeon (block texel 200) is simply in view.
 uniform bool roofs = false;
-// Out of sight takes the dungeon's void color, so unseen rock and the void match.
-uniform vec3 dark = vec3(0.0);
 
 // Block texels: 0 open, 240 blocks (outdoors); 40 open, 255 blocks (dungeon); 200 the
 // mountain over the dungeon, seen from outside.
@@ -36,8 +41,14 @@ bool in_dungeon(ivec2 c) {
 	return (k > 0.1 && k < 0.25) || (k > 0.6 && k < 0.9) || k > 0.97;
 }
 
-// 1 if nothing blocks the way from e to p (tile units, y up). The cells the ray starts and
-// ends in never block, so walls themselves are seen.
+// How much of the open land shows this many tiles into it.
+float land_fade(float far) {
+	float near = 1.0 - smoothstep(0.0, land_reach, far);
+	return near * mix(0.7, 1.0, near);
+}
+
+// 1 if nothing blocks the way from e to p (tile units, y up), less where it goes on over open
+// land. The cells the ray starts and ends in never block, so walls themselves are seen.
 float clear_path(vec2 e, vec2 p) {
 	ivec2 c = ivec2(floor(e));
 	ivec2 end = ivec2(floor(p));
@@ -47,10 +58,14 @@ float clear_path(vec2 e, vec2 p) {
 	vec2 next = vec2(
 		(d.x > 0.0 ? float(c.x) + 1.0 - e.x : e.x - float(c.x)) * inv.x,
 		(d.y > 0.0 ? float(c.y) + 1.0 - e.y : e.y - float(c.y)) * inv.y);
+	// Where along the way (0 to 1) it comes out into the open land.
+	float out_at = land_reach < 999.0 ? (in_dungeon(c) ? 2.0 : 0.0) : 2.0;
+	float far = length(d);
 	for (int i = 0; i < 96; i++) {
 		if (c == end) {
-			return 1.0;
+			return out_at < 1.0 ? land_fade((1.0 - out_at) * far) : 1.0;
 		}
+		float at = min(next.x, next.y);
 		if (abs(next.x - next.y) < 1e-4) {
 			// Exactly through a corner: squeezes past unless both side cells block.
 			ivec2 sx = ivec2(c.x + dir.x, c.y);
@@ -67,11 +82,11 @@ float clear_path(vec2 e, vec2 p) {
 			c.y += dir.y;
 			next.y += inv.y;
 		}
-		if (c == end) {
-			return 1.0;
-		}
-		if (blocked(c)) {
+		if (c != end && blocked(c)) {
 			return 0.0;
+		}
+		if (land_reach < 999.0 && out_at > 1.0 && !in_dungeon(c)) {
+			out_at = at;
 		}
 	}
 	return 1.0;
@@ -86,7 +101,7 @@ float sight_at(vec2 p) {
 	}
 	float seen;
 	if (open) {
-		seen = 1.0;
+		seen = land_reach < 999.0 ? land_fade(dist) : 1.0;
 	} else if (soft) {
 		// Three eyes across a small disk: shadow edges get a soft penumbra.
 		vec2 side = dist > 0.001 ? vec2(-to.y, to.x) / dist * 0.3 : vec2(0.0);
@@ -103,7 +118,7 @@ float visibility(vec2 p) {
 	if (roofs) {
 		float k = cell_k(c);
 		if (k > 0.6 && k < 0.9) {
-			return 1.0;
+			return land_reach < 999.0 ? land_fade(length(p - eye)) : 1.0;
 		}
 	}
 	if (blocked(c)) {
@@ -133,6 +148,17 @@ float visibility(vec2 p) {
 			seen = sight_at(clamp(eye, tc + 0.001, tc + 0.999));
 		}
 	} else {
+		if (mouth_count > 0 && !in_dungeon(c)) {
+			for (int i = 0; i < mouth_count; i++) {
+				vec2 from = p - mouths[i].xy;
+				float far = length(from);
+				if (far < land_reach && dot(from, mouths[i].zw) < 0.5) {
+					// As much as the hero sees of the mouth itself.
+					seen = max(seen, sight_at(mouths[i].xy + mouths[i].zw * 0.6) * land_fade(far));
+				}
+			}
+			return seen;
+		}
 		seen = sight_at(p);
 	}
 	return seen;
@@ -144,8 +170,6 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D memory : filter_linear;
-// How bright remembered places show (0 = forget them).
-uniform float memory_level = 0.35;
 // How much of that counts for the open land around (0 inside a hall under it).
 uniform float land_level = 1.0;
 // The rows of the map on the hero's level: the dungeon's other floors never show.
@@ -156,15 +180,50 @@ void fragment() {
 	vec2 p = vec2(UV.x * cells.x, (1.0 - UV.y) * cells.y);
 	if (p.x < 0.0 || p.y < rows.x || p.x >= cells.x || p.y >= rows.y) {
 		// Past the map's edge: never seen from inside; from outside, the land goes on.
-		COLOR = vec4(dark, roofs ? 0.0 : 1.0);
+		COLOR = vec4(roofs ? 1.0 : 0.0, 0.0, 0.0, 1.0);
 	} else {
 		// Remembered from where you stand: inside the dungeon only what was seen inside it
 		// (red), from outside only the mountain over it (green); the outdoors either way.
 		vec4 m = texture(memory, UV);
 		float seen = in_dungeon(ivec2(floor(p))) ? (roofs ? m.g : m.r) : max(m.r, m.g) * land_level;
-		float b = max(visibility(p), seen * memory_level);
-		COLOR = vec4(dark, 1.0 - b);
+		// What is in sight (red) and what was (green), put together in BLUR_SHADER.
+		COLOR = vec4(visibility(p), seen, 0.0, 1.0);
 	}
+}
+"""
+
+## Draws the traced picture blurred: a little near the hero, more the farther away, so what is
+## in sight fades out like attention does and has no edge a light would have.
+const BLUR_SHADER := """
+shader_type canvas_item;
+render_mode unshaded;
+
+// In the picture's pixels: the hero, a tile, and the blur far away.
+uniform vec2 eye = vec2(0.0);
+uniform float tile = 16.0;
+uniform float blur = 0.0;
+// How bright remembered places show (0 = forget them).
+uniform float memory_level = 0.35;
+// Out of sight takes the dungeon's void color, so unseen rock and the void match.
+uniform vec3 dark = vec3(0.0);
+
+void fragment() {
+	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
+	float r = blur * mix(0.35, 1.0, smoothstep(1.0, 8.0, distance(UV * size, eye) / tile));
+	vec2 sum = texture(TEXTURE, UV).rg;
+	float total = 1.0;
+	// Two dozen spots on a sunflower's spiral.
+	for (int i = 1; i <= (blur > 0.0 ? 24 : 0); i++) {
+		float far = sqrt(float(i) / 24.0);
+		float turn = float(i) * 2.39996;
+		float w = 1.0 - 0.7 * far * far;
+		sum += texture(TEXTURE, UV + vec2(cos(turn), sin(turn)) * far * r * TEXTURE_PIXEL_SIZE).rg * w;
+		total += w;
+	}
+	// Darkens inward from the edge rather than showing what is behind it.
+	vec2 mean = sum / total;
+	float seen = blur > 0.0 ? max(0.0, mean.r * 1.3 - 0.3) : mean.r;
+	COLOR = vec4(dark, 1.0 - max(seen, mean.g * memory_level));
 }
 """
 
@@ -189,6 +248,9 @@ void fragment() {
 
 ## Remembered places, sampled MEMORY_RES pixels per tile.
 const MEMORY_RES := 4
+const MAX_MOUTHS := 8
+## A [member land_reach] that leaves the land as it is.
+const NO_LIMIT := 1000.0
 ## Seconds for remembered land to go dark when stepping into a hall under it.
 const LAND_FADE := 0.4
 
@@ -281,6 +343,17 @@ var _vp: SubViewport
 var _mask: Mask
 var _mem_vp: SubViewport
 var _mem: Memory
+## The traced image blurred, as small as that one.
+var _blur_vp: SubViewport
+var _blur_material: ShaderMaterial
+## How far it blurs (tiles, 0 = not).
+var blur: float = 0.0
+## Art pixels per traced pixel.
+var _coarse: int = 1
+## See the shader's land_reach.
+var land_reach: float = NO_LIMIT
+## Mouths of the dungeon the hero is in: the middle, and the way in (tiles).
+var mouths: PackedVector4Array = PackedVector4Array()
 var _screen: Vector2 = Vector2.ONE
 ## Where the traced image is drawn: up to one art pixel up and left of the screen corner.
 var _offset: Vector2 = Vector2.ZERO
@@ -297,7 +370,22 @@ func _init() -> void:
 	_vp.disable_3d = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp.size = Vector2i(4, 4)
-	add_child(_vp)
+	# The blurred image holds the traced one, so that is drawn first.
+	_blur_vp = SubViewport.new()
+	_blur_vp.transparent_bg = true
+	_blur_vp.disable_3d = true
+	_blur_vp.size = _vp.size
+	add_child(_blur_vp)
+	_blur_vp.add_child(_vp)
+	var blur_shader := Shader.new()
+	blur_shader.code = BLUR_SHADER
+	_blur_material = ShaderMaterial.new()
+	_blur_material.shader = blur_shader
+	var blurred := Copy.new()
+	blurred.texture = _vp.get_texture()
+	blurred.material = _blur_material
+	blurred.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_blur_vp.add_child(blurred)
 	_mask = Mask.new()
 	_mask.layer = self
 	_mask.material = _material
@@ -474,10 +562,16 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		mat.set_shader_parameter("reach", _reach)
 		mat.set_shader_parameter("soft", soft)
 		mat.set_shader_parameter("open", sight.open)
-	_material.set_shader_parameter("dark", Vector3(dark.r, dark.g, dark.b))
+	# Only the picture: what is remembered is all that was really seen.
+	_material.set_shader_parameter("land_reach", land_reach)
+	_blur_material.set_shader_parameter("dark", Vector3(dark.r, dark.g, dark.b))
+	var given := mouths.slice(0, MAX_MOUTHS)
+	_material.set_shader_parameter("mouth_count", 0 if outside or land_reach >= NO_LIMIT else given.size())
+	given.resize(MAX_MOUTHS)
+	_material.set_shader_parameter("mouths", given)
 	# Only the picture shows the mountain; what is remembered stays what was really seen.
 	_material.set_shader_parameter("roofs", roofs)
-	_material.set_shader_parameter("memory_level", memory)
+	_blur_material.set_shader_parameter("memory_level", memory)
 	_land_level = move_toward(_land_level, 0.0 if map.windowed and zoned and not outside else 1.0, dt / LAND_FADE)
 	_material.set_shader_parameter("land_level", _land_level)
 	_material.set_shader_parameter("rows", Vector2(map.rows_of(map.depth_at(floori(eye.y)))))
@@ -506,18 +600,27 @@ func place(origin: Vector2, pixel_scale: float, screen: Vector2, least_scale: fl
 	_scale = pixel_scale
 	_screen = screen
 	var room := minf(pixel_scale, least_scale)
+	# Blurred, one traced pixel for every two by two shows no difference and costs a quarter.
+	_coarse = 2 if blur > 0.0 else 1
+	room *= _coarse
 	var size := Vector2i(ceili(screen.x / room) + 2, ceili(screen.y / room) + 2)
 	if _vp.size != size:
 		_vp.size = size
+		_blur_vp.size = size
 	# Art pixels: the world's origin divided by the scale lands the map where it is on screen.
 	# Snapped to whole pixels, so each traced pixel is exactly one art pixel of the world and
 	# the leftover fraction moves the whole image instead. Otherwise, as the camera glides,
 	# the traced pixels straddle tile edges differently each frame and the light flickers in
 	# thin lines between tiles (David, Dec 20).
-	var at := origin / pixel_scale
+	var at := origin / (pixel_scale * _coarse)
 	var whole := at.floor() + Vector2.ONE
 	_mask.position = whole
-	_offset = (at - whole) * pixel_scale
+	_mask.scale = Vector2.ONE / _coarse
+	_offset = (at - whole) * pixel_scale * _coarse
+	_blur_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _shown else SubViewport.UPDATE_DISABLED
+	_blur_material.set_shader_parameter("eye", whole + Vector2(_eye.x, -_eye.y) * GridPhysics.TILE / _coarse)
+	_blur_material.set_shader_parameter("tile", float(GridPhysics.TILE) / _coarse)
+	_blur_material.set_shader_parameter("blur", blur * GridPhysics.TILE / _coarse)
 	_mask.queue_redraw()
 	queue_redraw()
 
@@ -554,4 +657,4 @@ func _draw_memory(canvas: CanvasItem) -> void:
 func _draw() -> void:
 	if not _shown or _block_texture == null:
 		return
-	draw_texture_rect(_vp.get_texture(), Rect2(_offset, Vector2(_vp.size) * _scale), false)
+	draw_texture_rect(_blur_vp.get_texture(), Rect2(_offset, Vector2(_vp.size) * _scale * _coarse), false)
