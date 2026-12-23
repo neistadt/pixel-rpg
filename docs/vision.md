@@ -544,19 +544,14 @@ truth; propose changes via PR, don't silently diverge.
 - **Backend (later):** Cloudflare Workers + D1 + Pages (creator portal).
   Chosen because agents deploy autonomously and Cloudflare doesn't charge per
   deploy.
-- **Google:** Play testing tracks, Play Billing, Play Integrity, Firebase
+- **Google:** Play testing tracks, Play Integrity, Firebase
   Analytics / Crashlytics / Remote Config.
 - **Betas:** one codebase, experiences toggled by flags + content packs, each
   defined by a manifest with graduation criteria written up front.
-
-## Monetization
-
-- One-time "Creator Pass"-style unlock via Play Billing. No pay-to-win.
-- Entitlements are verified server-side.
 
 ## Factory
 
 - GitHub is the factory floor: specs in `docs/`, issues as small tasks, agents
   open PRs, CI (build, tests, emulator smoke test) gates merges.
-- Humans own: game feel, billing/security review, destructive migrations.
+- Humans own: game feel, security review, destructive migrations.
 - Never commit secrets or signing keys; use GitHub Secrets.

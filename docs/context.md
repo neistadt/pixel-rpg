@@ -12,7 +12,7 @@ Keep it current when something important changes.
   toggle or slider in the in-game TUNE panel and let him compare.
 - Prefers simple, direct solutions sized to actual scale. Discuss outside advice (e.g. from
   other AIs) before acting on it.
-- He plays every build. Game feel, taste and billing/security changes are his call.
+- He plays every build. Game feel, taste and security changes are his call.
 
 ## Product goals (long term)
 
@@ -20,7 +20,6 @@ Keep it current when something important changes.
 - Heavy community content: outfits, weapon drops, monsters, later stories. Content is data
   (JSON schemas), validated with stat budgets, moderated.
 - Rich effects later (shaders, particles, lighting, mixed pixel densities).
-- Monetization: one-time "Creator Pass" style unlock via Play Billing, no pay-to-win.
 - Later: multiplayer, large persistent worlds, a custom backend for community features.
 - Betas as a platform: one codebase, experiences toggled by flags/content packs, promoted
   based on player data and feedback.
