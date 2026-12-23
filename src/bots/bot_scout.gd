@@ -2,7 +2,9 @@ class_name BotScout
 extends RefCounted
 ## How a bot explores the land (David, Dec 23, after watching the first ones march in straight lines).
 ## Like a person with the minimap in the corner, it
-## - goes to have a look at what is new to it: a kind of creature, a fort;
+## - goes to have a look at what is new to it: a kind of creature, a fort, a pond, a wood;
+## - doesn't rush (David, Dec 23): it finds its feet first, and strolls around for a while wherever it
+##   comes to something new or to another part of the land;
 ## - follows a shore or river for a while rather than wading through;
 ## - fills in the dark places of the minimap that are near, a big one rather than a sliver, and
 ##   doesn't like to turn back;
@@ -44,7 +46,18 @@ const LOOK_FROM := 70.0
 const STOP_EVERY := 25.0
 const STOP_TIME := 0.9
 
-## "wander", "water" or "look".
+## A kind of ground is worth a look when there are this many cells of it on the screen.
+const SIGHT_CELLS := 10
+## Parts of the land are this big (tiles): in each it strolls around once.
+const PART := 24
+## Strolls this far (tiles), and stops this often (s) meanwhile.
+const STROLL := 6
+const STROLL_STOP := 3.5
+## Takes this part of its curiosity for a new part of the land, and so many times of it to find its feet.
+const PART_TIME := 0.7
+const WAKE_TIME := 1.5
+
+## "wander", "water", "look" or "stroll".
 var aim: String = "wander"
 ## It has a sword: broken branches are only a delay.
 var cuts: bool = false
@@ -68,18 +81,35 @@ var _looking_at: int = 0
 var _looking_since: float = 0.0
 var _next_stop: float = 0.0
 var _stop_until: float = -1.0
+## Seconds it spends at something new ([member BotSkill.curious]).
+var _curious: float
+## Ground ids worth a look ([member BotSkill.sights]).
+var _sights: PackedStringArray
+## Those it has been to, and the one it is on its way to since when.
+var _grounds: Dictionary = {}
+var _sight: String = ""
+var _sight_since: float = 0.0
+## Parts of the land it has strolled around in.
+var _parts: Dictionary = {}
+## Strolls around here (a tile of the world) until then.
+var _stroll_at: Vector2i = Vector2i.ZERO
+var _stroll_until: float = -1.0
 
 
-func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2) -> void:
+func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2, curious: float = 0.0, sights: PackedStringArray = []) -> void:
 	_rng = rng
 	_plan = plan
 	_view = view
+	_curious = curious
+	_sights = sights
 	_heading = Vector2.from_angle(rng.randf() * TAU)
 
 
 ## Stands still for a moment, thinking about where to go?
 func stops(w: GameWorld, doing: String) -> bool:
-	if doing != "wander" and doing != "water":
+	if doing == "stroll" and _next_stop > w.time + STROLL_STOP * 1.4:
+		_next_stop = w.time + STROLL_STOP * _rng.randf_range(0.4, 1.4)
+	elif doing != "wander" and doing != "water" and doing != "stroll":
 		return false
 	if _next_stop == 0.0 or w.time - _next_stop > STOP_EVERY:
 		# After a fight or a dungeon it doesn't stop at once.
@@ -96,6 +126,11 @@ func way(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	if not path.is_empty():
 		aim = "look"
 		return path
+	# In deep water or mud it wants to get out.
+	if _curious > 0.0 and not w.swim.active:
+		path = _take_in(w, from)
+		if not path.is_empty():
+			return path
 	return _to_the_dark(w, from)
 
 
@@ -148,6 +183,103 @@ func _saw(e: Actors.Enemy) -> void:
 		_looked[e.def.id] = int(_looked.get(e.def.id, 0)) + 1
 
 
+# ------------------------------------------------------------------ taking it in
+
+## To a kind of ground worth a look that it hasn't been to, or strolling around where it is. Empty when it has seen
+## enough of this place.
+func _take_in(w: GameWorld, from: Vector2i) -> PackedVector2Array:
+	var here := w.map.ground_at(from.x, from.y)
+	var tile := from + w.map.origin
+	if here != null and _sights.has(here.id) and not _grounds.has(here.id):
+		_been_to(w, here.id, tile)
+	var part := Vector2i((Vector2(tile) / PART).floor())
+	if not _parts.has(part):
+		_stroll(w, tile, WAKE_TIME if _parts.is_empty() else PART_TIME)
+		_parts[part] = true
+	if w.time < _stroll_until:
+		var path := _some_steps(w, from)
+		if not path.is_empty():
+			aim = "stroll"
+			return path
+	var way_there := _to_a_sight(w, from)
+	if not way_there.is_empty():
+		aim = "look"
+	return way_there
+
+
+func _been_to(w: GameWorld, id: String, tile: Vector2i) -> void:
+	_stroll(w, tile, 1.0)
+	_grounds[id] = true
+	_sight = ""
+
+
+func _stroll(w: GameWorld, tile: Vector2i, times: float) -> void:
+	_stroll_at = tile
+	_stroll_until = maxf(_stroll_until, w.time + _curious * times * _rng.randf_range(0.5, 1.5))
+
+
+## A few steps to somewhere near.
+func _some_steps(w: GameWorld, from: Vector2i) -> PackedVector2Array:
+	for _try: int in 8:
+		var c := _stroll_at - w.map.origin + Vector2i(_rng.randi_range(-STROLL, STROLL), _rng.randi_range(-STROLL, STROLL))
+		if Vector2(c - from).length() < 2.5 or not _can_stand(w, c):
+			continue
+		var path := BotGuide.search(w.map, from, c, 400)
+		if not path.is_empty() and path.size() < STROLL * 4:
+			return path
+	return PackedVector2Array()
+
+
+static func _can_stand(w: GameWorld, c: Vector2i) -> bool:
+	if w.chart.state_at(c.x, c.y) != WorldChart.SEEN or w.map.is_solid(c.x, c.y):
+		return false
+	var g := w.map.ground_at(c.x, c.y)
+	return g != null and not g.wade and not g.mire and not BotGuide._in_fort(w.map, c) and not BotGuide._on_stairs(w.map, c)
+
+
+## The way to the nearest kind of ground on the screen that it hasn't been to, or beside it if it
+## can't be walked on.
+func _to_a_sight(w: GameWorld, from: Vector2i) -> PackedVector2Array:
+	var map := w.map
+	var count: Dictionary[String, int] = {}
+	var near: Dictionary[String, Vector2i] = {}
+	var far := Vector2i((_view / T).floor())
+	for y: int in range(maxi(0, from.y - far.y), mini(map.height, from.y + far.y + 1)):
+		for x: int in range(maxi(0, from.x - far.x), mini(map.width, from.x + far.x + 1)):
+			var c := Vector2i(x, y)
+			var g := map.ground_at(x, y)
+			if g == null or not _sights.has(g.id) or _grounds.has(g.id) or w.chart.state_at(x, y) != WorldChart.SEEN:
+				continue
+			count[g.id] = int(count.get(g.id, 0)) + 1
+			if not near.has(g.id) or from.distance_squared_to(c) < from.distance_squared_to(near[g.id]):
+				near[g.id] = c
+	var best := ""
+	for id: String in count:
+		if count[id] >= SIGHT_CELLS and (best == "" or from.distance_squared_to(near[id]) < from.distance_squared_to(near[best])):
+			best = id
+	if best == "":
+		return PackedVector2Array()
+	if best != _sight:
+		_sight = best
+		_sight_since = w.time
+	# It is there, or can't get any nearer.
+	if from.distance_squared_to(near[best]) <= 4 or w.time - _sight_since > LOOK_TIME * 2.0:
+		_been_to(w, best, from + map.origin)
+		return _some_steps(w, from)
+	var to := near[best]
+	if not _can_stand(w, to):
+		var beside := Vector2i.MAX
+		for d: Vector2i in SIDES + CORNERS:
+			if _can_stand(w, to + d) and (beside == Vector2i.MAX or from.distance_squared_to(to + d) < from.distance_squared_to(beside)):
+				beside = to + d
+		to = beside
+	var path := BotGuide.search(map, from, to, 3000) if to != Vector2i.MAX else PackedVector2Array()
+	if path.is_empty():
+		# No way there from here: that was it.
+		_grounds[best] = true
+	return path
+
+
 # ------------------------------------------------------------------ the dark
 
 func _to_the_dark(w: GameWorld, from: Vector2i) -> PackedVector2Array:
@@ -192,6 +324,8 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 	var state := w.chart.state
 	var water_worth := WATER_WORTH if w.time >= _water_after else 0.0
 	var start := from.y * width + from.x
+	# Off the first beach the sea only carries it back.
+	var cove := map.cove if not w.mud.crossed else null
 	var came: Dictionary = {start: -1}
 	var cost: Dictionary = {start: 0}
 	var done: Dictionary = {}
@@ -226,6 +360,8 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 					edge = true
 					continue
 				var branches := cuts and map.branches_at(c.x, c.y)
+				if cove != null and cove.at(c + map.origin) == Cove.SEA:
+					continue
 				if done.has(j) or (map.is_solid(c.x, c.y) and not branches) or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
 					continue
 				if (stride > 1 and map.is_solid(at.x + d.x, at.y + d.y)) or (k >= 4 and not _corner_is_clear(map, at, c)):

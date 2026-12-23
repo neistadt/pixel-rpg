@@ -258,7 +258,10 @@ truth; propose changes via PR, don't silently diverge.
   - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
     to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
-  - Rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
+  - No rocks stand in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the farther
+    out, carries you back until you have been through the deep mud once. So nobody swims around the crab. Nothing shows
+    the current but the hero drifting. Where the way out runs along the sea it keeps its cliffs.
+  - On land rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
     gets past, a sword makes it jump out and scuttle off. Behind it lies one wide valley (David, Dec 23: a row of

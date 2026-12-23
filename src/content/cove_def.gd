@@ -48,6 +48,8 @@ class Spot:
 ## How far the beach reaches from the wreck: along the shore, and inland (tiles).
 var beach: Vector2 = Vector2(10.0, 8.0)
 var wall: int = 5
+## How much farther it reaches where there is sea (tiles).
+var sea: int = 0
 ## How far to one side of the middle the way out starts, where that fits (tiles).
 var gate: int = 0
 ## Going inland.
@@ -60,6 +62,7 @@ static func parse(d: Dictionary) -> CoveDef:
 	c.beach = SceneryDef._pair(d.get("beach", []))
 	c.wall = int(d.get("wall", c.wall))
 	c.gate = int(d.get("gate", 0))
+	c.sea = int(d.get("sea", 0))
 	for entry: Dictionary in d.get("way", []):
 		var p := Piece.new()
 		p.id = str(entry.get("id", ""))
@@ -105,6 +108,7 @@ func smaller(part: float) -> CoveDef:
 	c.beach = beach
 	c.wall = wall
 	c.gate = gate
+	c.sea = sea
 	for p: Piece in way:
 		if not p.open:
 			c.way.append(p)

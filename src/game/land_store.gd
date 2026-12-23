@@ -130,6 +130,9 @@ func start_cove() -> Cove:
 	var path := _folder.path_join(COVE_FILE)
 	if _folder != "" and FileAccess.file_exists(path):
 		_cove = Cove.from_bytes(FileAccess.get_file_as_bytes(path))
+		if _cove != null:
+			_cove.join_gate()
+			_cove.open_sea(self)
 	elif _new_world and scenery != null and scenery.cove != null:
 		_cove = Cove.around(self, start_scene(), scenery.cove)
 		if _cove != null and _folder != "":
