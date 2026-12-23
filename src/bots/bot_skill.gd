@@ -28,6 +28,10 @@ var lapses: float = 2.0
 var lapse_time: float = 0.6
 ## Losses to the same thing before it does something else first (see [BotPlan]).
 var patience: int = 3
+## Seconds it strolls around at something it hasn't seen before (0 = always rushes on).
+var curious: float = 6.0
+## Ground ids that are something to see, the same for all.
+var sights: PackedStringArray = []
 ## How fast it learns: 1 = like most people, 2 = twice as fast (see [BotLearning]).
 var learns: float = 1.0
 
@@ -85,6 +89,7 @@ static func parse(text: String) -> Book:
 			if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and item.has(key):
 				s.set(str(p["name"]), float(item[key]) if int(p["type"]) == TYPE_FLOAT else item[key])
 		s.display_name = str(item.get("name", s.id))
+		s.sights = PackedStringArray(d.get("sights", []))
 		book.skills.append(s)
 	for item: Dictionary in d.get("styles", []):
 		var s := Style.new()

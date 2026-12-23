@@ -1,7 +1,7 @@
 class_name Cove
 extends RefCounted
-## The beach a new world starts on (David, Dec 23: a guided beginning): rock all around it, also
-## out in the water, and one way out that leads inland through a narrow gap, a wide valley and
+## The beach a new world starts on (David, Dec 23: a guided beginning): rock around it on land, open
+## sea with a current that carries swimmers back ([method current]), and one way out that leads inland through a narrow gap, a wide valley and
 ## deep mud ([CoveDef]). What teaches a move is either in the way (the gap, the mud) or somewhere
 ## in the valley, where you can walk around it (David, Dec 23: not a gauntlet). It is laid over the land in play
 ## like a dungeon's hill ([method stamp]) and stored with its world, so that a later build doesn't
@@ -12,6 +12,8 @@ const NOTHING := 0
 const ROCK := 1
 const BEACH := 2
 const WAY := 3
+## Open sea at the edge, where the current is.
+const SEA := 255
 ## Land looked at around it, to see that it closes no way off.
 const AROUND := 16
 ## Corners it cuts off become rock too, up to this many tiles of them.
@@ -21,6 +23,11 @@ const TRIES := 80
 ## Tiles in front of the way out that have to be level and dry.
 const FRONT := 3
 const FORMAT := 1
+## How thick the cliffs beside the way out stay where it runs along the sea.
+const CLIFFS := 5
+## How strong the current is one tile out, as a part of the hero's running speed; twice that two
+## tiles out and so on. Nobody swims or wades against three times this.
+const CURRENT := 0.3
 ## With less and less open country, where there is no room for all of it.
 const PARTS: Array[float] = [1.0, 0.85, 0.7]
 ## Part of the tiles something grows on in coves stored before each piece had its own.
@@ -43,6 +50,10 @@ var pieces: PackedStringArray = []
 var grounds: PackedStringArray = []
 var trees: PackedStringArray = []
 var grown: PackedFloat32Array = []
+## Per cell of the sea, the one next to it on the way back (-1 elsewhere), and how far that is
+## (cells). Worked out when first needed.
+var _back: PackedInt32Array = []
+var _out: PackedByteArray = []
 ## The first tile outside.
 var exit: Vector2i = Vector2i.ZERO
 
@@ -59,13 +70,20 @@ func at(tile: Vector2i) -> int:
 
 ## Is that tile on its beach or its way out?
 func is_inside(tile: Vector2i) -> bool:
-	return at(tile) >= BEACH
+	var k := at(tile)
+	return k >= BEACH and k != SEA
+
+
+## Is that tile on its way out?
+func is_way(tile: Vector2i) -> bool:
+	var k := at(tile)
+	return k >= WAY and k != SEA
 
 
 ## The piece of the way out that tile is on ("beach" before it, "" outside).
 func piece_at(tile: Vector2i) -> String:
 	var k := at(tile)
-	return pieces[k - WAY] if k >= WAY else ("beach" if k == BEACH else "")
+	return pieces[k - WAY] if k >= WAY and k != SEA else ("beach" if k == BEACH else "")
 
 
 # ------------------------------------------------------------------ finding a place
@@ -88,14 +106,16 @@ static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef) -> Cov
 	var middle := scene.center
 	var reach := ceili(maxf(def.beach.x, def.beach.y)) + def.way_length() + 8 + def.wall + AROUND
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach, reach * 2 + 1)
+	var ocean := _ocean(store, land)
 	for part: float in PARTS:
-		var cove := _find(land, scene, def.smaller(part), reach)
+		var cove := _find(land, ocean, scene, def.smaller(part), reach)
 		if cove != null:
+			cove.open_sea(store)
 			return cove
 	return null
 
 
-static func _find(land: DungeonSite.Around, scene: Scenery.Placed, def: CoveDef, reach: int) -> Cove:
+static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scenery.Placed, def: CoveDef, reach: int) -> Cove:
 	var hero := scene.hero - land.corner
 	var level := land.tier[hero.y * land.side + hero.x]
 	var options: Array[Option] = []
@@ -120,12 +140,129 @@ static func _find(land: DungeonSite.Around, scene: Scenery.Placed, def: CoveDef,
 	var skip := maxi(1, ceili(float(options.size() - TRIES / 4) / (TRIES * 3 / 4)))
 	var k := 0
 	while k < options.size():
-		var cove := _lay(land, def, options[k], reach, scene)
+		var cove := _lay(land, ocean, def, options[k], reach, scene)
 		k += 1 if k < TRIES / 4 else skip
 		if cove._keeps_ways(land):
 			cove.level = level
 			return cove
 	return null
+
+
+## 1 for each cell of [param land] with water of the ocean.
+static func _ocean(store: LandStore, land: DungeonSite.Around) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(land.side * land.side)
+	var near: Dictionary[Vector2i, bool] = {}
+	for i: int in out.size():
+		if land.water[i] == 1:
+			out[i] = int(_is_ocean(store, land.corner + Vector2i(i % land.side, i / land.side), near))
+	return out
+
+
+## [param near] remembers it for each cell of the plan.
+static func _is_ocean(store: LandStore, tile: Vector2i, near: Dictionary[Vector2i, bool]) -> bool:
+	var cell := Vector2i((Vector2(tile) / store.plan.cell_tiles).floor())
+	if not near.has(cell):
+		near[cell] = Scenery._by_ocean(store.plan, tile)
+	return near[cell]
+
+
+## No rock out in the sea off the beach (David, Dec 23): there the current keeps swimmers in. The way out
+## keeps its cliffs, also where it runs along the sea, or somebody could swim from the beach to it.
+func open_sea(store: LandStore) -> void:
+	var near: Dictionary[Vector2i, bool] = {}
+	var cliffs: Dictionary[int, bool] = {}
+	for i: int in cells.size():
+		var c := Vector2i(i % size.x, i / size.x)
+		if not is_way(corner + c) or Terrain.N8.all(func(d: Vector2i) -> bool: return is_way(corner + c + d)):
+			continue
+		for dy: int in range(-CLIFFS, CLIFFS + 1):
+			for dx: int in range(-CLIFFS, CLIFFS + 1):
+				var n := c + Vector2i(dx, dy)
+				if dx * dx + dy * dy <= CLIFFS * CLIFFS + 2 and Rect2i(Vector2i.ZERO, size).has_point(n):
+					cliffs[n.y * size.x + n.x] = true
+	for i: int in cells.size():
+		if cells[i] != ROCK or cliffs.has(i):
+			continue
+		var tile := corner + Vector2i(i % size.x, i / size.x)
+		var c := store.chunk(LandChunk.of_tile(tile))
+		var g := store.terrain.grounds[c.ground[posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)]]
+		if (g.wade or g.swim) and _is_ocean(store, tile, near):
+			cells[i] = SEA
+	_back.clear()
+
+
+## Joins the beach to the gap where they don't meet: a build of Dec 23 could leave a few rocks between.
+func join_gate() -> void:
+	for i: int in cells.size():
+		if cells[i] != WAY:
+			continue
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var c := Vector2i(i % size.x, i / size.x) + d
+			if at(corner + c) == BEACH:
+				_join(c, d)
+				return
+
+
+## From [param from], just before the gap, on along [param d] until it is a real beach.
+func _join(from: Vector2i, d: Vector2i) -> void:
+	var here: Dictionary[Vector2i, bool] = {from: true}
+	var queue: Array[Vector2i] = [from]
+	var k := 0
+	while k < queue.size():
+		for s: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n := queue[k] + s
+			if not here.has(n) and at(corner + n) == BEACH:
+				here[n] = true
+				queue.append(n)
+		k += 1
+	if here.size() * 2 > cells.count(BEACH):
+		return
+	var c := from
+	while at(corner + c) == BEACH or at(corner + c) == ROCK:
+		if at(corner + c) == BEACH and not here.has(c):
+			return
+		cells[c.y * size.x + c.x] = BEACH
+		here[c] = true
+		c += d
+
+
+## How the sea carries someone at [param at_px] (px of the world), as a part of their running speed: back
+## to where they came from, more and more farther out.
+func current(at_px: Vector2) -> Vector2:
+	var tile := Vector2i((at_px / GridPhysics.TILE).floor())
+	if at(tile) != SEA:
+		return Vector2.ZERO
+	if _back.is_empty():
+		_chart_current()
+	var c := tile - corner
+	var i := c.y * size.x + c.x
+	if _back[i] < 0:
+		return Vector2.ZERO
+	var to := Vector2(corner + Vector2i(_back[i] % size.x, _back[i] / size.x)) + Vector2(0.5, 0.5)
+	return (to * GridPhysics.TILE - at_px).normalized() * CURRENT * _out[i]
+
+
+func _chart_current() -> void:
+	_back.resize(cells.size())
+	_back.fill(-1)
+	_out.resize(cells.size())
+	_out.fill(0)
+	var queue: Array[Vector2i] = []
+	for i: int in cells.size():
+		if cells[i] >= BEACH and cells[i] != SEA:
+			queue.append(Vector2i(i % size.x, i / size.x))
+	var k := 0
+	while k < queue.size():
+		var c := queue[k]
+		k += 1
+		for d: Vector2i in Terrain.N8:
+			var n := c + d
+			var j := n.y * size.x + n.x
+			if at(corner + n) == SEA and _back[j] < 0:
+				_back[j] = c.y * size.x + c.x
+				_out[j] = _out[c.y * size.x + c.x] + 1
+				queue.append(n)
 
 
 static func _across(inland: Vector2i) -> Vector2i:
@@ -156,7 +293,7 @@ static func _cost(land: DungeonSite.Around, def: CoveDef, o: Option, level: int,
 	return cost
 
 
-static func _lay(land: DungeonSite.Around, def: CoveDef, o: Option, reach: int, scene: Scenery.Placed) -> Cove:
+static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef, o: Option, reach: int, scene: Scenery.Placed) -> Cove:
 	var cove := Cove.new()
 	var open: Dictionary = {}
 	var side := _across(o.inland)
@@ -171,6 +308,21 @@ static func _lay(land: DungeonSite.Around, def: CoveDef, o: Option, reach: int, 
 				open[center + o.inland * u + side * v] = BEACH
 	for t: Vector2i in scene.kept:
 		open[t - land.corner] = BEACH
+	# Out to sea it goes on, for a swim.
+	var wide := def.beach + Vector2.ONE * def.sea
+	var queue: Array[Vector2i] = []
+	queue.assign(open.keys())
+	var done := 0
+	while done < queue.size():
+		var c := queue[done]
+		done += 1
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var n := c + d
+			var off := Vector2(n - center)
+			var u := off.dot(o.inland)
+			if not open.has(n) and ocean[n.y * land.side + n.x] == 1 and u < def.beach.y * 0.5 and Vector2(off.dot(side) / wide.x, u / wide.y).length() < 1.0:
+				open[n] = BEACH
+				queue.append(n)
 	# The way out. It starts at the middle of the beach, whose edge is too ragged to
 	# count on nearer to it.
 	var u0 := ceili(def.beach.y)
@@ -315,6 +467,11 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 	for ids: String in trees:
 		plants.append(Array(ids.split(",", false)).map(func(id: String) -> int: return def.tree_index(id) + 1))
 	var sand := def.role("beach")
+	# Nothing in the way right outside.
+	for d: Vector2i in Terrain.N8 + [Vector2i.ZERO]:
+		var out := exit + d - window.origin
+		if room.has_point(out):
+			growing[out.y * window.width + out.x] = 0
 	for y: int in size.y:
 		for x: int in size.x:
 			var k := cells[y * size.x + x]
@@ -323,6 +480,11 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 				continue
 			var i := c.y * window.width + c.x
 			var g := def.grounds[window.ground[i]]
+			if k == SEA:
+				if g.wade or g.swim:
+					window.rise[i] = 0
+					window.tiers[i] = level
+				continue
 			window.rise[i] = 0
 			if k == ROCK:
 				var up := _ledge(deep, x, y)

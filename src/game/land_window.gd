@@ -72,10 +72,13 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		site.stamp(map)
 		clear.append(site.clearing())
 	clear.append(Rect2i(scene.hero, Vector2i.ONE))
+	if scene.loot != "":
+		# The sword is there to be seen: no tree on it or in front of it.
+		clear.append(Rect2i(Vector2i(scene.loot_at.floor()) - Vector2i(2, 3), Vector2i(5, 6)))
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	# No surf in the pond of the first valley.
-	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return (cove == null or cove.at(tile) < Cove.WAY) and Scenery._by_ocean(store.plan, tile))
+	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return (cove == null or not cove.is_way(tile)) and Scenery._by_ocean(store.plan, tile))
 	# Worked out here, on the background thread, instead of when the hero gets there.
 	map.floor_cells()
 	Sight.prepare(map)

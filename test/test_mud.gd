@@ -143,3 +143,17 @@ func test_it_is_saved() -> void:
 	check(n.coat == 0.5 and n.crossed, "as it was")
 	n.apply_dict({})
 	check(n.coat == 0.0 and not n.crossed, "older games start clean")
+
+
+func test_out_of_breath_nobody_sinks_again_and_again() -> void:
+	var w := _bog()
+	w.mud.crossed = true
+	_until(w, Vector2.RIGHT, func() -> bool: return w.swim.in_mud)
+	w.stamina.value = 1.0
+	var sunk := 0
+	for _i: int in 60 * 12:
+		_steer(w, Vector2.RIGHT, DT)
+		if w.swim.active and w.swim.drowning == 0.0:
+			sunk += 1
+	eq(sunk, 1, "went under once")
+	check(w.player.x > 12.0 * T, "and got across once they had their breath back (%.1f)" % (w.player.x / T))

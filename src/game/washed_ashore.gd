@@ -9,9 +9,12 @@ extends RefCounted
 var beaten: Dictionary = {}
 ## The farthest piece of the cove's way out the hero has been in, for the log ("" = none yet).
 var _reached: Dictionary = {}
+## The current has the hero now.
+var _carried: bool = false
 
 
 func reset() -> void:
+	_carried = false
 	beaten.clear()
 	_reached.clear()
 
@@ -70,6 +73,24 @@ func _lay_sword(w: GameWorld, area: Rect2i) -> void:
 			var k := Actors.Pickup.new(def, at.x, at.y, Vector2.ZERO, 0.0, 0.0)
 			k.landed = true
 			w.pickups.append(k)
+
+
+## How the sea carries the hero (px/s): back in, until they have been
+## through the deep mud at the end of the way out. It is stronger than any swimming, wading or dashing, so nobody
+## gets around the stubborn crab and the mud that way.
+func current(w: GameWorld) -> Vector2:
+	var cove := w.map.cove
+	if cove == null or w.mud.crossed:
+		return Vector2.ZERO
+	var by := cove.current(Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * GridPhysics.TILE)
+	if by == Vector2.ZERO:
+		_carried = _carried and w.swim.active
+		return by
+	if not _carried:
+		_carried = true
+		w.note("cove", "current")
+	w.player.dash_timer = 0.0
+	return by * w.tuning().move_speed * w.stats.speed(w.tuning())
 
 
 ## Each step: notes how far along the way out the hero has come.

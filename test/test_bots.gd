@@ -142,7 +142,7 @@ func test_watching_can_jump_and_snapshots_put_it_right() -> void:
 
 func test_a_recorded_journey_comes_out_the_same_with_land_made_beside_the_game() -> void:
 	var o := _order(BotRun.JOURNEY, [], 5)
-	o.limit = 12.0
+	o.limit = 25.0
 	var run := BotRun.new(o, _shared(), FOLDER)
 	run.play()
 	var r := RunRecording.from_bytes(run.recording.to_bytes())
@@ -337,6 +337,7 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 	# An open beach, without the first one's rocks around it.
 	var rules := RunRules.new()
 	rules.scenery.cove = null
+	rules.bots.skill("average").curious = 0.0
 	var run := BotRun.new(o, rules, FOLDER)
 	var aims: Dictionary = {}
 	while not run.done():
@@ -415,3 +416,16 @@ func test_watching_says_what_a_bot_finds_out() -> void:
 	check(player.progress().contains("FOUND OUT: DASHING"), player.progress())
 	player.step = 1200
 	check(not player.progress().contains("FOUND OUT"), "for a moment")
+
+
+func test_a_bot_takes_its_time_on_the_first_beach() -> void:
+	var o := _order(BotRun.JOURNEY, [], 3)
+	o.limit = 60.0
+	var run := BotRun.new(o, _shared(), FOLDER)
+	var aims: Dictionary = {}
+	while not run.done():
+		run.advance()
+		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
+	run.clean_up()
+	check(int(aims.get("stroll", 0)) > 120 * 4, "looks around where it woke up: %s" % str(aims))
+	check(int(aims.get("stroll", 0)) < 120 * 50, "but not all the time: %s" % str(aims))

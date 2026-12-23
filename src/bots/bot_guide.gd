@@ -16,7 +16,7 @@ const REPLAN := 2.5
 ## Standing still for this long while walking (s) is being stuck.
 const STUCK := 1.2
 
-## What it is after now, for the log: "wander" (new land), "water" (follows it), "look" (at something new), "entrance", "explore", "stairs", "boss", "leave" (a
+## What it is after now, for the log: "wander" (new land), "water" (follows it), "look" (at something new), "stroll" (around a place that is new), "entrance", "explore", "stairs", "boss", "leave" (a
 ## dungeon), "return" (to one it knows, the way it came), "grind".
 var aim: String = ""
 var _rng: RandomNumberGenerator
@@ -32,10 +32,10 @@ var _nudge_until: float = 0.0
 var _nudge: Vector2 = Vector2.ZERO
 
 
-## [param view]: how far it sees from the hero, across and up (px).
-func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2) -> void:
+## [param view]: how far it sees from the hero, across and up (px); [param curious], [param sights]: see [BotSkill].
+func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2, curious: float = 0.0, sights: PackedStringArray = []) -> void:
 	_plan_of = plan
-	_scout = BotScout.new(rng, plan, view)
+	_scout = BotScout.new(rng, plan, view, curious, sights)
 	_rng = rng
 	_heading = Vector2.from_angle(rng.randf() * TAU)
 
@@ -67,7 +67,7 @@ func way(w: GameWorld) -> Vector2:
 		return _nudge
 	if w.map != _path_map or w.time >= _replan_at or _path.is_empty() or at.distance_to(_path[-1]) < T * 0.7:
 		_plan(w)
-	if _scout.stops(w, aim):
+	if not w.swim.active and _scout.stops(w, aim):
 		_still_since = w.time
 		return Vector2.ZERO
 	return path_way(w.map, at, _path)

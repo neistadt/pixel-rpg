@@ -95,7 +95,7 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 	_rate = rate
 	_rng.seed = seed_value
 	plan = BotPlan.new(how.patience)
-	_guide = BotGuide.new(_rng, plan, _view)
+	_guide = BotGuide.new(_rng, plan, _view, how.curious, how.sights)
 	if armed.melee:
 		_guide.can_cut()
 

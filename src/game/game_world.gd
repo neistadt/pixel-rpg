@@ -1328,6 +1328,7 @@ func _update_player(dt: float) -> void:
 	p.vx = v.x
 	p.vy = v.y
 	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
+	drift += ashore.current(self)
 	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active, p.dash_timer <= 0.0)
 	var kept := FortSite.fence(map, Vector2(p.x, p.y), Vector2(r.x, r.y)) if map.windowed else Vector2(r.x, r.y)
 	p.x = kept.x

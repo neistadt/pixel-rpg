@@ -73,8 +73,19 @@ func _reached(map: DungeonMap, from: Vector2i) -> Dictionary:
 	return seen
 
 
+## Rock wherever the sea is too strong to swim or wade against.
+func _wall_off_the_current(map: DungeonMap, cove: Cove) -> void:
+	for y: int in cove.size.y:
+		for x: int in cove.size.x:
+			var tile := cove.corner + Vector2i(x, y)
+			if cove.current((Vector2(tile) + Vector2(0.5, 0.5)) * 16.0).length() > 0.7:
+				var i := (tile.y - map.origin.y) * map.width + tile.x - map.origin.x
+				map._solid[i] = 1
+				map.ground[i] = map.terrain.ground_index("crag")
+
+
 func test_the_only_way_off_the_first_beach_is_past_the_stubborn_crab() -> void:
-	for seed_value: int in [42, 5, 20]:
+	for seed_value: int in [42, 5, 15]:
 		var store := _store(seed_value)
 		var name := "seed %d" % seed_value
 		var cove := store.start_cove()
@@ -87,18 +98,35 @@ func test_the_only_way_off_the_first_beach_is_past_the_stubborn_crab() -> void:
 		var all := _reached(map, hero)
 		check(all.has(out), name + ": you can get out")
 		check(all.has(Vector2i((store.start_scene().loot_at).floor()) - map.origin), name + ": and to the sword")
-		# With the gate shut, not even by swimming.
+		# With the gate shut, not even by swimming: nobody gets far against the current.
+		var sea := 0
 		for y: int in cove.size.y:
 			for x: int in cove.size.x:
+				var tile := cove.corner + Vector2i(x, y)
+				if cove.at(tile) == Cove.SEA:
+					sea += 1
+					check(map.is_swim(tile.x - map.origin.x, tile.y - map.origin.y) or map.ground_at(tile.x - map.origin.x, tile.y - map.origin.y).wade, name + ": water")
 				if cove.piece_at(cove.corner + Vector2i(x, y)) == "gate":
 					var c := cove.corner + Vector2i(x, y) - map.origin
 					map._solid[c.y * map.width + c.x] = 1
+		_wall_off_the_current(map, cove)
+		check(sea > 20, "%s: open sea (%d)" % [name, sea])
 		var shut := _reached(map, hero)
 		check(not shut.has(out), name + ": only through the gate")
 		check(shut.size() > 250, name + ": there is a beach to walk on")
 		for i: int in cove.foes.size():
 			var at := Vector2i(cove.posts[i].floor())
 			check(cove.is_inside(at), "%s: %s stands inside" % [name, cove.foes[i]])
+
+
+func test_no_tree_hides_the_sword() -> void:
+	for seed_value: int in [5, 628]:
+		var store := _store(seed_value)
+		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+		var at := Vector2i(store.start_scene().loot_at.floor()) - map.origin
+		for y: int in range(-2, 2):
+			for x: int in range(-1, 2):
+				eq(map.tree_at(at.x + x, at.y + y), 0, "seed %d" % seed_value)
 
 
 func test_the_sword_lies_there_until_it_is_taken() -> void:
@@ -121,13 +149,14 @@ func test_the_sword_lies_there_until_it_is_taken() -> void:
 
 
 func test_the_valley_is_open_country_around_the_crabs() -> void:
-	for seed_value: int in [42, 5, 20, 39]:
+	for seed_value: int in [42, 5, 39, 81]:
 		var store := _store(seed_value)
 		var name := "seed %d" % seed_value
 		var cove := store.start_cove()
 		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
 		var from := Vector2i.ZERO
 		var tiles := 0
+		_wall_off_the_current(map, cove)
 		var middle := Vector2.ZERO
 		for i: int in cove.foes.size():
 			if cove.foes[i] == "stubborn_crab":
@@ -153,6 +182,71 @@ func test_the_valley_is_open_country_around_the_crabs() -> void:
 					var c := cove.corner + Vector2i(x, y) - map.origin
 					map._solid[c.y * map.width + c.x] = 1
 		check(not _reached(map, from).has(cove.exit - map.origin), name + ": and none around the mud")
+
+
+func test_the_sea_carries_swimmers_back_until_they_have_been_through_the_mud() -> void:
+	var store := _store(42)
+	var w := _game(store)
+	var cove := w.map.cove
+	# Where the current starts, as far out as there is.
+	var at := Vector2.ZERO
+	var away := Vector2.ZERO
+	for i: int in cove.cells.size():
+		var tile := cove.corner + Vector2i(i % cove.size.x, i / cove.size.x)
+		var by := cove.current((Vector2(tile) + Vector2(0.5, 0.5)) * 16.0)
+		if by.length() > 0.25 and by.length() < 0.35 and w.map.is_swim(tile.x - w.map.origin.x, tile.y - w.map.origin.y) and cove.at(tile - Vector2i(by.normalized().round()) * 4) == Cove.SEA:
+			at = (Vector2(tile - w.map.origin) + Vector2(0.5, 0.5)) * 16.0
+			away = -by.normalized()
+			break
+	check(at != Vector2.ZERO, "there is open sea")
+	for gone: bool in [false, true]:
+		_stand(w, at)
+		w.swim.active = true
+		w.swim.entry = at
+		if gone:
+			w.mud.crossed = true
+		w.has_move_target = true
+		var farthest := 0.0
+		for i: int in 120 * 3:
+			w.stamina.value = 100.0
+			w.move_target = Vector2(w.player.x, w.player.y) + away * 200.0
+			if i % 60 == 0:
+				w.dash(away, false)
+			w.update(1.0 / 120.0)
+			farthest = maxf(farthest, (Vector2(w.player.x, w.player.y) - at).dot(away))
+		if gone:
+			check(farthest > 64.0, "then the sea is open (%.0f)" % farthest)
+		else:
+			check(farthest < 40.0, "no farther (%.0f)" % farthest)
+
+
+func test_a_beach_cut_off_from_the_gap_is_joined_again() -> void:
+	_forget()
+	var cove := _store(42, FOLDER).start_cove()
+	# As David found it: rocks across the end of the strip before the gap.
+	var gap := Vector2i.ZERO
+	var d := Vector2i.ZERO
+	for i: int in cove.cells.size():
+		var tile := cove.corner + Vector2i(i % cove.size.x, i / cove.size.x)
+		for to: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			if cove.piece_at(tile) == "gate" and cove.piece_at(tile + to) == "beach":
+				gap = tile
+				d = to
+	var cut := cove.size.x * cove.size.y
+	for far: int in [3, 4]:
+		for off: int in range(-60, 61):
+			var c := gap + d * far + Vector2i(d.y, d.x) * off - cove.corner
+			if Rect2i(Vector2i.ZERO, cove.size).has_point(c) and cove.at(c + cove.corner) == Cove.BEACH:
+				cove.cells[c.y * cove.size.x + c.x] = Cove.ROCK
+				cut -= 1
+	check(cut < cove.size.x * cove.size.y, "cut off")
+	var file := FileAccess.open(FOLDER.path_join(LandStore.COVE_FILE), FileAccess.WRITE)
+	file.store_buffer(cove.to_bytes())
+	file.close()
+	var store := _store(42, FOLDER)
+	var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+	check(_reached(map, store.start_scene().hero - map.origin).has(store.start_cove().exit - map.origin), "you can get out again")
+	_forget()
 
 
 func test_a_cove_from_before_the_valley_still_loads() -> void:

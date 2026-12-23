@@ -170,6 +170,13 @@ func _check_mud(w: GameWorld) -> bool:
 	var p := w.player
 	var at := Vector2i(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE))
 	var mire := w.map.is_mire(at.x, at.y)
+	if mire and not in_mud and not active and w.ledge_hop < 0.0 and w.stamina.tired and _firm.distance_to(Vector2(p.x, p.y)) < GridPhysics.TILE:
+		# Out of breath: not going in, like water. Or they would sink again and again at its edge.
+		p.x = _firm.x
+		p.y = _firm.y
+		p.vx = 0.0
+		p.vy = 0.0
+		return false
 	if mire and not in_mud and w.ledge_hop < 0.0:
 		if not active:
 			entry = _firm if _firm.distance_to(Vector2(p.x, p.y)) < GridPhysics.TILE * 2.0 else Vector2(p.x, p.y)

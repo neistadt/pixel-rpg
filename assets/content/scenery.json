@@ -16,8 +16,8 @@
     ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}}
   },
   "cove": {
-    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
-    "beach": [19, 11], "wall": 5, "gate": 14,
+    "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
+    "beach": [19, 11], "sea": 9, "wall": 5, "gate": 14,
     "way": [
       {"id": "gate", "length": 4, "width": 1, "ground": "sand", "foes": [{"enemy": "stubborn_crab", "at": [2, 0]}]},
       {"id": "valley", "length": 32, "width": 34, "open": true, "ground": "grass,short_grass,grass,grass", "trees": "oak,birch,bush,berry_bush,bush", "grown": 0.05,

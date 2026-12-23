@@ -46,7 +46,9 @@ is: they only know what the hero has seen. Sword bots start with nothing, like a
 the beach; bow bots keep their gear, since there is no bow to find yet. They explore like someone with the minimap in the corner
 (`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
-the map. They walk up to forts but don't go in yet.
+the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
+(`sights` in `bots.json`), and stroll around there and in each new part of the land for a while (`curious` in `bots.json`,
+seconds). They walk up to forts but don't go in yet.
 
 They learn (`BotLearning`; David, Dec 23). A new game starts with someone who can move and tap ATK, and
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
@@ -121,7 +123,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
-| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats), mud, deep_mud, bank, exit, out | |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
 | `tip` | tip of the tutorial that came up (`tips.json`); on, off = the player switched it | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
