@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "name": "forest_floor_b",
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "a": "#3C4C2C",
+    "b": "#4A5B32",
+    "c": "#567038",
+    "d": "#7A6437",
+    "e": "#93793F"
+  },
+  "pixels": [
+    "aabbbbbaadcbbbbb",
+    "bbbbbbbbbcaebbbb",
+    "bbbbbbbbbbdbbbbb",
+    "bbbbbbbbbbbbaabb",
+    "bbaabbbbbbbbbbaa",
+    "baabaaccbbbbbbbb",
+    "bbbbbbcbbbccbbbb",
+    "bbbbbebbbbcbbbbb",
+    "bbbbdbbbbbbbbbbb",
+    "bbbbbccbbbbbbbbb",
+    "bbbbbcbbbbbbbbbb",
+    "bbbbbbbbaabbbbbb",
+    "bbbbbaccbbaaebbb",
+    "bbbbbbcabbbdbbbb",
+    "aabbbbbbabdbbbbb",
+    "bbbbbbbbbddaabbb"
+  ]
+}

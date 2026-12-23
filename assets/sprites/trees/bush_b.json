@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "bush_b",
+  "width": 26,
+  "height": 19,
+  "palette": {
+    "a": "#1A3B2D",
+    "b": "#28592F",
+    "c": "#3A7738",
+    "d": "#56953F",
+    "e": "#7DB54A",
+    "f": "#A5D05C"
+  },
+  "pixels": [
+    "...........abbaa..........",
+    "...........affdfa.........",
+    "........a.bffedea.........",
+    "......aadbdddeeefbbaa.....",
+    "......bedddfdeddeeeda.....",
+    "....baedddcfddcccccda.....",
+    "...beceddfcdddccbbbccba...",
+    "..affcffcceeddbbcbcbbcca..",
+    "..aefccbbfcccbbbcccdbcca..",
+    "..aeecfdddebededdddcdcbbaa",
+    ".bccccfddeecdfdddccdddbbba",
+    "abceedeedebbeedddbbbccccba",
+    ".beeeeeedbbedddccbbccccba.",
+    "..bdeeedccdeddcbcbccbbbba.",
+    "...aededcbcdddbbbcbbbbba..",
+    "...baccccbccbcbbbccbbbbaa.",
+    ".....bcccbbbabbbbbbbaaa...",
+    "......bcaaaa.aaabbaa......",
+    ".......a........ba........"
+  ]
+}

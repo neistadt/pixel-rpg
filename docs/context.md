@@ -125,7 +125,7 @@ Keep it current when something important changes.
   first step is `WorldPlanner` and its preview in TUNE Worldgen.
   `scripts/screenshot.sh ... --pose=worldgen|worldgen_danger [--set=worldTiles=4096]` stages it.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
-  `--pose=land=10` (zone 10). `--pose=land_animals=calm|wary|fierce|run`
+  `--pose=land=10` (zone 10). `--pose=land_forest=0` (1, 2...) stands in a forest. `--pose=land_animals=calm|wary|fierce|run`
   shows the animals. `--pose=land_ledge --face=left` hops down a ledge there. `Sight` looks around on another thread
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
@@ -141,7 +141,7 @@ Keep it current when something important changes.
   stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
 - First beach as a tutorial (Dec 23): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
-  --pose=cove=sword|armed|gate|crabs|mud|exit` stages each piece of the way out.
+  --pose=cove=sword|armed|gate|ambush|closing|crabs|mud|exit` stages each piece of the way out.
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.
   `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in.

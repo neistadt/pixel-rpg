@@ -341,6 +341,11 @@ func _tab_worldgen() -> void:
 	_slider("Dungeons (share of zones with one)", 0.0, 1.0, 0.05, "dungeon_density")
 	_slider("Mountain dungeons (share of zones; in mountains and hills only)", 0.0, 1.0, 0.05, "mountain_dungeon_density")
 	_slider("Forts (share of zones; anywhere but in mountains)", 0.0, 1.0, 0.05, "fort_density")
+	_slider("Forests (share of zones; new worlds)", 0.0, 0.7, 0.05, "forest_share")
+	_slider("Trees (x; land you haven't been to yet)", 0.0, 2.0, 0.25, "tree_amount")
+	_toggle("Trees stop arrows and shots", "trees_stop_shots")
+	_slider("Trees in front of you: how visible (1 = they hide you)", 0.0, 1.0, 0.1, "tree_fade")
+	_toggle("Trees cast shadows on the ground", "tree_shadows")
 	_slider("Mountain passes: tiles from one to the next (0 = no rock around mountains)", 0.0, 800.0, 40.0, "pass_tiles")
 
 

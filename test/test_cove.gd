@@ -207,6 +207,22 @@ func test_no_monsters_on_the_beach() -> void:
 			check(cove.piece_at(tile) != "beach", "%d: %s came onto it" % [seed_value, e.def.id])
 
 
+func test_trees_grow_in_the_meadows_and_leave_the_way_and_the_crabs_alone() -> void:
+	var w := _game(_store(42))
+	var cove := w.map.cove
+	var grown: Dictionary[String, int] = {}
+	for y: int in w.map.height:
+		for x: int in w.map.width:
+			if w.map.tree_at(x, y) > 0:
+				var piece := cove.piece_at(Vector2i(x, y) + w.map.origin)
+				grown[piece] = int(grown.get(piece, 0)) + 1
+	check(int(grown.get("meadow", 0)) > 1, "the meadow has trees")
+	for piece: String in ["gate", "pass", "crabs", "path", "mud", "exit"]:
+		eq(int(grown.get(piece, 0)), 0, "none in the way: %s" % piece)
+	for e: Actors.Enemy in w.enemies:
+		check(w.map.tree_at(floori(e.x / 16.0), floori(e.y / 16.0)) == 0, "nobody stands in a tree")
+
+
 func test_nobody_squeezes_or_dashes_past_the_stubborn_crab() -> void:
 	var w := _game(_store(42))
 	var crab := _guard(w, "stubborn_crab")

@@ -125,6 +125,10 @@ static func ran_into(w: GameWorld, e: Actors.Enemy) -> void:
 	if e.def.wild.strike.time < 0.5:
 		return
 	e.stun = 1.0
+	for d: Vector2i in Woods.AROUND:
+		if w.map.tree_at(floori(e.x / GridPhysics.TILE) + d.x, floori(e.y / GridPhysics.TILE) + d.y) > 0:
+			w.note("tree", e.def.id)
+			break
 	w.shake = maxf(w.shake, w.tuning().screen_shake)
 	w.sound_at("land", e.x, e.y)
 

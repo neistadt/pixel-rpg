@@ -18,7 +18,7 @@ extends RefCounted
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 2
+const VERSION := 3
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
@@ -40,6 +40,9 @@ const TURN_COST := 4
 ## Two shores farther apart than this across a lake or a bay aren't joined: the land goes
 ## around ([WorldPlanner] never leaves one cut off).
 const FAR_BY_WATER := 60
+## The patch noise that says where the woods are, and how soft their edges are.
+const WOODS := "woods"
+const WOODS_EDGE := 0.25
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]
 
 var _plan: WorldPlan
@@ -63,6 +66,13 @@ var _patches: Array[Array] = []
 ## Per chunk with a ridge in it or close by: true.
 var _ridged: Dictionary = {}
 var _trail: int
+## How many trees there are (1 = as the data says).
+var tree_amount: float = 1.0
+## Per land: 1 for each ground something grows on, and the trees' indexes in [member TerrainDef.trees].
+var _grows_on: Array[PackedByteArray] = []
+var _tree_kinds: Array[PackedInt32Array] = []
+## Which trees grow together.
+var _stands: FastNoiseLite
 ## Ground roles used all the time.
 var _shallow: int
 var _deep: int
@@ -134,15 +144,38 @@ func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
 			patch.noise = p.noise
 			patch.above = p.above
 			patch.below = p.below
+			patch.near = p.near
+			patch.scale = p.scale
 			patches.append(patch)
 		_patches.append(terrain.patches if patches.is_empty() else patches)
 		for patch: TerrainDef.Patch in _patches[-1]:
-			if not _patch_noise.has(patch.noise):
-				# Seeded by name, so a new channel doesn't move the others.
-				_patch_noise[patch.noise] = _noise(patch.noise.hash() % 100000 + 10, terrain.patch_frequency, 2)
+			_add_channel(patch.noise)
+		var grows := PackedByteArray()
+		grows.resize(terrain.grounds.size())
+		var kinds := PackedInt32Array()
+		if l.trees != null:
+			_add_channel(WOODS)
+			for id: String in l.trees.grounds:
+				grows[terrain.ground_index(id)] = 1
+			for id: String in l.trees.ids:
+				kinds.append(terrain.tree_index(id))
+		_grows_on.append(grows)
+		_tree_kinds.append(kinds)
+	_stands = _noise(5, 0.03, 2)
 	_trail = terrain.ground_index(world.borders.trail) if world.borders.trail != "" else -1
 	_set_levels()
 	_find_ridges()
+
+
+func _add_channel(name: String) -> void:
+	if not _patch_noise.has(name):
+		# Seeded by name, so a new channel doesn't move the others.
+		_patch_noise[name] = _noise(name.hash() % 100000 + 10, _terrain.patch_frequency, 2)
+
+
+## What the patch noise [param name] is on a tile (about -1 to 1).
+func _patch_value(name: String, tx: float, ty: float) -> float:
+	return (_patch_noise[name] as FastNoiseLite).get_noise_2d(tx, ty) * 1.6
 
 
 ## Notes the chunks that have a closed border in them or within a plan cell of them.
@@ -552,7 +585,7 @@ func _lay_ground(d: Draft) -> PackedByteArray:
 			else:
 				ground[i] = _base[land]
 				for p: TerrainDef.Patch in _patches[land]:
-					if p.matches((_patch_noise[p.noise] as FastNoiseLite).get_noise_2d(d.at.x + x, d.at.y + y) * 1.6):
+					if p.matches(_patch_value(p.noise, (d.at.x + x) * p.scale, (d.at.y + y) * p.scale)):
 						ground[i] = p.ground
 						break
 	return ground
@@ -932,7 +965,57 @@ func _finish(d: Draft, ground: PackedByteArray) -> LandChunk:
 			var g := _terrain.grounds[ground[from]]
 			if d.solid[from] == 0 and not g.wade and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
 				c.rise[i] = 1
+	_plant(d, ground, c)
 	return c
+
+
+## Trees for a finished chunk: more of them in the woods, never two side by side. None in the
+## last row and column, so that the neighbors' never touch these.
+func _plant(d: Draft, ground: PackedByteArray, c: LandChunk) -> void:
+	var spots: Array[Vector2i] = []
+	for y: int in SIZE - 1:
+		for x: int in SIZE - 1:
+			var from := (y + PAD) * W + x + PAD
+			var land := d.land[from]
+			if d.solid[from] == 1 or land >= _tree_kinds.size() or _grows_on[land][ground[from]] == 0:
+				continue
+			var tile := Vector2i(x, y) + d.at + Vector2i(PAD, PAD)
+			var luck := _luck(tile, 0)
+			var t := _world.lands[land].trees
+			if luck >= t.dense * tree_amount:
+				continue
+			var woods := smoothstep(t.woods_from - WOODS_EDGE, t.woods_from + WOODS_EDGE, _patch_value(WOODS, tile.x, tile.y))
+			if luck < lerpf(t.open, t.dense, woods) * tree_amount:
+				spots.append(Vector2i(int(luck * 1000000.0), y * SIZE + x))
+	# Where two are too close, the luckier one stands.
+	spots.sort()
+	for s: Vector2i in spots:
+		var x := s.y % SIZE
+		var y := s.y / SIZE
+		var free := true
+		for n: Vector2i in Woods.AROUND:
+			var at := Vector2i(x, y) + n
+			free = free and (at.x < 0 or at.y < 0 or c.trees[at.y * SIZE + at.x] == 0)
+		if free:
+			c.trees[s.y] = 1 + _tree_kind(d.land[(y + PAD) * W + x + PAD], Vector2i(x, y) + d.at + Vector2i(PAD, PAD))
+
+
+func _tree_kind(land: int, tile: Vector2i) -> int:
+	var t := _world.lands[land].trees
+	var total := 0.0
+	for weight: float in t.weights:
+		total += weight
+	var at := clampf(0.5 + _stands.get_noise_2d(tile.x, tile.y) * 1.1 + (_luck(tile, 1) - 0.5) * 0.7, 0.0, 0.9999) * total
+	for k: int in t.weights.size():
+		at -= t.weights[k]
+		if at < 0.0:
+			return _tree_kinds[land][k]
+	return _tree_kinds[land][-1]
+
+
+## A number from 0 to 1 that belongs to a tile of this world.
+func _luck(tile: Vector2i, what: int) -> float:
+	return float(hash(Vector4i(tile.x, tile.y, _plan.world_seed, what)) & 0xffffff) / 0x1000000
 
 
 # ------------------------------------------------------------------ next to stored land

@@ -165,6 +165,8 @@ static func _pack_enemies(list: Array[Actors.Enemy]) -> Array[Dictionary]:
 		var d := _pack(e, plain[e.def])
 		d["id"] = e.def.id
 		d["uid"] = e.uid
+		# A new one's goes by its number, so it is no yardstick.
+		d["spin"] = e.spin
 		out.append(d)
 	Actors.Enemy.next_uid = next
 	return out

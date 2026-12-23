@@ -19,6 +19,8 @@ class Piece:
 	var width: int = 1
 	## Ground id, or several with commas between: in patches.
 	var ground: String = ""
+	## Ids of what grows there, with commas between.
+	var trees: String = ""
 	var uneven: bool = false
 	## Left out where there is no room for all of it.
 	var optional: bool = false
@@ -46,6 +48,7 @@ static func parse(d: Dictionary) -> CoveDef:
 		p.length = int(entry.get("length", 0))
 		p.width = int(entry.get("width", 0))
 		p.ground = str(entry.get("ground", ""))
+		p.trees = str(entry.get("trees", ""))
 		p.uneven = bool(entry.get("uneven", false))
 		p.optional = bool(entry.get("optional", false))
 		for f: Dictionary in entry.get("foes", []):

@@ -13,12 +13,18 @@ class Patch:
 	var noise: String = ""
 	var above: float = 2.0
 	var below: float = -2.0
+	## Or this close to 0, on either side: strips that wind along.
+	var near: float = 0.0
+	## Its pattern is this much finer (above 1) or broader.
+	var scale: float = 1.0
 
 	func matches(value: float) -> bool:
-		return value > above or value < below
+		return value > above or value < below or absf(value) < near
 
 
 var grounds: Array[GroundDef] = []
+## What can grow on the land of a larger world.
+var trees: Array[TreeDef] = []
 ## Height tiers (levels joined by cliffs and ramps).
 var tiers: int = 4
 ## Hill size: lower is broader hills.
@@ -58,12 +64,23 @@ func ground_index(id: String) -> int:
 	return -1
 
 
+func tree_index(id: String) -> int:
+	for i: int in trees.size():
+		if trees[i].id == id:
+			return i
+	return -1
+
+
 ## Null (and PixelAssets.last_error) if the data is invalid.
 static func parse(text: String) -> TerrainDef:
 	var d: Dictionary = PixelAssets.parse_json(text)
 	var t := TerrainDef.new()
 	t.grounds = GroundDef.parse_all(d.get("ground", []))
 	if t.grounds.is_empty():
+		return null
+	var growing: Array = d.get("trees", [])
+	t.trees = TreeDef.parse_all(growing)
+	if t.trees.size() != growing.size():
 		return null
 	var g: Dictionary = d.get("generator", {})
 	t.tiers = int(g.get("tiers", t.tiers))

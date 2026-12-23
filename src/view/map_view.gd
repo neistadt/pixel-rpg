@@ -27,6 +27,8 @@ const DUNGEON_WALL := Color("#94b0c2")
 const ARENA_FLOOR := Color("#86576b")
 const STAIRS_FLOOR := Color("#b8925a")
 ## How much brighter each height level is on the map.
+## Land under trees.
+const WOODS := Color("#25573a")
 const LEVEL := 0.1
 ## Cells painted per frame while playing, at most.
 const PAINT_AT_ONCE := 150
@@ -704,7 +706,7 @@ func _cell_color(map: DungeonMap, i: int, state: int) -> Color:
 		level = int(map.cover_tiers[i])
 	if level == Terrain.HIGH:
 		level = 0
-	var c := _colors[g]
+	var c := WOODS if not map.crowns.is_empty() and map.crowns[i] == 1 else _colors[g]
 	return Color(c * (0.9 + LEVEL * minf(level, 5.0)), 1.0).clamp()
 
 

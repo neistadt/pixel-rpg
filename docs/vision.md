@@ -123,6 +123,23 @@ truth; propose changes via PR, don't silently diverge.
   brighter. Dust puffs
   when you climb a bank, mud streaks while sliding. Off = the old smooth hills.
 
+## Trees and forests (Dec 23, David: the land felt barren)
+
+- Trees stand alone and in groups in every land, and whole zones are forest: large, dark green on
+  the map, with their own names. About a quarter of the zones that would be plains, hills or lakeland (`share`
+  and `from` of the `forest` land in `world.json`), and one of them always near the start.
+- All data: kinds of trees in `terrain.json` (`trees`), which grow where and how thickly per land in
+  `world.json` (`trees`), pictures in `assets/sprites/trees/`. A new kind goes at the end of the list:
+  stored land knows them by number.
+- **A tree only stands where all eight tiles around it are open** (`Woods`), so none can ever close off a way.
+  Visited land stores its trees; land visited before trees existed stays bare, and worlds planned before have no
+  forests, only trees in new land.
+- Trunks are thin: whoever walks into one slips around it. A dash or a charge runs into it, and tall
+  trees stop arrows and shots, the enemies' too. Trees don't block sight.
+- A tree in front of the hero, an attacker or something to pick up turns see-through (`TreeLook`).
+- TUNE Worldgen: share of forests, amount of trees, whether trunks stop shots, how see-through, shadows.
+- Not yet: chopping, climbing, burning, leaves falling, other biomes' trees.
+
 ## Swimming and weight (Dec 22, David)
 
 - Pushing against deep water wider than one tile hops the hero in as if down a ledge (`Swimming`; ground attribute

@@ -20,6 +20,9 @@ const TRIES := 80
 ## Tiles in front of the way out that have to be level and dry.
 const FRONT := 3
 const FORMAT := 1
+## Part of the tiles something grows on where trees belong, and how far from whoever waits (tiles).
+const GROWN := 0.09
+const CLEAR := 1.6
 
 ## Its lower left tile in the world, and its cells row by row.
 var corner: Vector2i = Vector2i.ZERO
@@ -30,9 +33,10 @@ var level: int = 0
 ## Whoever waits in it: enemy ids and where (tiles of the world).
 var foes: PackedStringArray = []
 var posts: PackedVector2Array = []
-## The ids and grounds of the pieces of the way out.
+## The ids, grounds and trees of the pieces of the way out.
 var pieces: PackedStringArray = []
 var grounds: PackedStringArray = []
+var trees: PackedStringArray = []
 ## The first tile outside.
 var exit: Vector2i = Vector2i.ZERO
 
@@ -170,6 +174,7 @@ static func _lay(land: DungeonSite.Around, def: CoveDef, o: Option, reach: int, 
 		var p := def.way[k]
 		cove.pieces.append(p.id)
 		cove.grounds.append(p.ground)
+		cove.trees.append(p.trees)
 		var length := p.length + (o.longer if k == def.way.size() - 1 else 0)
 		# Wide places are around the middle of the narrow ones on both sides.
 		var left := o.shifts[shift]
@@ -253,8 +258,9 @@ func _fill(tiles: Dictionary) -> void:
 
 # ------------------------------------------------------------------ in play
 
-## Puts it into a window on the land, over whatever was there.
-func stamp(window: DungeonMap) -> void:
+## Puts it into a window on the land, over whatever was there. [param growing] is what grows on
+## each of its cells ([method Woods.lay]): cleared or planted where the land changes.
+func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 	var def := window.terrain
 	var room := Rect2i(Vector2i.ZERO, Vector2i(window.width, window.height))
 	if not Rect2i(corner - window.origin, size).intersects(room):
@@ -263,6 +269,9 @@ func stamp(window: DungeonMap) -> void:
 	var kinds: Array[Array] = []
 	for ids: String in grounds:
 		kinds.append(Array(ids.split(",")).map(func(id: String) -> int: return def.ground_index(id)))
+	var plants: Array[Array] = []
+	for ids: String in trees:
+		plants.append(Array(ids.split(",", false)).map(func(id: String) -> int: return def.tree_index(id) + 1))
 	var sand := def.role("beach")
 	for y: int in size.y:
 		for x: int in size.x:
@@ -287,12 +296,25 @@ func stamp(window: DungeonMap) -> void:
 					continue
 				if window._solid[i] == 1 or window.tiers[i] != level:
 					window.ground[i] = sand
+					growing[i] = 0
 			else:
 				var some := kinds[k - WAY]
 				window.ground[i] = int(some[absi(hash([corner, (x + y / 2) / 3, (y + x / 3) / 3])) % some.size()])
+				growing[i] = _plant(plants[k - WAY], corner + Vector2i(x, y))
 			window._solid[i] = 0
 			window.tiers[i] = level
 			window.heights[i] = level + 0.5
+
+
+## What grows on [param tile] of a piece where [param some] do (0 = nothing).
+func _plant(some: Array, tile: Vector2i) -> int:
+	var roll := absi(hash([corner, tile]))
+	if some.is_empty() or roll % 1000 >= GROWN * 1000.0:
+		return 0
+	for at_post: Vector2 in posts:
+		if at_post.distance_to(Vector2(tile) + Vector2(0.5, 0.5)) < CLEAR:
+			return 0
+	return int(some[roll / 1000 % some.size()])
 
 
 ## How many cells into the rock each one is (0 = not rock), row by row.
@@ -333,13 +355,13 @@ func _rock(def: TerrainDef, deep: PackedByteArray, x: int, y: int, up: int) -> i
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit])
+	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit, trees])
 
 
 ## Null if [param bytes] isn't one.
 static func from_bytes(bytes: PackedByteArray) -> Cove:
 	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
-	if not stored is Array or (stored as Array).size() < 10 or int((stored as Array)[0]) != FORMAT:
+	if not stored is Array or (stored as Array).size() < 11 or int((stored as Array)[0]) != FORMAT:
 		return null
 	var d: Array = stored
 	var c := Cove.new()
@@ -352,4 +374,5 @@ static func from_bytes(bytes: PackedByteArray) -> Cove:
 	c.pieces = d[7]
 	c.grounds = d[8]
 	c.exit = d[9]
+	c.trees = d[10]
 	return c if c.cells.size() == c.size.x * c.size.y else null

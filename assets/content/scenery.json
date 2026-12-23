@@ -16,20 +16,20 @@
     ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}}
   },
   "cove": {
-    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), and who is there (at = tiles along it and off its middle). Uneven pieces have ragged sides; optional ones are left out where the land has no room for all.",
+    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, and who is there (at = tiles along it and off its middle). Uneven pieces have ragged sides; optional ones are left out where the land has no room for all.",
     "beach": [19, 11],
     "wall": 5,
     "gate": 14,
     "way": [
       {"id": "gate", "length": 4, "width": 1, "ground": "sand", "foes": [{"enemy": "stubborn_crab", "at": [2, 0]}]},
-      {"id": "meadow", "length": 11, "width": 13, "ground": "grass,short_grass,grass,tall_grass", "uneven": true, "foes": [
+      {"id": "meadow", "length": 11, "width": 13, "ground": "grass,short_grass,grass,tall_grass", "trees": "oak,birch,bush,bush", "uneven": true, "foes": [
         {"enemy": "rabbit", "at": [6, -4]}, {"enemy": "rabbit", "at": [8, 4]}]},
       {"id": "pass", "length": 3, "width": 2, "ground": "sand"},
       {"id": "crabs", "length": 15, "width": 15, "ground": "sand", "uneven": true, "foes": [
         {"enemy": "beach_crab", "at": [8, -5.5]}, {"enemy": "beach_crab", "at": [12.5, -3]}, {"enemy": "beach_crab", "at": [12.5, 3]},
         {"enemy": "beach_crab", "at": [8, 5.5]}, {"enemy": "beach_crab", "at": [3.5, 3]}, {"enemy": "beach_crab", "at": [3.5, -3]}]},
       {"id": "path", "length": 3, "width": 2, "ground": "dirt", "optional": true},
-      {"id": "grove", "length": 9, "width": 11, "ground": "short_grass,grass,grass,pebbles", "uneven": true, "optional": true},
+      {"id": "grove", "length": 9, "width": 11, "ground": "short_grass,grass,grass,pebbles", "trees": "oak,oak,birch,pine,berry_bush", "uneven": true, "optional": true},
       {"id": "mud", "length": 8, "width": 6, "ground": "mud", "uneven": true},
       {"id": "exit", "length": 3, "width": 3, "ground": "dirt"}
     ]

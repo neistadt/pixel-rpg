@@ -13,6 +13,8 @@ const MARGIN := 16
 const SETTLE := 1.2
 ## Cells noted per call, at most: land coming back from storage is a lot at once.
 const AT_ONCE := 600
+## Stands for the crowns of trees where a spot's ground is (no ground has this index).
+const WOODS := 30
 
 var plan: WorldPlan
 ## Spots per side, margins included.
@@ -63,7 +65,8 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 			# From here the halls are rock, like the hills they are in.
 			var covered := not map.cover_ground.is_empty() and map.cover_ground[i] != DungeonMap.NO_COVER
 			var ground := map.cover_ground[i] if covered else map.ground[i]
-			spots[at] = 1 + mini(30, ground) * 8 + mini(7, map.cover_tiers[i] if covered else map.tiers[i])
+			ground = WOODS if not map.crowns.is_empty() and map.crowns[i] == 1 else mini(WOODS - 1, ground)
+			spots[at] = 1 + ground * 8 + mini(7, map.cover_tiers[i] if covered else map.tiers[i])
 			news.append(at)
 			_know(at)
 	_noted = to

@@ -144,6 +144,9 @@ var _in_fort: FortSite = null
 const FORT_FLARE := 0.35
 ## This frame's props on screen that can be seen from where the hero is.
 var _near_props: Array[Scenery.Prop] = []
+var _trees: TreeLook = null
+## Trees don't hide enemies this close to the hero (px).
+const SHOW_FOES := 110.0
 ## Ground index -> its sprite's palette colors (darkest first is not guaranteed: data order),
 ## for blades and water drawn over feet.
 var _ground_colors: Dictionary = {}
@@ -535,6 +538,7 @@ func _load_terrain() -> void:
 			for key: String in keys:
 				colors.append(sprite.palette[key])
 		_ground_colors[i] = colors
+	_trees = TreeLook.new(_terrain)
 	_load_texture("sand", "res://assets/" + _terrain.grounds[_terrain.role("beach")].sprites[0], {})
 	_load_texture("shallow", "res://assets/" + _terrain.grounds[_terrain.role("shallow")].sprites[0], {})
 
@@ -716,6 +720,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
+	stream.store.tree_amount = tuning().tree_amount
 	if not _dungeon_defs.is_empty():
 		stream.store.add_dungeons(_dungeon_defs)
 		stream.store.dungeon_floors = tuning().dungeon_floors
@@ -1573,6 +1578,7 @@ func _draw_world() -> void:
 	_world_origin = origin
 	draw_set_transform(origin, 0.0, Vector2(s, s))
 	_find_forts(origin, s)
+	_find_trees(origin, s)
 	_draw_tiles(cam, s)
 	_draw_props(-INF, INF, true)
 	_draw_corpses(origin, s)
@@ -1730,6 +1736,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			continue
 		if not player_drawn and e.y < p.y:
 			_draw_props(p.y, from, false)
+			_draw_trees(p.y)
 			from = p.y
 			_draw_clingers(true, origin, s)
 			_draw_player(origin, s)
@@ -1737,6 +1744,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_cover_player()
 			player_drawn = true
 		_draw_props(e.y, from, false)
+		_draw_trees(e.y)
 		from = e.y
 		# Out of sight (field of view): hidden. High up: over everything (below).
 		if _visible_at(e.x, e.y) and not e.aloft():
@@ -1744,15 +1752,37 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_cover_enemy(e)
 	if not player_drawn:
 		_draw_props(p.y, from, false)
+		_draw_trees(p.y)
 		from = p.y
 		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
 		_draw_clingers(false, origin, s)
 		_cover_player()
 	_draw_props(-INF, from, false)
+	_draw_trees(-INF)
 	for e: Actors.Enemy in sorted:
 		if e.aloft() and _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
+
+
+## This frame's trees, see-through in front of the hero, of whoever is after them and of what
+## can be picked up.
+func _find_trees(origin: Vector2, s: float) -> void:
+	if _trees == null:
+		return
+	var p := _world.player
+	var bodies: Array[Rect2] = [Rect2(p.x - 6.0, -p.y - 18.0, 12.0, 20.0)]
+	for e: Actors.Enemy in _world.enemies:
+		if absf(e.x - p.x) < SHOW_FOES and absf(e.y - p.y) < SHOW_FOES and not Wildlife.harmless(e) and not Wildlife.is_hidden(e) and _visible_at(e.x, e.y):
+			bodies.append(Rect2(e.x - e.radius, -e.y - e.radius, e.radius * 2.0, e.radius * 2.0))
+	for k: Actors.Pickup in _world.pickups:
+		bodies.append(Rect2(k.x - 4.0, -k.y - 6.0, 8.0, 8.0))
+	_trees.gather(_world.map, Rect2(-origin / s, _size / s), bodies, tuning().tree_fade, get_process_delta_time())
+
+
+func _draw_trees(low: float) -> void:
+	if _trees != null:
+		_trees.draw(self, low)
 
 
 ## The props lying [param flat], or standing, whose middle is between [param low] and
@@ -4032,7 +4062,7 @@ func _stage_worldgen() -> void:
 
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
-## middle of zone 3, "land_pass=2" in the third mountain pass, "land_map" its map,
+## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
 ## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
@@ -4052,6 +4082,14 @@ func _stage_land() -> void:
 		_stage_animals()
 	elif pose.begins_with("land_fort"):
 		_stage_land_fort()
+	elif pose.begins_with("land_forest") and _smoke_frames == 60:
+		var plan := _world.land.store.plan
+		var forests: Array[WorldPlan.Zone] = []
+		for z: WorldPlan.Zone in plan.zones:
+			if _world.land.store.world.lands[z.land].id == "forest":
+				forests.append(z)
+		if not forests.is_empty():
+			warp_to(plan.tile_of(forests[int(pose.get_slice("=", 1)) % forests.size()].center))
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -4949,7 +4987,7 @@ func _update_ground() -> void:
 		_shore_on = tune.ocean_waves
 		reshow = true
 	_ground.set_waves(_surf.waves)
-	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces]
+	var look: Array = [tune.wall_shade, tune.cliff_style, tune.cliff_bevel, tune.cliff_shadows, tune.layered_edges, tune.hill_pieces, tune.tree_shadows]
 	var t := float(GridPhysics.TILE)
 	var s := float(_scale)
 	var half := (_size / 2.0 + (_view_center() - _size / 2.0).abs()) / s

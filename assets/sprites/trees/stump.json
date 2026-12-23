@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "stump",
+  "width": 17,
+  "height": 14,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#2F6B36",
+    "c": "#43873C",
+    "d": "#4E3027",
+    "e": "#6E4732",
+    "f": "#93643F",
+    "g": "#B98650",
+    "h": "#D2A56B"
+  },
+  "pixels": [
+    ".....aaaaaa......",
+    "...ahhgggghha....",
+    "..ahgghhhhggha...",
+    "..ahghghhghgha...",
+    "..ahghgggghgha...",
+    "..ahhghhhhghha...",
+    "..aaahhhhhhaaa...",
+    "..affdaaaaddda...",
+    "..afffeeddddda...",
+    "..ccffeeddddda...",
+    "..bfbfeeddddda...",
+    ".afbdfeededddda..",
+    "afffdfeededdddda.",
+    "afaadaaedaddadaaa"
+  ]
+}

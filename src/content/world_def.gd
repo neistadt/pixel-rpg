@@ -26,6 +26,12 @@ class Land:
 	var cliff: String = ""
 	## Ground for parts of it, as [member TerrainDef.patches] (empty = those).
 	var patches: Array[LandPatch] = []
+	## Above 0: not measured, but this share of all zones ([constant WorldPlanner.FORESTS] is the
+	## usual one), taken from zones of the lands [member from].
+	var share: float = 0.0
+	var from: PackedStringArray = []
+	## Null: nothing grows there.
+	var trees: Trees = null
 
 
 ## Ground of its own where a noise channel is above or below a value.
@@ -35,6 +41,23 @@ class LandPatch:
 	var noise: String = ""
 	var above: float = 2.0
 	var below: float = -2.0
+	var near: float = 0.0
+	var scale: float = 1.0
+
+
+## What grows on a land, and where.
+class Trees:
+	extends RefCounted
+	## Chance per tile outside and inside the woods, which are where the patch noise "woods" is
+	## above [member woods_from].
+	var open: float = 0.0
+	var dense: float = 0.0
+	var woods_from: float = 0.0
+	## Only on these grounds.
+	var grounds: PackedStringArray = []
+	## Tree ids and how common each is. Neighbors in the list are often found together.
+	var ids: PackedStringArray = []
+	var weights: PackedFloat32Array = []
 
 
 ## How the tiles you walk on are made from the plan (see [LandMaker]).
@@ -182,7 +205,15 @@ static func parse(text: String) -> WorldDef:
 			patch.noise = str(p.get("noise", ""))
 			patch.above = float(p.get("above", 2.0))
 			patch.below = float(p.get("below", -2.0))
+			patch.near = float(p.get("near", 0.0))
+			patch.scale = float(p.get("scale", 1.0))
 			l.patches.append(patch)
+		l.share = float(item.get("share", 0.0))
+		l.from = _strings(item.get("from", []))
+		if item.has("trees"):
+			l.trees = _parse_trees(item["trees"])
+			if l.trees == null:
+				return _bad("the trees of land '%s'" % l.id)
 		var words: Dictionary = names.get(l.id, {})
 		l.first = _strings(words.get("first", []))
 		l.second = _strings(words.get("second", []))
@@ -190,10 +221,14 @@ static func parse(text: String) -> WorldDef:
 		if l.id == "" or not MEASURES.has(l.measure) or l.first.is_empty() or l.second.is_empty() or l.places.is_empty():
 			return _bad("land '%s' needs a known measure and name words" % l.id)
 		w.lands.append(l)
-	if w.lands.is_empty() or w.lands[-1].measure != "any":
+	if w.lands.is_empty() or w.lands[-1].measure != "any" or w.lands[-1].share > 0.0:
 		return _bad("the last land must fit any zone")
 	if w.land_index(w.start_land) < 0:
 		return _bad("unknown start land '%s'" % w.start_land)
+	for l: Land in w.lands:
+		for id: String in l.from:
+			if w.land_index(id) < 0 or w.lands[w.land_index(id)].share > 0.0:
+				return _bad("land '%s' can't be taken from '%s'" % [l.id, id])
 	var closed: Dictionary = d.get("borders", {})
 	w.borders.lands = _strings(closed.get("lands", []))
 	w.borders.rock = float(closed.get("rock", w.borders.rock))
@@ -231,6 +266,20 @@ static func parse(text: String) -> WorldDef:
 		r.farthest = float(span[1])
 		w.required.append(r)
 	return w
+
+
+static func _parse_trees(d: Dictionary) -> Trees:
+	var t := Trees.new()
+	t.open = float(d.get("open", 0.0))
+	t.dense = float(d.get("dense", 0.0))
+	t.woods_from = float(d.get("woodsFrom", 0.0))
+	t.grounds = _strings(d.get("grounds", []))
+	for entry: Array in d.get("mix", []):
+		t.ids.append(str(entry[0]))
+		t.weights.append(float(entry[1]))
+		if t.weights[-1] <= 0.0:
+			return null
+	return t if not t.ids.is_empty() and t.open >= 0.0 and t.dense >= t.open else null
 
 
 static func _parse_walk(d: Dictionary) -> Walk:
