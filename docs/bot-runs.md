@@ -106,6 +106,12 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `boss met` | boss | |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
+## Watch a bot play live
+
+BOT RUNS, WATCH LIVE: pick a kind of bot and it plays a new game on the phone, in the game as it is there (its
+TUNE values too), until it beats a boss ([LiveBot], `src/bots/live_bot.gd`). Needs no GitHub. Its world is
+never stored, so David's own games stay as they are.
+
 ## Watch a run
 
 Title screen, BOT RUNS (top right): the newest recordings, played again in the real game with

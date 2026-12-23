@@ -31,6 +31,16 @@ func done() -> bool:
 	return _going_to < 0 and step >= run.steps
 
 
+## Played here and now ([LiveBot]), not recorded.
+func is_live() -> bool:
+	return false
+
+
+## "1:05 / 20:00"
+func progress() -> String:
+	return "%s / %s" % [ReplayBar.clock(float(step) / run.step_rate), ReplayBar.clock(run.seconds())]
+
+
 ## The land around the hero is being read.
 func waiting(w: GameWorld) -> bool:
 	return w.land != null and w.land.loading

@@ -3,14 +3,17 @@ extends PixelScreen
 ## The list of recorded bot runs, to watch one in the real game and see whether the bot plays like
 ## a person. A development tool: the list and the runs come from this repo's GitHub release
 ## "bot-runs", which the balance workflow fills (docs/bot-runs.md). While a batch is being played, its
-## finished runs are on the list too, with how far it is ([LiveBatch]).
+## finished runs are on the list too, with how far it is ([LiveBatch]). WATCH LIVE needs none of that:
+## a bot plays a new game on this device ([LiveBot]).
 
 signal back_requested
 signal watch_requested(run: RunRecording)
+signal live_requested(bot: LiveBot)
 
 const RELEASE := "bot-runs"
 const LIST := "runs.json"
-const TABS: Dictionary = {"journey": "JOURNEYS", "boss": "BOSS", "group": "GROUPS", "duel": "DUELS"}
+const LIVE := "live"
+const TABS: Dictionary = {LIVE: "WATCH LIVE", "journey": "JOURNEYS", "boss": "BOSS", "group": "GROUPS", "duel": "DUELS"}
 
 ## Dev screenshots: read the list from this file instead.
 var list_override: String = ""
@@ -19,6 +22,9 @@ var _http: HTTPRequest
 ## Entries of runs.json, and the one being downloaded.
 var _runs: Array[Dictionary] = []
 var _live: LiveBatch
+## The bots that can play live.
+var _bots: BotSkill.Book
+var _live_choices: Array[Dictionary] = []
 ## The runs on the screen, as last drawn.
 var _rows: Array[Dictionary] = []
 var _loading: Dictionary = {}
@@ -33,6 +39,10 @@ func _ready() -> void:
 	_http.body_size_limit = RunRecording.MOST_BYTES
 	add_child(_http)
 	_http.request_completed.connect(_on_answer)
+	_bots = BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
+	for skill: BotSkill in _bots.skills:
+		for style: BotSkill.Style in _bots.styles:
+			_live_choices.append({"kind": LIVE, "skill": skill.id, "style": style.id})
 	_live = LiveBatch.new()
 	# Its last runs are in the list now.
 	_live.over.connect(func() -> void:
@@ -92,6 +102,8 @@ func _read_list(text: String) -> void:
 
 ## "AVERAGE BOT, SWORD: BOSS BEATEN, 1 DEATH, 13:12"
 static func line(info: Dictionary) -> String:
+	if str(info.get("kind", "")) == LIVE:
+		return ("%s bot, %s" % [info.get("skill", ""), ReplayBar.style_name(str(info.get("style", "")))]).to_upper()
 	var parts: Array[String] = [str(info.get("result", ""))]
 	var foes := str(info.get("foes", ""))
 	if foes != "":
@@ -103,8 +115,15 @@ static func line(info: Dictionary) -> String:
 	return ("%s%s bot, %s: %s" % ["new: " if info.has("release") else "", info.get("skill", ""), ReplayBar.style_name(str(info.get("style", ""))), ", ".join(parts)]).to_upper()
 
 
+## A bot for a new game of its own.
+func live_bot(skill: String, style: String) -> LiveBot:
+	return LiveBot.new(_bots.skill(skill), _bots.style(style), _bots.view, randi_range(1, 999999))
+
+
 ## The batch that is playing first.
 func _shown() -> Array[Dictionary]:
+	if _tab == LIVE:
+		return _live_choices
 	return (_live.runs() + _runs).filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == _tab)
 
 
@@ -117,7 +136,11 @@ func _choose(key: String) -> void:
 		_tab = key.trim_prefix("tab:")
 		_page = 0
 	elif key.begins_with("run:") and _loading.is_empty():
-		_loading = _rows[int(key.trim_prefix("run:"))]
+		var picked := _rows[int(key.trim_prefix("run:"))]
+		if _tab == LIVE:
+			live_requested.emit(live_bot(str(picked["skill"]), str(picked["style"])))
+			return
+		_loading = picked
 		_fetch(str(_loading.get("file", "")).uri_encode(), str(_loading.get("release", RELEASE)))
 
 
