@@ -1,7 +1,7 @@
 class_name SavedGame
 extends RefCounted
 ## Where the hero left off in a larger world, for CONTINUE on the title: where they stand (on
-## the land or in a dungeon), hit points, arrows, stamina, bosses beaten and their look. It is
+## the land or in a dungeon), hit points, arrows, stamina, level and XP, bosses beaten and their look. It is
 ## one small file in the world's folder ([LandStore]), next to the land itself. Enemies and
 ## loot on the floor aren't kept: those are new after closing the game. The gear is saved on
 ## its own (see [Equipment]).
@@ -38,6 +38,10 @@ var swim_from: Vector2 = Vector2.ZERO
 var swim_hp: int = Actors.Player.MAX_HP
 ## See [member GameWorld.beaten].
 var beaten: Dictionary = {}
+## See [Leveling].
+var level: int = 1
+var xp: int = 0
+var xp_total: int = 0
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -69,6 +73,9 @@ static func of(w: GameWorld) -> SavedGame:
 	g.swim_from = w.swim.entry + origin
 	g.swim_hp = w.swim.entry_hp
 	g.beaten = w.beaten.duplicate(true)
+	g.level = w.leveling.level
+	g.xp = w.leveling.xp
+	g.xp_total = w.leveling.total
 	return g
 
 
@@ -87,6 +94,7 @@ func put(w: GameWorld) -> void:
 	w.arrows_left = clampi(arrows, 0, w.quiver_size())
 	w.stamina.value = clampf(stamina, 0.0, Stamina.MAX)
 	w.stamina.tired = tired
+	w.leveling.restore(level, xp, xp_total)
 	var spot := at - Vector2(w.map.origin) * GridPhysics.TILE
 	if in_dungeon:
 		var site := _site(w.map)
@@ -133,6 +141,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
+		"level": level, "xp": xp, "xpTotal": xp_total,
 	})
 
 
@@ -161,6 +170,9 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.swim_hp = int(d["swimHp"])
 	g.beaten = d["beaten"]
 	g.storey = int(d.get("storey", 0))
+	g.level = int(d.get("level", 1))
+	g.xp = int(d.get("xp", 0))
+	g.xp_total = int(d.get("xpTotal", 0))
 	return g
 
 

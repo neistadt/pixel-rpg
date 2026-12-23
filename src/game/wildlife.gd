@@ -93,6 +93,7 @@ static func touched(w: GameWorld, e: Actors.Enemy, n: Vector2, charging: bool, s
 	var d := e.def.wild
 	if stung and d.stings_once:
 		e.hp = 0
+		e.stung_out = true
 		voice(w, e, "death")
 	if charging:
 		_rest(e)

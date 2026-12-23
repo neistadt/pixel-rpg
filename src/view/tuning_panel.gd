@@ -5,7 +5,7 @@ extends PanelContainer
 ## controls the scrolling list shows; the last tab opened is remembered.
 
 ## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
-const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash",
+const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash", "Levels",
 		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies", "Settings"]
 
 var _game: GameView
@@ -190,6 +190,19 @@ func _tab_dash() -> void:
 	_slider("Dash speed", 100.0, 600.0, 10.0, "dash_speed")
 	_slider("Dash time (s)", 0.05, 0.4, 0.01, "dash_time")
 	_slider("Dash cooldown (s)", 0.0, 2.0, 0.05, "dash_cooldown")
+
+
+func _tab_levels() -> void:
+	_slider("XP from enemies (x)", 0.0, 10.0, 0.25, "xp_factor")
+	_slider("XP for the first level", 5.0, 200.0, 5.0, "xp_first_level")
+	_slider("Later levels take longer (0 = all the same)", 0.0, 3.0, 0.1, "xp_curve")
+	_toggle("A new level fills health and stamina", "level_up_heals")
+	_toggle("Animals that only run away give XP", "shy_animals_xp")
+	_toggle("XP numbers float up from beaten enemies", "xp_numbers")
+	_col.add_child(_button("Gain a level", func() -> void:
+		_game.world().leveling.skip_ahead(_game.world())
+		visible = false
+	))
 
 
 func _tab_elements() -> void:
