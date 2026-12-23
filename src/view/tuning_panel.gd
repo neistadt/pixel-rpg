@@ -321,6 +321,8 @@ func _tab_world() -> void:
 	))
 	_toggle("Respawn on the floor you died on (off = at the start)", "respawn_on_floor")
 	_toggle("Bosses heal when you die (and their minions are gone)", "boss_heals")
+	_toggle("Stay dead: killed monsters don't come back while you are around (off = a new one after 3 s)", "stay_dead")
+	_slider("Stay dead until you are this many tiles away (200 = about 27 s of walking)", 100.0, 800.0, 50.0, "stay_dead_tiles")
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Minimap in the corner (tap it for the world map)", "minimap")
 	_slider("Minimap size (share of the screen's short side)", 0.14, 0.4, 0.02, "minimap_size")

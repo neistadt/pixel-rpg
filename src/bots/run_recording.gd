@@ -89,6 +89,9 @@ static func from_bytes(bytes: PackedByteArray) -> RunRecording:
 	var r := RunRecording.new()
 	r.info = d["info"]
 	r.tuning = d["tuning"]
+	if not r.tuning.has("stayDead"):
+		# From before killed monsters stayed dead.
+		r.tuning["stayDead"] = false
 	r.gear = d["gear"]
 	r.look = d["look"]
 	r.world_seed = int(d["seed"])
