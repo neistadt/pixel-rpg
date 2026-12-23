@@ -139,6 +139,8 @@ var shield_equipped: bool = true
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
+## The hero's level and XP (see [Leveling]).
+var leveling: Leveling = Leveling.new()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -157,7 +159,7 @@ var sounds: Array[String] = []
 ## The same for sounds with a place in the world: id -> how loud it is from here (0-1).
 var far_sounds: Dictionary = {}
 ## Big moments for the view to stage (letterbox, large text, zoom): "area:dungeon",
-## "area:outdoors", "boss:<enemy id>", "zoom:<seconds>". The view empties it every frame.
+## "area:outdoors", "boss:<enemy id>", "level:<new level>", "zoom:<seconds>". The view empties it every frame.
 var cues: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
@@ -639,6 +641,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_boss_introduced.clear()
 	respawn.reset()
 	carried = Vector2.ZERO
+	leveling.reset()
 	_reset_area(start_map)
 	# Not wherever the last world ended: respawning looks at the floor you are on.
 	player.x = _cell_center(map.start_x)
@@ -706,6 +709,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	below = null
 	_places.clear()
 	beaten.clear()
+	leveling.reset()
 	_resuming = null
 	land = stream
 	land.go_to(tile)
@@ -1195,6 +1199,7 @@ func update(dt: float) -> void:
 	_update_shots(dt)
 	_update_chunks(dt)
 	Drops.update(self, dt)
+	leveling.update(self, dt)
 	_update_boss_door()
 	_introduce_boss()
 	_update_waves(dt)
@@ -1704,6 +1709,7 @@ func _update_enemies(dt: float) -> void:
 		else:
 			deaths.append(Actors.Death.new(e.x, e.y, e.def, e.facing_left))
 			sound("death")
+			leveling.reward(self, e)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
 	enemies = alive
@@ -2333,6 +2339,7 @@ func _burst(e: Actors.Enemy) -> void:
 	blasts.append(Actors.Blast.new(at.x, at.y, ex.blast_radius))
 	log_event("%s bursts" % e.tag())
 	sound("boom")
+	leveling.reward(self, e)
 	drop_loot(e.def, at)
 	shake = maxf(shake, _tuning.screen_shake * 2.5)
 	hitstop = maxf(hitstop, _tuning.hitstop)
@@ -2668,6 +2675,7 @@ func _minion_cap(e: Actors.Enemy) -> int:
 ## A boss fell. The one a dungeon is built around stays beaten (test ones from TUNE don't count).
 func _boss_beaten(e: Actors.Enemy) -> void:
 	chart.boss_beaten(e)
+	leveling.reward(self, e)
 	if below != null and e.guarding:
 		beaten[below.cell] = [Vector2(e.x, e.y), e.facing_left]
 		save_wanted = true

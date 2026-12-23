@@ -50,6 +50,8 @@ class Enemy:
 	var hp: int = 1
 	## Punch damage that hasn't added up to a whole hit point yet.
 	var chip: float = 0.0
+	## It died of its own sting (a bee): the hero didn't beat it.
+	var stung_out: bool = false
 	var flash: float = 0.0
 	## While stunned the AI stops steering and the enemy slides on its momentum.
 	var stun: float = 0.0
@@ -481,10 +483,13 @@ class Gain:
 	var y: float
 	var text: String
 	var heal: bool
+	## XP from a beaten enemy.
+	var xp: bool
 	var age: float = 0.0
 
-	func _init(px: float, py: float, label: String, is_heal: bool) -> void:
+	func _init(px: float, py: float, label: String, is_heal: bool, is_xp: bool = false) -> void:
 		x = px
 		y = py
 		text = label
 		heal = is_heal
+		xp = is_xp

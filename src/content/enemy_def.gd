@@ -160,6 +160,8 @@ var drop_chance: float = 0.0
 var drop_rolls: int = 1
 ## The only pickup it drops ([member PickupDef.id]), "" = any.
 var drop_only: String = ""
+## Experience the hero gets for beating it (TUNE scales it, see [Leveling]).
+var xp: int = 0
 var fist: Fist = null
 var shooter: Shooter = null
 var burst: Burst = null
@@ -197,9 +199,10 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.drop_chance = float(drops.get("chance", 0.0))
 		e.drop_rolls = int(drops.get("rolls", 1))
 		e.drop_only = str(drops.get("only", ""))
+		e.xp = int(item.get("xp", 0))
 		_parse_traits(e, item)
 		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
-		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0:
+		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0 or e.xp < 0:
 			valid = false
 		if e.behavior == Behavior.CHARGE and e.charge_speed <= 0.0:
 			valid = false

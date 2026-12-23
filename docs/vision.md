@@ -400,6 +400,21 @@ truth; propose changes via PR, don't silently diverge.
 - Enemy mass, size (radius and sprite scale) and immovability are content data in
   `assets/content/enemies.json`.
 
+## XP and levels (Dec 22, David)
+
+- Beaten enemies and animals give XP (`xp` in their data, about their hit points plus how dangerous
+  they are); enough of it is a new level. All of it is `Leveling`: level, XP toward the next one,
+  and all XP ever earned, kept apart so that death can later take back what was earned since a
+  checkpoint without ever costing a level. Saved with the game; a new game or REPLAY starts at 1.
+- Pace (David: 15 to 20 hours for a playthrough, quick early levels and slower later ones): level n
+  takes 30 x n^1.5 XP, 50 levels at most. A first guess until zones and enemies have levels; TUNE
+  "Levels" has it all as sliders.
+- A new level is a moment: light around the hero, a sound, a short zoom, "Level 5" in large letters.
+  It waits for a boss's death or another title to be over. HUD: "LV 5" and a thin bar under stamina.
+- Open questions, TUNE toggles: a new level fills health and stamina (on); animals that only
+  run away give XP (on, very little).
+- Next: points to spend for each level, also for the levels gained before that is built.
+
 ## Animals
 
 - The easy zones (difficulty 1 to 4) are home to 18 kinds of normal animals (David, Dec 22:

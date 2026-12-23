@@ -155,5 +155,11 @@
   "fortDensity": 0.25,
   "passTiles": 240,
   "beachStart": true,
-  "worldsKept": 5
+  "worldsKept": 5,
+  "xpFactor": 1.0,
+  "xpFirstLevel": 30,
+  "xpCurve": 1.5,
+  "levelUpHeals": true,
+  "shyAnimalsXp": true,
+  "xpNumbers": true
 }

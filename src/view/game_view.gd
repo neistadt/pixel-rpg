@@ -51,6 +51,7 @@ var c_shadow_dim := Color.html("#5d275d")
 var c_white := Color.html("#f4f4f4")
 var c_debug := Color.html("#73eff7")
 var c_orange := Color.html("#ef7d57")
+var c_xp := Color.html("#41a6f6")
 var c_ice := Color.html("#94d4f6")
 var c_stone := Color.html("#566c86")
 var c_stone_light := Color.html("#94b0c2")
@@ -186,6 +187,8 @@ var _world_def: WorldDef = null
 var _starting: bool = false
 ## The saved game to go on with (CONTINUE on the title), or null for a new one.
 var resume: SavedGame = null
+## A new level's cue, waiting for the moment on screen to be over.
+var _level_cue: String = ""
 ## Seconds until the game is saved again while playing, on top of when the app is hidden or left.
 const SAVE_EVERY := 10.0
 var _save_in: float = SAVE_EVERY
@@ -841,7 +844,7 @@ func _refresh_map() -> void:
 ## Boss bar height on screen: below the HP readout and MENU, and below the minimap where the
 ## bar would run into it (portrait).
 func _boss_bar_y() -> float:
-	var y := float(_safe.position.y) + _unit() * 34.0
+	var y := float(_safe.position.y) + _unit() * 44.0
 	var corner := _map.mini_rect
 	if corner.has_area() and _safe.position.x + _safe.size.x * 0.85 > corner.position.x - _unit() * 3.0:
 		y = maxf(y, corner.end.y + _unit() * 14.0)
@@ -891,9 +894,15 @@ func _update_cinematic(dt: float) -> void:
 		# The opening brings in the first zone's name itself, and nothing else.
 		if _opening != null and _opening.playing():
 			continue
+		if id.begins_with("level:"):
+			_level_cue = id
+			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
 	_world.cues.clear()
+	if _level_cue != "" and not _cinematic.showing():
+		_cinematic.start(_level_cue, _level_cue.trim_prefix("level:"))
+		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
 	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
 	if _opening != null and _opening.take_title():
@@ -1677,7 +1686,13 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	if lift > 0.0:
 		draw_set_transform(origin + Vector2(0.0, -lift * s), 0.0, Vector2(s, s))
 	# The parts turn and mirror around this origin and go back to it: it has to be lifted too.
+	var glow := _world.leveling.glow / Leveling.GLOW_TIME
+	var feet := Vector2(_world.player.x, -(_world.player.y - _world.player.radius - 1.0))
+	if glow >= 0.0:
+		LevelUpFx.draw_behind(self, feet, glow)
 	_draw_player_body(origin + Vector2(0.0, -lift * s), s)
+	if glow >= 0.0:
+		LevelUpFx.draw_front(self, feet, glow)
 	if lift > 0.0:
 		draw_set_transform(origin, 0.0, Vector2(s, s))
 
@@ -3075,6 +3090,9 @@ func _drive_pose() -> void:
 	if pose == "boss" or pose == "boss_bare":
 		_stage_boss(pose == "boss_bare")
 		return
+	if pose.begins_with("level_"):
+		_stage_level_up()
+		return
 	if pose == "tired":
 		_stage_tired()
 		return
@@ -3200,6 +3218,29 @@ func _stage_tired() -> void:
 		_world.stamina.value = Stamina.MAX * 0.35
 		if _smoke_pose_at > 0.0 and _smoke_time >= _smoke_pose_at:
 			shot_ready = true
+
+
+## Screenshots of a new level: the hero just beat a slime ("level_up_40": 40% into the light),
+## or is partway there ("level_gain").
+func _stage_level_up() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		_world.player.aim = Vector2(0, -1)
+		var up := pose.begins_with("level_up")
+		_cinematic.stop()
+		_world.leveling.restore(4, Leveling.cost(4, tuning()) - 2 if up else roundi(Leveling.cost(4, tuning()) * 0.6), 0)
+		var at := Vector2(_world.player.x + 24.0, _world.player.y + 6.0)
+		var slime := Actors.Enemy.new(_world.def_by_id("slime"), at.x, at.y)
+		slime.hp = 0
+		_world.enemies.append(slime)
+		_smoke_pose_at = _smoke_time + (Leveling.GLOW_TIME * int(pose.get_slice("_", 2)) / 100.0 if up else 0.3)
+	elif _smoke_frames > 60 and _smoke_time >= _smoke_pose_at:
+		_frozen = true
+		if _cinematic.showing():
+			_cinematic.age = maxf(_cinematic.age, _cinematic.fade_in)
+		shot_ready = true
 
 
 ## Screenshots of drops: a brute just beaten (squashing) with three pickups popping out of it,
@@ -3444,9 +3485,22 @@ func _draw_vitals(u: float) -> void:
 	if tuning().stamina_enabled:
 		_draw_stamina(x, below, w, u)
 		below += u * 7.0
+	_draw_level(x, below, w, u)
+	below += u * 10.0
 	# Only with a bow in the ranged set.
 	if _equipment.ranged_weapon() != null:
 		_draw_quiver(x, below, u)
+
+
+## The hero's level, and a thin bar filling up toward the next one. It flashes as XP comes in.
+func _draw_level(x: float, y: float, w: float, u: float) -> void:
+	var lv := _world.leveling
+	var label := "LV %d" % lv.level
+	PixelText.draw(_hud, _font, label, Vector2(x + u, y + u), u, c_outline)
+	PixelText.draw(_hud, _font, label, Vector2(x, y), u, c_gold if lv.glow >= 0.0 else c_white)
+	var bar := x + (PixelText.width(_font, label) + 4) * u
+	var fill := c_white if lv.since_gain < 0.12 else c_xp
+	_draw_meter(Rect2(bar, y + u * 2.0, x + w - bar, u * 3.0), lv.fraction(tuning()), fill, u)
 
 
 func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
@@ -3596,13 +3650,14 @@ func _draw_pickups() -> void:
 			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
 
 
-## "+1" numbers floating up where something was picked up: red for health, gold for arrows.
+## "+1" numbers floating up where something was picked up: red for health, gold for arrows;
+## light blue for XP from a beaten enemy.
 func _draw_gains() -> void:
 	for g: Actors.Gain in _world.gains:
 		var t := g.age / Actors.Gain.DURATION
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
-		var color := c_shadow if g.heal else c_gold
+		var color := c_debug if g.xp else (c_shadow if g.heal else c_gold)
 		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
 		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
 		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))
@@ -4445,6 +4500,9 @@ func _zone_texture(outside: bool) -> ImageTexture:
 func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: float) -> void:
 	var p := _world.player
 	var flick := 0.85 + 0.15 * sin(_world.time * 23.0)
+	if _world.leveling.glow >= 0.0:
+		var left := 1.0 - _world.leveling.glow / Leveling.GLOW_TIME
+		_add_light(lights, Vector2(p.x, p.y), 90.0, Color(1.0, 0.8, 0.45) * left, origin, s)
 	for w: Actors.Wave in _world.waves:
 		# Like the fire ring itself, stays bright before it fades.
 		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))

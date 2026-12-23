@@ -57,10 +57,12 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 	_outline = outline
 
 
-## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>"); [param boss_name]
+## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>", "level:3"); [param boss_name]
 ## fills {name}. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
-	var key := cue_id.get_slice(":", 0) if cue_id.begins_with("boss:") or cue_id.begins_with("zone:") else cue_id.get_slice("/", 0)
+	var key := cue_id.get_slice(":", 0)
+	if key not in ["boss", "zone", "level"]:
+		key = cue_id.get_slice("/", 0)
 	if not _moments.has(key):
 		return false
 	var m: Dictionary = _moments[key]
@@ -69,8 +71,9 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
 	_zone = key == "zone"
-	fade_in = FADE_IN if boss else place_wipe
-	fade_out = FADE_OUT if boss else place_wipe
+	var quick := boss or key == "level"
+	fade_in = FADE_IN if quick else place_wipe
+	fade_out = FADE_OUT if quick else place_wipe
 	hold = float(m.get("hold", 1.5))
 	age = 0.0
 	return true

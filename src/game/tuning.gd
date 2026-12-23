@@ -32,6 +32,7 @@ const FIELDS: Array[String] = [
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
+	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 ]
 
 var move_speed: float = 0.0
@@ -266,6 +267,17 @@ var empty_quiver_swaps: bool = false
 var drop_rate_factor: float = 1.0
 ## How much the hero's need raises the drop chance: 1 doubles it on 1 HP or an empty quiver.
 var drop_need_boost: float = 1.0
+## XP and levels (see [Leveling]): scales what every enemy gives; XP the first level takes; and
+## how fast it rises, as a power of the level (0 = every level the same).
+var xp_factor: float = 1.0
+var xp_first_level: int = 30
+var xp_curve: float = 1.5
+## Open questions: a new level fills health and stamina; beating animals that only run away
+## gives XP.
+var level_up_heals: bool = true
+var shy_animals_xp: bool = true
+## "+4 XP" floats up from beaten enemies.
+var xp_numbers: bool = true
 ## Seconds a pickup stays on the floor before fading (0 = forever).
 var pickup_lifetime: float = 15.0
 ## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).
