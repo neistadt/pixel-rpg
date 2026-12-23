@@ -115,7 +115,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `hurt`, `died` | what did it ("red_slime bump") | damage |
 | `block` | what was blocked | |
 | `left behind` | killed: these monsters stayed dead until now, but the hero is far enough away for new ones | how many |
-| `newcomer` | enemy that came out of view where there were fewer than there should be | tiles from the hero |
+| `newcomer` | enemy that came out of view and away from cleared ground, where there were fewer than there should be | tiles from the hero |
 | `ambush` | who came out of the sand all around the hero | how many |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap` | how, to what | |

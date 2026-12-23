@@ -179,6 +179,30 @@ func test_a_newcomer_never_comes_in_view() -> void:
 	check(came > 0, "newcomers")
 
 
+func test_newcomers_keep_off_cleared_ground() -> void:
+	var g := _game(Vector2i(300, 500))
+	_run(g, 0.5)
+	# One is killed beside the hero, the others are gone without that.
+	var one := g.enemies[0]
+	one.x = g.player.x + 100.0
+	one.y = g.player.y
+	one.hp = 0
+	g.enemies = [one]
+	_run(g, 0.2)
+	eq(g.fallen.spots.size(), 1, "one place")
+	var at := g.fallen.spots[0].at
+	_run(g, 4.0)
+	var came := 0
+	for _i: int in 5:
+		for e: Actors.Enemy in g.enemies:
+			came += 1
+			var d := (Fallen.tile_of(g, e.home.x, e.home.y) - at).abs()
+			check(maxi(d.x, d.y) >= Fallen.CLEARED - 1, "%s settled %s tiles away" % [e.def.id, d])
+		g.enemies.clear()
+		_run(g, 3.2)
+	check(came > 0, "newcomers elsewhere")
+
+
 func test_who_followed_the_hero_upstairs_and_died_there_is_dead() -> void:
 	var g := _game(_site(_game(Vector2i(300, 500))).front())
 	var site := _site(g)

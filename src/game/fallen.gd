@@ -8,6 +8,9 @@ extends RefCounted
 ## A dungeon under the land is where its entrance is, on whatever floor: going up and down its
 ## stairs is not going away.
 
+## Ground this close (tiles) to where one fell counts as cleared: nobody new settles there.
+const CLEARED := 40
+
 ## One that was killed.
 class Spot:
 	extends RefCounted
@@ -77,6 +80,15 @@ func update(w: GameWorld) -> void:
 		w.note("left behind", "killed", spots.size() - near.size())
 		spots = near
 		_map = null
+
+
+## Has the hero cleared the ground around tile [param tile] of the world?
+func cleared(tile: Vector2i) -> bool:
+	for s: Spot in spots:
+		var d := (s.at - tile).abs()
+		if maxi(d.x, d.y) < CLEARED:
+			return true
+	return false
 
 
 ## How many places in zone [param z] of the current map are taken by the dead.

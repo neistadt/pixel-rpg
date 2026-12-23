@@ -2076,6 +2076,9 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) ->
 		var y := _cell_center(idx / map.width)
 		if hidden and _tuning.field_of_view and in_sight(x, y):
 			continue
+		# A dungeon the hero comes to has its other inhabitants, but later on it stays as it is.
+		if (hidden or place_key() == null) and fallen.cleared(Fallen.tile_of(self, x, y)):
+			continue
 		if Vector2(x - player.x, y - player.y).length() > least and not GridPhysics.overlaps(map, x, y, def.radius, def.radius):
 			var e := Actors.Enemy.new(def, x, y)
 			var first := enemies.size()

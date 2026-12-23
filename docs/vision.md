@@ -196,7 +196,8 @@ truth; propose changes via PR, don't silently diverge.
 - Killed monsters stay dead in a broad region around the hero, everywhere alike, and only come back once the
   hero has left it (David, Dec 23; `Fallen`). For now 200 tiles, about 27 s of walking (TUNE World "Stay dead", with
   a switch for the old endless ones). A dungeon and all its floors are where its entrance is, so its stairs never
-  bring anybody back. Closing the game doesn't either. Nobody new ever appears in view.
+  bring anybody back. Closing the game doesn't either. Nobody new ever appears in view, or
+  settles within 40 tiles of where one fell.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
 ## The larger world (Dec 22, David)
