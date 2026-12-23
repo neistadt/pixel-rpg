@@ -163,6 +163,9 @@ truth; propose changes via PR, don't silently diverge.
 - Open question, TUNE toggle: dying on a lower floor puts you back at the stairs you came down
   by (on) or at the start (off). Everything about coming back after a death is in
   `src/game/respawn.gd`, on its own because David will revisit it.
+- When you die, a boss starts over: full health and shell, back at its spot, its minions gone (David,
+  Dec 23; TUNE "Bosses heal when you die"). Each try is a whole fight, so you win by playing better or
+  coming back stronger, not by wearing it down.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
 ## The larger world (Dec 22, David)

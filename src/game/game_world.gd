@@ -1234,6 +1234,7 @@ func update(dt: float) -> void:
 		_handle_enemy_contacts()
 	_handle_contacts()
 	_handle_spawns(dt)
+	respawn.settle(self)
 	var follow := minf(1.0, dt * 10.0)
 	camera += (Vector2(player.x, player.y) - camera) * follow
 
@@ -2228,7 +2229,7 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 	if p.hp <= 0:
 		log_event("hero dies, respawns")
 		note("died", _kind_of(source))
-		respawn.revive(self)
+		respawn.died(self)
 		return true
 	return false
 

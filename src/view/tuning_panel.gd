@@ -316,6 +316,7 @@ func _tab_world() -> void:
 		visible = false
 	))
 	_toggle("Respawn on the floor you died on (off = at the start)", "respawn_on_floor")
+	_toggle("Bosses heal when you die (and their minions are gone)", "boss_heals")
 	_slider("Enemy count", 0.0, 40.0, 1.0, "enemy_count")
 	_toggle("Minimap in the corner (tap it for the world map)", "minimap")
 	_slider("Minimap size (share of the screen's short side)", 0.14, 0.4, 0.02, "minimap_size")

@@ -135,6 +135,56 @@ func test_door_opens_when_you_respawn_after_dying_inside() -> void:
 	check(world.boss_alive(), "the boss is still there")
 
 
+func test_boss_starts_over_when_you_die() -> void:
+	for heals: bool in [true, false]:
+		var t := defaults()
+		t.boss_heals = heals
+		t.enemy_count = 0
+		var world := GameWorld.new(DungeonMap.generate(96, 96, 7, 0.35, true), t, _defs(), 7)
+		var room := world.map.boss_room
+		world.player.x = (room.position.x + 3) * GridPhysics.TILE
+		world.player.y = (room.position.y + 3) * GridPhysics.TILE
+		world.update(DT)
+		var boss: Actors.Enemy = null
+		for e: Actors.Enemy in world.enemies:
+			if e.def.boss:
+				boss = e
+		boss.shell_hp = 0
+		boss.hp = 5
+		boss.x += 20.0
+		world._burst_minions(boss)
+		check(world.minion_count(boss) > 0, "it has minions")
+		var other := Actors.Enemy.new(world.def_by_id("slime"), world.player.x + 60.0, world.player.y)
+		world.enemies.append(other)
+		world.player.invulnerable = 0.0
+		check(world._hurt_player(world.player.hp), "the hit kills you")
+		world.update(DT)
+		check(world.enemies.has(other), "other enemies stay")
+		if not heals:
+			check(world.enemies.has(boss) and boss.hp == 5 and world.minion_count(boss) > 0, "off: as you left it")
+			continue
+		eq(world.enemies.size(), 2, "one boss, no minions")
+		for e: Actors.Enemy in world.enemies:
+			if e.def.boss:
+				eq(e.hp, boss.def.hp, "full health")
+				eq(e.shell_hp, boss.def.shell.hp, "whole shell")
+				near(Vector2(e.x, e.y).distance_to(boss.home), 0.0, 0.01, "back at its spot")
+				check(e.guarding, "waits for you")
+
+
+func test_boss_in_a_dungeon_you_left_starts_over_too() -> void:
+	var world := _arena()
+	var boss := _boss(world, 80.0, 0.0)
+	boss.hp = 5
+	var place := Place.of(world)
+	world.enemies = []
+	world._places[Vector2i(1, 1)] = place
+	world._hurt_player(world.player.hp)
+	world.update(DT)
+	eq(place.enemies.size(), 1, "still one boss")
+	eq(place.enemies[0].hp, boss.def.hp, "healed")
+
+
 func test_shell_takes_the_damage_and_cracks_until_it_breaks() -> void:
 	var world := _arena()
 	var b := _boss(world, 30.0, 0.0)

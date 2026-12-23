@@ -85,6 +85,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
 | `boss met` | boss | |
+| `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a run
 
