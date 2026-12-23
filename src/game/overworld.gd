@@ -202,6 +202,9 @@ static func surface(world: DungeonMap) -> DungeonMap:
 	m.windowed = world.windowed
 	m.origin = world.origin
 	m.shore = world.shore
+	m.terrain = world.terrain
+	m.trees = world.trees
+	m.crowns = world.crowns
 	return m
 
 

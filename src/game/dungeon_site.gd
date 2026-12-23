@@ -12,6 +12,11 @@ extends RefCounted
 
 ## Tiles the hill covers.
 const SIZE := Vector2i(19, 20)
+## Where no trees grow (tiles of the world): on it, and in front so that its mouth isn't hidden.
+func clearing() -> Rect2i:
+	return area().grow(2).grow_individual(0, 3, 0, 0)
+
+
 ## The hall, corridor and stairs with their walls, without the mouth's row.
 const INSIDE := Rect2i(3, 1, 13, 16)
 const DOOR := 4

@@ -156,7 +156,7 @@ func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 			for at: Vector2i in chunks:
 				var c := LandChunk.from_bytes(chunks[at], terrain)
 				c.seen.fill(0)
-				chunks[at] = c.to_bytes(terrain.grounds)
+				chunks[at] = c.to_bytes(terrain)
 			land[file] = var_to_bytes(chunks)
 		elif file.begins_with("dungeon_"):
 			var site := DungeonSite.from_bytes(bytes, fort)

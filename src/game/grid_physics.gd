@@ -13,7 +13,8 @@ class MoveResult:
 	var hit_y: bool = false
 
 
-static func move(map: DungeonMap, x: float, y: float, half_w: float, half_h: float, dx: float, dy: float, swims: bool = false) -> MoveResult:
+## [param slips]: walking head-on into a tree it goes around the trunk instead of stopping.
+static func move(map: DungeonMap, x: float, y: float, half_w: float, half_h: float, dx: float, dy: float, swims: bool = false, slips: bool = false) -> MoveResult:
 	var steps := maxi(1, ceili(maxf(absf(dx), absf(dy))))
 	var sx := dx / steps
 	var sy := dy / steps
@@ -24,16 +25,44 @@ static func move(map: DungeonMap, x: float, y: float, half_w: float, half_h: flo
 		if not r.hit_x and sx != 0.0:
 			var nx := r.x + sx
 			if overlaps(map, nx, r.y, half_w, half_h, swims):
-				r.hit_x = true
+				var by := _around_trunk(map, r.y, floori((nx + signf(sx) * half_w) / TILE), sx, sy, true, nx) if slips else 0.0
+				if by != 0.0 and not overlaps(map, r.x, r.y + by, half_w, half_h, swims):
+					r.y += by
+				else:
+					r.hit_x = true
 			else:
 				r.x = nx
 		if not r.hit_y and sy != 0.0:
 			var ny := r.y + sy
 			if overlaps(map, r.x, ny, half_w, half_h, swims):
-				r.hit_y = true
+				var by := _around_trunk(map, r.x, floori((ny + signf(sy) * half_h) / TILE), sy, sx, false, ny) if slips else 0.0
+				if by != 0.0 and not overlaps(map, r.x + by, r.y, half_w, half_h, swims):
+					r.x += by
+				else:
+					r.hit_y = true
 			else:
 				r.y = ny
 	return r
+
+
+## How far to step aside to get around the tree in the way, 0 if it isn't a tree or it is walked
+## past anyway. [param at]: where it is across its way; [param cell]: the column (row) of cells
+## it runs into; [param ahead], [param aside]: its steps.
+static func _around_trunk(map: DungeonMap, at: float, cell: int, ahead: float, aside: float, along_x: bool, front: float) -> float:
+	if map.trees.is_empty() or absf(aside) > absf(ahead) * 0.5:
+		return 0.0
+	var best := 0.0
+	var least := INF
+	for k: int in range(-1, 2):
+		var side := floori(at / TILE) + k
+		# The front may be in the trunk's cell already, or just before it.
+		for c: int in [cell, floori(front / TILE)]:
+			if map.tree_at(c if along_x else side, side if along_x else c) > 0:
+				var off := at - (side + 0.5) * TILE
+				if absf(off) < least:
+					least = absf(off)
+					best = -1.0 if off < 0.0 else 1.0
+	return best * absf(ahead) * 0.8
 
 
 ## [param swims]: deep water doesn't stop it.
@@ -45,5 +74,7 @@ static func overlaps(map: DungeonMap, cx: float, cy: float, half_w: float, half_
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			if map.is_solid(tx, ty) and not (swims and map.is_swim(tx, ty)):
+				if map.tree_at(tx, ty) > 0 and not DungeonMap.trunk_hits(tx, ty, cx, cy, half_w, half_h):
+					continue
 				return true
 	return false

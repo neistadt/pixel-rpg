@@ -60,7 +60,7 @@ func _make_all(maker: LandMaker) -> Dictionary:
 
 
 func _same(a: LandChunk, b: LandChunk) -> bool:
-	return a.ground == b.ground and a.tiers == b.tiers and a.solid == b.solid and a.rise == b.rise and a.heights == b.heights
+	return a.ground == b.ground and a.tiers == b.tiers and a.solid == b.solid and a.rise == b.rise and a.heights == b.heights and a.trees == b.trees
 
 
 ## Checks that all ground of the world's zones can be walked to from the start, and that no
@@ -320,8 +320,8 @@ func test_a_chunk_is_painted_the_same_through_any_window() -> void:
 	var corner := LandStream.corner_for(Vector2i(150, 190))
 	var here := LandWindow.build(store, corner)
 	var there := LandWindow.build(store, corner + Vector2i(1, -1))
-	var a := baker.bake_region(here, Rect2i(S * 2, S * 2, S, S), true, 3, false, true, true, true)
-	var b := baker.bake_region(there, Rect2i(S, S * 3, S, S), true, 3, false, true, true, true)
+	var a := baker.bake_region(here, Rect2i(S * 2, S * 2, S, S), true, 3, false, true, true, true, true)
+	var b := baker.bake_region(there, Rect2i(S, S * 3, S, S), true, 3, false, true, true, true, true)
 	check(a.get_data() == b.get_data(), "pixel for pixel")
 
 
@@ -333,8 +333,8 @@ func test_changed_land_gets_a_new_version() -> void:
 	var sum := 0
 	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
-		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise])
-	eq([LandMaker.VERSION, sum], [2, 1304964774], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
+	eq([LandMaker.VERSION, sum], [3, 1754674824], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:

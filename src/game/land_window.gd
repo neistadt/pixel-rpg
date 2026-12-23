@@ -18,6 +18,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	var rise := PackedByteArray()
 	var seen := PackedByteArray()
 	var heights := PackedByteArray()
+	var trees := PackedByteArray()
 	for cy: int in CHUNKS:
 		var row: Array[LandChunk] = []
 		for cx: int in CHUNKS:
@@ -30,6 +31,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				rise.append_array(c.rise.slice(y * S, y * S + S))
 				seen.append_array(c.seen.slice(y * S, y * S + S))
 				heights.append_array(c.heights.slice(y * S, y * S + S))
+				trees.append_array(c.trees.slice(y * S, y * S + S))
 	var area := Rect2i(corner * S, Vector2i(CELLS, CELLS))
 	var props: Array[Scenery.Prop] = []
 	var scene := store.start_scene()
@@ -37,6 +39,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	for t: Vector2i in scene.beach:
 		if area.has_point(t):
 			ground[(t.y - area.position.y) * CELLS + t.x - area.position.x] = beach
+			trees[(t.y - area.position.y) * CELLS + t.x - area.position.x] = 0
 	for p: Scenery.Prop in scene.props:
 		if not area.grow(8).has_point(Vector2i(p.at)):
 			continue
@@ -58,8 +61,11 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	map.heights.resize(CELLS * CELLS)
 	for i: int in CELLS * CELLS:
 		map.heights[i] = heights[i] / 32.0
+	var clear: Array[Rect2i] = []
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)
+		clear.append(site.clearing())
+	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return Scenery._by_ocean(store.plan, tile))
 	# Worked out here, on the background thread, instead of when the hero gets there.

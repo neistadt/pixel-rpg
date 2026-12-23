@@ -32,6 +32,11 @@ var _start_scene: Scenery.Placed = null
 var dungeon_defs: Dictionary = {}
 var dungeon_floors: int = 0
 var most_stairs: int = 3
+## How many trees new land gets (1 = as the data says).
+var tree_amount: float = 1.0:
+	set(value):
+		tree_amount = value
+		_maker.tree_amount = value
 var _levels: int
 ## Plan cell -> [DungeonSite], or null where the land had no room.
 var _dungeons: Dictionary = {}
@@ -192,7 +197,7 @@ func save() -> void:
 		var c: LandChunk = _chunks[at]
 		if c.changed:
 			var g := _group_of(at)
-			_group(g)[at] = c.to_bytes(terrain.grounds)
+			_group(g)[at] = c.to_bytes(terrain)
 			c.changed = false
 			touched[g] = true
 	for g: Vector2i in touched:

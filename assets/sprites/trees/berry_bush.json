@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "name": "berry_bush",
+  "width": 26,
+  "height": 19,
+  "palette": {
+    "a": "#1A3B2D",
+    "b": "#28592F",
+    "c": "#3A7738",
+    "d": "#56953F",
+    "e": "#7DB54A",
+    "f": "#8E2A40",
+    "g": "#A5D05C",
+    "h": "#C8404C",
+    "i": "#F08A7A"
+  },
+  "pixels": [
+    "..............ba..........",
+    "..........babadea.........",
+    "......aabaeddgdea.........",
+    "......bgiggggeieiba.......",
+    ".....agehfgegehfhfea......",
+    "....bbgehfcddddceeca......",
+    "....bcgddccdcecedbbdbaba..",
+    "..abdcgeccccdeccbbbbbcca..",
+    "..bedcbbcdcecccgbbbbbcca..",
+    ".beeccddddeccggeeeddcibba.",
+    "abcccddddeebgdgeiedcchfbba",
+    "aaddddedcccceidchfddbcbbca",
+    "..agdddcbcdcehfddddcbbbca.",
+    "...bedeccddccccdbbbbibcba.",
+    "...bdbdccedccdibbbbbhfbba.",
+    "....abcbbdbbbchfbbbbbbba..",
+    ".....bbcbbbbbccbbbbbbaa...",
+    "......bbaaaaaaabbaaaa.....",
+    ".......a.......ba........."
+  ]
+}

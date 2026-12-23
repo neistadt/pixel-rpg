@@ -32,6 +32,11 @@ var _edges: Dictionary = {}
 var _banks: Dictionary = {}
 ## Where the image being baked starts (pixels from the map's top-left), for region bakes.
 var _off: Vector2i = Vector2i.ZERO
+## The shadow each look of each tree casts (made when first needed).
+var _tree_shadows: Array[Array] = []
+## How dark they are, and how far (cells) a tree can stand from where its shadow falls.
+const TREE_SHADE := 0.3
+const SHADOW_REACH := 4
 
 ## Cells painted around a region so spills from outside it match (see [method bake_region]).
 const APRON := 2
@@ -139,7 +144,7 @@ func bake(map: DungeonMap, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES
 ## Bakes only the cells in [param region] (x right, y up), for one chunk of a big map. It
 ## paints a few cells around it too, so edges spilling in from neighbors match the chunk
 ## next door exactly, then cuts the region out (row 0 = the region's top).
-func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false, pieces: bool = false) -> Image:
+func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int = CliffStyle.ROCK_TILES, bevel: bool = false, shadows: bool = false, layered: bool = false, pieces: bool = false, tree_shadows: bool = false) -> Image:
 	var w := map.width
 	var h := map.height
 	var full := Rect2i(0, 0, w, h)
@@ -215,12 +220,46 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				var above: int = map.ground[(ty + 1) * w + tx]
 				if map.ground_at(tx, ty).walkable and (above == face or _is_door(above)):
 					_shade_top(img, _corner(map, tx, ty))
+	if tree_shadows and not map.trees.is_empty():
+		_shade_trees(img, map, region.grow(SHADOW_REACH).intersection(full))
 	_base.clear()
 	_off = Vector2i.ZERO
 	if known == region:
 		return img
 	var cut := Rect2i((region.position.x - known.position.x) * T, (known.end.y - region.end.y) * T, region.size.x * T, region.size.y * T)
 	return img.get_region(cut)
+
+
+## The shadows of the trees in [param area], cast down and to the right like all others.
+func _shade_trees(img: Image, map: DungeonMap, area: Rect2i) -> void:
+	if _tree_shadows.is_empty():
+		for looks: Array in TreeLook.images_of(_def):
+			var shadows: Array[Image] = []
+			for look: Image in looks:
+				shadows.append(_tree_shadow(look.get_width()))
+			_tree_shadows.append(shadows)
+	for ty: int in range(area.position.y, area.end.y):
+		for tx: int in range(area.position.x, area.end.x):
+			var kind := int(map.trees[ty * map.width + tx])
+			if kind == 0:
+				continue
+			var shadows: Array = _tree_shadows[kind - 1]
+			var look := TreeLook.look_of(map, tx, ty, shadows.size())
+			var shadow: Image = shadows[look.x]
+			var foot := _corner(map, tx, ty) + Vector2i(T / 2 + look.y, T / 2 + TreeLook.FOOT)
+			img.blend_rect(shadow, Rect2i(Vector2i.ZERO, shadow.get_size()), foot - Vector2i(shadow.get_width() * 2 / 5, shadow.get_height() / 2))
+
+
+## A flat oval for a tree [param wide] px across, its edge dithered.
+static func _tree_shadow(wide: int) -> Image:
+	var size := Vector2i(wide, maxi(6, wide * 2 / 5))
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for y: int in size.y:
+		for x: int in size.x:
+			var far := ((Vector2(x + 0.5, y + 0.5) / Vector2(size)) * 2.0 - Vector2.ONE).length()
+			if far < 0.86 or (far < 1.0 and (x + y) % 2 == 0):
+				img.set_pixel(x, y, Color(0.04, 0.08, 0.12, TREE_SHADE))
+	return img
 
 
 ## An arched cave mouth's size in cells: two door cells wide plus a cell of rock each side,

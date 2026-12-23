@@ -59,7 +59,7 @@ static func region(map: DungeonMap, chunk: Vector2i) -> Rect2i:
 
 
 ## Keeps the chunks around [param view] (cells, y up) baked for [param map] with the bake
-## settings [param look] ([cliff_shade, style, bevel, shadows, layered, pieces]);
+## settings [param look] ([cliff_shade, style, bevel, shadows, layered, pieces, tree shadows]);
 ## [param key] names those settings, and a new key or map starts over. Returns true if the
 ## set of textures changed. With [param now] false the chunks under the view are baked in
 ## the background too (they show up a moment later).
@@ -174,4 +174,4 @@ func _start(map: DungeonMap, key: String, chunk: Vector2i, look: Array) -> void:
 
 
 static func _bake(baker: GroundBaker, map: DungeonMap, chunk: Vector2i, look: Array) -> Image:
-	return baker.bake_region(map, region(map, chunk), bool(look[0]), int(look[1]), bool(look[2]), bool(look[3]), bool(look[4]), bool(look[5]))
+	return baker.bake_region(map, region(map, chunk), bool(look[0]), int(look[1]), bool(look[2]), bool(look[3]), bool(look[4]), bool(look[5]), bool(look[6]))

@@ -194,6 +194,8 @@ var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
 ## What happens after the hero dies (see [Respawn]).
 var respawn: Respawn = Respawn.new()
+## Whether the hero is among trees.
+var woods: Woods = Woods.new()
 ## How far the stairs carried the hero since the view last looked (world px), so what the view
 ## itself keeps at world positions (trails) comes along. The view zeroes it.
 var carried: Vector2 = Vector2.ZERO
@@ -444,6 +446,10 @@ func _update_arrows(dt: float) -> void:
 			if map.blocks_flight(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 				_end_arrow(a)
 				break
+			if _tuning.trees_stop_shots and map.tree_stops(nx, ny):
+				note("tree", "arrow")
+				_end_arrow(a)
+				break
 			a.x = nx
 			a.y = ny
 			for e: Actors.Enemy in enemies:
@@ -656,6 +662,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_places.clear()
 	_boss_introduced.clear()
 	respawn.reset()
+	woods = Woods.new()
 	carried = Vector2.ZERO
 	leveling.reset()
 	stats.reset()
@@ -1176,6 +1183,9 @@ func update(dt: float) -> void:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
 			cue("zone:" + land.atlas.plan.zones[came_to].name)
 			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
+			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
+	if land != null:
+		woods.update(self)
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
@@ -1292,7 +1302,7 @@ func _update_player(dt: float) -> void:
 	p.vx = v.x
 	p.vy = v.y
 	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
-	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active)
+	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active, p.dash_timer <= 0.0)
 	var kept := FortSite.fence(map, Vector2(p.x, p.y), Vector2(r.x, r.y)) if map.windowed else Vector2(r.x, r.y)
 	p.x = kept.x
 	p.y = kept.y
@@ -1682,7 +1692,7 @@ func _update_enemies(dt: float) -> void:
 			continue
 		if not e.airborne() and not e.attached():
 			step = step * ground_speed(e.x, e.y, step) + slope_drift(e.x, e.y) * dt
-		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, step.x, step.y)
+		var r := GridPhysics.move(map, e.x, e.y, e.radius, e.radius, step.x, step.y, false, e.state != Actors.Enemy.State.DASH and not e.airborne())
 		e.x = r.x
 		e.y = r.y
 		if e.airborne() and e.leap_time >= e.def.leap.air_time:
@@ -2638,6 +2648,10 @@ func _update_shots(dt: float) -> void:
 			b.x += b.dir.x * step
 			b.y += b.dir.y * step
 			if map.blocks_flight(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
+				b.done = true
+				break
+			if _tuning.trees_stop_shots and map.tree_stops(b.x, b.y):
+				note("tree", "shot")
 				b.done = true
 				break
 			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:

@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "treeFade", "treeShadows", "beachStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -123,6 +123,15 @@ var dungeon_density: float = 0.5
 var mountain_dungeon_density: float = WorldPlanner.MOUNTAIN_DUNGEONS
 ## The same for forts, which stand anywhere but in mountains.
 var fort_density: float = WorldPlanner.FORTS
+## Share of the zones that are forest.
+var forest_share: float = WorldPlanner.FORESTS
+## How many trees new land gets, in forests and everywhere else (1 = normal).
+var tree_amount: float = 1.0
+## Trunks stop arrows and shots (off = they fly past).
+var trees_stop_shots: bool = true
+## How much a tree stays visible in front of the hero or an attacker (1 = it hides them).
+var tree_fade: float = 0.4
+var tree_shadows: bool = true
 ## Tiles from one mountain pass to the next along a border (0 = no rock around mountains).
 var pass_tiles: int = 240
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
