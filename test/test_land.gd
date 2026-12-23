@@ -534,7 +534,7 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 		stream.home = plan.tile_of(plan.start)
 		var w := _game(stream, stream.home)
 		var name := "seed %d" % seed_value
-		eq(w.map.props.size(), scenery.scenes["shipwreck"].items.size(), name + ": the wreck is there")
+		eq(w.map.props.size(), scenery.scenes["shipwreck"].items.size() + 1, name + ": the wreck and the one who had the sword are there")
 		var to_water := 99
 		for p: Scenery.Prop in w.map.props:
 			for c: Vector2i in p.cells() if p.def.id == "rowboat" else ([] as Array[Vector2i]):

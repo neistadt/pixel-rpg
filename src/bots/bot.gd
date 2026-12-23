@@ -177,7 +177,9 @@ func _look(w: GameWorld) -> void:
 		var at := Vector2(e.x, e.y) - l.hero
 		if absf(at.x) > _view.x or absf(at.y) > _view.y or e.attached() or Wildlife.is_hidden(e) or not w.in_sight(e.x, e.y):
 			continue
-		if Wildlife.harmless(e) or e.held:
+		# Whoever sits in a narrow way has to go, once there is something to do it with.
+		var blocks := e.def.immovable and e.post >= 0 and not w.weapon.unarmed
+		if (Wildlife.harmless(e) and not blocks) or e.held:
 			continue
 		var s := Seen.new()
 		s.enemy = e
@@ -381,7 +383,7 @@ func _pickup(w: GameWorld, calm: bool) -> Vector2:
 	var best := Vector2.ZERO
 	var best_d := INF
 	for k: Actors.Pickup in w.pickups:
-		var wanted := (k.def.heal > 0 and hurt and (calm or low)) or (k.def.arrows > 0 and calm and style.bow and w.arrows_left < w.quiver_size())
+		var wanted := (k.def.heal > 0 and hurt and (calm or low)) or (k.def.arrows > 0 and calm and style.bow and w.arrows_left < w.quiver_size()) or (k.def.weapon != "" and w.weapon.unarmed)
 		var to := Vector2(k.x - w.player.x, k.y - w.player.y)
 		if not wanted or absf(to.x) > _view.x or absf(to.y) > _view.y or to.length() >= best_d:
 			continue

@@ -136,6 +136,12 @@ var weapon: WeaponDef = WeaponDef.basic()
 var shield: ShieldDef = ShieldDef.basic()
 ## False when the shield slot or the quiver's arrow slot is empty (see [Equipment]).
 var shield_equipped: bool = true
+## Everything the hero has, of which the above is in hand (null: only that). [member gear_changed]:
+## the rules changed it, and the view should show and store it.
+var gear: Equipment = null
+var gear_changed: bool = false
+## The start of a new game.
+var ashore: WashedAshore = WashedAshore.new()
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -741,6 +747,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	stats.reset()
 	stats.apply(self)
 	_resuming = null
+	ashore.reset()
 	land = stream
 	land.go_to(tile)
 
@@ -749,6 +756,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 func resume(stream: LandStream, game: SavedGame) -> void:
 	enter_land(stream, game.world_seed, game.tile())
 	beaten = game.beaten.duplicate(true)
+	ashore.beaten = game.ashore.duplicate()
 	_resuming = game
 
 
@@ -804,6 +812,7 @@ func _arrive(next: DungeonMap) -> void:
 	_populate()
 	_zone = hero_zone()
 	land.atlas.forget_place()
+	ashore.settle(self)
 	if _resuming != null:
 		var game := _resuming
 		_resuming = null
@@ -856,6 +865,7 @@ func _move_window(next: DungeonMap) -> void:
 	var alive := _count_enemies()
 	for z: int in map.zones():
 		_fill(z, enemy_quota(z) - int(alive.get(z, 0)), LandWindow.shared(cells))
+	ashore.settle(self)
 
 
 ## Halfway down the stairs [param s] from the land: the hero goes on in the dungeon they lead
@@ -1236,6 +1246,7 @@ func update(dt: float) -> void:
 	_update_shots(dt)
 	_update_chunks(dt)
 	Drops.update(self, dt)
+	ashore.update(self)
 	leveling.update(self, dt)
 	stats.apply(self)
 	_update_boss_door()
@@ -1763,6 +1774,7 @@ func _update_enemies(dt: float) -> void:
 			deaths.append(Actors.Death.new(e.x, e.y, e.def, e.facing_left))
 			sound("death")
 			leveling.reward(self, e)
+			ashore.fell(e)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))
 	enemies = alive
@@ -1992,6 +2004,9 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i()) -> void:
 		if map.in_boss_room(idx % map.width, idx / map.width) or map.stairwell_at(idx % map.width, idx / map.width).has_area():
 			continue
 		if known.has_point(Vector2i(idx % map.width, idx / map.width)):
+			continue
+		# The first beach is for who belongs there.
+		if map.cove != null and map.cove.is_inside(Vector2i(idx % map.width, idx / map.width) + map.origin):
 			continue
 		if wild:
 			def = Habitat.pick(self, Vector2i(idx % map.width, idx / map.width))
@@ -2386,6 +2401,10 @@ func _land(e: Actors.Enemy) -> void:
 	e.vx = 0.0
 	e.vy = 0.0
 	shake = maxf(shake, _tuning.screen_shake)
+	# Its last step may have gone a hair past the spot it jumped for, into a wall.
+	if GridPhysics.overlaps(map, e.x, e.y, e.radius, e.radius) and not GridPhysics.overlaps(map, e.leap_to.x, e.leap_to.y, e.radius, e.radius):
+		e.x = e.leap_to.x
+		e.y = e.leap_to.y
 	var spot := Vector2(e.x, e.y)
 	if (Vector2(player.x, player.y) - spot).length() > e.radius + player.radius + lp.land_radius:
 		return
@@ -2925,7 +2944,8 @@ func _spawn_swarm(def: EnemyDef, at: Vector2, count: int) -> void:
 
 ## What the hero has and has room for, as [Loot] sees it.
 func loot_need() -> Loot.Need:
-	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size())
+	var bow := gear == null or gear.ranged_weapon() != null
+	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0)
 
 
 ## Rolls what a beaten enemy drops and pops it out of the body at [param at] (see [Drops]).
@@ -2981,6 +3001,12 @@ func _hero_damage(e: Actors.Enemy, base: float) -> int:
 ## A punch does only TUNE "Punch damage" (a fraction of a hit). Fractions add up on each
 ## enemy, so every few punches take off a whole hit point.
 func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) -> void:
+	if e.def.fist_proof:
+		e.guard_flash = 0.15
+		sound("clank")
+		log_event("%s %s does nothing" % [source, e.tag()])
+		note("armor", e.def.id)
+		return
 	var damage := _hero_damage(e, _tuning.punch_damage) if _hittable(e) else 0
 	if damage > 0:
 		_hit(e, away, damage, knock, "none", source, false)

@@ -42,7 +42,8 @@ tries, a level about every 10 minutes early on.
 The bots play like people as far as we can tell, which is for David to judge from the replays:
 they act on what was on the screen a moment ago, move two thumbs at a limited speed, misjudge
 distances, miss tells and drift off now and then. On a journey nobody tells them where a dungeon
-is: they only know what the hero has seen. They explore like someone with the minimap in the corner
+is: they only know what the hero has seen. Sword bots start with nothing, like a new player, and take the sword from
+the beach; bow bots keep their gear, since there is no bow to find yet. They explore like someone with the minimap in the corner
 (`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They walk up to forts but don't go in yet.
@@ -111,13 +112,15 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `beaten` | enemy | XP |
 | `hurt`, `died` | what did it ("red_slime bump") | damage |
 | `block` | what was blocked | |
+| `ambush` | who came out of the sand all around the hero | how many |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap`, `drowned` | how, to what | |
-| `drop`, `pickup` | item | hit points or arrows gained |
+| `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), meadow, crabs, path, grove, mud, exit, out | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |

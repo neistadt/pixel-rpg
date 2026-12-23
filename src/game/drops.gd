@@ -37,7 +37,7 @@ static func update(w: GameWorld, dt: float) -> void:
 		k.age += dt
 		if not k.landed:
 			_fly(w.map, k, dt)
-		if lifetime > 0.0 and k.age >= lifetime:
+		if lifetime > 0.0 and k.def.weapon == "" and k.age >= lifetime:
 			w.log_event("%s fades" % k.def.id)
 			continue
 		var close := Vector2(k.x - p.x, k.y - p.y).length() <= p.radius + REACH
@@ -72,6 +72,8 @@ static func _fly(map: DungeonMap, k: Actors.Pickup, dt: float) -> void:
 
 ## Takes a pickup if the hero has room for what it gives. False leaves it on the floor.
 static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
+	if k.def.weapon != "":
+		return _take_weapon(w, k)
 	var p := w.player
 	var heal := mini(k.def.heal, p.max_hp - p.hp)
 	var more := mini(k.def.arrows, w.quiver_size() - w.arrows_left)
@@ -88,4 +90,17 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 		w.log_event("hero picks up %s, arrows %d->%d" % [k.def.id, w.arrows_left - more, w.arrows_left])
 		w.note("pickup", k.def.id, more)
 		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, Actors.Gain.Kind.ARROWS))
+	return true
+
+
+## Takes a weapon in hand.
+static func _take_weapon(w: GameWorld, k: Actors.Pickup) -> bool:
+	if w.gear == null or not w.gear.take(k.def.weapon):
+		return false
+	w.gear.give_to(w)
+	w.gear_changed = true
+	w.sound("pickup")
+	w.log_event("hero picks up the %s" % k.def.display_name)
+	w.note("pickup", k.def.id)
+	w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, k.def.display_name.to_upper(), Actors.Gain.Kind.ARROWS))
 	return true

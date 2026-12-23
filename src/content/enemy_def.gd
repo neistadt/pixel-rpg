@@ -139,6 +139,8 @@ var weight: int = 1
 var mass: float = 2.0
 ## Never pushed by anything; the player rebounds off it instead.
 var immovable: bool = false
+## Bare hands do nothing to it.
+var fist_proof: bool = false
 ## Collision radius in world px.
 var radius: float = 6.0
 ## Whole-number sprite scale, so big enemies look big.
@@ -191,6 +193,7 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.weight = int(item.get("weight", 1))
 		e.mass = float(item.get("mass", 2.0))
 		e.immovable = bool(item.get("immovable", false))
+		e.fist_proof = bool(item.get("fistProof", false))
 		e.radius = float(item.get("radius", 6.0))
 		e.scale = int(item.get("scale", 1))
 		e.boss = bool(item.get("boss", false))

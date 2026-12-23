@@ -17,6 +17,11 @@ const HEARD := 200.0
 const STEER := 0.2
 ## After running this long it may calm down or hide.
 const RUN_AT_LEAST := 0.7
+## Coming out of the sand takes this long (s).
+const EMERGE := 0.7
+## The hero is in among those buried: this near the middle of their ring, or to one of them (px).
+const AMBUSH := 48.0
+const STEPPED_ON := 24.0
 ## The ways tried when the straight one is blocked, in radians off it.
 const DETOURS: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]
 
@@ -37,7 +42,10 @@ static func update(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
 			Actors.Enemy.Mood.CALM:
 				_calm(w, e, to, dt)
 			Actors.Enemy.Mood.HIDDEN:
-				_hide(w, e, to)
+				if d.buried:
+					_dig_out(w, e, dt)
+				else:
+					_hide(w, e, to)
 			Actors.Enemy.Mood.WARN:
 				_stand(e, to)
 				if to.length() > d.sees * 1.3:
@@ -77,6 +85,9 @@ static func hurt(w: GameWorld, e: Actors.Enemy) -> void:
 	voice(w, e, "death" if e.hp <= 0 else "hurt")
 	if d.spill_count > 0 and not e.spilled:
 		_spill(w, e)
+	if d.wakes_as != "" and e.hp > 0:
+		_wake(w, e)
+		return
 	if e.def.immovable:
 		return
 	match d.temper:
@@ -144,7 +155,7 @@ static func startle(w: GameWorld, e: Actors.Enemy, alarms: bool = true) -> void:
 ## Makes it go after the hero, and with it its pack.
 static func anger(w: GameWorld, e: Actors.Enemy) -> void:
 	for other: Actors.Enemy in w.enemies:
-		if other != e and (other.pack != e.pack or other.def != e.def or other.mood == Actors.Enemy.Mood.FLEE):
+		if other != e and (other.pack != e.pack or other.def != e.def or other.mood == Actors.Enemy.Mood.FLEE or is_hidden(other)):
 			continue
 		if other.mood != Actors.Enemy.Mood.ANGRY:
 			_feel(other, Actors.Enemy.Mood.ANGRY)
@@ -240,6 +251,48 @@ static func _hide(w: GameWorld, e: Actors.Enemy, to: Vector2) -> void:
 		startle(w, e)
 	else:
 		_warn(w, e)
+
+
+## Calls the whole ring of [param e] out of the sand, one just after the other.
+static func _ambush(w: GameWorld, e: Actors.Enemy) -> void:
+	var n := 0
+	for other: Actors.Enemy in w.enemies:
+		if other.def == e.def and other.pack == e.pack and is_hidden(other) and other.emerge == INF:
+			other.emerge = EMERGE + n * 0.12
+			n += 1
+	w.note("ambush", e.def.id, n)
+
+
+## In the sand: stays there, or is on its way out.
+static func _dig_out(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
+	e.vx = 0.0
+	e.vy = 0.0
+	if e.emerge == INF:
+		var hero := Vector2(w.player.x, w.player.y)
+		if not w.swim.active and (hero.distance_to(e.home) < AMBUSH or hero.distance_to(Vector2(e.x, e.y)) < STEPPED_ON):
+			_ambush(w, e)
+		return
+	var was := e.emerge
+	e.emerge -= dt
+	if was > EMERGE and e.emerge <= EMERGE:
+		w.sound_at("stepSand", e.x, e.y)
+		voice(w, e, "warn")
+	if e.emerge <= 0.0:
+		e.emerge = INF
+		_feel(e, Actors.Enemy.Mood.ANGRY)
+		# Not all of them at once.
+		e.strike_cooldown = w.rng().randf_range(0.0, 1.0)
+
+
+## A blow got it out of its place after all: it makes off.
+static func _wake(w: GameWorld, e: Actors.Enemy) -> void:
+	var next := w.def_by_id(e.def.wild.wakes_as)
+	if next == null:
+		return
+	e.def = next
+	w.ashore.fell(e)
+	w.sound_at("stepSand", e.x, e.y)
+	startle(w, e)
 
 
 static func _flee(w: GameWorld, e: Actors.Enemy, to: Vector2) -> void:
@@ -621,7 +674,15 @@ static func _open_way(w: GameWorld, e: Actors.Enemy, want: Vector2) -> Vector2:
 			return v
 		if short == Vector2.ZERO:
 			short = v
-	return short
+	if short != Vector2.ZERO:
+		return short
+	# In a narrow passage: straight along it, however slanted the way it wanted.
+	var along := Vector2(signf(way.x), 0.0)
+	var across := Vector2(0.0, signf(way.y))
+	for v: Vector2 in [along, across] if absf(way.x) > absf(way.y) else [across, along]:
+		if v != Vector2.ZERO and _is_open(w, e, v, 8.0):
+			return v
+	return Vector2.ZERO
 
 
 static func _is_open(w: GameWorld, e: Actors.Enemy, way: Vector2, ahead: float) -> bool:

@@ -113,6 +113,8 @@ var fort: FortSite = null
 var storey: int = 0
 ## Things standing or lying about, back to front (their tiles are solid already).
 var props: Array[Scenery.Prop] = []
+## The shut-in beach the world starts on, if it is around here.
+var cove: Cove = null
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
 ## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
 ## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).

@@ -162,6 +162,7 @@
   "treeFade": 0.4,
   "treeShadows": true,
   "beachStart": true,
+  "bareStart": true,
   "worldsKept": 5,
   "xpFactor": 1.0,
   "xpFirstLevel": 30,

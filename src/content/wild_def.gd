@@ -72,6 +72,10 @@ var hops: bool = false
 var hides: float = 0.0
 ## Others like it this close run when it does.
 var alarm: float = 0.0
+## Waits in the sand, unseen, in a ring with its pack until the hero walks in among them.
+var buried: bool = false
+## What it is once a blow has moved it from its place: another animal's id ("" = the same).
+var wakes_as: String = ""
 ## Flies this high (px), always or, with [member perches], only to get away.
 var flies: float = 0.0
 var perches: bool = false
@@ -121,6 +125,8 @@ static func parse(d: Dictionary) -> WildDef:
 	w.hops = bool(d.get("hops", false))
 	w.hides = float(d.get("hides", 0.0))
 	w.alarm = float(d.get("alarm", 0.0))
+	w.buried = bool(d.get("buried", false))
+	w.wakes_as = str(d.get("wakesAs", ""))
 	w.flies = float(d.get("flies", 0.0))
 	w.perches = bool(d.get("perches", false))
 	w.warns = float(d.get("warns", 0.0))

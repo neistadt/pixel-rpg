@@ -99,6 +99,8 @@ class Enemy:
 	## its room), and goes back once they leave.
 	var guarding: bool = false
 	var home: Vector2 = Vector2.ZERO
+	## Waits on the first beach: its number there ([member Cove.foes]), else -1.
+	var post: int = -1
 	## Shell trait: hp left in the shell (0 once it has broken off).
 	var shell_hp: int = 0
 	## Fist trait: pulling back, then punching out along [member fist_dir].
@@ -127,6 +129,8 @@ class Enemy:
 	## Animals (see [Wildlife]): their mood and how long they have been in it.
 	var mood: Mood = Mood.CALM
 	var mood_time: float = 0.0
+	## Seconds until it is out of the sand it was buried in (INF: nothing has called it).
+	var emerge: float = INF
 	## Head down between strolls.
 	var grazing: bool = false
 	## The [member uid] of the leader of its herd or pack (0 = alone), and how many they were.
