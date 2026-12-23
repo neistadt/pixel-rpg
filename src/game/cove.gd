@@ -330,6 +330,8 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 		for v: int in 2:
 			open[center + o.inland * u + side * (o.shifts[0] + v)] = BEACH
 	var shift := 0
+	# Where each piece begins that has a wandering edge: [its first row, its code].
+	var edges: Array[Vector2i] = []
 	# Which side things are on.
 	var hand := 1 if rough.call(7, 7) % 2 == 0 else -1
 	for k: int in def.way.size():
@@ -349,8 +351,15 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 				for s: int in 2:
 					var bay := sin(u * 0.45 + int(rough.call(k, s)) % 63 / 10.0) * 1.5 + 1.5
 					cut[s] = round_off + roundi(bay) + int(rough.call(k * 100 + u / 2, s + 1)) % 2
+			elif p.wander > 0.0 and p.width < 9:
+				cut = Vector2i(int(rough.call(k * 100 + u, 3)) % 2, int(rough.call(k * 100 + u, 4)) % 2)
+			elif p.wander > 0.0:
+				for s: int in 2:
+					cut[s] = clampi(roundi(sin(u * 0.9 + int(rough.call(k / 3, s + 50)) % 63 / 10.0) * 1.2 + 0.8), 0, 2) + int(rough.call(k * 100 + u, s + 3)) % 2
 			for v: int in range(cut.x, p.width - cut.y):
 				open[center + o.inland * (u0 + u) + side * (left + v)] = code
+		if p.wander > 0.0:
+			edges.append(Vector2i(u0, k))
 		var base := Vector2(center) + Vector2(0.5, 0.5) + Vector2(o.inland) * (u0 - 0.5) + Vector2(side) * (left + (p.width - 1) / 2.0)
 		cove._add_foes(p.foes, base, o.inland, side * hand, land.corner)
 		for spot: CoveDef.Spot in p.spots:
@@ -366,6 +375,7 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 						open[c] = there
 			cove._add_foes(spot.foes, at, o.inland, side * hand, land.corner)
 		u0 += length
+	_wander(open, def, edges, center, o, rough)
 	cove.exit = center + o.inland * u0 + side * o.shifts[-1] + land.corner
 	# Rock around all of it, but for the end of the way.
 	var rock: Dictionary = {}
@@ -395,6 +405,42 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 	for c: Vector2i in open:
 		cove.cells[(c.y - low.y) * cove.size.x + c.x - low.x] = open[c]
 	return cove
+
+
+## No straight lines across the way: where pieces that wander begin, their edges wind, each a bit differently, so that
+## a rim is wide here and gone there. None is ever thinner than half of what it should be, so what lies
+## across the way still does.
+static func _wander(open: Dictionary, def: CoveDef, edges: Array[Vector2i], center: Vector2i, o: Option, rough: Callable) -> void:
+	if edges.is_empty():
+		return
+	var side := _across(o.inland)
+	var codes: Dictionary[int, int] = {}
+	var code := WAY
+	for k: int in def.way.size():
+		codes[k] = code
+		code += 1 + def.way[k].spots.size()
+	var reach := 0
+	for e: Vector2i in edges:
+		reach = maxi(reach, def.way[e.y].width / 2 + 1)
+	var end := edges[-1].x + def.way[edges[-1].y].length + o.longer
+	for v: int in range(-reach, reach + 1):
+		var starts: Array[int] = []
+		for n: int in edges.size():
+			var p := def.way[edges[n].y]
+			var wave := sin(v * 0.6 + int(rough.call(n, 31)) % 63 / 10.0) + 0.6 * sin(v * 1.3 + int(rough.call(n, 32)) % 63 / 10.0)
+			var at := edges[n].x + roundi(wave * p.wander / 1.6 + (int(rough.call(v, n + 40)) % 3 - 1) * 0.4)
+			if n > 0:
+				at = maxi(at, starts[-1] + def.way[edges[n - 1].y].length / 2)
+			starts.append(at)
+		for u: int in range(mini(starts[0], edges[0].x), end):
+			var c := center + o.inland * u + side * (o.shifts[-1] + v)
+			if not open.has(c):
+				continue
+			var k := edges[0].y - 1
+			for n: int in starts.size():
+				if u >= starts[n]:
+					k = edges[n].y
+			open[c] = codes[k]
 
 
 ## Returns what its cells are.

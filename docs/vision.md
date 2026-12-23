@@ -267,7 +267,8 @@ truth; propose changes via PR, don't silently diverge.
     gets past, a sword makes it jump out and scuttle off. Behind it lies one wide valley (David, Dec 23: a row of
     rooms between rocks felt too much like a gauntlet): trees, tall grass, rabbits, a pond, no set path. Its edges are
     cliffs behind thick woods and water. Crabs hide in a sandy hollow in the middle, come out all around whoever walks
-    in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on.
+    in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on; its banks
+    wind and its rim is wide here and gone there (`wander`; David, Dec 23: not a rectangle).
     So only two things have to be passed, the stubborn crab and the mud.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.

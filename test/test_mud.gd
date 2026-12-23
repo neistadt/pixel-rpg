@@ -157,3 +157,12 @@ func test_out_of_breath_nobody_sinks_again_and_again() -> void:
 			sunk += 1
 	eq(sunk, 1, "went under once")
 	check(w.player.x > 12.0 * T, "and got across once they had their breath back (%.1f)" % (w.player.x / T))
+
+
+func test_dipping_a_toe_in_is_not_having_been_through_it() -> void:
+	var w := _bog()
+	_until(w, Vector2.RIGHT, func() -> bool: return w.swim.in_mud)
+	_until(w, Vector2.LEFT, func() -> bool: return not w.swim.active)
+	check(not w.mud.crossed, "it still can't pull them under")
+	_cross(w)
+	check(w.mud.crossed, "now it can")
