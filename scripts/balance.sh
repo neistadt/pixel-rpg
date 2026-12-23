@@ -34,6 +34,10 @@ if grep -hE "SCRIPT ERROR|Parse Error|^ERROR" "$out"/log.*; then
   echo "FAILED: errors while playing" >&2
   exit 1
 fi
+if [ "$(cat "$out"/log.* | grep -cE "^shard [0-9]+ done")" -ne "$JOBS" ]; then
+  echo "FAILED: not everything was played (did Godot crash?)" >&2
+  exit 1
+fi
 rm -rf "$out"/tmp* "$out"/log.*
 play res://tools/bot_runs.gd -- "--out=$out" --report "--commit=${GITHUB_SHA:-}" "$@"
 echo "Everything is in $OUT"

@@ -135,6 +135,7 @@ func _play() -> void:
 	runs.close()
 	fights.close()
 	events.close()
+	print("shard %d done" % mine)
 
 
 ## Which recordings to keep: every journey, and one fight of each sort. Any other run can be
