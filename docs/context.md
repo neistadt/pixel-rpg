@@ -183,7 +183,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Bot runs (Dec 23, `docs/bot-runs.md`): bots play fights and whole journeys on GitHub (Actions, "Balance
   runs", startable from the phone) and end in a one-page summary; David watches recorded runs in
   the game (title screen, BOT RUNS) to judge whether they play like people. The release
-  `bot-runs` holds the newest recordings and data.
+  `bot-runs` holds the newest recordings and data; each batch is kept as `bot-runs-<number>`.
 - Previews: for artwork work, show David screenshots before any APK build. Web builds
   (GitHub Pages) are on demand, or offered when they'd help validate a specific change.
   Neither is built yet; build each the first time it's needed.
