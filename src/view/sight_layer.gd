@@ -43,7 +43,8 @@ bool in_dungeon(ivec2 c) {
 
 // How much of the open land shows this many tiles into it.
 float land_fade(float far) {
-	return 1.0 - smoothstep(land_reach * 0.15, land_reach, far);
+	float near = 1.0 - smoothstep(0.0, land_reach, far);
+	return near * mix(0.7, 1.0, near);
 }
 
 // 1 if nothing blocks the way from e to p (tile units, y up), less where it goes on over open
@@ -248,6 +249,8 @@ void fragment() {
 ## Remembered places, sampled MEMORY_RES pixels per tile.
 const MEMORY_RES := 4
 const MAX_MOUTHS := 8
+## A [member land_reach] that leaves the land as it is.
+const NO_LIMIT := 1000.0
 ## Seconds for remembered land to go dark when stepping into a hall under it.
 const LAND_FADE := 0.4
 
@@ -348,7 +351,7 @@ var blur: float = 0.0
 ## Art pixels per traced pixel.
 var _coarse: int = 1
 ## See the shader's land_reach.
-var land_reach: float = 1000.0
+var land_reach: float = NO_LIMIT
 ## Mouths of the dungeon the hero is in: the middle, and the way in (tiles).
 var mouths: PackedVector4Array = PackedVector4Array()
 var _screen: Vector2 = Vector2.ONE
@@ -560,10 +563,10 @@ func refresh(map: DungeonMap, sight: Sight, eye: Vector2, dt: float, fade: float
 		mat.set_shader_parameter("soft", soft)
 		mat.set_shader_parameter("open", sight.open)
 	# Only the picture: what is remembered is all that was really seen.
-	_material.set_shader_parameter("land_reach", land_reach if land_reach < _reach else 1000.0)
+	_material.set_shader_parameter("land_reach", land_reach)
 	_blur_material.set_shader_parameter("dark", Vector3(dark.r, dark.g, dark.b))
 	var given := mouths.slice(0, MAX_MOUTHS)
-	_material.set_shader_parameter("mouth_count", 0 if outside or land_reach >= _reach else given.size())
+	_material.set_shader_parameter("mouth_count", 0 if outside or land_reach >= NO_LIMIT else given.size())
 	given.resize(MAX_MOUTHS)
 	_material.set_shader_parameter("mouths", given)
 	# Only the picture shows the mountain; what is remembered stays what was really seen.

@@ -213,6 +213,32 @@ func test_its_pictures_show_who_is_behind_a_wall() -> void:
 	check(inside.image.get_pixel(p.gate * 16 + 8, inside.ground - 72).a == 1.0, "the passage has a floor")
 
 
+func test_walking_along_a_battlement_changes_nothing() -> void:
+	var painter := FortPainter.new(_fort_def())
+	eq((painter._tiles["merlon"] as Image).get_height(), FortPainter.MERLON, "a merlon's height")
+	eq((painter._tiles["crenel"] as Image).get_height(), FortPainter.CRENEL, "a crenel's height")
+	var p := FortPlan.make(_fort_def(), 3)
+	var out := painter.outside(p)
+	var whole := 0
+	var hidden := 0
+	for level: int in range(1, p.levels()):
+		for y: int in p.size.y:
+			for x: int in p.size.x:
+				var c := Vector2i(x, y)
+				if p.at(c, level) != FortPlan.PARAPET:
+					continue
+				var high := 0
+				for part: Rect2i in FortLook.battlement(out, c, level):
+					high += part.size.y
+					check(out.hidden_by(part.position / 16) >= y, "%s on %d shows only what nothing nearer hides" % [c, level])
+				if high == (FortPainter.MERLON if (x + y) % 2 == 0 else FortPainter.CRENEL):
+					whole += 1
+				elif high == 0:
+					hidden += 1
+	check(whole > 0, "most stand free")
+	check(hidden > 0, "a tower hides some")
+
+
 func test_pieces_have_sprites() -> void:
 	for id: String in _fort_def().pieces:
 		var piece: FortDef.Piece = _fort_def().pieces[id]

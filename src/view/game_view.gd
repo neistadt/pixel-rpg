@@ -150,15 +150,15 @@ var _land_open: float = 1.0
 const FORT_FLARE := 0.35
 ## How far the land outside shows from in a dungeon or fort (tiles past the mouth or window), and
 ## right at a dungeon's mouth.
-const LAND_FROM_INSIDE := 6.0
-const LAND_FROM_MOUTH := 11.0
+const LAND_FROM_INSIDE := 8.0
+const LAND_FROM_MOUTH := 15.0
 ## Seconds for all of the land to come into view when stepping out.
 const LAND_OPENS := 0.35
 ## Daylight falling in at a dungeon's mouth: how far (px), and its color.
 const DAYLIGHT_REACH := 130.0
 const DAYLIGHT := Color(1.1, 1.02, 0.84)
 ## With daylight falling in, how much of the glare outside is left.
-const GLARE_LEFT := 0.6
+const GLARE_LEFT := 0.45
 ## How much of the dungeons' darkness a fort has: it has windows and people live in it.
 const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
@@ -1373,7 +1373,7 @@ func _process(delta: float) -> void:
 	_sight.blur = tune.sight_blur
 	# Out in the open the whole view is there at once, equally bright; only that brightness settles.
 	_land_open = move_toward(_land_open, 1.0 if is_outdoors() else 0.0, dt / LAND_OPENS)
-	_sight.land_reach = lerpf(_land_from_inside(eye), float(tune.sight_range_outdoors) + 1.0, _land_open * _land_open) if tune.daylight_in and _world.map.has_zones() else 1000.0
+	_sight.land_reach = lerpf(_land_from_inside(eye), float(tune.sight_range_outdoors) + 1.0, _land_open * _land_open) if tune.daylight_in and _world.map.has_zones() and _land_open < 1.0 else SightLayer.NO_LIMIT
 	_sight.mouths = _mouths() if tune.daylight_in else PackedVector4Array()
 	_sight.refresh(_world.map, _world.sight, eye, dt, tune.sight_fade, tune.seen_brightness * Stairwell.memory_level(_world) if tune.remember_seen else 0.0, tune.soft_sight, c_outline, is_outdoors())
 	_update_camera_base()
