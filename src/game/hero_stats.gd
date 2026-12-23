@@ -117,6 +117,7 @@ func _change(w: GameWorld, id: String, by: int) -> void:
 	var hp_before := p.max_hp
 	var stamina_before := w.stamina.most
 	placed[id] = points(id) + by
+	w.note("point", id, by)
 	var hp := p.hp
 	var breath := w.stamina.value
 	apply(w)

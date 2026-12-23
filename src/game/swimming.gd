@@ -88,6 +88,7 @@ func tire(w: GameWorld, dt: float) -> bool:
 	w.player.invulnerable = 0.0
 	w.cancel_charge()
 	w.log_event("hero goes under")
+	w.note("drowned")
 	return true
 
 

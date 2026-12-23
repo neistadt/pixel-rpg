@@ -163,6 +163,9 @@ truth; propose changes via PR, don't silently diverge.
 - Open question, TUNE toggle: dying on a lower floor puts you back at the stairs you came down
   by (on) or at the start (off). Everything about coming back after a death is in
   `src/game/respawn.gd`, on its own because David will revisit it.
+- When you die, a boss starts over: full health and shell, back at its spot, its minions gone (David,
+  Dec 23; TUNE "Bosses heal when you die"). Each try is a whole fight, so you win by playing better or
+  coming back stronger, not by wearing it down.
 - The world seed gives the same dungeon only with the same difficulty, floors and stairs settings.
 
 ## The larger world (Dec 22, David)
@@ -357,7 +360,7 @@ truth; propose changes via PR, don't silently diverge.
   "Drop rate" and "Drop need boost": 1 doubles the chance when nearly out). Pickups
   (`assets/content/pickups.json`) pop out of the body in arcs, bounce to a stop, bob and glint,
   are collected by walking over them (only with room for them), and blink then fade after TUNE
-  "Pickups fade after" (15 s). `scripts/balance.sh` simulates drop frequency per enemy and play
+  "Pickups fade after" (15 s). `scripts/balance.sh drops` simulates drop frequency per enemy and play
   style (`tools/balance_drops.gd`).
 - Empty slots (Dec 19, David): the sword, shield, bow and arrow slots can each be empty. An
   empty melee hand is Fists (`type: unarmed` in weapons.json): a short jab that can't charge
@@ -420,6 +423,17 @@ truth; propose changes via PR, don't silently diverge.
 - They are spent on their own screen (`StatsView`): the gold button under the bars while there are any,
   or MENU, HERO. Points placed can be taken back until the screen is closed. Later: undone for gold
   (TUNE has a button that takes all back for now).
+
+## Balance (Dec 23, David)
+
+- Judged by many simulated runs, not by feeling alone. Targets that "feel right for now", for an average player in a
+  zone at their level: a normal enemy takes 3 to 6 seconds, a group costs about a third of the health, a
+  boss takes 2 to 4 tries, a level about once per 10 minutes at first, every 30 to 60 minutes later.
+- Bots have a goal (find a dungeon, beat its boss) and a time limit. Without signs on where to go they
+  wander like a person would; how long they need says something about the world too.
+- David can watch any recorded run in real time on his phone.
+- Every future feature logs enough that bot runs can be evaluated. Later the same log could show
+  how real players do, all together; that isn't built.
 
 ## Animals
 

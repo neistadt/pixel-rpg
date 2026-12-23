@@ -30,7 +30,7 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
-	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor",
+	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "beachStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
@@ -127,6 +127,8 @@ var fort_density: float = WorldPlanner.FORTS
 var pass_tiles: int = 240
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
 var respawn_on_floor: bool = true
+## When you die, a boss gets its health and shell back and its minions are gone.
+var boss_heals: bool = true
 var knockback: float = 0.0
 var enemy_count: int = 0
 var show_debug_overlay: bool = false

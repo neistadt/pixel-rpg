@@ -77,6 +77,8 @@ static func worth(def: EnemyDef, t: Tuning) -> int:
 ## The hero of [param w] beat [param e].
 func reward(w: GameWorld, e: Actors.Enemy) -> void:
 	var amount := 0 if e.stung_out else worth(e.def, w.tuning())
+	if not e.stung_out:
+		w.note("beaten", e.def.id, amount)
 	if amount <= 0:
 		return
 	if w.tuning().xp_numbers:
@@ -89,6 +91,7 @@ func reward(w: GameWorld, e: Actors.Enemy) -> void:
 func add(w: GameWorld, amount: int) -> void:
 	if gain(amount, w.tuning()) > 0:
 		w.log_event("hero reaches level %d" % level)
+		w.note("level", "", level)
 		w.save_wanted = true
 		_to_celebrate = true
 

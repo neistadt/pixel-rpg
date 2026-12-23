@@ -96,7 +96,7 @@ Keep it current when something important changes.
 - Weapon sets and drops (Dec 19): melee and ranged weapon sets with a SWAP button above ATK,
   a limited quiver, and rare need-based heart/arrow drops that pop out of beaten enemies.
   `scripts/screenshot.sh ... --pose=drops|drops_landed [--weapon=bow]` stages them;
-  `scripts/balance.sh` prints the drop frequency simulation (first piece of issue #22).
+  `scripts/balance.sh drops` prints the drop frequency simulation (first piece of issue #22).
 - Outdoors (Dec 19): a door in the dungeon leads to a procedural outdoor area with hills
   (tiers, cliffs, stairs), lakes in depressions, sand, dirt, pebbles, short and tall grass
   and sun lighting. Tile types are data with attributes so they can drive behavior later;
@@ -180,6 +180,10 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   every push; CI runs the same script. PRs skip the slow APK export (~2.5 min of a ~3 min run)
   unless `plugins/`, `addons/`, `export_presets.cfg`, `project.godot` or `.github/` changed;
   `main` always builds and publishes it.
+- Bot runs (Dec 23, `docs/bot-runs.md`): bots play fights and whole journeys on GitHub (Actions, "Balance
+  runs", startable from the phone) and end in a one-page summary; David watches recorded runs in
+  the game (title screen, BOT RUNS) to judge whether they play like people. The release
+  `bot-runs` holds the newest recordings and data.
 - Previews: for artwork work, show David screenshots before any APK build. Web builds
   (GitHub Pages) are on demand, or offered when they'd help validate a specific change.
   Neither is built yet; build each the first time it's needed.
@@ -196,7 +200,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 
 ## Open items
 
-- Issue #1: Play builds must not include the dev updater or the install permission. When
+- Issue #1: Play builds must not include the dev updater, the bot
+  runs (they download from GitHub too) or the install permission. When
   moving to Play's internal testing track, Play's In-App Updates API can replace it.
 - Play Console registration ($25) and internal testing track, when ready.
 - Next design steps: decide steering and combat defaults from playtesting, then start on

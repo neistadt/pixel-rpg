@@ -1,0 +1,108 @@
+# Bot runs: testing the balance
+
+Bots play the real rules without a screen, much faster than a person, so that numbers can be
+judged from hundreds of fights instead of a feeling. Playing costs no AI tokens: it is a script,
+on GitHub or on any machine with Godot. An agent only reads the one-page summary, and searches
+the data behind it when something needs explaining.
+
+## Start one
+
+- From a phone: GitHub, Actions, "Balance runs", Run workflow. The summary shows on the run's
+  page. The release `bot-runs` holds the newest recordings and data (`data.zip`).
+- Locally: `scripts/balance.sh` (all cores), results in `build/bot-runs/`. Under a minute:
+  `scripts/balance.sh --duels=2 --groups=4 --bosses=0 --journeys=0`.
+- To try a change before making it: `--set=enemyCount=12,knockback=120` (keys of
+  `assets/tuning/defaults.json`; the workflow has the same field).
+- The same command on the same code gives the same runs. `--only=<part of a run's name>` plays
+  just those again and keeps their recordings.
+- `scripts/balance.sh drops` is the older drop frequency simulation.
+
+## What is played
+
+Nine kinds of bot: clumsy, average or skilled, with a sword, a bow, or both
+(`assets/content/bots.json`). Each plays:
+
+| Kind | What | Ends after at most |
+|---|---|---|
+| `duel` | one enemy (or one swarm) in a small arena | 60 s |
+| `group` | three common enemies | 90 s |
+| `boss` | the dungeon's boss, at the level journeys arrive with | 4 min |
+| `journey` | a new game: washed ashore, wander, find a dungeon, beat its boss | 20 min |
+
+What is wanted (`tools/balance_plan.json`, David, Dec 23, "feels right for now"; an average player
+in a zone at their level): an enemy takes 3-6 s, a group costs about a third of the health, a boss takes 2-4
+tries, a level about every 10 minutes early on.
+
+The bots play like people as far as we can tell, which is for David to judge from the replays:
+they act on what was on the screen a moment ago, move two thumbs at a limited speed, misjudge
+distances, miss tells and drift off now and then. On a journey nobody tells them where a dungeon
+is: they only know what the hero has seen, keep a rough heading, and turn when it leads nowhere.
+They don't learn: the tenth try at a boss is played like the first.
+
+## Read the results
+
+1. `summary.md`: what is outside the targets, then three small tables. Start here, and stop
+   here if it answers the question.
+2. `scripts/bot_query.py "<SQL>"` searches the rest (`--fetch` first gets the newest runs from
+   GitHub; without SQL it lists the columns). Don't read the CSV files whole: `events.csv` has tens of
+   thousands of lines.
+
+   ```
+   # what kills average bots on journeys
+   scripts/bot_query.py "SELECT e.what, count(*) n FROM events e JOIN runs r USING (run)
+     WHERE e.kind='died' AND r.kind='journey' AND r.skill='average' GROUP BY 1 ORDER BY n DESC"
+   # the costliest fights, and one of them blow by blow
+   scripts/bot_query.py "SELECT run, fight, start, foes, hp_lost FROM fights ORDER BY hp_lost DESC LIMIT 10"
+   scripts/bot_query.py "SELECT t, kind, what, hp FROM events WHERE run='...' AND t BETWEEN 60 AND 75"
+   ```
+
+- `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never).
+- `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
+- `events`: everything that happened (below), with the hero's health, level, place and tile then.
+
+## Events
+
+The rules note what happens through `GameWorld.note(kind, what, amount)` ([PlayLog],
+`src/game/play_log.gd`). It doesn't know who is playing, so the same rows could later come from
+real players; nothing is collected or sent today, and only bot runs switch it on.
+
+**Every new feature that matters to how the game plays notes what it does**, so that runs can be
+evaluated. Add the kind here. A kind never changes its meaning.
+
+| Kind | What | Amount |
+|---|---|---|
+| `attack` | swing, charged N, shot N, punch, dash strike | |
+| `hit` | enemy | damage |
+| `armor` | enemy whose armor stopped it | |
+| `beaten` | enemy | XP |
+| `hurt`, `died` | what did it ("red_slime bump") | damage |
+| `block` | what was blocked | |
+| `tired` | what used up the stamina | |
+| `dash`, `hop`, `swap`, `drowned` | how, to what | |
+| `drop`, `pickup` | item | hit points or arrows gained |
+| `level` | | the new level |
+| `point` | stat | 1, or -1 taken back |
+| `place` | outdoors, fort, dungeon, dungeon B2 | |
+| `zone` | its name | its difficulty |
+| `boss met` | boss | |
+| `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
+
+## Watch a run
+
+Title screen, BOT RUNS (top right): the newest recordings, played again in the real game with
+the bot's thumbs drawn. PAUSE, SPEED (x1, x2, x4), and NEXT EVENT jumps to the next fight, place, boss or death.
+
+A recording (`src/bots/run_recording.gd`) holds what the thumbs did in every rule step, a
+snapshot of the whole world every 2 s, and the enemies, weapons, tuning and land it was played with. The
+thumbs play the game again ([RunPlayer]); the snapshots put right what another processor or a
+newer build does differently, so an old run still shows what happened. On the
+machine it was made on, a run comes out exactly the same (tested).
+[WorldSnapshot] finds the variables of the hero and enemies by itself; a new variable of [GameWorld]
+that matters in play goes on its `WORLD` list.
+
+## Code
+
+- `src/bots/`: `Bot` (fighting) and `BotGuide` (finding the way) decide, `HeroControls` are the
+  thumbs, `BotRun` plays one run, `RunReport` writes the summary.
+- `tools/bot_runs.gd`: the script that plays many. `src/view/runs_view.gd`, `replay_bar.gd` and
+  `GameView.replay`: watching.

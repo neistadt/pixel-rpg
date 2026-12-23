@@ -104,6 +104,18 @@ func swap_set() -> bool:
 	return true
 
 
+## Puts what is equipped in the hands of the hero of [param w], which drops any charge.
+func give_to(w: GameWorld) -> void:
+	w.weapon = weapon()
+	w.shield = shield()
+	w.quiver = quiver()
+	w.shield_equipped = shield_equipped()
+	w.arrows_equipped = arrows_equipped()
+	w.gear_weight = weight()
+	w.arrow_weight = arrow_weight()
+	w.cancel_charge()
+
+
 ## Index of the first melee or ranged weapon (melee falls back to the first weapon).
 func _first(ranged: bool) -> int:
 	for i: int in weapons.size():

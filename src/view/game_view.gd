@@ -187,6 +187,15 @@ var _world_def: WorldDef = null
 var _starting: bool = false
 ## The saved game to go on with (CONTINUE on the title), or null for a new one.
 var resume: SavedGame = null
+## A recorded run to watch instead of playing (see [RunPlayer]), else null. It brings its own
+## rules' data, tuning, gear, hero and land, and nothing of it is saved.
+var replay: RunRecording = null
+var _replayer: RunPlayer = null
+var _replay_bar: ReplayBar = null
+## Where the land of the run that is watched is unpacked.
+const REPLAY_FOLDER := "user://replay/world"
+## Back to the list of runs.
+signal replay_closed
 ## A new level's cue, waiting for the moment on screen to be over.
 var _level_cue: String = ""
 ## Seconds until the game is saved again while playing, on top of when the app is hidden or left.
@@ -249,6 +258,12 @@ func _ready() -> void:
 	_sfx.add_in_background(PixelAssets.read_text("res://assets/audio/animals.json"))
 	add_child(_sfx)
 	apply_sound_settings()
+	if replay != null:
+		_store.current.copy_from(Tuning.from_dict(replay.tuning, _store.current))
+		_store.current.show_debug_overlay = false
+		_store.current.opening_scene = false
+		_store.current.warp_map = false
+		_settings.haptics = false
 	if not tuning_overrides.is_empty():
 		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
 	_font = PixelAssets.parse_font(PixelAssets.read_text("res://assets/ui/font5x7.json"))
@@ -259,6 +274,10 @@ func _ready() -> void:
 		sex = str(resume.look.get("sex", sex))
 		race = str(resume.look.get("race", race))
 		look_seed = int(resume.look.get("seed", look_seed))
+	if replay != null:
+		sex = str(replay.look.get("sex", sex))
+		race = str(replay.look.get("race", race))
+		look_seed = int(replay.look.get("seed", look_seed))
 	if hero_override != "":
 		var parts := hero_override.split(",")
 		sex = parts[0]
@@ -268,17 +287,20 @@ func _ready() -> void:
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
-	var weapons := WeaponDef.parse_all(PixelAssets.read_text("res://assets/content/weapons.json"))
+	var weapons := WeaponDef.parse_all(_content("content/weapons.json"))
 	if weapons.is_empty():
 		push_error("Bad weapons: " + PixelAssets.last_error)
-	var shields := ShieldDef.parse_all(PixelAssets.read_text("res://assets/content/shields.json"))
+	var shields := ShieldDef.parse_all(_content("content/shields.json"))
 	if shields.is_empty():
 		push_error("Bad shields: " + PixelAssets.last_error)
-	var arrows := ArrowDef.parse_all(PixelAssets.read_text("res://assets/content/arrows.json"))
+	var arrows := ArrowDef.parse_all(_content("content/arrows.json"))
 	if arrows.is_empty():
 		push_error("Bad arrows: " + PixelAssets.last_error)
 	_equipment = Equipment.new(weapons, shields, arrows)
-	Stores.EquipmentStore.load_into(_equipment)
+	if replay == null:
+		Stores.EquipmentStore.load_into(_equipment)
+	else:
+		_equipment.apply_dict(replay.gear)
 	# Screenshots: "--weapon=fists,bow" fills both sets (the last one is in use); "no_bow"
 	# empties the ranged set, "--shield=none" the left hand.
 	for id: String in weapon_override.split(",", false):
@@ -296,13 +318,13 @@ func _ready() -> void:
 	for i: int in _equipment.arrows.size():
 		if _equipment.arrows[i].id == arrow_override:
 			_equipment.arrow_index = i
-	_pickup_defs = PickupDef.parse_all(PixelAssets.read_text("res://assets/content/pickups.json"))
+	_pickup_defs = PickupDef.parse_all(_content("content/pickups.json"))
 	if _pickup_defs.is_empty():
 		push_error("Bad pickups: " + PixelAssets.last_error)
 	for pd: PickupDef in _pickup_defs:
 		_load_texture("pickup:" + pd.id, "res://assets/" + pd.sprite_path, {})
-	_defs = EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/enemies.json"))
-	_defs.append_array(EnemyDef.parse_all(PixelAssets.read_text("res://assets/content/animals.json")))
+	_defs = EnemyDef.parse_all(_content("content/enemies.json"))
+	_defs.append_array(EnemyDef.parse_all(_content("content/animals.json")))
 	for def: EnemyDef in _defs:
 		_load_texture("enemy:" + def.id, "res://assets/" + def.sprite_path, def.palette_override)
 		if def.wild != null:
@@ -331,17 +353,24 @@ func _ready() -> void:
 	else:
 		_load_texture("stairs", "res://assets/sprites/stairs/%s.json" % _dungeon_defs[0].stairs_look, {})
 	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed()) if resume == null else resume.world_seed
+	if replay != null:
+		seed_value = replay.world_seed
 	_remember_seed(seed_value)
 	var beach := resume != null or _starts_on_beach()
-	_world = GameWorld.new(_waiting_room() if beach else _make_world(seed_value), tuning(), _defs, seed_value)
+	var start := _waiting_room() if beach or replay != null else _make_world(seed_value)
+	if replay != null and replay.land.is_empty():
+		start = RunRecording.unpack_arena(replay.arena)
+	_world = GameWorld.new(start, tuning(), _defs, seed_value)
 	_world.sight.background = true
 	_world.look = {"sex": sex, "race": race, "seed": look_seed}
-	if beach:
+	if replay != null:
+		_replayer = RunPlayer.new(replay)
+	elif beach:
 		_plan_world(seed_value)
 	else:
 		_start_world()
 	_world.pickup_defs = _pickup_defs
-	_world.stats.defs = StatDef.parse_all(PixelAssets.read_text("res://assets/content/stats.json"))
+	_world.stats.defs = StatDef.parse_all(_content("content/stats.json"))
 	if _world.stats.defs.is_empty():
 		push_error("Bad stats: " + PixelAssets.last_error)
 	if start_outdoors:
@@ -365,6 +394,25 @@ func _ready() -> void:
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
 	relayout()
+	if replay != null and not replay.land.is_empty():
+		_walk_recorded_land()
+
+
+## A file of the rules' data: the recorded run's own while one is watched.
+func _content(path: String) -> String:
+	var recorded := replay.text(path) if replay != null else ""
+	return recorded if recorded != "" else PixelAssets.read_text("res://assets/" + path)
+
+
+func _walk_recorded_land() -> void:
+	_world_def = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
+	replay.unpack_land(REPLAY_FOLDER)
+	var plan := LandStore.stored_plan(REPLAY_FOLDER, _world_def)
+	if plan == null:
+		push_error("The recorded run has no land")
+		return
+	walk_world(plan, _world_def, REPLAY_FOLDER, plan.tile_of(plan.start))
+	_world.land.punctual = true
 
 
 func equipment() -> Equipment:
@@ -394,16 +442,9 @@ func swap_sets() -> void:
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
-	_world.weapon = _weapon
-	_world.shield = _equipment.shield()
-	_world.quiver = _equipment.quiver()
-	_world.shield_equipped = _equipment.shield_equipped()
-	_world.arrows_equipped = _equipment.arrows_equipped()
-	_world.gear_weight = _equipment.weight()
-	_world.arrow_weight = _equipment.arrow_weight()
-	_world.cancel_charge()
+	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
-	if not smoke:
+	if not smoke and replay == null:
 		Stores.EquipmentStore.save(_equipment)
 	if not reload_art:
 		return
@@ -498,7 +539,8 @@ func _build_ui() -> void:
 	add_child(_ui_layer)
 	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
 	_map.warp = warp_to
-	_map.debug_changed = _store.save
+	if replay == null:
+		_map.debug_changed = _store.save
 	_panel = TuningPanel.new(self, ui_scale)
 	_panel.visible = false
 	_ui_layer.add_child(_panel)
@@ -542,6 +584,10 @@ func _build_ui() -> void:
 	_menu_button.pressed.connect(func() -> void: _menu_open = not _menu_open)
 	_ui_layer.add_child(_menu_button)
 	_ui_layer.add_child(_map)
+	if _replayer != null:
+		_replay_bar = ReplayBar.new(_replayer, _world, _font, ui_scale)
+		_replay_bar.back_pressed.connect(func() -> void: replay_closed.emit())
+		_ui_layer.add_child(_replay_bar)
 	# Under the panels: they cover the minimap.
 	_ui_layer.move_child(_map, 0)
 	# The buttons stay above both panels, so either can be closed with its own button.
@@ -564,7 +610,8 @@ func _release_controls() -> void:
 	_button_index = -1
 	_map_index = -1
 	_points_index = -1
-	_world.cancel_charge()
+	if _replayer == null:
+		_world.cancel_charge()
 
 
 ## The full-screen world map.
@@ -589,6 +636,8 @@ func open_world_preview() -> void:
 
 
 func _starts_on_beach() -> bool:
+	if replay != null:
+		return false
 	return smoke_on_beach if smoke else tuning().beach_start
 
 
@@ -725,7 +774,7 @@ func save_land() -> void:
 
 ## Saves where the hero is every few seconds, and at once when the rules ask for it.
 func _keep_game(dt: float) -> void:
-	if _world.paused:
+	if _world.paused or replay != null:
 		return
 	_save_in -= dt
 	if _save_in <= 0.0 or _world.save_wanted:
@@ -790,6 +839,12 @@ func close_map() -> bool:
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
 	var covered := _map.open or _stats.open
+	if _replay_bar != null:
+		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
+			b.visible = false
+		_replay_bar.visible = not covered
+		_replay_bar.refresh(Rect2(_safe), _unit())
+		return
 	_menu_button.visible = not screen_open and not covered
 	var shown := screen_open or (_menu_open and not covered)
 	_hero_button.visible = shown and not screen_open
@@ -1104,7 +1159,7 @@ static func fresh_seed() -> int:
 ## Saves the seed as the last world played, for the title's REPLAY and COPY (not in
 ## dev screenshots or the CI smoke run, which shouldn't touch the saved settings).
 func _remember_seed(seed_value: int) -> void:
-	if smoke or map_seed != 0:
+	if smoke or map_seed != 0 or replay != null:
 		return
 	_settings.world_seed = seed_value
 	_settings.save()
@@ -1141,7 +1196,7 @@ func _process(delta: float) -> void:
 	_update_camera_base()
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
-	_world.paused = _map.open or _stats.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0
+	_world.paused = _map.open or _stats.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
@@ -1214,12 +1269,47 @@ func _update_outside_sounds(dt: float) -> void:
 ## frame's length.
 func _step_world(dt: float) -> void:
 	var tune := tuning()
+	if _replayer != null:
+		_step_replay(dt)
+		return
 	if not tune.fixed_step or _world.paused:
 		_stepper.reset()
 		_world.update(dt)
 		return
 	for _i: int in _stepper.steps_for(dt, tune.step_rate):
 		_world.update(_stepper.step)
+
+
+## Goes to a moment of the recorded run (seconds).
+func watch_from(seconds: float) -> void:
+	_replayer.jump(_world, roundi(seconds * replay.step_rate))
+
+
+## The same for a recorded run: the bot's thumbs do it all again.
+func _step_replay(dt: float) -> void:
+	if _world.paused:
+		_stepper.reset()
+		return
+	for _i: int in _stepper.steps_for(dt * _replay_bar.speed, replay.step_rate):
+		if _replayer.done():
+			return
+		_replayer.before_step(_world, _equipment.ranged_active, swap_sets)
+		_world.update(_stepper.step)
+		if _world.swap_requested:
+			_world.swap_requested = false
+			if _equipment.ranged_active:
+				swap_sets()
+		_replayer.after_step(_world)
+	_show_thumbs()
+
+
+## Where the bot's steering thumb is on this screen.
+func _show_thumbs() -> void:
+	var off := _replayer.controls.thumb
+	_move_index = 0 if off != Vector2i.ZERO else -1
+	_anchor = Vector2(_layout.home_x, _layout.home_y)
+	_move_pos = _anchor + Vector2(off.x, -off.y) / tuning().full_speed_distance * tuning().drag_size * minf(_size.x, _size.y)
+	_button_index = 1 if _replayer.pressing else -1
 
 
 const HILL_FX_LIFE := 0.4
@@ -1287,6 +1377,8 @@ func _update_camera_base() -> void:
 
 
 func _update_move_target() -> void:
+	if _replayer != null:
+		return
 	if _move_index < 0:
 		_world.has_move_target = false
 		return
@@ -1315,6 +1407,11 @@ func _update_move_target() -> void:
 ## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
 func _input(event: InputEvent) -> void:
 	if _starting or _panel.visible or _gear.visible or _log.expanded:
+		return
+	if _replay_bar != null and not _map.open:
+		# Only the minimap; the buttons take their own taps.
+		if event is InputEventScreenTouch and event.is_pressed() and _map.mini_rect.has_point((event as InputEventScreenTouch).position):
+			open_map()
 		return
 	if _opening != null and _opening.playing():
 		# A tap skips to the hero standing up (not one left over from pressing WALK).
@@ -2872,8 +2969,20 @@ func _draw_ui() -> void:
 	_draw_swap_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
-	if tuning().show_debug_overlay:
+	if replay != null:
+		_draw_bot_thumb(u)
+	elif tuning().show_debug_overlay:
 		_draw_steering_guide()
+
+
+## A watched run: the bot's steering thumb, and how far it can go.
+func _draw_bot_thumb(u: float) -> void:
+	var reach := tuning().drag_size * minf(_size.x, _size.y)
+	var center := Vector2(_layout.home_x, _layout.home_y)
+	_hud.draw_circle(center, reach, Color(c_outline, 0.35))
+	_hud.draw_arc(center, reach, 0.0, TAU, 48, Color(c_white, 0.6), u)
+	if _move_index >= 0:
+		_hud.draw_circle(_move_pos, reach * 0.45, Color(c_gold, 0.85))
 
 
 ## Debug only: shows the trackpad or drag circle so you can learn where full speed is.
@@ -3567,7 +3676,7 @@ func _draw_points_button(x: float, y: float, u: float) -> void:
 	_points_rect = Rect2()
 	var left := _world.stats.left(_world.leveling.level, tuning())
 	# Not in a boss fight: its health bar is there.
-	if left <= 0 or _world.stats.defs.is_empty() or _world.map.door_locked:
+	if left <= 0 or replay != null or _world.stats.defs.is_empty() or _world.map.door_locked:
 		return
 	var label := "+%d %s" % [left, "POINT" if left == 1 else "POINTS"]
 	var r := Rect2(x - u, y, (PixelText.width(_font, label) + 8) * u, u * 13.0)
