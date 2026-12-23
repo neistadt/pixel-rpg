@@ -28,6 +28,8 @@ var lapses: float = 2.0
 var lapse_time: float = 0.6
 ## Losses to the same thing before it does something else first (see [BotPlan]).
 var patience: int = 3
+## How fast it learns: 1 = like most people, 2 = twice as fast (see [BotLearning]).
+var learns: float = 1.0
 
 
 ## How a bot is armed: which weapon sets it uses, and where its points go, in turns.
@@ -45,6 +47,7 @@ class Book:
 	extends RefCounted
 	var skills: Array[BotSkill] = []
 	var styles: Array[Style] = []
+	var pace := BotLearning.Pace.new()
 	## What a bot sees of the world around the hero (tiles from the middle), like a phone's screen.
 	var view: Vector2 = Vector2(14.0, 6.5)
 
@@ -67,6 +70,14 @@ static func parse(text: String) -> Book:
 	var book := Book.new()
 	var view: Array = d.get("viewTiles", [14.0, 6.5])
 	book.view = Vector2(float(view[0]), float(view[1]))
+	var learning: Dictionary = d.get("learning", {})
+	book.pace.grip = maxf(1.0, float(learning.get("grip", book.pace.grip)))
+	book.pace.found = learning.get("found", {})
+	if learning.has("fought"):
+		book.pace.fought.assign(learning["fought"])
+	if book.pace.fought.is_empty() or not BotLearning.FEATURES.all(func(f: String) -> bool: return book.pace.found.has(f)):
+		PixelAssets.last_error = "Bots: 'learning' needs 'fought' and all of %s in 'found'" % str(BotLearning.FEATURES)
+		return null
 	for item: Dictionary in d.get("skills", []):
 		var s := BotSkill.new()
 		for p: Dictionary in s.get_property_list():

@@ -117,7 +117,7 @@ static func line(info: Dictionary) -> String:
 
 ## A bot for a new game of its own.
 func live_bot(skill: String, style: String) -> LiveBot:
-	return LiveBot.new(_bots.skill(skill), _bots.style(style), _bots.view, randi_range(1, 999999))
+	return LiveBot.new(_bots.skill(skill), _bots.style(style), _bots.view, randi_range(1, 999999), _bots.pace)
 
 
 ## The batch that is playing first.

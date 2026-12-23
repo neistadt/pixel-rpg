@@ -3,6 +3,9 @@ extends RefCounted
 ## Plays a [RunRecording] again: hands its thumbs to the game step by step, and puts the world right
 ## at each snapshot. [GameView] draws it like any game.
 
+## A mark in a recording: the bot found out about a feature.
+const LEARNED := "learned "
+
 var run: RunRecording
 ## The next step to play.
 var step: int = 0
@@ -38,7 +41,12 @@ func is_live() -> bool:
 
 ## "1:05 / 20:00"
 func progress() -> String:
-	return "%s / %s" % [ReplayBar.clock(float(step) / run.step_rate), ReplayBar.clock(run.seconds())]
+	var line := "%s / %s" % [ReplayBar.clock(float(step) / run.step_rate), ReplayBar.clock(run.seconds())]
+	for m: Array in run.marks:
+		var since := step - int(m[0])
+		if since >= 0 and since < BotLearning.SAY_FOR * run.step_rate and str(m[1]).begins_with(LEARNED):
+			return line + BotLearning.news(str(m[1]).trim_prefix(LEARNED))
+	return line
 
 
 ## The land around the hero is being read.

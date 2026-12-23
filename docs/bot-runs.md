@@ -46,7 +46,16 @@ is: they only know what the hero has seen. They explore like someone with the mi
 (`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They walk up to forts but don't go in yet.
-They don't learn: the tenth try at a boss is played like the first.
+
+They learn (`BotLearning`; David, Dec 23). A new game starts with someone who can move and tap ATK, and
+clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
+`bots.json`. Nobody tells them about the rest: they find out by accident (holding ATK too long, tapping in a
+panic), by seeing it work (a shot that lands though it was aimed elsewhere, a blow the shield stops) or by
+trying a button when it is quiet, and then use it more and more. A bow bot therefore starts with its
+sword. How fast each kind learns is `learns`. Fights that start at a level get the practice journeys have by then
+(`learning` in `bots.json`; at level 1 it is their first minute of fighting). The summary says which features they found out about and after how long:
+**what few of them find, players may never find either**. They don't learn a certain boss by heart: the tenth
+try only profits from the general practice. A new feature that has to be discovered goes into `BotLearning.FEATURES`.
 
 They do notice when something is too hard (`BotPlan`; David, Dec 23): after a few losses (`patience`
 in `bots.json`) to the boss, in one dungeon or outdoors, they leave it be until they are a level
@@ -78,7 +87,8 @@ the hero stronger goes into that order.
   minutes and fights: then the same bots play the same fights.
 
 - `runs`: one row per run (`dungeon_at`: when a journey first came into a dungeon, -1 = never;
-  `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger).
+  `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger; `learned`: "dash@122s" = found out then, "dash" =
+  knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end).
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
 - `events`: everything that happened (below), with the hero's health, level, place and tile then.
 
@@ -130,7 +140,7 @@ that matters in play goes on its `WORLD` list.
 
 ## Code
 
-- `src/bots/`: `Bot` (fighting), `BotGuide` (finding the way), `BotScout` (exploring the land) and `BotPlan` (what to do when something is too hard) decide, `HeroControls` are the
+- `src/bots/`: `Bot` (fighting), `BotGuide` (finding the way), `BotScout` (exploring the land), `BotLearning` (what it knows and how well it plays by now) and `BotPlan` (what to do when something is too hard) decide, `HeroControls` are the
   thumbs, `BotRun` plays one run, `RunReport` writes the summary.
 - `tools/bot_runs.gd`: the script that plays many. `src/view/runs_view.gd`, `replay_bar.gd` and
   `GameView.replay`: watching.

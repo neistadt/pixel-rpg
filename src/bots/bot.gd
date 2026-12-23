@@ -18,6 +18,10 @@ const LEAVE_BE := 20.0
 const REACH := 40.0
 ## Enough to turn the hero (and the shield) without walking off.
 const TURN := 8.0
+## An average bot tries a button it doesn't know after about this long without a fight (s).
+const CURIOUS := 90.0
+## Chance that a tap on ATK turns into holding it, or slides off it, while it doesn't know what that does.
+const SLIP := 0.03
 
 ## What an enemy is up to that hurts soon.
 enum Tell { NONE, LUNGE, SLAM, BLAST, BLOW }
@@ -44,7 +48,9 @@ class Look:
 	var seen: Array[Seen] = []
 
 
+## How well it plays by now, at best like [member learning] was told.
 var skill: BotSkill
+var learning: BotLearning
 var style: BotSkill.Style
 ## What it is doing, for the log: "fight", "heal", or what [member BotGuide.aim] says.
 var doing: String = ""
@@ -77,10 +83,13 @@ var _was_at: Vector2 = Vector2.INF
 var _placed: int = 0
 var _fight_path: PackedVector2Array = []
 var _fight_path_at: int = -1000
+## How far off (radians) it aims the next shot.
+var _off: float = 0.0
 
 
-func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int, seed_value: int) -> void:
-	skill = how
+func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int, seed_value: int, pace: BotLearning.Pace) -> void:
+	learning = BotLearning.new(how, armed, pace)
+	skill = learning.skill()
 	style = armed
 	_view = view_tiles * T
 	_rate = rate
@@ -100,6 +109,10 @@ func decide(w: GameWorld) -> HeroControls:
 		_looks.clear()
 		_guide.lose_way()
 	_was_at = hero
+	if doing == "fight":
+		learning.fought += 1.0 / _rate
+	if _step % _steps(1.0) == 0:
+		skill = learning.skill()
 	if _step % LOOK_EVERY == 0:
 		_look(w)
 		if _rng.randf() < skill.lapses / 60.0 * LOOK_EVERY / _rate:
@@ -112,6 +125,40 @@ func decide(w: GameWorld) -> HeroControls:
 		_controls.thumb = Vector2i(_thumb.round())
 	_press_buttons(w)
 	return _controls
+
+
+## Starts with the practice of someone who has come to [param level].
+func start_at(level: int) -> void:
+	learning.start_at(level, _rng)
+	skill = learning.skill()
+
+
+## Learns from what just happened. True if it found out about something new.
+func learn(w: GameWorld, r: PlayLog.Row) -> bool:
+	match r.kind:
+		"hit":
+			# It landed though it was aimed elsewhere.
+			if not _looks.is_empty() and not _looks[-1].seen.is_empty() and w.tuning().auto_aim:
+				var near := Vector2.INF
+				for s: Seen in _looks[-1].seen:
+					if s.at.length() < near.length():
+						near = s.at
+				if absf(rad_to_deg(w.player.aim.angle_to(near))) > 15.0:
+					return learning.saw(BotLearning.AUTO_AIM, r.t, _rng)
+		"block":
+			return learning.saw(BotLearning.SHIELD, r.t, _rng)
+		"dash":
+			return learning.saw(BotLearning.DASH, r.t, _rng)
+		"swap":
+			return learning.saw(BotLearning.SWAP, r.t, _rng)
+		"attack":
+			if r.what.begins_with("charged") or (r.what.begins_with("shot") and r.what != "shot 0"):
+				return learning.saw(BotLearning.CHARGE, r.t, _rng)
+		"hurt":
+			# In a panic the thumb taps about.
+			if not learning.knows(BotLearning.DASH) and _dash_at < 0 and _rng.randf() < 0.1:
+				_dash_at = _step + _steps(0.2)
+	return false
 
 
 func _steps(seconds: float) -> int:
@@ -200,6 +247,9 @@ func _think(w: GameWorld) -> void:
 		return
 	doing = _guide.aim
 	_let_go(w)
+	if style.bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
+		# Nothing going on: what does that button do?
+		_controls.acts |= HeroControls.SWAP
 	_steer(_guide.way(w))
 	doing = _guide.aim
 
@@ -268,7 +318,7 @@ func _dodge(w: GameWorld, foes: Array[Seen], moved: Vector2) -> bool:
 func _pick_answer(w: GameWorld, s: Seen) -> Answer:
 	if _rng.randf() > skill.notices:
 		return Answer.NOTHING
-	var can_block := w.has_shield() and not w.stamina.tired and w.stamina.value > 25.0
+	var can_block := w.has_shield() and learning.knows(BotLearning.SHIELD) and not w.stamina.tired and w.stamina.value > 25.0
 	if can_block and (s.tell == Tell.LUNGE or (s.tell == Tell.BLOW and s.enemy.shaking <= 0.0)) and _rng.randf() < skill.blocks:
 		return Answer.BLOCK
 	return Answer.DASH if _rng.randf() < skill.dashes else Answer.STEP
@@ -279,11 +329,11 @@ func _shake_off(w: GameWorld) -> bool:
 	var n := Clingers.count(w)
 	if n == 0:
 		return false
-	if n >= 2 and w.player.dash_cooldown <= 0.0 and _dash_at < 0 and _rng.randf() < skill.knows:
+	if n >= 2 and w.player.dash_cooldown <= 0.0 and _dash_at < 0 and learning.knows(BotLearning.DASH) and _rng.randf() < skill.knows:
 		_steer(_free_way(w, w.player.aim))
 		_dash_at = _step + _steps(0.05)
 		return true
-	if w.weapon.ranged and style.melee and _later.is_empty():
+	if w.weapon.ranged and style.melee and _later.is_empty() and learning.knows(BotLearning.SWAP):
 		_controls.acts |= HeroControls.SWAP
 	_tap_attack(w)
 	return false
@@ -300,7 +350,7 @@ func _shot_coming(w: GameWorld) -> Vector2:
 			continue
 		# The same for the whole flight.
 		var roll := fposmod(b.range_left + b.speed * b.age, 1.0) if w.has_shield() else 1.0
-		if w.has_shield() and not w.stamina.tired and roll < skill.notices:
+		if w.has_shield() and learning.knows(BotLearning.SHIELD) and not w.stamina.tired and roll < skill.notices:
 			_drop_charge()
 			return to.normalized() * TURN
 		if skill.notices > 0.5:
@@ -431,18 +481,29 @@ func _shoot(w: GameWorld, at: Vector2, far: float) -> void:
 	elif far > range_px * 0.75:
 		_steer(at.normalized())
 	else:
-		_want = at.normalized() * TURN
+		_want = at.normalized().rotated(_off) * TURN
 	if _step < _tap_at or not _later.is_empty() or far > range_px * 0.95:
 		return
 	var draw := 0.09
 	if far > 60.0 and _rng.randf() < skill.charges and not w.stamina.tired:
 		draw = w.weapon.charge_time + 0.08
+	elif _slips(BotLearning.CHARGE):
+		draw = w.weapon.charge_time + 0.15
 	var aim := at.normalized().rotated(deg_to_rad(_rng.randfn(0.0, skill.aim_error)))
 	_controls.acts |= HeroControls.PRESS
 	var loose := _step + _steps(draw)
-	_later.append([loose - _steps(0.04), HeroControls.SWIPE, aim])
+	if _slips(BotLearning.SWIPE) or _rng.randf() < learning.used_to(BotLearning.SWIPE):
+		_later.append([loose - _steps(0.04), HeroControls.SWIPE, aim])
 	_later.append([loose, HeroControls.RELEASE, Vector2.ZERO])
-	_tap_at = loose + _steps(skill.tap * _rng.randf_range(0.9, 1.4))
+	# Without knowing that shots find their target it takes its time to aim, and still misses more.
+	var trusts := learning.used_to(BotLearning.AUTO_AIM)
+	_tap_at = loose + _steps(skill.tap * _rng.randf_range(0.9, 1.4) * (1.5 - 0.5 * trusts))
+	_off = deg_to_rad(_rng.randfn(0.0, skill.aim_error) * (2.0 - trusts))
+
+
+## Does its thumb do by accident what it doesn't know yet?
+func _slips(feature: String) -> bool:
+	return not learning.knows(feature) and _rng.randf() < SLIP
 
 
 func _choose_weapon(w: GameWorld, far: float, armored: bool) -> void:
@@ -456,6 +517,8 @@ func _choose_weapon(w: GameWorld, far: float, armored: bool) -> void:
 		want = true
 	elif far < 40.0:
 		want = false
+	if want != bow and not learning.knows(BotLearning.SWAP) and style.melee:
+		return
 	if want != bow and _later.is_empty() and w.player.cooldown <= 0.0:
 		_drop_charge()
 		_controls.acts |= HeroControls.SWAP
@@ -465,7 +528,10 @@ func _tap_attack(w: GameWorld) -> void:
 	if _step < _tap_at or not _later.is_empty() or w.weapon.ranged:
 		return
 	_controls.acts |= HeroControls.PRESS
-	_later.append([_step + _steps(0.07), HeroControls.RELEASE, Vector2.ZERO])
+	var hold := 0.07
+	if _slips(BotLearning.CHARGE):
+		hold = w.weapon.charge_time + 0.15
+	_later.append([_step + _steps(hold), HeroControls.RELEASE, Vector2.ZERO])
 	_tap_at = _step + _steps(skill.tap * _rng.randf_range(0.85, 1.35))
 
 
@@ -513,7 +579,7 @@ func _let_go(w: GameWorld) -> void:
 	_charge_to = 0
 
 
-func _press_buttons(_w: GameWorld) -> void:
+func _press_buttons(w: GameWorld) -> void:
 	if _dash_at >= 0 and _step >= _dash_at:
 		_dash_at = -1
 		_controls.acts |= HeroControls.DOUBLE_TAP
@@ -522,3 +588,4 @@ func _press_buttons(_w: GameWorld) -> void:
 		_controls.acts |= int(a[1])
 		if int(a[1]) == HeroControls.SWIPE:
 			_controls.swipe(a[2])
+			learning.saw(BotLearning.SWIPE, w.time, _rng)
