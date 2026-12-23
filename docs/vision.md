@@ -431,6 +431,9 @@ truth; propose changes via PR, don't silently diverge.
   boss takes 2 to 4 tries, a level about once per 10 minutes at first, every 30 to 60 minutes later.
 - Bots have a goal (find a dungeon, beat its boss) and a time limit. Without signs on where to go they
   wander like a person would; how long they need says something about the world too.
+- Nobody should need to grind much (David, Dec 23). When something is too hard, there should be something better to
+  do that makes you stronger: small missions first, then exploring. Bots choose in that order and grind
+  only when exploring is too hard as well, so the runs show where the game leaves nothing but grinding.
 - David can watch any recorded run in real time on his phone.
 - Every future feature logs enough that bot runs can be evaluated. Later the same log could show
   how real players do, all together; that isn't built.

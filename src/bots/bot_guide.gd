@@ -2,21 +2,25 @@ class_name BotGuide
 extends RefCounted
 ## Where a bot walks when nobody bothers it: it is washed ashore, knows nothing of the land, and
 ## wanders until it sees a way into a dungeon; there it looks for the stairs down, and on the
-## deepest floor for the boss's door. It only knows what the hero has seen ([WorldChart]), like
+## deepest floor for the boss's door. What is too hard for now it leaves be ([BotPlan]). It only knows what the hero has seen ([WorldChart]), like
 ## someone looking at the screen and the map.
 
 const T := GridPhysics.TILE
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Unknown land straight ahead is better than behind by this many tiles, outdoors and inside.
 const KEEP_GOING := Vector2(30.0, 8.0)
+## Grinds on this much ground around it (cells).
+const GRIND_CELLS := 1500
 ## Plans again after this long (s).
 const REPLAN := 2.5
 ## Standing still for this long while walking (s) is being stuck.
 const STUCK := 1.2
 
-## What it is after now, for the log: "wander", "entrance", "explore", "stairs", "boss".
+## What it is after now, for the log: "wander", "entrance", "explore", "stairs", "boss", "leave" (a
+## dungeon), "return" (to one it knows, the way it came), "grind".
 var aim: String = ""
 var _rng: RandomNumberGenerator
+var _plan_of: BotPlan
 var _path: PackedVector2Array = []
 var _path_map: DungeonMap = null
 var _replan_at: float = 0.0
@@ -27,7 +31,8 @@ var _nudge_until: float = 0.0
 var _nudge: Vector2 = Vector2.ZERO
 
 
-func _init(rng: RandomNumberGenerator) -> void:
+func _init(rng: RandomNumberGenerator, plan: BotPlan) -> void:
+	_plan_of = plan
 	_rng = rng
 	_heading = Vector2.from_angle(rng.randf() * TAU)
 
@@ -104,7 +109,12 @@ func _plan(w: GameWorld) -> void:
 		_path = search(w.map, from, to)
 		if not _path.is_empty():
 			return
-	aim = "wander" if w.hero_zone() == DungeonMap.ZONE_OUTDOORS else "explore"
+	var outside := w.hero_zone() == DungeonMap.ZONE_OUTDOORS
+	if outside and _plan_of.doing(w) == BotPlan.GRIND:
+		aim = "grind"
+		_path = _around(w, from)
+		return
+	aim = "wander" if outside else "explore"
 	_path = _to_unknown(w, from)
 	if _path.size() > 1:
 		var ahead := (_path[-1] - _path[0]).normalized()
@@ -114,47 +124,89 @@ func _plan(w: GameWorld) -> void:
 ## The cell to go to for something it knows about, or (-1, -1).
 func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 	var map := w.map
+	var level := w.leveling.level
+	var up := _plan_of.leaves(w)
 	for s: Stairwell in map.stairs:
 		var below := w.below != null
 		if s.site != null:
 			# One copy is up here and one down there.
 			if s.rect(below).has_point(from):
 				aim = "stairs"
-				return cell_of(s.outside(true)) if below else _foot(s)
+				if below:
+					return _top(s, true) if up else cell_of(s.outside(true))
+				return cell_of(s.outside(false)) if _plan_of.avoids(s.site.cell, level) else _foot(s)
 			continue
 		if s.rect(false).has_point(from):
 			aim = "stairs"
-			return _foot(s)
+			return _foot(s) if _plan_of.goes_down(w, s.depth) else cell_of(s.outside(false))
 		if s.rect(true).has_point(from):
 			aim = "stairs"
-			return cell_of(s.outside(true))
+			return _top(s, true) if up else cell_of(s.outside(true))
 	if w.hero_zone() == DungeonMap.ZONE_OUTDOORS:
-		var best := Vector2i(-1, -1)
-		for s: Stairwell in map.stairs:
-			if s.site is FortSite:
-				continue
-			for mouth: DungeonSite.Mouth in s.site.mouths():
-				var door := s.site.corner + mouth.door - map.origin
-				if w.chart.state_at(door.x, door.y) == WorldChart.SEEN and (best.x < 0 or from.distance_squared_to(door) < from.distance_squared_to(best)):
-					best = s.site.corner + mouth.cells(2)[0] - map.origin
-					aim = "entrance"
-		return best
+		return _entrance(w, from)
 	var depth := w.hero_depth()
+	if up:
+		for s: Stairwell in map.stairs:
+			if s.depth == depth - 1 and w.chart.state_at(s.opening(true)[0].x, s.opening(true)[0].y) == WorldChart.SEEN:
+				aim = "leave"
+				return _top(s, true)
+		return Vector2i(-1, -1)
+	var boss_later := _plan_of.too_hard(BotPlan.BOSS, level)
+	if w.below != null and boss_later and not _plan_of.saw_all(w.below.cell, depth):
+		return Vector2i(-1, -1)
 	for s: Stairwell in map.stairs:
 		if s.site != null and (w.below != null or not s.site.is_inside(from + map.origin)):
 			continue
 		if s.site == null and s.depth != depth:
 			continue
+		if s.site != null and _plan_of.avoids(s.site.cell, level):
+			aim = "leave"
+			return s.site.front_of(s.site.mouths()[0]) - map.origin
 		for c: Vector2i in s.opening(false):
 			if w.chart.state_at(c.x, c.y) == WorldChart.SEEN:
 				aim = "stairs"
 				return _foot(s)
-	if map.has_boss_room() and w.boss_alive() and depth == map.depth_at(map.boss_room.position.y):
+	if map.has_boss_room() and w.boss_alive() and not boss_later and depth == map.depth_at(map.boss_room.position.y):
 		for i: int in map.door_cells:
 			if w.chart.state_at(i % map.width, i / map.width) == WorldChart.SEEN:
 				aim = "boss"
 				return map.boss_room.get_center() - Vector2i(0, 3)
 	return Vector2i(-1, -1)
+
+
+## Outdoors: into the nearest dungeon it has seen that isn't too hard, or (-1, -1).
+func _entrance(w: GameWorld, from: Vector2i) -> Vector2i:
+	var map := w.map
+	var level := w.leveling.level
+	if _plan_of.doing(w) == BotPlan.GRIND:
+		return Vector2i(-1, -1)
+	var best := Vector2i(-1, -1)
+	for s: Stairwell in map.stairs:
+		if s.site is FortSite:
+			continue
+		for mouth: DungeonSite.Mouth in s.site.mouths():
+			var door := s.site.corner + mouth.door - map.origin
+			if w.chart.state_at(door.x, door.y) != WorldChart.SEEN:
+				continue
+			_plan_of.known[s.site.cell] = s.site.corner + mouth.door
+			if not _plan_of.avoids(s.site.cell, level) and (best.x < 0 or from.distance_squared_to(door) < from.distance_squared_to(best)):
+				best = s.site.corner + mouth.cells(2)[0] - map.origin
+				aim = "entrance"
+	if best.x >= 0:
+		return best
+	# Back to one it remembers from before, however far.
+	var tile := from + map.origin
+	var back := Vector2i.MAX
+	for cell: Vector2i in _plan_of.known:
+		var door: Vector2i = _plan_of.known[cell]
+		if not _plan_of.avoids(cell, level) and (back == Vector2i.MAX or Vector2(tile).distance_to(door) < Vector2(tile).distance_to(back)):
+			back = door
+	if back == Vector2i.MAX:
+		return best
+	aim = "return"
+	# The way it came, a few places ahead.
+	var way := _plan_of.way_back(tile, back)
+	return way[2] - map.origin if way.size() > 2 else _toward(w, from, back - map.origin)
 
 
 ## The last step of the upper copy: on the way there the hero passes on to the lower one.
@@ -164,6 +216,15 @@ static func _foot(s: Stairwell) -> Vector2i:
 		if int(steps[c]) == Stairwell.FLIGHT * 2 + 1:
 			return s.upper + c
 	return s.upper
+
+
+## The first step of a copy: on the way there from below the hero passes on to the upper one.
+static func _top(s: Stairwell, on_lower: bool) -> Vector2i:
+	var steps := Stairwell.steps(s.flip)
+	for c: Vector2i in steps:
+		if int(steps[c]) == 1:
+			return s.rect(on_lower).position + c
+	return s.rect(on_lower).position
 
 
 # ------------------------------------------------------------------ finding a way
@@ -208,6 +269,7 @@ func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	var state := w.chart.state
 	if state.size() != width * map.height:
 		return PackedVector2Array()
+	var boss_later := _plan_of.too_hard(BotPlan.BOSS, w.leveling.level)
 	var ahead := KEEP_GOING.x if outside else KEEP_GOING.y
 	var start := from.y * width + from.x
 	var came: Dictionary = {start: -1}
@@ -229,6 +291,8 @@ func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 			if c.x < 0 or c.y < 0 or c.x >= width or c.y >= map.height:
 				continue
 			var j := c.y * width + c.x
+			if boss_later and (map.in_boss_room(c.x, c.y) or map.door_cells.has(j)):
+				continue
 			if state[j] != WorldChart.SEEN:
 				edge = true
 				continue
@@ -246,10 +310,53 @@ func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 				best_cost = cost
 				best = i
 	if best < 0:
+		_plan_of.nothing_new(w)
 		# Everything here is known: any place, to come by something new.
 		best = queue[_rng.randi_range(0, queue.size() - 1)]
 		_heading = Vector2.from_angle(_rng.randf() * TAU)
 	return _walk_back(width, came, best)
+
+
+## Cells outdoors it knows and can walk to, the nearest first: cell -> the one before it.
+func _known_ground(w: GameWorld, from: Vector2i, most: int) -> Dictionary:
+	var map := w.map
+	var width := map.width
+	var start := from.y * width + from.x
+	var came: Dictionary = {start: -1}
+	var queue := PackedInt32Array([start])
+	var k := 0
+	while k < queue.size() and queue.size() < most:
+		var i := queue[k]
+		k += 1
+		for d: Vector2i in SIDES:
+			var c := Vector2i(i % width, i / width) + d
+			var j := c.y * width + c.x
+			if came.has(j) or map.is_solid(c.x, c.y) or w.chart.state_at(c.x, c.y) != WorldChart.SEEN or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
+				continue
+			if _in_fort(map, c):
+				continue
+			came[j] = i
+			queue.append(j)
+	return came
+
+
+## To some place nearby that it knows: whoever has come there since is easy prey.
+func _around(w: GameWorld, from: Vector2i) -> PackedVector2Array:
+	var came := _known_ground(w, from, GRIND_CELLS)
+	var cells: Array = came.keys()
+	# Rather farther off: the ones listed last.
+	return _walk_back(w.map.width, came, int(cells[_rng.randi_range(cells.size() / 2, cells.size() - 1)]))
+
+
+## The cell it knows nearest to [param to], which may be off the map around the hero; (-1, -1) if
+## it is there already.
+func _toward(w: GameWorld, from: Vector2i, to: Vector2i) -> Vector2i:
+	var best := from
+	for i: int in _known_ground(w, from, 60000):
+		var c := Vector2i(i % w.map.width, i / w.map.width)
+		if c.distance_squared_to(to) < best.distance_squared_to(to):
+			best = c
+	return best if best != from else Vector2i(-1, -1)
 
 
 static func _in_fort(map: DungeonMap, c: Vector2i) -> bool:

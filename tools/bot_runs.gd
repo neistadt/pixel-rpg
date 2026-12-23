@@ -1,7 +1,7 @@
 extends SceneTree
 ## Plays the balance runs (scripts/balance.sh; docs/bot-runs.md):
 ##   godot --headless --path . -s res://tools/bot_runs.gd -- --out=<folder> [--shard=0/4]
-##     [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--seed=1] [--minutes=20]
+##     [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--seed=1] [--minutes=30]
 ##     [--set=<tuning key>=<value>,...] [--only=<part of a run's name>]
 ## and then, once all shards are done, puts them together and writes the summary:
 ##   ... -- --out=<folder> --report
@@ -10,7 +10,7 @@ extends SceneTree
 const PLAN := "res://tools/balance_plan.json"
 const SKILLS: Array[String] = ["average", "clumsy", "skilled"]
 const STYLES: Array[String] = ["sword", "bow", "mix"]
-const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers"]
+const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers", "gave_up", "explore_s", "grind_s"]
 
 var _args: Dictionary = {}
 var _out: String = ""
@@ -46,7 +46,7 @@ func _orders(rules: RunRules) -> Array[BotRun.Order]:
 			# The long ones first, so that all shards end at about the same time.
 			for i: int in _number("journeys", 2):
 				var o := _order(BotRun.JOURNEY, skill, style, first + i)
-				o.limit = _number("minutes", 20) * 60.0
+				o.limit = _number("minutes", 30) * 60.0
 				out.append(o)
 	for skill: String in SKILLS:
 		for style: String in STYLES:

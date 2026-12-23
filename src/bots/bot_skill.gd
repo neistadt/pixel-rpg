@@ -26,6 +26,8 @@ var knows: float = 0.7
 ## Moments of not paying attention: how many a minute, and how long (s).
 var lapses: float = 2.0
 var lapse_time: float = 0.6
+## Losses to the same thing before it does something else first (see [BotPlan]).
+var patience: int = 3
 
 
 ## How a bot is armed: which weapon sets it uses, and where its points go, in turns.
