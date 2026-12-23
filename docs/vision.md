@@ -261,8 +261,11 @@ truth; propose changes via PR, don't silently diverge.
   - Rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
-    gets past, a sword makes it jump out and scuttle off. Then a meadow to wander, a wide open place where crabs
-    come out of the sand all around and close in slowly, another meadow, and deep mud across the way. Lessons never follow back to back.
+    gets past, a sword makes it jump out and scuttle off. Behind it lies one wide valley (David, Dec 23: a row of
+    rooms between rocks felt too much like a gauntlet): trees, tall grass, rabbits, a pond, no set path. Its edges are
+    cliffs behind thick woods and water. Crabs hide in a sandy hollow in the middle, come out all around whoever walks
+    in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on.
+    So only two things have to be passed, the stubborn crab and the mud.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.
   - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so

@@ -143,7 +143,7 @@ Keep it current when something important changes.
   stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
 - First beach as a tutorial (Dec 23): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
-  --pose=cove=sword|armed|gate|ambush|closing|crabs|deep_mud|muddy|exit` stages each piece of the way out;
+  --pose=cove=sword|armed|gate|valley|ambush|closing|hollow|deep_mud|muddy|exit` stages each piece of the way out;
   `--pose=tip=spin=1.8` a tip, 1.8 s into its scene, `--pose=hero_menu` the player's menu.
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.

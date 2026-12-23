@@ -74,7 +74,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	clear.append(Rect2i(scene.hero, Vector2i.ONE))
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
-	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return Scenery._by_ocean(store.plan, tile))
+	# No surf in the pond of the first valley.
+	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return (cove == null or cove.at(tile) < Cove.WAY) and Scenery._by_ocean(store.plan, tile))
 	# Worked out here, on the background thread, instead of when the hero gets there.
 	map.floor_cells()
 	Sight.prepare(map)

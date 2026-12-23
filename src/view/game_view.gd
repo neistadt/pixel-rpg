@@ -4343,7 +4343,7 @@ func _stage_cove() -> void:
 		if what == "sword" or what == "armed":
 			_place_hero(_world.land.store.start_scene().loot_at - off + (Vector2.ZERO if what == "armed" else Vector2(1.7, -0.7)))
 		else:
-			what = "crabs" if what == "ambush" or what == "closing" else "bank" if what == "muddy" else what
+			what = "hollow" if what == "ambush" or what == "closing" else "bank" if what == "muddy" else what
 			_equipment.take("short_sword")
 			apply_equipment(true)
 			var middle := Vector2.ZERO

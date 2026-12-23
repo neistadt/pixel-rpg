@@ -16,24 +16,27 @@
     ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}}
   },
   "cove": {
-    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, and who is there (at = tiles along it and off its middle). Uneven pieces have ragged sides; optional ones are left out where the land has no room for all.",
-    "beach": [19, 11],
-    "wall": 5,
-    "gate": 14,
+    "notes": "The beach a new world starts on, shut in by rock with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. wall: how thick the rock is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
+    "beach": [19, 11], "wall": 5, "gate": 14,
     "way": [
       {"id": "gate", "length": 4, "width": 1, "ground": "sand", "foes": [{"enemy": "stubborn_crab", "at": [2, 0]}]},
-      {"id": "meadow", "length": 11, "width": 13, "ground": "grass,short_grass,grass,tall_grass", "trees": "oak,birch,bush,bush", "uneven": true, "foes": [
-        {"enemy": "rabbit", "at": [6, -4]}, {"enemy": "rabbit", "at": [8, 4]}]},
-      {"id": "pass", "length": 3, "width": 2, "ground": "sand"},
-      {"id": "crabs", "length": 15, "width": 15, "ground": "sand", "uneven": true, "foes": [
-        {"enemy": "beach_crab", "at": [8, -5.5]}, {"enemy": "beach_crab", "at": [12.5, -3]}, {"enemy": "beach_crab", "at": [12.5, 3]},
-        {"enemy": "beach_crab", "at": [8, 5.5]}, {"enemy": "beach_crab", "at": [3.5, 3]}, {"enemy": "beach_crab", "at": [3.5, -3]}]},
-      {"id": "path", "length": 3, "width": 2, "ground": "dirt", "optional": true},
-      {"id": "grove", "length": 9, "width": 11, "ground": "short_grass,grass,grass,pebbles", "trees": "oak,oak,birch,pine,berry_bush", "uneven": true, "optional": true},
-      {"id": "mud", "length": 1, "width": 6, "ground": "mud"},
-      {"id": "deep_mud", "length": 5, "width": 6, "ground": "deep_mud"},
-      {"id": "bank", "length": 2, "width": 6, "ground": "mud"},
-      {"id": "exit", "length": 3, "width": 3, "ground": "dirt"}
+      {"id": "valley", "length": 32, "width": 34, "open": true, "ground": "grass,short_grass,grass,grass", "trees": "oak,birch,bush,berry_bush,bush", "grown": 0.05,
+       "foes": [{"enemy": "rabbit", "at": [6, -6]}, {"enemy": "rabbit", "at": [9, 5]}, {"enemy": "rabbit", "at": [25, -9]}, {"enemy": "rabbit", "at": [24, 3]}],
+       "spots": [
+         {"id": "hollow", "at": [16, 0], "reach": [7.5, 7.5], "ground": "sand", "foes": [{"enemy": "beach_crab", "at": [0, -5.5]}, {"enemy": "beach_crab", "at": [4.5, -3]}, {"enemy": "beach_crab", "at": [4.5, 3]}, {"enemy": "beach_crab", "at": [0, 5.5]}, {"enemy": "beach_crab", "at": [-4.5, 3]}, {"enemy": "beach_crab", "at": [-4.5, -3]}]},
+         {"id": "shore", "at": [8, 14], "reach": [7.5, 7.5], "ground": "sand"},
+         {"id": "shallows", "at": [8, 14.5], "reach": [6.5, 6.2], "ground": "shallow_water"},
+         {"id": "pond", "at": [8, 15], "reach": [5, 4.6], "ground": "deep_water"},
+         {"id": "thicket", "at": [14, -14], "reach": [11, 5], "ground": "forest_floor", "trees": "oak,oak,birch,pine", "grown": 0.7},
+         {"id": "grove", "at": [25, 14], "reach": [6, 6], "ground": "forest_floor", "trees": "oak,birch,oak,bush", "grown": 0.7},
+         {"id": "copse", "at": [29, -14], "reach": [5, 6], "ground": "forest_floor", "trees": "pine,pine,oak", "grown": 0.7},
+         {"id": "high_grass", "at": [25, -8], "reach": [4, 5], "ground": "tall_grass"},
+         {"id": "flats", "at": [5, -5], "reach": [2.5, 4], "ground": "tall_grass"}
+       ]},
+      {"id": "mud", "length": 1, "width": 12, "ground": "mud"},
+      {"id": "deep_mud", "length": 5, "width": 12, "ground": "deep_mud"},
+      {"id": "bank", "length": 2, "width": 12, "ground": "mud"},
+      {"id": "exit", "length": 3, "width": 5, "ground": "dirt"}
     ]
   }
 }
