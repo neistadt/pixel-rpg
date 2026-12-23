@@ -272,3 +272,39 @@ func test_a_batch_that_is_playing_shows_how_far_it_is() -> void:
 	live.point_to(pointer, 900.0 + LiveBatch.TOO_OLD + 1.0)
 	eq(live.line(), "", "one that was left behind doesn't count")
 	live.free()
+
+
+func _stored_worlds() -> PackedStringArray:
+	return DirAccess.get_directories_at("user://worlds") if DirAccess.dir_exists_absolute("user://worlds") else PackedStringArray()
+
+
+func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
+	var rules := _shared()
+	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots.style("mix"), rules.bots.view, 5)
+	var gear := _gear()
+	var w := GameWorld.new(BotRun.arena_map(), rules.tuning.duplicate_tuning(), rules.enemies, bot.run.world_seed)
+	w.pickup_defs = rules.pickups
+	w.stats.defs = rules.stats
+	gear.give_to(w)
+	bot.begin(w, 120)
+	var plan := LandStore.plan_for("", rules.world, WorldPlanner.Options.from_tuning(w.tuning()), 5)
+	var store := LandStore.new(plan, rules.world, rules.terrain, "")
+	store.scenery = rules.scenery
+	store.add_dungeons(rules.dungeons)
+	var stream := LandStream.new(store)
+	stream.home = plan.tile_of(plan.start)
+	var worlds := _stored_worlds()
+	w.enter_land(stream, 5, stream.home)
+	var from := Vector2.INF
+	for _i: int in 20000:
+		if bot.step >= 120 * 12:
+			break
+		_watch(bot, w, gear, 1)
+		if from == Vector2.INF and bot.step == 1:
+			from = Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * 16.0
+	near(float(bot.step), 120.0 * 12.0, 0.1, "12 seconds, not counting the land's making")
+	check(from.distance_to(Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * 16.0) > 60.0, "it goes somewhere")
+	check(bot.progress().begins_with("0:12"), bot.progress())
+	w.save_land()
+	stream.finish()
+	eq(_stored_worlds(), worlds, "no new world is kept")

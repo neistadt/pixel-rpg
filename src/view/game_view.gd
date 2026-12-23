@@ -190,12 +190,17 @@ var resume: SavedGame = null
 ## A recorded run to watch instead of playing (see [RunPlayer]), else null. It brings its own
 ## rules' data, tuning, gear, hero and land, and nothing of it is saved.
 var replay: RunRecording = null
+## A bot that plays here and now, watched like a recorded run (then [member replay] is its [member
+## RunPlayer.run]), else null.
+var live_bot: LiveBot = null
 var _replayer: RunPlayer = null
 var _replay_bar: ReplayBar = null
 ## Where the land of the run that is watched is unpacked.
 const REPLAY_FOLDER := "user://replay/world"
 ## Back to the list of runs.
 signal replay_closed
+## Another game by the same live bot.
+signal live_again
 ## A new level's cue, waiting for the moment on screen to be over.
 var _level_cue: String = ""
 ## Seconds until the game is saved again while playing, on top of when the app is hidden or left.
@@ -358,12 +363,16 @@ func _ready() -> void:
 	_remember_seed(seed_value)
 	var beach := resume != null or _starts_on_beach()
 	var start := _waiting_room() if beach or replay != null else _make_world(seed_value)
-	if replay != null and replay.land.is_empty():
+	if replay != null and live_bot == null and replay.land.is_empty():
 		start = RunRecording.unpack_arena(replay.arena)
 	_world = GameWorld.new(start, tuning(), _defs, seed_value)
 	_world.sight.background = true
 	_world.look = {"sex": sex, "race": race, "seed": look_seed}
-	if replay != null:
+	if live_bot != null:
+		_replayer = live_bot
+		live_bot.begin(_world, tuning().step_rate)
+		_plan_world(seed_value)
+	elif replay != null:
 		_replayer = RunPlayer.new(replay)
 	elif beach:
 		_plan_world(seed_value)
@@ -587,6 +596,7 @@ func _build_ui() -> void:
 	if _replayer != null:
 		_replay_bar = ReplayBar.new(_replayer, _world, _font, ui_scale)
 		_replay_bar.back_pressed.connect(func() -> void: replay_closed.emit())
+		_replay_bar.again_pressed.connect(func() -> void: live_again.emit())
 		_ui_layer.add_child(_replay_bar)
 	# Under the panels: they cover the minimap.
 	_ui_layer.move_child(_map, 0)
@@ -661,7 +671,8 @@ func _plan_world(seed_value: int) -> void:
 		return
 	var def := _world_def
 	var options := WorldPlanner.Options.from_tuning(tuning())
-	var folder := resume.folder if resume != null else LandStore.folder_for(seed_value, options)
+	# A live bot's world is never stored.
+	var folder := resume.folder if resume != null else "" if live_bot != null else LandStore.folder_for(seed_value, options)
 	_plan_folder = folder
 	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value), true, "plan world")
 
@@ -682,7 +693,7 @@ func _start_when_planned() -> void:
 		_finish_plan()
 		if resume == null:
 			walk_world(_planned, _world_def, _plan_folder, _planned.tile_of(_planned.start))
-			if not smoke:
+			if not smoke and live_bot == null:
 				LandStore.forget_worlds(tuning().worlds_kept, _plan_folder)
 		else:
 			walk_world(_planned, _world_def, _plan_folder, resume.tile(), resume)
@@ -1280,8 +1291,14 @@ func _step_world(dt: float) -> void:
 		_world.update(_stepper.step)
 
 
-## Goes to a moment of the recorded run (seconds).
+## Goes to a moment of the recorded run (seconds). A live bot plays on until then.
 func watch_from(seconds: float) -> void:
+	if live_bot != null:
+		while live_bot.step < seconds * replay.step_rate and not live_bot.done():
+			_play_step(1.0 / replay.step_rate)
+			if live_bot.waiting(_world):
+				OS.delay_msec(1)
+		return
 	_replayer.jump(_world, roundi(seconds * replay.step_rate))
 
 
@@ -1293,14 +1310,18 @@ func _step_replay(dt: float) -> void:
 	for _i: int in _stepper.steps_for(dt * _replay_bar.speed, replay.step_rate):
 		if _replayer.done():
 			return
-		_replayer.before_step(_world, _equipment.ranged_active, swap_sets)
-		_world.update(_stepper.step)
-		if _world.swap_requested:
-			_world.swap_requested = false
-			if _equipment.ranged_active:
-				swap_sets()
-		_replayer.after_step(_world)
+		_play_step(_stepper.step)
 	_show_thumbs()
+
+
+func _play_step(dt: float) -> void:
+	_replayer.before_step(_world, _equipment.ranged_active, swap_sets)
+	_world.update(dt)
+	if _world.swap_requested:
+		_world.swap_requested = false
+		if _equipment.ranged_active:
+			swap_sets()
+	_replayer.after_step(_world)
 
 
 ## Where the bot's steering thumb is on this screen.

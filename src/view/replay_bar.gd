@@ -4,6 +4,8 @@ extends Control
 ## that says who plays and where in the run it is.
 
 signal back_pressed
+## Another game, for a bot that plays live.
+signal again_pressed
 
 const SPEEDS: Array[int] = [1, 2, 4]
 
@@ -29,7 +31,8 @@ func _init(of: RunPlayer, w: GameWorld, font: PixelAssets.PixelFont, ui_scale: f
 	_add("BACK", ui_scale, func() -> void: back_pressed.emit())
 	_pause = _add("PAUSE", ui_scale, toggle_pause)
 	_speed = _add("SPEED x1", ui_scale, next_speed)
-	_add("NEXT EVENT", ui_scale, func() -> void: player.jump_to_next_mark(_world))
+	if not player.is_live():
+		_add("NEXT EVENT", ui_scale, func() -> void: player.jump_to_next_mark(_world))
 
 
 func _add(label: String, ui_scale: float, pressed: Callable) -> Button:
@@ -47,7 +50,9 @@ func _add(label: String, ui_scale: float, pressed: Callable) -> Button:
 
 ## At the end PLAY starts over.
 func toggle_pause() -> void:
-	if player.done():
+	if player.done() and player.is_live():
+		again_pressed.emit()
+	elif player.done():
 		player.jump(_world, 0)
 		paused = false
 	else:
@@ -88,11 +93,10 @@ static func style_name(id: String) -> String:
 	return "sword and bow" if id == "mix" else id
 
 
-## "AVERAGE BOT, SWORD  1:05 / 20:00"
+## "AVERAGE BOT, SWORD   1:05 / 20:00"
 func line() -> String:
 	var info := player.run.info
-	return "%s BOT, %s   %s / %s" % [str(info.get("skill", "")).to_upper(), style_name(str(info.get("style", ""))).to_upper(),
-		clock(float(player.step) / player.run.step_rate), clock(player.run.seconds())]
+	return "%s BOT, %s   %s" % [str(info.get("skill", "")).to_upper(), style_name(str(info.get("style", ""))).to_upper(), player.progress()]
 
 
 func _draw() -> void:
