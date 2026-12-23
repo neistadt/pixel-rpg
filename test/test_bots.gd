@@ -249,3 +249,26 @@ func test_a_bot_finds_its_way_back() -> void:
 	check(way.has(Vector2i(100, 0)), "around the corner")
 	plan.walked(Vector2i(500, 500))
 	eq(plan.way_back(Vector2i(500, 500), Vector2i(0, 0)).size(), 0, "no way to where it was carried from")
+
+
+func test_a_batch_that_is_playing_shows_how_far_it_is() -> void:
+	var live := LiveBatch.new()
+	var over: Array[bool] = []
+	live.over.connect(func() -> void: over.append(true))
+	live.point_to("", 1000.0)
+	eq(live.line(), "", "nothing plays")
+	var pointer := "{\"format\": 1, \"batch\": 7, \"machines\": 2, \"started\": 900}"
+	live.point_to(pointer, 1000.0)
+	eq(live.line(), "A NEW BATCH IS STARTING", "no results yet")
+	live.add_results(0, "{\"format\": 1, \"done\": 3, \"won\": 1, \"total\": 20, \"runs\": [{\"file\": \"a.run\"}]}")
+	live.add_results(1, "{\"format\": 1, \"done\": 4, \"won\": 0, \"total\": 20, \"runs\": []}")
+	live.add_results(1, "broken")
+	eq(live.line(), "PLAYING NOW: 7 OF 20 RUNS DONE, 1 BOSS BEATEN", "all machines together")
+	eq(live.runs()[0]["release"], "bot-runs-7", "from the batch's own release")
+	live.point_to(pointer, 1010.0)
+	check(over.is_empty() and live.runs().size() == 1, "still playing")
+	live.point_to("", 1020.0)
+	check(over.size() == 1 and live.line() == "", "done")
+	live.point_to(pointer, 900.0 + LiveBatch.TOO_OLD + 1.0)
+	eq(live.line(), "", "one that was left behind doesn't count")
+	live.free()

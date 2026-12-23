@@ -9,7 +9,7 @@ on:
     inputs:
       journeys:
         description: "Whole journeys per kind of bot (9 kinds)"
-        default: "2"
+        default: "4"
       minutes:
         description: "Longest journey, in minutes of play"
         default: "30"
@@ -29,9 +29,42 @@ env:
   GODOT_VERSION: "4.8"
 
 jobs:
-  play:
+  # How many machines: every whole journey gets a processor (4 on each) to itself, because the longest
+  # one decides when the batch is done. At most 15, so that builds can go on beside it.
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 5
+    outputs:
+      machines: ${{ steps.count.outputs.machines }}
+      list: ${{ steps.count.outputs.list }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count the machines
+        id: count
+        env:
+          JOURNEYS: ${{ inputs.journeys }}
+          MINUTES: ${{ inputs.minutes }}
+          FIGHTS: ${{ inputs.fights }}
+        run: |
+          for n in "$JOURNEYS" "$MINUTES" "$FIGHTS"; do
+            [[ "$n" =~ ^[0-9]{1,3}$ ]] || { echo "Not a number: $n"; exit 1; }
+          done
+          machines=$(( (10#$JOURNEYS * 9 + 3) / 4 + 1 ))
+          if [ "$machines" -gt 15 ]; then machines=15; fi
+          echo "machines=$machines" >> "$GITHUB_OUTPUT"
+          echo "list=[$(seq -s, 0 $((machines - 1)))]" >> "$GITHUB_OUTPUT"
+      - name: Show it on the phone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/live_bot_runs.py start "$GITHUB_RUN_NUMBER" "${{ steps.count.outputs.machines }}"
+
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        machine: ${{ fromJSON(needs.plan.outputs.list) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -50,18 +83,65 @@ jobs:
 
       - name: Play
         env:
+          GH_TOKEN: ${{ github.token }}
           JOURNEYS: ${{ inputs.journeys }}
           MINUTES: ${{ inputs.minutes }}
           FIGHTS: ${{ inputs.fights }}
           TRY: ${{ inputs.set }}
+          JOBS: 4
+          MACHINE: ${{ matrix.machine }}
+          MACHINES: ${{ needs.plan.outputs.machines }}
         run: |
-          for n in "$JOURNEYS" "$MINUTES" "$FIGHTS"; do
-            [[ "$n" =~ ^[0-9]{1,3}$ ]] || { echo "Not a number: $n"; exit 1; }
-          done
           ~/godot/godot --headless --path . --import > /dev/null 2>&1 || true
-          args=("--journeys=$JOURNEYS" "--minutes=$MINUTES" "--groups=$FIGHTS" "--bosses=$FIGHTS" "--duels=$((FIGHTS / 2))")
+          args=("--journeys=$JOURNEYS" "--minutes=$MINUTES" "--groups=$FIGHTS" "--bosses=$FIGHTS" "--duels=$((10#$FIGHTS / 2))")
           if [ -n "$TRY" ]; then args+=("--set=$TRY"); fi
+          scripts/live_bot_runs.py follow "$GITHUB_RUN_NUMBER" "$MACHINE" &
+          following=$!
           scripts/balance.sh "${args[@]}"
+          touch build/bot-runs/played
+          wait "$following" || true
+          rm build/bot-runs/played
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runs-${{ matrix.machine }}
+          path: build/bot-runs
+          retention-days: 3
+
+  report:
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: scripts/setup_godot.sh --templates
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: runs-*
+          path: build/bot-runs
+          merge-multiple: true
+
+      - name: Sum up
+        env:
+          TRY: ${{ inputs.set }}
+        run: |
+          ~/godot/godot --headless --path . --import > /dev/null 2>&1 || true
+          args=()
+          if [ -n "$TRY" ]; then args+=("--set=$TRY"); fi
+          scripts/balance.sh report "${args[@]}"
           cat build/bot-runs/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish the recordings and the data
@@ -69,3 +149,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TRY: ${{ inputs.set }}
         run: scripts/publish_bot_runs.sh "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$TRY"
+
+  # Nothing half played stays on the phone.
+  tidy:
+    needs: [plan, play, report]
+    if: failure() || cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/live_bot_runs.py cancel "$GITHUB_RUN_NUMBER"

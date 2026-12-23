@@ -2,20 +2,25 @@ class_name RunsView
 extends PixelScreen
 ## The list of recorded bot runs, to watch one in the real game and see whether the bot plays like
 ## a person. A development tool: the list and the runs come from this repo's GitHub release
-## "bot-runs", which the balance workflow fills (docs/bot-runs.md).
+## "bot-runs", which the balance workflow fills (docs/bot-runs.md). While a batch is being played, its
+## finished runs are on the list too, with how far it is ([LiveBatch]).
 
 signal back_requested
 signal watch_requested(run: RunRecording)
 
-const RELEASE_URL := "https://github.com/neistadt/pixel-rpg/releases/download/bot-runs/"
+const RELEASE := "bot-runs"
 const LIST := "runs.json"
 const TABS: Dictionary = {"journey": "JOURNEYS", "boss": "BOSS", "group": "GROUPS", "duel": "DUELS"}
 
 ## Dev screenshots: read the list from this file instead.
 var list_override: String = ""
+var live_override: String = ""
 var _http: HTTPRequest
 ## Entries of runs.json, and the one being downloaded.
 var _runs: Array[Dictionary] = []
+var _live: LiveBatch
+## The runs on the screen, as last drawn.
+var _rows: Array[Dictionary] = []
 var _loading: Dictionary = {}
 var _message: String = "LOADING..."
 var _tab: String = "journey"
@@ -28,16 +33,28 @@ func _ready() -> void:
 	_http.body_size_limit = RunRecording.MOST_BYTES
 	add_child(_http)
 	_http.request_completed.connect(_on_answer)
+	_live = LiveBatch.new()
+	# Its last runs are in the list now.
+	_live.over.connect(func() -> void:
+		if _loading.is_empty():
+			_fetch(LIST)
+	)
 	if list_override != "":
 		_read_list(FileAccess.get_file_as_string(list_override))
+		_live.show_file(live_override)
 	else:
 		_fetch(LIST)
+		add_child(_live)
 
 
-func _fetch(file: String) -> void:
+static func url(release: String, file: String) -> String:
+	return "https://github.com/neistadt/pixel-rpg/releases/download/%s/%s" % [release, file]
+
+
+func _fetch(file: String, release: String = RELEASE) -> void:
 	_http.cancel_request()
 	_message = "LOADING..."
-	var err := _http.request(RELEASE_URL + file, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
+	var err := _http.request(url(release, file), PackedStringArray(["User-Agent: pixel-rpg-updater"]))
 	if err != OK:
 		_failed("E%d" % err)
 
@@ -83,11 +100,12 @@ static func line(info: Dictionary) -> String:
 	if str(info.get("kind", "")) == BotRun.JOURNEY and deaths > 0:
 		parts.append("%d death%s" % [deaths, "" if deaths == 1 else "s"])
 	parts.append(ReplayBar.clock(float(info.get("seconds", 0.0))))
-	return ("%s bot, %s: %s" % [info.get("skill", ""), ReplayBar.style_name(str(info.get("style", ""))), ", ".join(parts)]).to_upper()
+	return ("%s%s bot, %s: %s" % ["new: " if info.has("release") else "", info.get("skill", ""), ReplayBar.style_name(str(info.get("style", ""))), ", ".join(parts)]).to_upper()
 
 
+## The batch that is playing first.
 func _shown() -> Array[Dictionary]:
-	return _runs.filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == _tab)
+	return (_live.runs() + _runs).filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == _tab)
 
 
 func _choose(key: String) -> void:
@@ -99,8 +117,8 @@ func _choose(key: String) -> void:
 		_tab = key.trim_prefix("tab:")
 		_page = 0
 	elif key.begins_with("run:") and _loading.is_empty():
-		_loading = _shown()[int(key.trim_prefix("run:"))]
-		_fetch(str(_loading.get("file", "")).uri_encode())
+		_loading = _rows[int(key.trim_prefix("run:"))]
+		_fetch(str(_loading.get("file", "")).uri_encode(), str(_loading.get("release", RELEASE)))
 
 
 func _draw() -> void:
@@ -118,15 +136,21 @@ func _draw() -> void:
 	var title := "BOT RUNS"
 	PixelText.draw(self, _font, title, Vector2(floorf((size.x - PixelText.width(_font, title) * unit) / 2.0), y), unit, c_gold)
 	y += row_h
+	var progress := _live.line()
+	if progress != "":
+		var fit := clampf(floorf(size.x * 0.9 / PixelText.width(_font, progress)), 1.0, unit)
+		PixelText.draw(self, _font, progress, Vector2(floorf((size.x - PixelText.width(_font, progress) * fit) / 2.0), y - 2.0 * unit), fit, c_white)
+		y += (_font.height + 4.0) * fit
 	_choice_rects.clear()
 	y = _draw_button_row(y, unit, widest, "tab:" + _tab) + 2.0 * unit
 	var list := _shown()
+	_rows = list
 	var bottom := size.y - row_h - maxf(size.y * 0.05, 8.0 * unit)
 	var line_h := row_h * 0.95
 	var room := maxi(1, int((bottom - y) / line_h))
 	var pages := maxi(1, ceili(float(list.size()) / room))
 	_page = posmod(_page, pages)
-	if _message != "":
+	if _message != "" and (list.is_empty() or not _loading.is_empty()):
 		PixelText.draw(self, _font, _message, Vector2(floorf((size.x - PixelText.width(_font, _message) * unit) / 2.0), floorf((y + bottom) / 2.0)), unit, c_white)
 	else:
 		# All in letters small enough for the longest.
