@@ -96,6 +96,8 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 	_rng.seed = seed_value
 	plan = BotPlan.new(how.patience)
 	_guide = BotGuide.new(_rng, plan, _view)
+	if armed.melee:
+		_guide.can_cut()
 
 
 ## The thumbs for the next step.
@@ -250,8 +252,22 @@ func _think(w: GameWorld) -> void:
 	if style.bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
 		# Nothing going on: what does that button do?
 		_controls.acts |= HeroControls.SWAP
-	_steer(_guide.way(w))
+	var way := _guide.way(w)
+	_steer(way)
 	doing = _guide.aim
+	if style.melee and _branches_ahead(w, way):
+		if w.weapon.ranged and _later.is_empty() and w.player.cooldown <= 0.0:
+			_controls.acts |= HeroControls.SWAP
+		_tap_attack(w)
+
+
+## Do broken branches lie right in front of the hero?
+static func _branches_ahead(w: GameWorld, way: Vector2) -> bool:
+	for far: float in [10.0, 18.0]:
+		var c := BotGuide.cell_of(Vector2(w.player.x, w.player.y) + way * far)
+		if way != Vector2.ZERO and w.map.branches_at(c.x, c.y):
+			return true
+	return false
 
 
 ## The enemies to care about, the nearest first.

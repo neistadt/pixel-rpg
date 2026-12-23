@@ -158,7 +158,31 @@ func tree_stops(x: float, y: float) -> bool:
 	var tx := floori(x / GridPhysics.TILE)
 	var ty := floori(y / GridPhysics.TILE)
 	var kind := tree_at(tx, ty)
-	return kind > 0 and terrain.trees[kind - 1].tall and trunk_hits(tx, ty, x, y, 1.0, 1.0)
+	return kind > 0 and (terrain.trees[kind - 1].breakable or (terrain.trees[kind - 1].tall and trunk_hits(tx, ty, x, y, 1.0, 1.0)))
+
+
+## Do broken branches fill that cell?
+func branches_at(tx: int, ty: int) -> bool:
+	var kind := tree_at(tx, ty)
+	return kind > 0 and terrain.trees[kind - 1].breakable
+
+
+## Takes away what grows on [param tile] (of the world), if it is on this map.
+func uproot(tile: Vector2i) -> void:
+	var at := tile - origin
+	if at.x < 0 or at.y < 0 or at.x >= width or at.y >= height or trees.is_empty():
+		return
+	var i := at.y * width + at.x
+	if trees[i] != 0:
+		trees[i] = 0
+		_solid[i] = 0
+	# The same land from outside, and from up in its forts.
+	if surface != null:
+		surface.uproot(tile)
+	for site: Vector2i in storeys:
+		for up: DungeonMap in storeys[site]:
+			if i < up.trees.size():
+				up.trees[i] = 0
 
 
 ## Deep water the hero can swim in (solid to everything else).

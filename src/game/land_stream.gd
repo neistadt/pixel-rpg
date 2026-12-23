@@ -31,6 +31,8 @@ var in_step: bool = false
 var punctual: bool = false
 ## Dungeons the hero has been in since they were last stored -> the cells seen of them.
 var _explored: Dictionary = {}
+## Tiles the hero cleared since the store was last told ([method uproot]).
+var _uprooted: Array[Vector2i] = []
 var _task: int = -1
 ## Writing where the hero is ([method keep]).
 var _game_task: int = -1
@@ -110,6 +112,9 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 		if loading and target == store.plan.tile_of(s.site.cell):
 			target = s.site.front()
 	dressed = _made_dressed
+	# It was made before these went.
+	for gone_from: Vector2i in _uprooted:
+		next.uproot(gone_from)
 	_made = null
 	loading = false
 	return next
@@ -122,6 +127,11 @@ func save(map: DungeonMap, seen: PackedByteArray, game: SavedGame = null) -> voi
 	if game != null:
 		store.write_game(game.to_bytes())
 	_remember(map.origin, seen)
+	for tile: Vector2i in _uprooted:
+		store.uproot(tile)
+		if _made != null:
+			_made.uproot(tile)
+	_uprooted.clear()
 	_store_explored(_explored)
 	_explored = {}
 	store.save()
@@ -142,6 +152,11 @@ func _finish_game() -> void:
 	if _game_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_game_task)
 		_game_task = -1
+
+
+## The hero cleared away what grew on [param tile] (of the world): stored with the next land.
+func uproot(tile: Vector2i) -> void:
+	_uprooted.append(tile)
 
 
 ## The hero has [param seen] these cells of a dungeon: stored with the next land.
@@ -184,9 +199,13 @@ func _start(corner: Vector2i, origin: Vector2i, seen: PackedByteArray) -> void:
 	var kept := seen.duplicate()
 	var known := atlas.snapshot()
 	var dungeons := _explored
+	var uprooted := _uprooted
+	_uprooted = []
 	_explored = {}
 	var work := func() -> void:
 		_remember(origin, kept)
+		for tile: Vector2i in uprooted:
+			store.uproot(tile)
 		_store_explored(dungeons)
 		var map := LandWindow.build(store, corner)
 		if dresser.is_valid():

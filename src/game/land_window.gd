@@ -65,6 +65,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)
 		clear.append(site.clearing())
+	clear.append(Rect2i(scene.hero, Vector2i.ONE))
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	ShoreWaves.prepare(map, func(tile: Vector2i) -> bool: return Scenery._by_ocean(store.plan, tile))

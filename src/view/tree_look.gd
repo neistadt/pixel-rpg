@@ -77,8 +77,8 @@ static func look_of(map: DungeonMap, tx: int, ty: int, count: int) -> Vector2i:
 
 
 ## Finds the trees in [param view] (world px, y down). [param bodies]: who they shouldn't hide, as
-## boxes (y down) that stand on their lower side; [param least]: how visible a tree in front of one is.
-func gather(map: DungeonMap, view: Rect2, bodies: Array[Rect2], least: float, dt: float) -> void:
+## boxes (y down) that stand on their lower side; [param shaking]: see [member Woods.shaking]; [param least]: how visible a tree in front of one is.
+func gather(map: DungeonMap, view: Rect2, bodies: Array[Rect2], least: float, dt: float, shaking: Dictionary = {}) -> void:
 	_shown.clear()
 	_drawn = 0
 	if _texture == null or map.trees.is_empty():
@@ -103,6 +103,8 @@ func gather(map: DungeonMap, view: Rect2, bodies: Array[Rect2], least: float, dt
 			s.region = Rect2(looks[look.x])
 			s.y = (ty - lower + 0.5) * T
 			s.rect = Rect2(tx * T + T / 2 + look.y - floorf(s.region.size.x / 2.0), FOOT - s.y - s.region.size.y, s.region.size.x, s.region.size.y)
+			if not shaking.is_empty() and shaking.has(Vector2i(tx, ty) + map.origin):
+				s.rect.position.x += signf(sin(float(shaking[Vector2i(tx, ty) + map.origin]) * 60.0))
 			if _tall[kind - 1] == 1 and least < 1.0:
 				var tile := Vector2i(tx, ty) + map.origin
 				var to := 1.0

@@ -96,7 +96,7 @@ func test_trees_never_close_off_a_way() -> void:
 				continue
 			count += 1
 			bare[i] = 0
-			for d: Vector2i in Woods.AROUND:
+			for d: Vector2i in Woods.AROUND if not _terrain.trees[map.trees[i] - 1].across else []:
 				check(map._solid[i + d.y * w + d.x] == 0, "seed %d: open all around a tree" % s)
 		check(count > 800, "seed %d: a forest has trees (%d)" % [s, count])
 		var tried := 0
@@ -227,3 +227,120 @@ func test_the_log_tells_when_the_hero_is_among_trees() -> void:
 		if r.kind == "woods":
 			kinds[r.what] = true
 	check(kinds.has("in") and kinds.has("out"), "in and out: %s" % kinds)
+
+
+# ------------------------------------------------------------------ broken branches
+
+## A hero with [param weapon] one tile to the left of branches in the middle of a meadow.
+func _at_branches(weapon: String) -> GameWorld:
+	var t := defaults()
+	t.enemy_count = 0
+	var w := GameWorld.new(_meadow("branches"), t, [], 1)
+	w.enemies.clear()
+	w.play_log.on = true
+	for d: WeaponDef in WeaponDef.parse_all(asset("content/weapons.json")):
+		if d.id == weapon:
+			w.weapon = d
+	eq(w.weapon.id, weapon, "holding it")
+	w.player.x = 9.4 * T
+	w.player.y = 10.5 * T
+	w.player.aim = Vector2.RIGHT
+	return w
+
+
+func test_branches_fill_their_tile_and_stop_shots() -> void:
+	var map := _meadow("branches")
+	var middle := Vector2(10.5, 10.5) * T
+	for off: float in [-7.0, 0.0, 7.0]:
+		var r := GridPhysics.move(map, middle.x - 30.0, middle.y + off, 5.0, 5.0, 60.0, 0.0, false, true)
+		check(r.hit_x and r.x < middle.x - 12.0, "nobody slips past at %f" % off)
+	check(map.tree_stops(middle.x + 7.0, middle.y), "an arrow stops anywhere on the tile")
+
+
+func test_only_a_blade_clears_branches() -> void:
+	for weapon: String in ["short_sword", "longsword", "storm_sword"]:
+		var w := _at_branches(weapon)
+		w._attack()
+		check(w.map.branches_at(10, 10), "%s: one blow isn't enough" % weapon)
+		w._attack()
+		check(not w.map.branches_at(10, 10) and not w.map.is_solid(10, 10), "%s: the second clears them" % weapon)
+	var fists := _at_branches("fists")
+	var bow := _at_branches("bow")
+	for _i: int in 12:
+		fists._attack()
+		bow.arrows_left = 5
+		bow._attack()
+		for _k: int in 30:
+			bow._update_arrows(1.0 / 60.0)
+	check(fists.map.branches_at(10, 10), "no punch does it")
+	check(bow.map.branches_at(10, 10), "no arrow does it")
+	check(bow.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "branches" and r.what == "arrow"), "they were hit, though")
+	bow.waves.append(Actors.Wave.new(bow.player.x, bow.player.y, 64.0, 5, 1.0, "fire"))
+	for _k: int in 60:
+		bow._update_waves(1.0 / 60.0)
+	check(bow.map.branches_at(10, 10), "nor an arrow's burst")
+
+
+## Each lot across a way really shuts it, and there is always another way around.
+func test_branches_across_a_way_leave_another_one() -> void:
+	var store := _store(42)
+	var across := 1 + _terrain.tree_index("branch_pile")
+	var lots := 0
+	var loose := 0
+	var chunks := 0
+	store.branch_amount = 3.0
+	for cy: int in range(4, 20):
+		for cx: int in range(4, 20):
+			var c := store.chunk(Vector2i(cx, cy))
+			chunks += 1
+			loose += c.trees.count(1 + _terrain.tree_index("branches"))
+			if c.trees.count(across) == 0:
+				continue
+			lots += 1
+			var shut := c.solid.duplicate()
+			for i: int in S * S:
+				if c.trees[i] == across:
+					shut[i] = 1
+					check(i % S > 0 and i % S < S - 1 and i / S > 0 and i / S < S - 1, "not on the border")
+					check(c.solid[i] == 0, "on open ground")
+			var from := shut.find(0)
+			var before := Terrain._reach(c.solid, S, S, Vector2i(from % S, from / S))
+			var after := Terrain._reach(shut, S, S, Vector2i(from % S, from / S))
+			var lost := 0
+			for i: int in S * S:
+				lost += int(before[i] == 1 and after[i] == 0 and shut[i] == 0)
+			eq(lost, 0, "chunk %d,%d: still everywhere to get to" % [cx, cy])
+	check(lots > 2 and lots < chunks / 2, "%d of %d chunks" % [lots, chunks])
+	check(loose > 10, "%d lie about" % loose)
+
+
+func test_cleared_branches_stay_gone() -> void:
+	var store := _store(42)
+	var stream := LandStream.new(store)
+	stream.in_step = true
+	var t := defaults()
+	t.enemy_count = 0
+	t.animals = false
+	var w := GameWorld.new(DungeonMap.generate(32, 32, 1), t, [], 1)
+	w.enter_land(stream, 42, store.plan.tile_of(_forest(store.plan).center))
+	w.update(0.01)
+	var tile := Vector2i.MAX
+	for i: int in w.map.trees.size():
+		if w.map.branches_at(i % w.map.width, i / w.map.width):
+			tile = Vector2i(i % w.map.width, i / w.map.width) + w.map.origin
+			break
+	check(tile != Vector2i.MAX, "there are some")
+	# The next window may be made already when they go.
+	var corner := w.map.origin / S
+	stream._start(corner + Vector2i.RIGHT, w.map.origin, w.chart.state)
+	w.map.uproot(tile)
+	stream.uproot(tile)
+	stream.save(w.map, w.chart.state)
+	var ready := stream._made
+	check(not ready.branches_at(tile.x - ready.origin.x, tile.y - ready.origin.y), "not in a window made before")
+	var again := LandWindow.build(store, corner)
+	var at := tile - again.origin
+	check(not again.is_solid(at.x, at.y) and again.tree_at(at.x, at.y) == 0, "not in one made later")
+	var c := store.chunk(LandChunk.of_tile(tile))
+	var back := LandChunk.from_bytes(c.to_bytes(_terrain), _terrain)
+	check(back.trees == c.trees and back.trees != LandMaker.new(store.plan, _world, _terrain).make(LandChunk.of_tile(tile)).trees, "stored as cleared")

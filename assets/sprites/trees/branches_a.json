@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "branches_a",
+  "width": 20,
+  "height": 15,
+  "palette": {
+    "a": "#21502F",
+    "b": "#2A1B1E",
+    "c": "#2F6B36",
+    "d": "#43873C",
+    "e": "#4E3027",
+    "f": "#66A544",
+    "g": "#6E4732",
+    "h": "#93643F",
+    "i": "#D9B27A"
+  },
+  "pixels": [
+    "................b...",
+    "...............bgb..",
+    ".......b......bggb..",
+    "...b..bgb.....bfb...",
+    "..bgb.bghb...bddf.b.",
+    "..bgb..beb..bgaccahb",
+    "..bggb.begbbiebhageb",
+    ".bfbggbhbehbiebeeeeb",
+    ".ddfbghbbeefbbeebbb.",
+    ".accabebbbddfbbbbbb.",
+    ".bbahbehbhaccahhhhib",
+    "bggeebeebeebaibgghib",
+    "beebeebibeebeibeegib",
+    ".bb.bbbbbbbbbibbeeib",
+    ".............b..bbb."
+  ]
+}

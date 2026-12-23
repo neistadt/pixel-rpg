@@ -120,6 +120,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `zone` | its name | its difficulty |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
+| `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |

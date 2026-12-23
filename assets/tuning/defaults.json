@@ -158,6 +158,8 @@
   "forestShare": 0.25,
   "treeAmount": 1.0,
   "treesStopShots": true,
+  "branchAmount": 1.0,
+  "branchBlows": 2,
   "treeFade": 0.4,
   "treeShadows": true,
   "beachStart": true,
