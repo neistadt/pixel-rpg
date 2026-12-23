@@ -42,7 +42,10 @@ tries, a level about every 10 minutes early on.
 The bots play like people as far as we can tell, which is for David to judge from the replays:
 they act on what was on the screen a moment ago, move two thumbs at a limited speed, misjudge
 distances, miss tells and drift off now and then. On a journey nobody tells them where a dungeon
-is: they only know what the hero has seen, keep a rough heading, and turn when it leads nowhere.
+is: they only know what the hero has seen. They explore like someone with the minimap in the corner
+(`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
+for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
+the map. They walk up to forts but don't go in yet.
 They don't learn: the tenth try at a boss is played like the first.
 
 They do notice when something is too hard (`BotPlan`; David, Dec 23): after a few losses (`patience`
@@ -127,7 +130,7 @@ that matters in play goes on its `WORLD` list.
 
 ## Code
 
-- `src/bots/`: `Bot` (fighting), `BotGuide` (finding the way) and `BotPlan` (what to do when something is too hard) decide, `HeroControls` are the
+- `src/bots/`: `Bot` (fighting), `BotGuide` (finding the way), `BotScout` (exploring the land) and `BotPlan` (what to do when something is too hard) decide, `HeroControls` are the
   thumbs, `BotRun` plays one run, `RunReport` writes the summary.
 - `tools/bot_runs.gd`: the script that plays many. `src/view/runs_view.gd`, `replay_bar.gd` and
   `GameView.replay`: watching.

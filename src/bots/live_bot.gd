@@ -9,7 +9,7 @@ extends RunPlayer
 const AFTER_BOSS := 5.0
 ## What the bot is doing ([member Bot.doing]), for whoever watches.
 const DOING: Dictionary = {
-	"wander": "LOOKING AROUND", "entrance": "GOING INTO A DUNGEON", "explore": "EXPLORING THE DUNGEON", "stairs": "TAKING THE STAIRS",
+	"wander": "EXPLORING", "water": "FOLLOWING THE WATER", "look": "HAVING A LOOK", "entrance": "GOING INTO A DUNGEON", "explore": "EXPLORING THE DUNGEON", "stairs": "TAKING THE STAIRS",
 	"boss": "GOING TO THE BOSS", "leave": "LEAVING THE DUNGEON", "return": "GOING BACK TO THE DUNGEON", "grind": "GETTING STRONGER",
 	"fight": "FIGHTING", "heal": "GETTING A HEART",
 }

@@ -1,14 +1,14 @@
 class_name BotGuide
 extends RefCounted
 ## Where a bot walks when nobody bothers it: it is washed ashore, knows nothing of the land, and
-## wanders until it sees a way into a dungeon; there it looks for the stairs down, and on the
+## explores until it sees a way into a dungeon ([BotScout] says where to outdoors); there it looks for the stairs down, and on the
 ## deepest floor for the boss's door. What is too hard for now it leaves be ([BotPlan]). It only knows what the hero has seen ([WorldChart]), like
 ## someone looking at the screen and the map.
 
 const T := GridPhysics.TILE
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
-## Unknown land straight ahead is better than behind by this many tiles, outdoors and inside.
-const KEEP_GOING := Vector2(30.0, 8.0)
+## Unknown rooms straight ahead are better than behind by this many tiles.
+const KEEP_GOING := 8.0
 ## Grinds on this much ground around it (cells).
 const GRIND_CELLS := 1500
 ## Plans again after this long (s).
@@ -16,11 +16,12 @@ const REPLAN := 2.5
 ## Standing still for this long while walking (s) is being stuck.
 const STUCK := 1.2
 
-## What it is after now, for the log: "wander", "entrance", "explore", "stairs", "boss", "leave" (a
+## What it is after now, for the log: "wander" (new land), "water" (follows it), "look" (at something new), "entrance", "explore", "stairs", "boss", "leave" (a
 ## dungeon), "return" (to one it knows, the way it came), "grind".
 var aim: String = ""
 var _rng: RandomNumberGenerator
 var _plan_of: BotPlan
+var _scout: BotScout
 var _path: PackedVector2Array = []
 var _path_map: DungeonMap = null
 var _replan_at: float = 0.0
@@ -31,8 +32,10 @@ var _nudge_until: float = 0.0
 var _nudge: Vector2 = Vector2.ZERO
 
 
-func _init(rng: RandomNumberGenerator, plan: BotPlan) -> void:
+## [param view]: how far it sees from the hero, across and up (px).
+func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2) -> void:
 	_plan_of = plan
+	_scout = BotScout.new(rng, plan, view)
 	_rng = rng
 	_heading = Vector2.from_angle(rng.randf() * TAU)
 
@@ -59,6 +62,9 @@ func way(w: GameWorld) -> Vector2:
 		return _nudge
 	if w.map != _path_map or w.time >= _replan_at or _path.is_empty() or at.distance_to(_path[-1]) < T * 0.7:
 		_plan(w)
+	if _scout.stops(w, aim):
+		_still_since = w.time
+		return Vector2.ZERO
 	return path_way(w.map, at, _path)
 
 
@@ -114,7 +120,11 @@ func _plan(w: GameWorld) -> void:
 		aim = "grind"
 		_path = _around(w, from)
 		return
-	aim = "wander" if outside else "explore"
+	if outside:
+		_path = _scout.way(w, from)
+		aim = _scout.aim
+		return
+	aim = "explore"
 	_path = _to_unknown(w, from)
 	if _path.size() > 1:
 		var ahead := (_path[-1] - _path[0]).normalized()
@@ -261,16 +271,14 @@ static func _walk_back(w: int, came: Dictionary, last: int) -> PackedVector2Arra
 	return path
 
 
-## To the edge of what it knows, rather ahead than back, and to nowhere special if it knows it all.
+## Inside: to the edge of what it knows, rather ahead than back, and to nowhere special if it knows it all.
 func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 	var map := w.map
 	var width := map.width
-	var outside := w.hero_zone() == DungeonMap.ZONE_OUTDOORS
 	var state := w.chart.state
 	if state.size() != width * map.height:
 		return PackedVector2Array()
 	var boss_later := _plan_of.too_hard(BotPlan.BOSS, w.leveling.level)
-	var ahead := KEEP_GOING.x if outside else KEEP_GOING.y
 	var start := from.y * width + from.x
 	var came: Dictionary = {start: -1}
 	var far: Dictionary = {start: 0}
@@ -296,7 +304,7 @@ func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 			if state[j] != WorldChart.SEEN:
 				edge = true
 				continue
-			if came.has(j) or map.is_solid(c.x, c.y) or (map.zone_at(c.x, c.y) == DungeonMap.ZONE_OUTDOORS) != outside:
+			if came.has(j) or map.is_solid(c.x, c.y) or map.zone_at(c.x, c.y) == DungeonMap.ZONE_OUTDOORS:
 				continue
 			if _in_fort(map, c) or _on_stairs(map, c):
 				continue
@@ -305,7 +313,7 @@ func _to_unknown(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 			queue.append(j)
 		if edge and steps > 1:
 			var dir := (Vector2(at) - Vector2(from)).normalized()
-			var cost := steps + ahead * (1.0 - dir.dot(_heading)) + _rng.randf() * 6.0
+			var cost := steps + KEEP_GOING * (1.0 - dir.dot(_heading)) + _rng.randf() * 6.0
 			if cost < best_cost:
 				best_cost = cost
 				best = i

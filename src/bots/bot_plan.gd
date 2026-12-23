@@ -98,6 +98,12 @@ func way_back(tile: Vector2i, to: Vector2i) -> Array[Vector2i]:
 	return way
 
 
+## Has it walked near [param tile] before (not just now)?
+func was_near(tile: Vector2i) -> bool:
+	var i := _nearest(tile)
+	return i >= 0 and absi(i - _last) > 3 and Vector2(tile).distance_to(_trail[i]) < TRAIL * 2.0
+
+
 func _nearest(tile: Vector2i) -> int:
 	var best := -1
 	for i: int in _trail.size():
