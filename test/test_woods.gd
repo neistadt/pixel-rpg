@@ -344,3 +344,18 @@ func test_cleared_branches_stay_gone() -> void:
 	var c := store.chunk(LandChunk.of_tile(tile))
 	var back := LandChunk.from_bytes(c.to_bytes(_terrain), _terrain)
 	check(back.trees == c.trees and back.trees != LandMaker.new(store.plan, _world, _terrain).make(LandChunk.of_tile(tile)).trees, "stored as cleared")
+
+
+## A bot whose way leads through branches gets its sword out and chops them.
+func test_bots_chop_their_way_through() -> void:
+	var rules := RunRules.new()
+	for style: String in ["sword", "bow"]:
+		var w := _at_branches("bow" if style == "bow" else "short_sword")
+		var bot := Bot.new(rules.bots.skill("average"), rules.bots.style("mix" if style == "bow" else style), rules.bots.view, 120, 1, rules.bots.pace)
+		bot._guide._nudge = Vector2.RIGHT
+		bot._guide._nudge_until = INF
+		var sword := _at_branches("short_sword").weapon
+		for _i: int in 600:
+			bot.decide(w).apply(w, func() -> void: w.weapon = sword)
+			w.update(1.0 / 120.0)
+		check(not w.map.branches_at(10, 10), "%s: through" % style)

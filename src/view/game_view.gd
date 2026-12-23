@@ -4237,9 +4237,13 @@ func _stage_branches() -> void:
 	elif _smoke_frames == 120 and pose.contains("cut"):
 		for tile: Vector2i in _near_branches():
 			_world.player.aim = (Vector2(tile) + Vector2(0.5, 0.5) - Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE).normalized()
+			# The first blow long ago, the second now.
+			_world.woods._blows[tile + _world.map.origin] = tuning().branch_blows - 1
 			_world.press_attack()
 			_world.release_attack()
 			break
+	elif pose.contains("cut") and not _world.woods.splinters.is_empty() and _world.woods.splinters[0].z > 0.1:
+		shot_ready = true
 
 
 func _near_branches() -> Array[Vector2i]:
