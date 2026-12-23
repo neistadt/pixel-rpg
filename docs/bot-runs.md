@@ -80,6 +80,8 @@ the hero stronger goes into that order.
    # the costliest fights, and one of them blow by blow
    scripts/bot_query.py "SELECT run, fight, start, foes, hp_lost FROM fights ORDER BY hp_lost DESC LIMIT 10"
    scripts/bot_query.py "SELECT t, kind, what, hp FROM events WHERE run='...' AND t BETWEEN 60 AND 75"
+   # how much time journeys spend among trees, and how many hits they take there
+   scripts/bot_query.py "SELECT run, round(sum(amount)) s FROM events WHERE kind='woods' AND what='out' GROUP BY 1"
    ```
 
 - Before and after a change: `--batches` lists what is kept, and `--batch=9 --against=7` puts two side
@@ -116,6 +118,9 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
+| `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
+| `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
+| `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
