@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "treeFade", "treeShadows", "beachStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -129,6 +129,9 @@ var forest_share: float = WorldPlanner.FORESTS
 var tree_amount: float = 1.0
 ## Trunks stop arrows and shots (off = they fly past).
 var trees_stop_shots: bool = true
+## How many broken branches lie about in new land (1 = normal), and how many blows of a blade clear them.
+var branch_amount: float = 1.0
+var branch_blows: int = 2
 ## How much a tree stays visible in front of the hero or an attacker (1 = it hides them).
 var tree_fade: float = 0.4
 var tree_shadows: bool = true

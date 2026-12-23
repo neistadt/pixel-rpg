@@ -18,7 +18,7 @@ extends RefCounted
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 3
+const VERSION := 4
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
@@ -43,6 +43,12 @@ const FAR_BY_WATER := 60
 ## The patch noise that says where the woods are, and how soft their edges are.
 const WOODS := "woods"
 const WOODS_EDGE := 0.25
+## Broken branches lie across ways up to this many tiles wide.
+const WAY_WIDE := 4
+## Looks at this many narrow ways of a chunk for one to lay branches across, which must leave a
+## way around of at least so many tiles (else they would only be in the way).
+const WAY_TRIES := 24
+const AROUND_LEAST := 12
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]
 
 var _plan: WorldPlan
@@ -68,6 +74,11 @@ var _ridged: Dictionary = {}
 var _trail: int
 ## How many trees there are (1 = as the data says).
 var tree_amount: float = 1.0
+## How many broken branches lie about (1 = as the data says).
+var branch_amount: float = 1.0
+## Broken branches out in the open and across a way, as in [member LandChunk.trees] (0 = none).
+var _loose: int = 0
+var _across: int = 0
 ## Per land: 1 for each ground something grows on, and the trees' indexes in [member TerrainDef.trees].
 var _grows_on: Array[PackedByteArray] = []
 var _tree_kinds: Array[PackedInt32Array] = []
@@ -162,6 +173,11 @@ func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
 		_grows_on.append(grows)
 		_tree_kinds.append(kinds)
 	_stands = _noise(5, 0.03, 2)
+	for i: int in terrain.trees.size():
+		if terrain.trees[i].breakable and terrain.trees[i].across:
+			_across = i + 1
+		elif terrain.trees[i].breakable:
+			_loose = i + 1
 	_trail = terrain.ground_index(world.borders.trail) if world.borders.trail != "" else -1
 	_set_levels()
 	_find_ridges()
@@ -965,8 +981,85 @@ func _finish(d: Draft, ground: PackedByteArray) -> LandChunk:
 			var g := _terrain.grounds[ground[from]]
 			if d.solid[from] == 0 and not g.wade and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
 				c.rise[i] = 1
+	_shut_way(d, c)
 	_plant(d, ground, c)
 	return c
+
+
+## Now and then broken branches lie across a narrow way between rocks. Only where there is
+## another way around within the chunk, and never on its border: whoever has no blade gets everywhere
+## all the same, and nobody is ever shut in.
+func _shut_way(d: Draft, c: LandChunk) -> void:
+	var chunk := LandChunk.of_tile(d.at + Vector2i(PAD, PAD))
+	if _across == 0 or _luck(chunk, 5) >= _walk.shut_ways * branch_amount:
+		return
+	var ways: Array[Vector3i] = []
+	for along: int in 2:
+		# Cells to the next one in the row (column), and to the next row (column).
+		var step := 1 if along == 0 else SIZE
+		var over := SIZE if along == 0 else 1
+		for line: int in range(1, SIZE - 1):
+			var open := 0
+			for k: int in range(1, SIZE):
+				var i := line * over + k * step
+				if c.solid[i] == 0:
+					open += 1
+					continue
+				var first := i - open * step
+				if open > 0 and open <= WAY_WIDE and k - open > 0 and _is_rock(c, i) and _is_rock(c, first - step):
+					ways.append(Vector3i(first, open, along))
+				open = 0
+	for tries: int in mini(WAY_TRIES, ways.size()):
+		var way: Vector3i = ways[int(_luck(chunk, 6 + tries) * ways.size())]
+		var step := 1 if way.z == 0 else SIZE
+		var over := SIZE if way.z == 0 else 1
+		var cells := PackedInt32Array()
+		var fits := true
+		for k: int in way.y:
+			var i := way.x + k * step
+			cells.append(i)
+			var g := _terrain.grounds[c.ground[i]]
+			fits = fits and not g.wade and g.layer >= 0 and c.ground[i] != _trail
+			# Both sides of it are open, on the same level.
+			for side: int in [i - over, i + over]:
+				fits = fits and c.solid[side] == 0 and c.tiers[side] == c.tiers[i]
+		if fits and _way_around(c, cells, over) >= AROUND_LEAST:
+			for i: int in cells:
+				c.trees[i] = _across
+			return
+
+
+func _is_rock(c: LandChunk, i: int) -> bool:
+	return c.solid[i] == 1 and not _water_of(c.ground[i])
+
+
+## How far it is from one side of [param cells] to the other when they are shut, or -1 if
+## there is no way. [param over]: from one of them to the cell on its far side.
+static func _way_around(c: LandChunk, cells: PackedInt32Array, over: int) -> int:
+	var far := PackedInt32Array()
+	far.resize(LandChunk.CELLS)
+	far.fill(-1)
+	for i: int in cells:
+		far[i] = 1 << 20
+	var list := PackedInt32Array([cells[0] - over])
+	far[list[0]] = 0
+	var k := 0
+	while k < list.size():
+		var i := list[k]
+		k += 1
+		var x := i % SIZE
+		for s: Vector2i in SIDES:
+			var j := i + s.y * SIZE + s.x
+			if j < 0 or j >= LandChunk.CELLS or x + s.x < 0 or x + s.x >= SIZE or c.solid[j] == 1 or far[j] >= 0:
+				continue
+			far[j] = far[i] + 1
+			list.append(j)
+	var least := 1 << 20
+	for i: int in cells:
+		if far[i - over] < 0 or far[i + over] < 0:
+			return -1
+		least = mini(least, far[i + over])
+	return least
 
 
 ## Trees for a finished chunk: more of them in the woods, never two side by side. None in the
@@ -982,6 +1075,10 @@ func _plant(d: Draft, ground: PackedByteArray, c: LandChunk) -> void:
 			var tile := Vector2i(x, y) + d.at + Vector2i(PAD, PAD)
 			var luck := _luck(tile, 0)
 			var t := _world.lands[land].trees
+			if _loose > 0 and _luck(tile, 4) < t.branches * branch_amount:
+				# Before any tree: these are rare.
+				spots.append(Vector2i(-1, y * SIZE + x))
+				continue
 			if luck >= t.dense * tree_amount:
 				continue
 			var woods := smoothstep(t.woods_from - WOODS_EDGE, t.woods_from + WOODS_EDGE, _patch_value(WOODS, tile.x, tile.y))
@@ -997,7 +1094,7 @@ func _plant(d: Draft, ground: PackedByteArray, c: LandChunk) -> void:
 			var at := Vector2i(x, y) + n
 			free = free and (at.x < 0 or at.y < 0 or c.trees[at.y * SIZE + at.x] == 0)
 		if free:
-			c.trees[s.y] = 1 + _tree_kind(d.land[(y + PAD) * W + x + PAD], Vector2i(x, y) + d.at + Vector2i(PAD, PAD))
+			c.trees[s.y] = _loose if s.x < 0 else 1 + _tree_kind(d.land[(y + PAD) * W + x + PAD], Vector2i(x, y) + d.at + Vector2i(PAD, PAD))
 
 
 func _tree_kind(land: int, tile: Vector2i) -> int:

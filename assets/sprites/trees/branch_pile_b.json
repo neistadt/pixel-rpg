@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "name": "branch_pile_b",
+  "width": 24,
+  "height": 20,
+  "palette": {
+    "a": "#21502F",
+    "b": "#2A1B1E",
+    "c": "#2F6B36",
+    "d": "#43873C",
+    "e": "#4E3027",
+    "f": "#66A544",
+    "g": "#6E4732",
+    "h": "#93643F",
+    "i": "#D9B27A"
+  },
+  "pixels": [
+    ".b....................b.",
+    "bibb...............fbbhb",
+    "biihb.....f.......ddfgeb",
+    "biihbb...ddf......accab.",
+    "biighhb..acca...bbgeab..",
+    ".bieghhb...a..bbhgeeb...",
+    "..beeghhbb...bhhebbbbbb.",
+    "...bbeghhhbbbbbbbhhhhhhb",
+    ".....begghhbhhbhhggbbbbb",
+    "...bbbbfeghhbbgbgbbhhhib",
+    "..bihfddfeghhbghbhhhhhib",
+    "..biddfccaebbbbebgggggib",
+    "..biaccaaebggbbegbeeeeib",
+    "..bieeabbbhbghbbehbbbbb.",
+    "..bibbbbhhgbeebbeeb.....",
+    "..bbbbhhgeeebehbbegb....",
+    "...bbhheeebbbeebbbehb...",
+    "...bhgeebb...behbbeebb..",
+    "...beeeb.....beeb.bebb..",
+    "....bbb.......bb...bb..."
+  ]
+}

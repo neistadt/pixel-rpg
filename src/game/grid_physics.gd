@@ -57,7 +57,8 @@ static func _around_trunk(map: DungeonMap, at: float, cell: int, ahead: float, a
 		var side := floori(at / TILE) + k
 		# The front may be in the trunk's cell already, or just before it.
 		for c: int in [cell, floori(front / TILE)]:
-			if map.tree_at(c if along_x else side, side if along_x else c) > 0:
+			var tree := Vector2i(c if along_x else side, side if along_x else c)
+			if map.tree_at(tree.x, tree.y) > 0 and not map.branches_at(tree.x, tree.y):
 				var off := at - (side + 0.5) * TILE
 				if absf(off) < least:
 					least = absf(off)
@@ -74,7 +75,7 @@ static func overlaps(map: DungeonMap, cx: float, cy: float, half_w: float, half_
 	for ty: int in range(y0, y1 + 1):
 		for tx: int in range(x0, x1 + 1):
 			if map.is_solid(tx, ty) and not (swims and map.is_swim(tx, ty)):
-				if map.tree_at(tx, ty) > 0 and not DungeonMap.trunk_hits(tx, ty, cx, cy, half_w, half_h):
+				if map.tree_at(tx, ty) > 0 and not DungeonMap.trunk_hits(tx, ty, cx, cy, half_w, half_h) and not map.branches_at(tx, ty):
 					continue
 				return true
 	return false

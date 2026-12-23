@@ -14,6 +14,7 @@ const CELLS := SIZE * SIZE
 const FORMAT := 2
 ## Without trees.
 const TREELESS := 1
+const CUT := 128
 
 ## [constant LandMaker.VERSION] of the maker that made it.
 var version: int = 0
@@ -26,6 +27,7 @@ var rise: PackedByteArray = []
 var heights: PackedByteArray = []
 ## What grows there: 0 = nothing, else 1 + its index in [member TerrainDef.trees]. It is not in
 ## [member solid]: whether it can stand there depends on what is built around it ([Woods]).
+## With [constant CUT] added: it was, until the hero cleared it away.
 var trees: PackedByteArray = []
 ## Not 0 for every cell the hero has seen.
 var seen: PackedByteArray = []
@@ -101,7 +103,8 @@ static func from_bytes(bytes: PackedByteArray, def: TerrainDef) -> LandChunk:
 			now.append(def.tree_index(id) + 1)
 		for i: int in CELLS:
 			if c.trees[i] != 0:
-				c.trees[i] = now[c.trees[i]]
+				var kind := now[c.trees[i] & ~CUT]
+				c.trees[i] = kind | (c.trees[i] & CUT) if kind > 0 else 0
 	return c
 
 

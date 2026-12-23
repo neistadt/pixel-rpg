@@ -8,6 +8,13 @@
   "clank": {"wave": "square", "freq": 1250, "freqEnd": 1100, "duty": 0.25, "sustain": 0.01, "decay": 0.12, "volume": 0.22, "vibrato": 0.06, "vibratoRate": 55},
   "death": {"wave": "noise", "freq": 900, "freqEnd": 120, "sustain": 0.04, "decay": 0.22, "volume": 0.38},
   "hurt": {"wave": "saw", "freq": 520, "freqEnd": 180, "sustain": 0.04, "decay": 0.16, "volume": 0.38, "noise": 0.15},
+  "chop": {"variants": 3, "layers": [
+    {"wave": "square", "freq": 210, "freqEnd": 120, "duty": 0.4, "sustain": 0.01, "decay": 0.06, "volume": 0.22, "noise": 0.4},
+    {"wave": "noise", "freq": 2600, "freqEnd": 900, "sustain": 0.01, "decay": 0.06, "volume": 0.24}]},
+  "crack": {"variants": 3, "layers": [
+    {"wave": "noise", "freq": 3400, "freqEnd": 600, "sustain": 0.02, "decay": 0.16, "volume": 0.32},
+    {"wave": "square", "freq": 260, "freqEnd": 80, "duty": 0.35, "sustain": 0.02, "decay": 0.1, "volume": 0.24, "noise": 0.5, "times": 2, "every": 0.05}]},
+  "rustle": {"variants": 3, "wave": "noise", "freq": 5200, "freqEnd": 3400, "sustain": 0.03, "decay": 0.1, "volume": 0.14},
   "block": {"wave": "square", "freq": 900, "freqEnd": 700, "duty": 0.2, "sustain": 0.01, "decay": 0.09, "volume": 0.3, "noise": 0.2},
   "dash": {"wave": "noise", "freq": 1400, "freqEnd": 3000, "sustain": 0.03, "decay": 0.1, "volume": 0.22},
   "pickup": {"wave": "square", "freq": 880, "duty": 0.5, "sustain": 0.1, "decay": 0.1, "volume": 0.22, "step": 1.5, "stepAt": 0.06},

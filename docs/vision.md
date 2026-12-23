@@ -138,7 +138,12 @@ truth; propose changes via PR, don't silently diverge.
   trees stop arrows and shots, the enemies' too. Trees don't block sight.
 - A tree in front of the hero, an attacker or something to pick up turns see-through (`TreeLook`).
 - TUNE Worldgen: share of forests, amount of trees, whether trunks stop shots, how see-through, shadows.
-- Not yet: chopping, climbing, burning, leaves falling, other biomes' trees.
+- Broken branches (David, Dec 23): sporadic heaps that stop everybody, and only a sword clears them (swing, charged
+  swing or dash strike; no punch, arrow or shockwave). Most lie in the open. Rarely (about 1 chunk in 50) some lie across a narrow way
+  between rocks, and **only where there is another way around**, so nobody without a sword is ever shut in
+  (`LandMaker._shut_way`; never near a dungeon, fort or the start). Cleared ones stay gone (`LandChunk.CUT`). TUNE Worldgen: how
+  many (new land), and how many blows (2).
+- Not yet: chopping trees, climbing, burning, leaves falling, other biomes' trees.
 
 ## Swimming and weight (Dec 22, David)
 

@@ -17,6 +17,8 @@ const CORNERS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -
 const STEP := 5
 const CORNER := 7
 const WADE := 40
+## Chopping through broken branches costs this much.
+const CUT := STEP * 6
 ## How many tiles of walking these are worth at most: a place that is all dark around, water beside
 ## it, and lying straight ahead rather than behind.
 const DARK_WORTH := 26.0
@@ -44,6 +46,8 @@ const STOP_TIME := 0.9
 
 ## "wander", "water" or "look".
 var aim: String = "wander"
+## It has a sword: broken branches are only a delay.
+var cuts: bool = false
 var _rng: RandomNumberGenerator
 var _plan: BotPlan
 var _view: Vector2
@@ -221,12 +225,13 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 				if state[j] != WorldChart.SEEN:
 					edge = true
 					continue
-				if done.has(j) or map.is_solid(c.x, c.y) or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
+				var branches := cuts and map.branches_at(c.x, c.y)
+				if done.has(j) or (map.is_solid(c.x, c.y) and not branches) or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
 					continue
 				if (stride > 1 and map.is_solid(at.x + d.x, at.y + d.y)) or (k >= 4 and not _corner_is_clear(map, at, c)):
 					continue
 				var g := map.ground_at(c.x, c.y)
-				var n := at_cost + ((STEP if k < 4 else CORNER) + (WADE if g != null and g.wade else 0)) * stride
+				var n := at_cost + ((STEP if k < 4 else CORNER) + (WADE if g != null and g.wade else 0) + (CUT if branches else 0)) * stride
 				if n >= int(cost.get(j, 1 << 30)) or BotGuide._in_fort(map, c) or BotGuide._on_stairs(map, c):
 					continue
 				cost[j] = n

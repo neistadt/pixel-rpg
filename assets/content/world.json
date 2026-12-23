@@ -1,9 +1,10 @@
 {
   "formatVersion": 1,
-  "notes": "How a whole world is planned in rough form (WorldPlanner), one plan cell being cellTiles x cellTiles tiles. World size, zone sizes, rivers, danger pockets and dungeon density are TUNE Worldgen sliders. ground: heights 0 to 1 (sea = below is ocean where it reaches an ocean edge). lands: a zone is the first land whose share of `measure` cells is at least `atLeast` (measures: mountain, hill, lake, shore, any). difficulty: levels zones get from the start to the far end; pocketExtra is added to a dangerous pocket. features: perZone = share of zones that get one, lands = only in these (empty = anywhere), likes = high, low or empty, room = plan cells kept free of other features around it. required: features every world has, with how far from the start they may be (0 = at the start, 1 = the farthest place). names: a zone is first + second + place, picked by its land. walk: how the tiles you walk on are made from the plan (LandMaker): levels maps plan height to cliff levels (between the points it is a straight line); rough is how many levels up and down hills stray from that, per plan kind; hills = size of those hills (lower is broader); wander = how far shores and borders stray from the plan, in tiles; river = half its width in tiles [smallest, extra as it grows, at most], deepFrom = tiles from the bank where it gets too deep to wade; shore = sand and shallows in tiles [ocean sand, ocean shallows, lake sand, lake shallows]; rises = how much open ground is raised a half step (-1 to 1, higher is less). lands: base = its usual ground, cliff = the ground its cliffs are made of, patches as in terrain.json (missing = that file's). A patch matches its noise above or below a value, or with near this close to 0 on either side (winding strips); scale = how much finer (above 1) or broader its pattern is. lands with share: not measured; that share of all zones, taken from the lands in `from` and the nearest one to the start first (TUNE Worldgen, Forests). trees: what grows there (ids in terrain.json): open and dense = chance per tile outside and inside the woods, which are where the patch noise woods is above woodsFrom; only on these grounds; mix = [tree, weight], next to each other in the list = often found together. borders: lands shut off from all others by rock but for a few passes (how far apart is a TUNE slider): rock = tiles it is thick on each side of the border, wander = tiles it strays from it (rock + wander at most 6), height = levels it stands above the land, width = tiles a pass is wide, trail = ground of the trail through it.",
+  "notes": "How a whole world is planned in rough form (WorldPlanner), one plan cell being cellTiles x cellTiles tiles. World size, zone sizes, rivers, danger pockets and dungeon density are TUNE Worldgen sliders. ground: heights 0 to 1 (sea = below is ocean where it reaches an ocean edge). lands: a zone is the first land whose share of `measure` cells is at least `atLeast` (measures: mountain, hill, lake, shore, any). difficulty: levels zones get from the start to the far end; pocketExtra is added to a dangerous pocket. features: perZone = share of zones that get one, lands = only in these (empty = anywhere), likes = high, low or empty, room = plan cells kept free of other features around it. required: features every world has, with how far from the start they may be (0 = at the start, 1 = the farthest place). names: a zone is first + second + place, picked by its land. walk: how the tiles you walk on are made from the plan (LandMaker): levels maps plan height to cliff levels (between the points it is a straight line); rough is how many levels up and down hills stray from that, per plan kind; hills = size of those hills (lower is broader); wander = how far shores and borders stray from the plan, in tiles; river = half its width in tiles [smallest, extra as it grows, at most], deepFrom = tiles from the bank where it gets too deep to wade; shore = sand and shallows in tiles [ocean sand, ocean shallows, lake sand, lake shallows]; rises = how much open ground is raised a half step (-1 to 1, higher is less). lands: base = its usual ground, cliff = the ground its cliffs are made of, patches as in terrain.json (missing = that file's). A patch matches its noise above or below a value, or with near this close to 0 on either side (winding strips); scale = how much finer (above 1) or broader its pattern is. lands with share: not measured; that share of all zones, taken from the lands in `from` and the nearest one to the start first (TUNE Worldgen, Forests). trees: what grows there (ids in terrain.json): open and dense = chance per tile outside and inside the woods, which are where the patch noise woods is above woodsFrom; only on these grounds; mix = [tree, weight], next to each other in the list = often found together. borders: lands shut off from all others by rock but for a few passes (how far apart is a TUNE slider): rock = tiles it is thick on each side of the border, wander = tiles it strays from it (rock + wander at most 6), height = levels it stands above the land, width = tiles a pass is wide, trail = ground of the trail through it. branches in trees: chance per tile of broken branches in the open. walk.shutWays: chance per chunk with a narrow way that some lie across it.",
   "cellTiles": 16,
   "ground": {"sea": 0.3, "hills": 0.55, "mountains": 0.68, "lakeDepth": 0.03, "lakeCells": 4, "lakeShare": 0.12, "tilt": 0.2, "erosionRounds": 3, "erosion": 0.04, "silting": 0.1, "edgeShare": 0.16, "rimCells": 2},
   "walk": {
+    "shutWays": 1.0,
     "levels": [[0.0, 0.0], [0.3, 0.3], [0.55, 1.3], [0.68, 2.4], [1.0, 6.4]],
     "rough": {"low": 0.75, "hill": 1.0, "mountain": 1.5},
     "hills": 0.018,
@@ -17,14 +18,14 @@
   "difficulty": {"levels": 10, "pocketExtra": 4},
   "lands": [
     {"id": "mountains", "name": "Mountains", "color": "#8b93a3", "measure": "mountain", "atLeast": 0.42, "base": "pebbles", "cliff": "crag",
-      "trees": {"open": 0.008, "dense": 0.12, "woodsFrom": 0.45, "grounds": ["short_grass", "dirt"], "mix": [["dead", 2], ["pine", 8], ["stump", 0.5]]},
+      "trees": {"branches": 0.0004, "open": 0.008, "dense": 0.12, "woodsFrom": 0.45, "grounds": ["short_grass", "dirt"], "mix": [["dead", 2], ["pine", 8], ["stump", 0.5]]},
       "patches": [
       {"ground": "scree", "noise": "soil", "above": 0.15},
       {"ground": "short_grass", "noise": "lush", "above": 0.2},
       {"ground": "dirt", "noise": "soil", "below": -0.3}
     ]},
     {"id": "coast", "name": "Coast", "color": "#d9c27e", "measure": "shore", "atLeast": 0.04,
-      "trees": {"open": 0.013, "dense": 0.28, "woodsFrom": 0.4, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["berry_bush", 0.8], ["bush", 3], ["birch", 3], ["oak", 5]]},
+      "trees": {"branches": 0.0003, "open": 0.013, "dense": 0.28, "woodsFrom": 0.4, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["berry_bush", 0.8], ["bush", 3], ["birch", 3], ["oak", 5]]},
       "patches": [
       {"ground": "sand", "noise": "soil", "above": 0.5},
       {"ground": "forest_floor", "noise": "woods", "above": 0.48},
@@ -33,7 +34,7 @@
       {"ground": "pebbles", "noise": "soil", "below": -0.6}
     ]},
     {"id": "lakeland", "name": "Lakeland", "color": "#4fa39a", "measure": "lake", "atLeast": 0.09,
-      "trees": {"open": 0.017, "dense": 0.28, "woodsFrom": 0.35, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["dead", 0.7], ["bush", 2], ["birch", 6], ["oak", 3]]},
+      "trees": {"branches": 0.0004, "open": 0.017, "dense": 0.28, "woodsFrom": 0.35, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["dead", 0.7], ["bush", 2], ["birch", 6], ["oak", 3]]},
       "patches": [
       {"ground": "mud", "noise": "wet", "above": 0.35},
       {"ground": "forest_floor", "noise": "woods", "above": 0.43},
@@ -41,7 +42,7 @@
       {"ground": "short_grass", "noise": "lush", "below": -0.35}
     ]},
     {"id": "hills", "name": "Hills", "color": "#8a9a4b", "measure": "hill", "atLeast": 0.45,
-      "trees": {"open": 0.015, "dense": 0.28, "woodsFrom": 0.35, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["stump", 0.3], ["pine", 6], ["oak", 3], ["bush", 2]]},
+      "trees": {"branches": 0.0004, "open": 0.015, "dense": 0.28, "woodsFrom": 0.35, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["stump", 0.3], ["pine", 6], ["oak", 3], ["bush", 2]]},
       "patches": [
       {"ground": "forest_floor", "noise": "woods", "above": 0.43},
       {"ground": "short_grass", "noise": "lush", "above": 0.0},
@@ -50,7 +51,7 @@
       {"ground": "tall_grass", "noise": "lush", "below": -0.45}
     ]},
     {"id": "forest", "name": "Forest", "color": "#2f6b3a", "measure": "any", "share": 0.25, "from": ["plains", "hills", "lakeland"],
-      "trees": {"open": 0.05, "dense": 0.9, "woodsFrom": -0.3, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["berry_bush", 0.4], ["bush", 1.2], ["birch", 3], ["oak", 8], ["stump", 0.4], ["dead", 0.4], ["pine", 7]]},
+      "trees": {"branches": 0.0012, "open": 0.05, "dense": 0.9, "woodsFrom": -0.3, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["berry_bush", 0.4], ["bush", 1.2], ["birch", 3], ["oak", 8], ["stump", 0.4], ["dead", 0.4], ["pine", 7]]},
       "patches": [
       {"ground": "dirt", "noise": "path", "near": 0.09, "scale": 0.35},
       {"ground": "mud", "noise": "wet", "above": 0.8},
@@ -59,7 +60,7 @@
       {"ground": "short_grass", "noise": "lush", "below": -0.2}
     ]},
     {"id": "plains", "name": "Plains", "color": "#6fae4e", "measure": "any", "atLeast": 0.0,
-      "trees": {"open": 0.011, "dense": 0.3, "woodsFrom": 0.42, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["bush", 2], ["berry_bush", 0.5], ["birch", 3], ["oak", 6]]},
+      "trees": {"branches": 0.0003, "open": 0.011, "dense": 0.3, "woodsFrom": 0.42, "grounds": ["grass", "short_grass", "tall_grass", "forest_floor"], "mix": [["bush", 2], ["berry_bush", 0.5], ["birch", 3], ["oak", 6]]},
       "patches": [
       {"ground": "mud", "noise": "wet", "above": 0.6},
       {"ground": "tall_grass", "noise": "lush", "above": 0.4},

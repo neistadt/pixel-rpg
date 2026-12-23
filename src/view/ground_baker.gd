@@ -241,7 +241,8 @@ func _shade_trees(img: Image, map: DungeonMap, area: Rect2i) -> void:
 	for ty: int in range(area.position.y, area.end.y):
 		for tx: int in range(area.position.x, area.end.x):
 			var kind := int(map.trees[ty * map.width + tx])
-			if kind == 0:
+			# The ground is painted once, and branches can be cleared away.
+			if kind == 0 or _def.trees[kind - 1].breakable:
 				continue
 			var shadows: Array = _tree_shadows[kind - 1]
 			var look := TreeLook.look_of(map, tx, ty, shadows.size())
