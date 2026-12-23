@@ -23,6 +23,8 @@ const HAND_IN := 0.6
 ## In deep mud it costs this many times as much, and the first time ever it leaves this much (see [Mud]).
 const MUD_DRAIN := 3.0
 const MUD_SPARES := 8.0
+## Coming out this far from where they went in (px) is having been through it.
+const ACROSS := GridPhysics.TILE * 2.0
 
 ## In the water (also while going under).
 var active: bool = false
@@ -192,7 +194,8 @@ func _check_mud(w: GameWorld) -> bool:
 	elif in_mud and not mire:
 		in_mud = false
 		active = w.map.is_swim(at.x, at.y)
-		w.mud.crossed = true
+		# Not for dipping a toe in.
+		w.mud.crossed = w.mud.crossed or entry.distance_to(Vector2(p.x, p.y)) >= ACROSS
 		_splash(w, "stepMud")
 		w.note("mud", "out", w.stamina.value)
 	if not active:
