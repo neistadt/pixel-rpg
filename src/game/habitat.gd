@@ -11,6 +11,8 @@ const FULL := 10.0
 const OUT_OF_VIEW := 280.0
 ## How far around "near water" and "near a ledge" look, in tiles.
 const NEAR := 3
+## How far from the middle a pack buries itself (px).
+const RING := 80.0
 
 ## The map the share of animal zones was worked out for.
 var _map: DungeonMap = null
@@ -140,6 +142,9 @@ static func settle(w: GameWorld, e: Actors.Enemy) -> void:
 	e.pack = e.uid
 	e.pack_size = 1
 	var herd: Array[Actors.Enemy] = [e]
+	if e.def.wild.buried:
+		_bury(w, e, rng.randi_range(l.group.x, l.group.y))
+		return
 	for _i: int in rng.randi_range(l.group.x, l.group.y) - 1:
 		_join(w, e, e.def, herd)
 	var other := w.def_by_id(l.brings)
@@ -150,10 +155,42 @@ static func settle(w: GameWorld, e: Actors.Enemy) -> void:
 		m.pack_size = herd.size()
 
 
+## [param e] and its pack in a ring in the sand, around where it was put down.
+static func _bury(w: GameWorld, e: Actors.Enemy, count: int) -> void:
+	var middle := Vector2(e.x, e.y)
+	var ring: Array[Actors.Enemy] = []
+	var turn := w.rng().randf() * TAU
+	for k: int in count:
+		var at := middle + Vector2.from_angle(turn + TAU * k / count) * w.rng().randf_range(0.85, 1.1) * RING
+		var g := w.map.ground_at(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE))
+		if g == null or not e.def.wild.lives.grounds.has(g.id) or not _is_free(w, at, e.radius):
+			continue
+		var m := e if ring.is_empty() else Actors.Enemy.new(e.def, at.x, at.y)
+		m.x = at.x
+		m.y = at.y
+		m.home = middle
+		m.pack = e.uid
+		m.mood = Actors.Enemy.Mood.HIDDEN
+		if m != e:
+			w.enemies.append(m)
+		ring.append(m)
+	if ring.is_empty():
+		e.mood = Actors.Enemy.Mood.HIDDEN
+		ring.append(e)
+	for m: Actors.Enemy in ring:
+		m.pack_size = ring.size()
+
+
+## Room for a body, and not on the first beach.
+static func _is_free(w: GameWorld, at: Vector2, radius: float) -> bool:
+	var tile := Vector2i(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE)) + w.map.origin
+	return not GridPhysics.overlaps(w.map, at.x, at.y, radius, radius) and (w.map.cove == null or not w.map.cove.is_inside(tile))
+
+
 static func _join(w: GameWorld, e: Actors.Enemy, def: EnemyDef, herd: Array[Actors.Enemy]) -> void:
 	for _attempt: int in 8:
 		var by := Vector2.from_angle(w.rng().randf() * TAU) * w.rng().randf_range(e.radius + def.radius, 44.0)
-		if GridPhysics.overlaps(w.map, e.x + by.x, e.y + by.y, def.radius, def.radius):
+		if not _is_free(w, Vector2(e.x, e.y) + by, def.radius):
 			continue
 		var m := Actors.Enemy.new(def, e.x + by.x, e.y + by.y)
 		m.pack = e.uid

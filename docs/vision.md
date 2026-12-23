@@ -236,8 +236,12 @@ truth; propose changes via PR, don't silently diverge.
   - The hero wakes with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
   - Rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
-    data, "cove" in `scenery.json`). The only way out is a gap where a stubborn old crab sits: fists
-    bounce off, nobody gets past, a sword beats it. Behind it wait a bunch of crabs, then mud.
+    data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
+    out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
+    gets past, a sword makes it jump out and scuttle off. Then a meadow to wander, a wide open place where crabs
+    come out of the sand all around and close in slowly, another meadow, and mud. Lessons never follow back to back.
+  - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
+    ring in the sand (`buried`) until the hero walks in among them.
   - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so
     does the rare new one where no cove fits; the sword is there all the same.
   - TUNE Worldgen "Start with nothing" turns the bare hands off.

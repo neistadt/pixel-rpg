@@ -110,6 +110,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `beaten` | enemy | XP |
 | `hurt`, `died` | what did it ("red_slime bump") | damage |
 | `block` | what was blocked | |
+| `ambush` | who came out of the sand all around the hero | how many |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap`, `drowned` | how, to what | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
@@ -117,7 +118,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
-| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the old crab), crabs, pass, mud, exit, out | |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), meadow, crabs, path, grove, mud, exit, out | |
 | `boss met` | boss | |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 

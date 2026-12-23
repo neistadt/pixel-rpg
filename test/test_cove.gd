@@ -73,7 +73,7 @@ func _reached(map: DungeonMap, from: Vector2i) -> Dictionary:
 	return seen
 
 
-func test_the_only_way_off_the_first_beach_is_past_the_old_crab() -> void:
+func test_the_only_way_off_the_first_beach_is_past_the_stubborn_crab() -> void:
 	for seed_value: int in [42, 5, 20]:
 		var store := _store(seed_value)
 		var name := "seed %d" % seed_value
@@ -95,7 +95,7 @@ func test_the_only_way_off_the_first_beach_is_past_the_old_crab() -> void:
 					map._solid[c.y * map.width + c.x] = 1
 		var shut := _reached(map, hero)
 		check(not shut.has(out), name + ": only through the gate")
-		check(shut.size() > 80, name + ": there is a beach to walk on")
+		check(shut.size() > 250, name + ": there is a beach to walk on")
 		for i: int in cove.foes.size():
 			var at := Vector2i(cove.posts[i].floor())
 			check(cove.is_inside(at), "%s: %s stands inside" % [name, cove.foes[i]])
@@ -120,43 +120,99 @@ func test_the_sword_lies_there_until_it_is_taken() -> void:
 	eq(armed.pickups.size(), 0, "none for who has a weapon already")
 
 
-func test_bare_hands_do_nothing_to_the_old_crab_but_a_sword_does() -> void:
+## The way inland at the stubborn crab.
+func _way(w: GameWorld) -> Vector2:
+	var cove := w.map.cove
+	var best := Vector2.ZERO
+	var crab := Vector2i(cove.posts[0].floor())
+	for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if cove.piece_at(crab + d) == "gate" and cove.piece_at(crab + d * 5) == "meadow":
+			best = Vector2(d)
+	return best
+
+
+func test_the_stubborn_crab_stays_until_a_sword_hits_it() -> void:
 	var w := _game(_store(42))
-	var crab := _guard(w, "old_crab")
+	var crab := _guard(w, "stubborn_crab")
 	check(crab != null, "it is there")
 	if crab == null:
 		return
-	var hp := crab.hp
-	# Just outside, on the beach's side of it.
-	var way := (Vector2(w.player.x, w.player.y) - Vector2(crab.x, crab.y)).normalized()
-	way = Vector2(signf(way.x), 0.0) if absf(way.x) > absf(way.y) else Vector2(0.0, signf(way.y))
-	_stand(w, Vector2(crab.x, crab.y) + way * 19.0)
+	var at := Vector2(crab.x, crab.y)
+	var way := _way(w)
+	check(way != Vector2.ZERO, "in the gap")
+	# A little off the middle: then it has to find its way along the gap.
+	at += way.orthogonal() * 2.0
+	_stand(w, at - way * 16.0)
 	for i: int in 120 * 6:
 		if i % 60 == 0:
 			w.queue_attack()
 		w.update(1.0 / 120.0)
-		_stand(w, Vector2(crab.x, crab.y) + way * 19.0)
-	eq(crab.hp, hp, "punches bounce off")
+		_stand(w, at - way * 16.0)
+	eq(crab.hp, 3, "punches bounce off")
+	near(Vector2(crab.x, crab.y).distance_to(at), 2.0, 0.01, "it doesn't move")
 	eq(w.player.hp, w.player.max_hp, "it doesn't hurt anybody")
 	w.gear.take("short_sword")
 	w.gear.give_to(w)
-	for i: int in 120 * 4:
-		if i % 60 == 0:
-			w.queue_attack()
+	w.queue_attack()
+	for _i: int in 120 * 2:
 		w.update(1.0 / 120.0)
-	check(_guard(w, "old_crab") == null, "the sword beats it")
+	check(_guard(w, "stubborn_crab") == null, "a sword gets it out")
+	check(Vector2(crab.x, crab.y).distance_to(at) > 60.0, "and it makes off")
 	w.ashore.settle(w)
-	check(_guard(w, "old_crab") == null, "for good")
+	check(_guard(w, "stubborn_crab") == null, "for good")
 
 
-func test_nobody_squeezes_or_dashes_past_the_old_crab() -> void:
+func test_crabs_come_out_of_the_sand_all_around() -> void:
+	var w := _game(_store(42), _gear())
+	var crabs: Array[Actors.Enemy] = []
+	var middle := Vector2.ZERO
+	for e: Actors.Enemy in w.enemies:
+		if e.def.id == "beach_crab":
+			crabs.append(e)
+			middle += Vector2(e.x, e.y)
+	eq(crabs.size(), 6, "a bunch")
+	middle /= crabs.size()
+	for _i: int in 120:
+		w.update(1.0 / 120.0)
+	check(crabs.all(func(e: Actors.Enemy) -> bool: return Wildlife.is_hidden(e)), "nobody to be seen from afar")
+	_stand(w, middle)
+	w.camera = middle
+	for _i: int in 120 * 2:
+		w.update(1.0 / 120.0)
+	check(crabs.all(func(e: Actors.Enemy) -> bool: return not Wildlife.is_hidden(e)), "all out")
+	check(crabs.all(func(e: Actors.Enemy) -> bool: return Vector2(e.x - w.player.x, e.y - w.player.y).length() > 40.0), "but not here yet")
+	eq(w.player.hp, w.player.max_hp, "time to look around")
+	for _i: int in 120 * 2:
+		w.update(1.0 / 120.0)
+	var sides: Dictionary = {}
+	for e: Actors.Enemy in crabs:
+		var off := Vector2(e.x - w.player.x, e.y - w.player.y)
+		if off.length() < 60.0:
+			sides[Vector2i(off.sign())] = true
+	check(sides.size() >= 3, "closing in from all sides (%d)" % sides.size())
+
+
+func test_no_monsters_on_the_beach() -> void:
+	for seed_value: int in [42, 5]:
+		var w := _game(_store(seed_value))
+		var cove := w.map.cove
+		for i: int in cove.foes.size():
+			check(cove.piece_at(Vector2i(cove.posts[i].floor())) != "beach", "%d: %s is not on it" % [seed_value, cove.foes[i]])
+		w.tuning().animal_count = 70
+		w.tuning().enemy_count = 20
+		for _i: int in 120 * 8:
+			w.update(1.0 / 120.0)
+		for e: Actors.Enemy in w.enemies:
+			var tile := Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE)) + w.map.origin
+			check(cove.piece_at(tile) != "beach", "%d: %s came onto it" % [seed_value, e.def.id])
+
+
+func test_nobody_squeezes_or_dashes_past_the_stubborn_crab() -> void:
 	var w := _game(_store(42))
-	var crab := _guard(w, "old_crab")
-	var cove := w.map.cove
-	var way := (Vector2(cove.posts[1]) - cove.posts[0]).normalized()
-	way = Vector2(signf(way.x), 0.0) if absf(way.x) > absf(way.y) else Vector2(0.0, signf(way.y))
-	for off: float in [-10.0, 0.0, 10.0]:
-		_stand(w, Vector2(crab.x, crab.y) - way * 26.0 + way.orthogonal() * off)
+	var crab := _guard(w, "stubborn_crab")
+	var way := _way(w)
+	for off: float in [-3.0, 0.0, 3.0]:
+		_stand(w, Vector2(crab.x, crab.y) - way * 20.0 + way.orthogonal() * off)
 		w.has_move_target = true
 		for i: int in 120 * 3:
 			w.move_target = Vector2(w.player.x, w.player.y) + way * 60.0
@@ -172,7 +228,7 @@ func test_who_is_beaten_and_what_is_carried_is_saved() -> void:
 	var w := _game(store)
 	w.gear.take("short_sword")
 	w.gear.give_to(w)
-	_guard(w, "old_crab").hp = 0
+	_guard(w, "stubborn_crab").hp = 0
 	w.update(1.0 / 120.0)
 	var g := SavedGame.from_bytes(SavedGame.of(w).to_bytes())
 	eq(str(g.gear["melee"]), "short_sword", "the gear")
@@ -180,11 +236,11 @@ func test_who_is_beaten_and_what_is_carried_is_saved() -> void:
 	gear.apply_dict(g.gear)
 	check(not gear.can_swap() and not gear.shield_equipped(), "and only that")
 	var again := _game(store, gear)
-	check(_guard(again, "old_crab") != null, "a new game has it back")
+	check(_guard(again, "stubborn_crab") != null, "a new game has it back")
 	again.resume(again.land, g)
 	while again.land.loading:
 		again.update(0.0)
-	check(_guard(again, "old_crab") == null, "the saved one hasn't")
+	check(_guard(again, "stubborn_crab") == null, "the saved one hasn't")
 	check(_guard(again, "beach_crab") != null, "the others are still there")
 
 

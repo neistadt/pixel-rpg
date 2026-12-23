@@ -430,6 +430,20 @@ func test_animals_only_live_where_they_like_it() -> void:
 	eq(Habitat.hardest(w), 4, "harder zones keep the monsters")
 
 
+func test_a_ring_in_the_sand_waits_for_the_hero_to_walk_in() -> void:
+	var w := _meadow(func(m: DungeonMap) -> void: _lay(m, Rect2i(8, 8, 44, 44), "sand"))
+	var first := _add(w, "beach_crab", 150.0, 0.0)
+	Habitat.settle(w, first)
+	var ring := w.enemies.duplicate()
+	check(ring.size() >= 4, "a pack (%d)" % ring.size())
+	_run(w, 1.0)
+	check(ring.all(func(e: Actors.Enemy) -> bool: return Wildlife.is_hidden(e)), "all in the sand")
+	w.player.x = first.home.x
+	w.player.y = first.home.y
+	_run(w, 2.0)
+	check(ring.all(func(e: Actors.Enemy) -> bool: return e.mood == Actors.Enemy.Mood.ANGRY), "all out")
+
+
 ## Every kind of land in the easy zones has somebody living in it, passive ones first.
 func test_every_easy_zone_has_animals() -> void:
 	var world := WorldDef.parse(asset("content/world.json"))

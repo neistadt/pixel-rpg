@@ -39,7 +39,19 @@ func settle(w: GameWorld) -> void:
 		# One pack: they don't all pinch at once.
 		e.pack = -1
 		e.pack_size = cove.foes.count(def.id)
+		if def.wild != null and def.wild.buried:
+			e.mood = Actors.Enemy.Mood.HIDDEN
+			e.home = _middle(cove, def.id) - Vector2(w.map.origin) * GridPhysics.TILE
 		w.enemies.append(e)
+
+
+## The middle of where all those of a kind wait (world px).
+static func _middle(cove: Cove, id: String) -> Vector2:
+	var sum := Vector2.ZERO
+	for i: int in cove.foes.size():
+		if cove.foes[i] == id:
+			sum += cove.posts[i]
+	return sum / maxi(1, cove.foes.count(id)) * GridPhysics.TILE
 
 
 ## The sword lies there for whoever has nothing in hand.
@@ -74,7 +86,7 @@ func update(w: GameWorld) -> void:
 		w.note("cove", piece)
 
 
-## The hero beat [param e].
+## The hero beat [param e], or it left its place.
 func fell(e: Actors.Enemy) -> void:
 	if e.post >= 0:
 		beaten[e.post] = true

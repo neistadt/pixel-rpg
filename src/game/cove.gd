@@ -65,6 +65,7 @@ class Option:
 	extends RefCounted
 	var cost: float = 0.0
 	var inland: Vector2i
+	## At the gate, and after each wide piece.
 	var shifts: Array[int] = []
 	var longer: int = 0
 
@@ -77,17 +78,31 @@ static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef) -> Cov
 	var middle := scene.center
 	var reach := ceili(maxf(def.beach.x, def.beach.y)) + def.way_length() + 8 + def.wall + AROUND
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach, reach * 2 + 1)
+	for some: CoveDef in [def, def.shorter()]:
+		var cove := _find(land, scene, some, reach)
+		if cove != null:
+			return cove
+	return null
+
+
+static func _find(land: DungeonSite.Around, scene: Scenery.Placed, def: CoveDef, reach: int) -> Cove:
 	var hero := scene.hero - land.corner
 	var level := land.tier[hero.y * land.side + hero.x]
 	var options: Array[Option] = []
 	for inland: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-		for gate: int in [0, -3, 3, -5, 5]:
+		for gate: int in [def.gate, -def.gate, def.gate - 4, 4 - def.gate, 0]:
 			for first: int in [0, -2, 2]:
-				for second: int in [0, -1, 1]:
+				for second: int in [0, -2, 2]:
 					for longer: int in [0, 2, 4, 6, 8]:
 						var o := Option.new()
 						o.inland = inland
-						o.shifts = [gate, gate + first, gate + first + second]
+						o.shifts = [gate]
+						var wide := 0
+						for p: CoveDef.Piece in def.way:
+							if p.uneven:
+								# Back and forth, so that the way winds.
+								o.shifts.append(o.shifts[-1] + (first if wide % 2 == 0 else second))
+								wide += 1
 						o.longer = longer
 						o.cost = _cost(land, def, o, level, reach)
 						if o.cost < INF:
@@ -117,13 +132,13 @@ static func _cost(land: DungeonSite.Around, def: CoveDef, o: Option, level: int,
 	var center := Vector2i(reach, reach)
 	for u: int in range(end, end + FRONT):
 		for v: int in range(-1, 3):
-			var c := center + o.inland * u + side * (o.shifts[2] + v)
+			var c := center + o.inland * u + side * (o.shifts[-1] + v)
 			var i := c.y * land.side + c.x
 			if land.open[i] == 0 or land.water[i] == 1 or land.tier[i] != level:
 				return INF
-	var cost := (absi(o.shifts[0]) + absi(o.shifts[2] - o.shifts[0])) * 0.5 + o.longer * 3.0
+	var cost := (absi(def.gate) - absi(o.shifts[0])) * 0.5 + (0.0 if o.shifts[1] != o.shifts[0] else 1.0) + o.longer * 3.0
 	for u: int in range(start, end, 2):
-		for v: int in range(-6, 7, 2):
+		for v: int in range(-7, 8, 2):
 			var c := center + o.inland * u + side * (o.shifts[1] + v)
 			var i := c.y * land.side + c.x
 			cost += land.water[i] * 4.0 + (1.0 if land.tier[i] != level or land.open[i] == 0 else 0.0)
@@ -174,7 +189,7 @@ static func _lay(land: DungeonSite.Around, def: CoveDef, o: Option, reach: int, 
 			var post := Vector2(center) + Vector2(0.5, 0.5) + Vector2(o.inland) * (u0 + f.at.x - 0.5) + Vector2(side) * (left + (p.width - 1) / 2.0 + f.at.y)
 			cove.posts.append(post + Vector2(land.corner))
 		u0 += length
-	cove.exit = center + o.inland * u0 + side * o.shifts[2] + land.corner
+	cove.exit = center + o.inland * u0 + side * o.shifts[-1] + land.corner
 	# Rock around all of it, but for the end of the way.
 	var rock: Dictionary = {}
 	var low := center
@@ -245,9 +260,9 @@ func stamp(window: DungeonMap) -> void:
 	if not Rect2i(corner - window.origin, size).intersects(room):
 		return
 	var deep := _depths()
-	var kinds: Array[int] = []
-	for id: String in grounds:
-		kinds.append(def.ground_index(id))
+	var kinds: Array[Array] = []
+	for ids: String in grounds:
+		kinds.append(Array(ids.split(",")).map(func(id: String) -> int: return def.ground_index(id)))
 	var sand := def.role("beach")
 	for y: int in size.y:
 		for x: int in size.x:
@@ -273,7 +288,8 @@ func stamp(window: DungeonMap) -> void:
 				if window._solid[i] == 1 or window.tiers[i] != level:
 					window.ground[i] = sand
 			else:
-				window.ground[i] = kinds[k - WAY]
+				var some := kinds[k - WAY]
+				window.ground[i] = int(some[absi(hash([corner, (x + y / 2) / 3, (y + x / 3) / 3])) % some.size()])
 			window._solid[i] = 0
 			window.tiers[i] = level
 			window.heights[i] = level + 0.5

@@ -2383,6 +2383,10 @@ func _land(e: Actors.Enemy) -> void:
 	e.vx = 0.0
 	e.vy = 0.0
 	shake = maxf(shake, _tuning.screen_shake)
+	# Its last step may have gone a hair past the spot it jumped for, into a wall.
+	if GridPhysics.overlaps(map, e.x, e.y, e.radius, e.radius) and not GridPhysics.overlaps(map, e.leap_to.x, e.leap_to.y, e.radius, e.radius):
+		e.x = e.leap_to.x
+		e.y = e.leap_to.y
 	var spot := Vector2(e.x, e.y)
 	if (Vector2(player.x, player.y) - spot).length() > e.radius + player.radius + lp.land_radius:
 		return

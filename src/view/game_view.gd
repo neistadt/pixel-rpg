@@ -2500,7 +2500,10 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
 	if e.def.wild != null:
 		if Wildlife.is_hidden(e):
-			_draw_rustle(e)
+			if e.def.wild.buried:
+				_draw_buried(e)
+			else:
+				_draw_rustle(e)
 			return
 		var frame := AnimalLook.frame(e, _world.time, _frames[e.def.id])
 		if frame != "":
@@ -2591,6 +2594,32 @@ func _enemy_shape(e: Actors.Enemy, key: String, lift: float = 0.0) -> StatusFx.S
 
 
 ## An animal hiding in tall grass: now and then the blades stir.
+## One in the sand: a small heap that stirs now and then, and the animal coming up out of it.
+func _draw_buried(e: Actors.Enemy) -> void:
+	var at := Vector2(floorf(e.x), -floorf(e.y) + 5.0)
+	var dark := Color(0.35, 0.24, 0.12, 0.5)
+	var light := Color.html("#e8cf95")
+	var up := clampf(1.0 - e.emerge / Wildlife.EMERGE, 0.0, 1.0) if e.emerge != INF else 0.0
+	var tex: Texture2D = _textures.get("enemy:" + e.def.id, null)
+	if up > 0.0 and tex != null:
+		var size := tex.get_size()
+		var out := roundf(size.y * up)
+		draw_texture_rect_region(tex, Rect2(at + Vector2(-size.x / 2.0, -out), Vector2(size.x, out)), Rect2(0.0, 0.0, size.x, out))
+	var t := fmod(_world.time + e.uid * 1.7, 2.6)
+	var stir := up > 0.0 or t < 0.35
+	var wide := 6.0 + 3.0 * up + (1.0 if stir and int(_world.time * 14.0) % 2 == 0 else 0.0)
+	draw_rect(Rect2(at + Vector2(-wide, 0.0), Vector2(wide * 2.0, 1.0)), dark)
+	draw_rect(Rect2(at + Vector2(1.0 - wide, -1.0), Vector2(wide * 2.0 - 2.0, 1.0)), light)
+	draw_rect(Rect2(at + Vector2(3.0 - wide, -2.0), Vector2(wide * 2.0 - 7.0, 1.0)), light)
+	if up <= 0.0:
+		return
+	# Sand flying off it.
+	for k: int in 8:
+		var way := (k - 3.5) / 3.5
+		var rise := sin(PI * minf(1.0, up * 1.3)) * (12.0 - 5.0 * absf(way))
+		draw_rect(Rect2((at + Vector2(way * (5.0 + 9.0 * up), -rise)).round(), Vector2(1.0 + k % 2, 1.0)), light if k % 3 != 0 else dark)
+
+
 func _draw_rustle(e: Actors.Enemy) -> void:
 	var t := fmod(_world.time + e.uid * 1.7, 3.2)
 	var cell := Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE))
@@ -4059,7 +4088,8 @@ func _stage_opening() -> void:
 
 
 ## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,
-## or a piece of the way out ("cove=gate", "cove=crabs", "cove=mud", "cove=exit").
+## a piece of the way out ("cove=gate", "cove=crabs", "cove=mud"...), or "cove=ambush", "cove=closing": the crabs
+## coming out of the sand and closing in.
 func _stage_cove() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -4075,6 +4105,7 @@ func _stage_cove() -> void:
 		if what == "sword" or what == "armed":
 			_place_hero(_world.land.store.start_scene().loot_at - off + (Vector2.ZERO if what == "armed" else Vector2(1.7, -0.7)))
 		else:
+			what = "crabs" if what == "ambush" or what == "closing" else what
 			_equipment.take("short_sword")
 			apply_equipment(true)
 			var middle := Vector2.ZERO
@@ -4084,10 +4115,17 @@ func _stage_cove() -> void:
 					if cove.piece_at(cove.corner + Vector2i(x, y)) == what:
 						middle += Vector2(cove.corner) + Vector2(x + 0.5, y + 0.5)
 						n += 1
-			_place_hero(middle / maxi(1, n) - off + (Vector2(0.0, -2.6) if what == "gate" else Vector2.ZERO))
-	_frozen = _smoke_frames > 60
+			middle /= maxi(1, n)
+			if what == "gate":
+				# On the beach in front of it.
+				for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+					if cove.piece_at(Vector2i((middle + d * 3.0).floor())) == "beach":
+						middle += d * 2.6
+						break
+			_place_hero(middle - off)
+	_frozen = _smoke_frames > (28 if what == "ambush" else 110 if what == "closing" else 60)
 	# Long enough for the zone's name to be gone.
-	shot_ready = _smoke_frames > 64
+	shot_ready = _frozen and _smoke_frames > 64
 
 
 ## Screenshots of the world's first dungeon: "land_dungeon" in front of its hill,
