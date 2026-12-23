@@ -120,13 +120,56 @@ func test_the_sword_lies_there_until_it_is_taken() -> void:
 	eq(armed.pickups.size(), 0, "none for who has a weapon already")
 
 
+func test_the_valley_is_open_country_around_the_crabs() -> void:
+	for seed_value: int in [42, 5, 20, 39]:
+		var store := _store(seed_value)
+		var name := "seed %d" % seed_value
+		var cove := store.start_cove()
+		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+		var from := Vector2i.ZERO
+		var tiles := 0
+		var middle := Vector2.ZERO
+		for i: int in cove.foes.size():
+			if cove.foes[i] == "stubborn_crab":
+				from = Vector2i(cove.posts[i].floor()) - map.origin
+			elif cove.foes[i] == "beach_crab":
+				middle += cove.posts[i] / cove.foes.count("beach_crab")
+		for y: int in cove.size.y:
+			for x: int in cove.size.x:
+				var tile := cove.corner + Vector2i(x, y)
+				var piece := cove.piece_at(tile)
+				tiles += int(cove.is_inside(tile) and not ["beach", "gate", "mud", "deep_mud", "bank", "exit"].has(piece))
+				# Nobody has to go near the crabs, or swim.
+				if Vector2(tile).distance_to(middle) < 8.0 or piece == "pond" or piece == "beach":
+					var c := tile - map.origin
+					map._solid[c.y * map.width + c.x] = 1
+		check(tiles > 400, "%s: wide (%d tiles)" % [name, tiles])
+		var all := _reached(map, from)
+		check(all.has(cove.exit - map.origin), name + ": a way around the crabs")
+		# But the mud is in the way of everybody.
+		for y: int in cove.size.y:
+			for x: int in cove.size.x:
+				if cove.piece_at(cove.corner + Vector2i(x, y)) == "deep_mud":
+					var c := cove.corner + Vector2i(x, y) - map.origin
+					map._solid[c.y * map.width + c.x] = 1
+		check(not _reached(map, from).has(cove.exit - map.origin), name + ": and none around the mud")
+
+
+func test_a_cove_from_before_the_valley_still_loads() -> void:
+	var cove := _store(42).start_cove()
+	var stored: Array = bytes_to_var(cove.to_bytes())
+	stored.resize(11)
+	var old := Cove.from_bytes(var_to_bytes(stored))
+	check(old != null and old.cells == cove.cells and old.grown.size() == old.pieces.size(), "with as many trees everywhere")
+
+
 ## The way inland at the stubborn crab.
 func _way(w: GameWorld) -> Vector2:
 	var cove := w.map.cove
 	var best := Vector2.ZERO
 	var crab := Vector2i(cove.posts[0].floor())
 	for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-		if cove.piece_at(crab + d) == "gate" and cove.piece_at(crab + d * 5) == "meadow":
+		if cove.piece_at(crab + d) == "gate" and cove.piece_at(crab + d * 5) == "valley":
 			best = Vector2(d)
 	return best
 
@@ -207,7 +250,7 @@ func test_no_monsters_on_the_beach() -> void:
 			check(cove.piece_at(tile) != "beach", "%d: %s came onto it" % [seed_value, e.def.id])
 
 
-func test_trees_grow_in_the_meadows_and_leave_the_way_and_the_crabs_alone() -> void:
+func test_trees_grow_in_the_valley_and_leave_the_way_and_the_crabs_alone() -> void:
 	var w := _game(_store(42))
 	var cove := w.map.cove
 	var grown: Dictionary[String, int] = {}
@@ -216,8 +259,9 @@ func test_trees_grow_in_the_meadows_and_leave_the_way_and_the_crabs_alone() -> v
 			if w.map.tree_at(x, y) > 0:
 				var piece := cove.piece_at(Vector2i(x, y) + w.map.origin)
 				grown[piece] = int(grown.get(piece, 0)) + 1
-	check(int(grown.get("meadow", 0)) > 1, "the meadow has trees")
-	for piece: String in ["gate", "pass", "crabs", "path", "mud", "exit"]:
+	check(int(grown.get("valley", 0)) > 5, "the valley has trees")
+	check(int(grown.get("thicket", 0)) > 10, "and thick woods")
+	for piece: String in ["gate", "hollow", "pond", "mud", "deep_mud", "exit"]:
 		eq(int(grown.get(piece, 0)), 0, "none in the way: %s" % piece)
 	for e: Actors.Enemy in w.enemies:
 		check(w.map.tree_at(floori(e.x / 16.0), floori(e.y / 16.0)) == 0, "nobody stands in a tree")

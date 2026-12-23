@@ -121,7 +121,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
-| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), meadow, crabs, path, grove, mud, deep_mud, bank, exit, out | |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats), mud, deep_mud, bank, exit, out | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
 | `tip` | tip of the tutorial that came up (`tips.json`); on, off = the player switched it | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
