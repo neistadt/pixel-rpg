@@ -51,7 +51,7 @@ var _throw_in: float = 0.0
 var _met: int = 0
 ## What they are muttering, and for how much longer (s).
 var bark: String = ""
-## Who does: "person" or "child".
+## Who does: "person", "child" or "pet" (from behind the gate).
 var barker: String = "person"
 var bark_left: float = 0.0
 var _bark_in: float = 2.0
@@ -302,6 +302,8 @@ func bark_by(who: String, line: String) -> void:
 
 ## Where the one who mutters is (px on the map), or INF.
 func barker_at(w: GameWorld) -> Vector2:
+	if barker == "pet":
+		return rescue.gate_at(w, w.map.home) if _home(w) != null else Vector2.INF
 	return child_at(w) if barker == "child" else person_at(w)
 
 

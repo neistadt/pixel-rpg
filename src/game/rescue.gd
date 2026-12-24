@@ -41,6 +41,13 @@ const KNOWS_HOME := 130.0
 const POP := 0.75
 const POP_HEIGHT := 34.0
 const CLEAR := Vector2i(3, 4)
+## With the guardian beaten the pet calls from the den until somebody opens it (David, Dec 24): so often (s), more
+## often once the hero is that far from the gate, and heard so far (px).
+const CALLS := 5.0
+const CALLS_FAR := 3.0
+const LEAVING := 180.0
+const HEARD := 400.0
+const RATTLES := 0.5
 
 
 var step: Step = Step.GUARDED
@@ -66,6 +73,9 @@ var _met_boss: bool = false
 var _fell: Vector2 = Vector2.ZERO
 var _flown: float = POP
 var _swims: bool = false
+## Until the pet calls again, and since it last did (s).
+var _calls_in: float = 1.0
+var called: float = INF
 
 
 func reset() -> void:
@@ -80,6 +90,8 @@ func reset() -> void:
 	_met_boss = false
 	_flown = POP
 	_swims = false
+	_calls_in = 1.0
+	called = INF
 
 
 ## The land moved under everybody by [param by] px.
@@ -151,7 +163,31 @@ func update(w: GameWorld, home: Homestead, dt: float) -> void:
 		_guard(w, home)
 	elif step == Step.OPENED:
 		_try_key(w, home)
+	if step == Step.BEATEN or step == Step.OPENED:
+		_call_for_help(w, home, dt)
 	_update_pet(w, home, dt)
+
+
+## The middle of the den's gate (px on the map).
+func gate_at(w: GameWorld, home: Homestead) -> Vector2:
+	return Vector2(home.den.corner + Vector2i(home.den.plan.gate + 1, 0) - w.map.origin) * GridPhysics.TILE
+
+
+func _call_for_help(w: GameWorld, home: Homestead, dt: float) -> void:
+	called += dt
+	var far := gate_at(w, home).distance_to(Vector2(w.player.x, w.player.y))
+	if w.boss_fall != null or _flown < POP or far > HEARD:
+		return
+	_calls_in -= dt
+	if _calls_in > (CALLS - CALLS_FAR if far > LEAVING else 0.0):
+		return
+	_calls_in = CALLS
+	called = 0.0
+	_call(w, "yelp")
+	var lines: Array = w.mission.book.pet(str(w.mission.story["pet"])).get("calls", []) if w.mission.book != null else []
+	if not lines.is_empty():
+		w.mission.bark_by("pet", str(lines[int(w.time) % lines.size()]))
+	w.note("pet", "calls", roundi(far / GridPhysics.TILE))
 
 
 # ------------------------------------------------------------------ the ruins
@@ -163,8 +199,11 @@ func _guard(w: GameWorld, home: Homestead) -> void:
 	if not room.has_point(at) or w.boss_fall != null:
 		return
 	var there := false
+	var stirs := false
 	for e: Actors.Enemy in w.enemies:
-		there = there or e.def.id == GUARDIAN
+		if e.def.id == GUARDIAN:
+			there = true
+			stirs = e.woken
 	if not there:
 		var def := w.def_by_id(GUARDIAN)
 		if def == null:
@@ -174,7 +213,8 @@ func _guard(w: GameWorld, home: Homestead) -> void:
 		e.guarding = true
 		e.home = at
 		w.enemies.append(e)
-	if not _met_boss and home.ruins_area().has_point(_tile(w, Vector2(w.player.x, w.player.y))):
+	# Its name comes up as it rises, right in front of the hero.
+	if not _met_boss and stirs:
 		_met_boss = true
 		w.note("boss met", GUARDIAN)
 		w.cue("boss:" + GUARDIAN)
@@ -490,7 +530,7 @@ func apply_dict(d: Dictionary) -> void:
 
 ## Everything, also what is going on right now (recorded runs).
 func to_snapshot() -> Array:
-	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss, _fell, _flown, _swims]
+	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss, _fell, _flown, _swims, _calls_in, called]
 
 
 func apply_snapshot(s: Array) -> void:
@@ -511,3 +551,6 @@ func apply_snapshot(s: Array) -> void:
 		_fell = s[13]
 		_flown = float(s[14])
 		_swims = bool(s[15])
+	if s.size() > 17:
+		_calls_in = float(s[16])
+		called = float(s[17])

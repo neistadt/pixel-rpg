@@ -378,6 +378,13 @@ truth; propose changes via PR, don't silently diverge.
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
     throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded tunic (10 defense; `armors.json`), and
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
+  - The guardian sits there like a statue (David, Dec 24), its eyes dark, and gets up once the hero is within 6 tiles and can see it; only then
+    does its name come up. Until it is up nobody can hurt it or be hurt; a blow or an arrow wakes it. Left alone it sits down again (`sits` in enemies.json works for any enemy).
+  - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
+    hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
+    screen's edge if the gate is out of sight.
+  - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
+    lacks, here hearts: likelier the more they are hurt, none in full health. They are whole again once the hero has been far away, as after a death.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.

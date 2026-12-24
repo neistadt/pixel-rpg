@@ -85,7 +85,9 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 		if fmod(w.time, 4.3) > 0.25:
 			for k: int in 2:
 				on.draw_rect(Rect2(eyes + Vector2(k * 5.0, 0.0), Vector2(2.0, 2.0)), C_EYES)
-		on.draw_texture(_gate, Vector2(door.x, -door.y - _gate.get_height()))
+		# It throws itself against the bars as it calls.
+		var shove := roundf(sin(r.called * 45.0)) if r.called < Rescue.RATTLES else 0.0
+		on.draw_texture(_gate, Vector2(door.x + shove, -door.y - _gate.get_height()))
 	if r.has_chest(w):
 		var spot := r.chest_at(w)
 		var at := Vector2(spot.x, spot.y)

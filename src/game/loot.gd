@@ -47,20 +47,25 @@ static func chance(base: float, rate: float, boost: float, need: float) -> float
 ## Rolls an enemy's drops. [param need] is updated as each drop is rolled, so a big enemy
 ## never drops more than the hero has room for.
 static func roll(def: EnemyDef, need: Need, pickups: Array[PickupDef], rate: float, boost: float, rng: RandomNumberGenerator) -> Array[PickupDef]:
+	return roll_of(def.drop_rolls, def.drop_chance, def.drop_only, need, pickups, rate, boost, rng)
+
+
+## [param rolls] tries at [param base] each. [param only]: the one kind it can be ("" = any).
+static func roll_of(rolls: int, base: float, only: String, need: Need, pickups: Array[PickupDef], rate: float, boost: float, rng: RandomNumberGenerator) -> Array[PickupDef]:
 	var dropped: Array[PickupDef] = []
-	for _i: int in def.drop_rolls:
+	for _i: int in rolls:
 		var wanted: Array[PickupDef] = []
 		var needs: Array[float] = []
 		var top := 0.0
 		for p: PickupDef in pickups:
 			var n := need.of(p)
-			if n > 0.0 and (def.drop_only == "" or def.drop_only == p.id):
+			if n > 0.0 and (only == "" or only == p.id):
 				wanted.append(p)
 				needs.append(n)
 				top = maxf(top, n)
 		if wanted.is_empty():
 			break
-		if rng.randf() >= chance(def.drop_chance, rate, boost, top):
+		if rng.randf() >= chance(base, rate, boost, top):
 			continue
 		var total := 0.0
 		for k: int in wanted.size():
