@@ -4720,7 +4720,7 @@ func _stage_loading() -> void:
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
-## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
+## "land_map_zoom" closer, "land_map_owners" whose land is whose, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
@@ -4768,6 +4768,12 @@ func _stage_land() -> void:
 			_refresh_map()
 			_map.zoom_at(_size / 2.0, 3.0)
 			_map.tap_tile(_world.land.store.plan.tile_of(_world.land.store.plan.features[0].cell) + Vector2i(40, 30))
+		elif pose == "land_map_owners":
+			tuning().warp_map = false
+			tuning().owners_on_map = true
+			_explore(640)
+			open_map()
+			_map.land.show_owners(true)
 		elif pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
 			open_map()
@@ -4780,6 +4786,24 @@ func _stage_land() -> void:
 	# The land itself without the zone's name across it.
 	elif _smoke_frames > (105 if pose.begins_with("land_map") else 400) and not _world.land.loading:
 		shot_ready = true
+
+
+## As if the hero had been everywhere this near the start (tiles).
+func _explore(near: int) -> void:
+	var store := _world.land.store
+	var atlas := _world.land.atlas
+	var middle := store.plan.tile_of(store.plan.start)
+	for i: int in atlas.spots.size():
+		var tile := atlas.tile_of(i)
+		if atlas.spots[i] != 0 or Vector2(tile).distance_to(middle) > near or store.plan.zone_at(tile / store.plan.cell_tiles) == WorldPlan.NO_ZONE:
+			continue
+		var c := store.chunk(LandChunk.of_tile(tile))
+		var k := posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)
+		atlas.spots[i] = 1 + mini(WorldAtlas.WOODS - 1, c.ground[k]) * 8 + mini(7, c.tiers[k])
+		atlas.news.append(i)
+		atlas._know(i)
+		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true
+	atlas.visited.erase(WorldPlan.NO_ZONE)
 
 
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,
@@ -5411,6 +5435,7 @@ func _stage_animals() -> void:
 		var calm := Actors.Enemy.Mood.CALM
 		var warn := Actors.Enemy.Mood.WARN
 		var angry := Actors.Enemy.Mood.ANGRY
+		var tucked := Actors.Enemy.Mood.TUCKED
 		# Who, where from the hero (px), mood, speed.
 		var staged: Dictionary = {
 			"calm": [["rabbit", -34, 22, calm, 0], ["rabbit", -62, 2, calm, 120], ["field_mouse", 24, 22, calm, 0], ["field_mouse", 40, 14, calm, 90],
@@ -5421,6 +5446,8 @@ func _stage_animals() -> void:
 			"fierce": [["wild_boar", -44, 6, angry, 200], ["wolf", 50, 38, angry, 110], ["wolf", 68, 4, angry, 110], ["wolf", 40, -34, warn, 0],
 				["bear", -56, 52, angry, 0], ["mountain_lion", -58, -40, angry, 0], ["snake", 4, -34, warn, 0], ["hawk", 24, 20, angry, 60]],
 			"marks": [["wild_boar", 40, 24, warn, 0], ["buck", 46, -26, warn, 0], ["wild_boar", -36, 24, warn, 0], ["buck", -40, -26, warn, 0], ["goose", 4, 46, warn, 0]],
+			"slow": [["giant_snail", -58, 34, calm, 5], ["giant_snail", 50, -44, tucked, 0], ["old_toad", 46, 40, calm, 0], ["old_toad", -30, -34, calm, 46],
+				["tortoise", 62, 0, calm, 7], ["tortoise", -66, -8, tucked, 0], ["hedgehog", 4, 34, calm, 12], ["hedgehog", 8, -40, tucked, 0]],
 			"run": [["deer", -60, 74, calm, 140], ["buck", 0, 74, calm, 140], ["mountain_goat", 58, 74, calm, 140], ["wild_horse", -60, 30, calm, 140], ["wild_boar", 60, 34, calm, 140],
 				["wolf", -56, -14, calm, 140], ["mountain_lion", 56, -10, calm, 140], ["bear", -50, -58, calm, 140], ["badger", 10, -40, calm, 140], ["rabbit", 60, -48, calm, 140]],
 		}

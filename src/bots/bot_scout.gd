@@ -42,6 +42,8 @@ const STICK := 14.0
 const LOOKS := 2
 const LOOK_TIME := 5.0
 const LOOK_FROM := 70.0
+## This close it has seen all there is to see of one that stays (px).
+const CLOSE_UP := 24.0
 ## Stops to look at the map about this often, for about this long (s).
 const STOP_EVERY := 25.0
 const STOP_TIME := 0.9
@@ -154,6 +156,10 @@ func _to_something_new(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 			continue
 		if at.length() < LOOK_FROM:
 			_saw(e)
+		if at.length() < CLOSE_UP:
+			_close_ups[e.uid] = true
+		if _close_ups.has(e.uid):
+			continue
 		# Not into danger when it is badly hurt.
 		if int(_looked.get(e.def.id, 0)) >= LOOKS or (w.player.hp * 2 <= w.player.max_hp and not Wildlife.harmless(e)):
 			continue
@@ -183,6 +189,7 @@ func _to_something_new(w: GameWorld, from: Vector2i) -> PackedVector2Array:
 
 
 var _seen_uids: Dictionary = {}
+var _close_ups: Dictionary[int, bool] = {}
 
 
 func _saw(e: Actors.Enemy) -> void:

@@ -29,6 +29,9 @@ const SIGN_AT := 6
 ## Nothing fierce settles this close to the road, and to the middle of the home (tiles).
 const QUIET_ROAD := 12.0
 const QUIET_HOME := 26.0
+## On the way to the ruins a slow animal waits every so many tiles, from this far off the home on.
+const WAY_FROM := 26
+const WAY_STEP := 24
 const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
@@ -41,6 +44,8 @@ var ruins: Vector2i = Vector2i.ZERO
 ## (tiles of the world).
 var road: Array[Vector2i] = []
 var post: Vector2i = Vector2i.ZERO
+## See [method along_the_way].
+var stops: Array[Vector2i] = []
 ## Where the road to the first big town doesn't pass here by itself: the way from [member road] to it.
 var branch: Array[Vector2i] = []
 ## See [method arrange].
@@ -93,6 +98,20 @@ func is_quiet(tile: Vector2i) -> bool:
 		if Vector2(tile).distance_to(road[i]) < QUIET_ROAD:
 			return true
 	return false
+
+
+## Spots on the way from the home to the ruins. In worlds from before they were kept, and with the ruins
+## close by, they are along the straight line.
+func along_the_way() -> Array[Vector2i]:
+	if not stops.is_empty():
+		return stops
+	var from := Vector2(yard_area().get_center())
+	var to := Vector2(ruins_area().get_center())
+	var ahead := from.direction_to(to)
+	var spots: Array[Vector2i] = []
+	for at: int in range(WAY_FROM, int(from.distance_to(to)) - WAY_FROM, WAY_STEP):
+		spots.append(Vector2i(from + ahead * at))
+	return spots
 
 
 func is_road(tile: Vector2i) -> bool:
@@ -281,8 +300,14 @@ func _move_ruins_away(store: LandStore) -> bool:
 			continue
 		tried.append(middle)
 		var at := _yard_near(store, middle, store.plan.zone_at(yard_area().get_center() / store.plan.cell_tiles))
-		if at != Vector2i.MAX and not way_on_foot(store, road[-1], at + YARD / 2, DETOUR).is_empty():
+		var way: Array[Vector2i] = []
+		if at != Vector2i.MAX:
+			way = way_on_foot(store, road[-1], at + YARD / 2, DETOUR)
+		if not way.is_empty():
 			ruins = at
+			way = cut_corners(store, way)
+			for i: int in range(WAY_FROM, way.size() - WAY_FROM, WAY_STEP):
+				stops.append(way[i])
 			return true
 		if tried.size() >= TRIES:
 			return false
@@ -353,7 +378,6 @@ static func _yard_near(store: LandStore, middle: Vector2i, id: int) -> Vector2i:
 ## The tiles from [param from] to [param to] on foot, not swimming; empty if there is no way at most
 ## [param longer] times as long as straight. Looks only at the land along the way, since making land takes time.
 static func way_on_foot(store: LandStore, from: Vector2i, to: Vector2i, longer: float) -> Array[Vector2i]:
-	const S := LandChunk.SIZE
 	var straight := absi(to.x - from.x) + absi(to.y - from.y)
 	var most := int(straight * longer)
 	var steps: Dictionary[Vector2i, int] = {from: 0}
@@ -378,10 +402,7 @@ static func way_on_foot(store: LandStore, from: Vector2i, to: Vector2i, longer: 
 				continue
 			for d: Vector2i in SIDES:
 				var next := c + d
-				var chunk := store.chunk(LandChunk.of_tile(next))
-				var i := posmod(next.y, S) * S + posmod(next.x, S)
-				var ground := store.terrain.grounds[chunk.ground[i]]
-				if chunk.solid[i] == 1 or ground.swim or ground.mire or steps.get(next, 1 << 30) <= n + 1:
+				if not _is_dry(store, next) or steps.get(next, 1 << 30) <= n + 1:
 					continue
 				steps[next] = n + 1
 				came[next] = c
@@ -389,6 +410,65 @@ static func way_on_foot(store: LandStore, from: Vector2i, to: Vector2i, longer: 
 				if total <= most:
 					lists[total].append(next)
 	return way
+
+
+static func _is_dry(store: LandStore, tile: Vector2i) -> bool:
+	const S := LandChunk.SIZE
+	var chunk := store.chunk(LandChunk.of_tile(tile))
+	var i := posmod(tile.y, S) * S + posmod(tile.x, S)
+	var ground := store.terrain.grounds[chunk.ground[i]]
+	return chunk.solid[i] == 0 and not ground.swim and not ground.mire
+
+
+## [param way] as somebody walks it: straight on wherever nothing is in between.
+static func cut_corners(store: LandStore, way: Array[Vector2i]) -> Array[Vector2i]:
+	const STEP := 8
+	var out := way
+	for _pass: int in 4:
+		var before := _length(out)
+		var i := 0
+		while i < out.size() - STEP:
+			var j := out.size() - 1
+			while j >= i + STEP:
+				# Only where it saves something.
+				if _length(out.slice(i, j + 1)) > Vector2(out[i]).distance_to(out[j]) + 1.0 and _is_open_line(store, out[i], out[j]):
+					var shorter := out.slice(0, i + 1)
+					shorter.append_array(_line(out[i], out[j]))
+					shorter.append_array(out.slice(j + 1))
+					out = shorter
+					break
+				j -= STEP
+			i += STEP
+		if _length(out) > before - 1.0:
+			break
+	return out
+
+
+static func _length(way: Array[Vector2i]) -> float:
+	var sum := 0.0
+	for i: int in way.size() - 1:
+		sum += Vector2(way[i]).distance_to(way[i + 1])
+	return sum
+
+
+## The tiles from [param from] to [param to] in a straight line, without the first.
+static func _line(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var n := maxi(absi(to.x - from.x), absi(to.y - from.y))
+	for i: int in range(1, n + 1):
+		out.append(Vector2i(Vector2(from).lerp(to, float(i) / n).round()))
+	return out
+
+
+## Nothing in between but a tree here and there, which one steps around.
+static func _is_open_line(store: LandStore, from: Vector2i, to: Vector2i) -> bool:
+	const TREE := 2
+	var blocked := 0
+	for t: Vector2i in _line(from, to):
+		blocked = 0 if _is_dry(store, t) else blocked + 1
+		if blocked > TREE:
+			return false
+	return true
 
 
 func _lay_road(walk: Walk) -> void:
@@ -579,7 +659,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch)])
+	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops)])
 
 
 static func _packed(tiles: Array[Vector2i]) -> PackedVector2Array:
@@ -602,4 +682,8 @@ static func from_bytes(bytes: PackedByteArray) -> Homestead:
 	if d.size() > 5:
 		for t: Vector2 in d[5] as PackedVector2Array:
 			h.branch.append(Vector2i(t))
+	# Nor do those from before the slow animals have stops.
+	if d.size() > 6:
+		for t: Vector2 in d[6] as PackedVector2Array:
+			h.stops.append(Vector2i(t))
 	return h if not h.road.is_empty() else null

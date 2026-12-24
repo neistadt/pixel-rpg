@@ -32,12 +32,14 @@ static func frame(e: Actors.Enemy, time: float, counts: Dictionary) -> String:
 		if counts.has("glide") and e.mood == Actors.Enemy.Mood.CALM and fmod(beat, 3.0) > 1.0:
 			return _pick("glide", counts, 0)
 		return _pick("fly", counts, int(beat * (24.0 if e.def.wild.perches or e.altitude < 10.0 else 9.0)))
+	if e.mood == Actors.Enemy.Mood.TUCKED:
+		return _pick("peek" if Wildlife.is_peeking(e) else "hide", counts, 0)
 	if e.mood == Actors.Enemy.Mood.WARN:
 		return _pick("windup" if e.roused > 0.0 and counts.has("windup") else "warn", counts, int(beat * 12.0))
 	var speed := Vector2(e.vx, e.vy).length()
 	if speed < 3.0:
 		if e.grazing and fmod(beat, 5.0) > 1.2:
-			return _pick("graze", counts, 0)
+			return _pick("graze", counts, int(beat * 4.0))
 		# The nest has bees about it.
 		return _pick("walk", counts, int(beat * 6.0)) if e.def.immovable else ""
 	if e.def.wild.hops:
