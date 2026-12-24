@@ -62,7 +62,7 @@ func _draw() -> void:
 	var middle := _safe.get_center().x
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Inventory", y, u * 2.0, c_gold)
-	_centered("Health %d/%d  Carrying %.1f kg" % [_world.player.hp, _world.player.max_hp, _world.carried_weight()], y + 20.0 * u, u, c_muted)
+	_centered("Health %d/%d  Defense %d%%" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense() * 100.0)], y + 20.0 * u, u, c_muted)
 	y += head_h
 	if wide:
 		var gap := 16.0 * u
@@ -97,6 +97,8 @@ func _draw_worn(at: Vector2) -> void:
 func _draw_bag(bag: Array[String], rows: int, at: Vector2) -> void:
 	var u := _unit
 	_text("Bag", at + Vector2(0.0, 1.0) * u, u, c_muted)
+	var kg := "Carrying %.1f kg" % _world.carried_weight()
+	_text(kg, at + Vector2(BAG_COLUMNS * PITCH - (PITCH - TILE) - PixelText.width(_font, kg), 1.0) * u, u, c_muted)
 	for i: int in rows * BAG_COLUMNS:
 		var tile := at + Vector2(i % BAG_COLUMNS * PITCH, 12.0 + i / BAG_COLUMNS * PITCH) * u
 		_tile(bag[i] if i < bag.size() else "", Rect2(tile, Vector2.ONE * TILE * u))

@@ -229,7 +229,7 @@ func item(id: String) -> RefCounted:
 func does(id: String) -> String:
 	var def := item(id)
 	if def is ArmorDef:
-		return "+%d health" % (def as ArmorDef).hp
+		return "%d%% less harm from physical hits" % (def as ArmorDef).defense
 	if def is ShieldDef:
 		return "Blocks %d degrees in front" % roundi((def as ShieldDef).arc_degrees)
 	if def is ArrowDef:
@@ -272,11 +272,15 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 			arrow_index = arrows.find(item(id)) if on else -1
 	give_to(w)
 	w.gear_changed = true
-	w.stats.apply(w)
 	w.note("gear", ("on " if on else "off ") + id)
 	w.log_event("hero %s the %s" % ["equips" if on else "puts away", str(item(id).get("display_name"))])
 	w.save_wanted = true
 	return true
+
+
+## Share of the harm of physical hits that what is worn takes away, 0-1.
+func defense() -> float:
+	return body.defense / 100.0 if body != null else 0.0
 
 
 ## Whether something for [param place] was found, worn or not.
@@ -369,7 +373,7 @@ func arrow_weight() -> float:
 func slot_item(slot: String) -> String:
 	match slot:
 		"Body":
-			return "%s (+%d HP)" % [body.display_name, body.hp] if body != null else "Torn clothes" if rags else "(empty)"
+			return "%s (%d%% defense)" % [body.display_name, body.defense] if body != null else "Torn clothes" if rags else "(empty)"
 		"Right hand":
 			return weapon().display_name + (" (both hands)" if weapon().two_handed else "")
 		"Left hand":

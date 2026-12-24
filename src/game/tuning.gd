@@ -22,7 +22,7 @@ const FIELDS: Array[String] = [
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty", "swimming", "swimDrain", "swimDrainPerKg", "mudSlow", "mudLasts",
 	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
-	"pickupLifetime", "punchDamage", "swapTradePlaces",
+	"pickupLifetime", "punchDamage", "armorStrength", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
@@ -323,6 +323,8 @@ var xp_numbers: bool = true
 var pickup_lifetime: float = 15.0
 ## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).
 var punch_damage: float = 0.34
+## Open question: multiplies the defense of what the hero wears.
+var armor_strength: float = 1.0
 ## Open question: on a swap the ATK and SWAP buttons spin around each other and trade places
 ## (off = both flip over like coins).
 var swap_trade_places: bool = true

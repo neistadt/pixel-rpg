@@ -230,7 +230,7 @@ func test_a_coat_is_worn_weighs_and_is_saved() -> void:
 	var bare := e.weight()
 	check(not e.take_armor("nothing_like_it") and e.rags, "no such armor")
 	check(e.take_armor("padded_coat") and not e.rags, "worn instead of the torn clothes")
-	eq(e.slot_item("Body"), "Padded coat (+2 HP)", "slot")
+	eq(e.slot_item("Body"), "Padded coat (25% defense)", "slot")
 	near(e.weight() - bare, 2.0, 0.001, "weighs")
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
@@ -284,16 +284,17 @@ func test_the_coat_comes_off_and_goes_back_on() -> void:
 	var e := _after_mission()
 	var w := _hero_with(e)
 	var weight := w.carried_weight()
-	eq(w.player.max_hp, 7, "with the coat")
+	near(w.defense(), 0.25, 0.001, "with the coat")
 	w.gear_changed = false
 	check(e.wear(w, "padded_coat", false), "off")
 	check(e.rags and e.bag() == (["padded_coat"] as Array[String]), "in the bag, torn clothes again")
-	eq([w.player.hp, w.player.max_hp], [5, 5], "without its health")
+	near(w.defense(), 0.0, 0.001, "without its defense")
 	near(w.carried_weight(), weight, 0.001, "still carried")
 	check(w.gear_changed and w.save_wanted, "shown and saved")
 	check(not e.wear(w, "padded_coat", false), "only once")
 	check(e.wear(w, "padded_coat", true) and not e.rags and e.bag().is_empty(), "on")
-	eq([w.player.hp, w.player.max_hp], [5, 7], "changing clothes heals nobody")
+	near(w.defense(), 0.25, 0.001, "defense again")
+	eq([w.player.hp, w.player.max_hp], [5, 5], "health has nothing to do with it")
 	check(not e.wear(w, "tower_shield", true), "not what was never found")
 
 
@@ -329,3 +330,30 @@ func test_games_from_before_the_bag_have_what_was_worn() -> void:
 	var w := _hero_with(e)
 	eq(e.items().size(), 3, "sword, shield, coat")
 	check(e.wear(w, "padded_coat", false) and e.items().has("padded_coat"), "not lost when taken off")
+
+
+## Health lost to [param hits] hits of 1.
+func _lost(w: GameWorld, hits: int, physical: bool) -> int:
+	w.player.max_hp = 100
+	w.player.hp = 100
+	w.player.spared = 0.0
+	for _i: int in hits:
+		w.player.invulnerable = 0.0
+		w._hurt_player(1, "slime#1 bump", physical)
+		check(w.player.invulnerable > 0.0, "a moment of safety, armor or not")
+	return 100 - w.player.hp
+
+
+func test_armor_takes_harm_away_from_physical_hits() -> void:
+	var w := _hero_with(_after_mission())
+	w.play_log.on = true
+	eq(_lost(w, 3, true), 3, "it adds up")
+	eq(_lost(w, 8, true), 6, "every fourth hit does nothing")
+	eq(_lost(w, 8, false), 8, "no help against a blast")
+	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "spared" and r.what == "slime bump"), "noted")
+	w.tuning().armor_strength = 2.0
+	eq(_lost(w, 8, true), 4, "TUNE: twice as strong")
+	w.tuning().armor_strength = 9.0
+	eq(_lost(w, 8, true), 2, "never all of it")
+	w.gear.wear(w, "padded_coat", false)
+	eq(_lost(w, 8, true), 8, "none without the coat")

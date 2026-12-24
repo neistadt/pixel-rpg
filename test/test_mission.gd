@@ -409,7 +409,8 @@ func _unlock(w: GameWorld) -> void:
 	_read(w)
 	eq(r.step, Rescue.Step.OPENED)
 	check(w.gear.body != null and not w.gear.rags, "something to wear")
-	eq(w.player.max_hp, 7, "a coat is worth two hits")
+	eq(w.player.max_hp, 5, "armor is no health")
+	near(w.defense(), 0.25, 0.001, "but defense")
 	var door := home.den.doorstep().position + Vector2i(0, 2) - w.map.origin
 	check(w.map.is_solid(door.x, door.y), "still shut")
 	_place(w, home.den.doorstep().position + Vector2i(0, 1))

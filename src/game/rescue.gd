@@ -216,8 +216,6 @@ func open_chest(w: GameWorld) -> void:
 	if w.gear != null and w.gear.take_armor(COAT):
 		w.gear.give_to(w)
 		w.gear_changed = true
-		w.stats.apply(w)
-		w.player.hp = w.player.max_hp
 	w.sound("pickup")
 	w.note("mission", "chest " + (w.gear.body.id if w.gear != null and w.gear.body != null else "nothing"))
 	w.save_wanted = true

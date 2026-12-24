@@ -156,8 +156,10 @@ truth; propose changes via PR, don't silently diverge.
   shield), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
 - Only what was really found is in it (`Equipment.found`, saved with the game). What is found is put on right away, and what
   it replaces goes in the bag. Things can't be thrown away yet.
-- Claude's calls: the bag weighs as much as wearing it (swimming); putting on armor doesn't heal, so taking it off
-  and on again gains nothing; without anything on the body the hero is back in their torn clothes.
+- Armor gives defense, never health (David, Dec 24): it takes away a share of the harm of physical hits. Hits are whole
+  points, so the share adds up from hit to hit (`GameWorld._spared`): with the coat's 25% every fourth hit of 1 does nothing,
+  shown as "ARMOR" over the hero. Blasts aren't physical (Claude's call), nor will magic or fire be. At most 75%. TUNE Weapons: armor strength.
+- Claude's calls: the bag weighs as much as wearing it (swimming); without anything on the body the hero is back in their torn clothes.
 
 ## Swimming and weight (Dec 22, David)
 
@@ -335,8 +337,8 @@ truth; propose changes via PR, don't silently diverge.
     about it; everybody remembers the time before.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
-    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (+2 hit points; `armors.json`, Body slot), and
-    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and hit points are Claude's choice.
+    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (25% defense; `armors.json`, Body slot), and
+    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and defense are Claude's choice.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.

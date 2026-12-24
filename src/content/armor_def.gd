@@ -7,8 +7,8 @@ var display_name: String = ""
 var slot: String = "Body"
 ## Its picture; the cloth letters of ramps.json take the color of the hero's clothes.
 var icon_path: String = ""
-## Hit points it adds.
-var hp: int = 0
+## Percent of the harm of physical hits it takes away (David, Dec 24: defense, never health).
+var defense: int = 0
 ## Kilograms: the more the hero carries, the faster swimming tires them.
 var weight: float = 0.0
 
@@ -23,9 +23,9 @@ static func parse_all(text: String) -> Array[ArmorDef]:
 		a.display_name = str(item.get("name", a.id))
 		a.slot = str(item.get("slot", "Body"))
 		a.icon_path = str(item.get("icon", ""))
-		a.hp = int(item.get("hp", 0))
+		a.defense = int(item.get("defense", 0))
 		a.weight = float(item.get("weight", 0.0))
-		if a.id == "" or a.icon_path == "" or a.hp < 0 or a.weight < 0.0:
+		if a.id == "" or a.icon_path == "" or a.defense < 0 or a.weight < 0.0:
 			PixelAssets.last_error = "Armor '%s' is invalid" % a.id
 			return []
 		result.append(a)

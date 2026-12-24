@@ -6,6 +6,8 @@ extends RefCounted
 const PLAYER_RADIUS := 5.0
 const REFERENCE_MASS := 3.0
 const INVULN_TIME := 1.0
+## Armor never takes away more than this share of a hit.
+const MOST_DEFENSE := 0.75
 const ATTACK_BUFFER := 0.15
 const CHARGE_TRIGGER := 90.0
 const WINDUP_TIME := 0.45
@@ -2333,12 +2335,17 @@ func clear_enemies() -> void:
 
 ## Hurts the player unless they are dashing or still invulnerable. True if that killed them
 ## (they come back, see [Respawn]).
-## [param source] names the attacker in the event log.
-func _hurt_player(damage: int, source: String = "hit") -> bool:
+## [param source] names the attacker in the event log. Armor only helps against [param physical] harm.
+func _hurt_player(damage: int, source: String = "hit", physical: bool = true) -> bool:
 	var p := player
 	# Nothing hurts the hero while a boss dies, or while they go under.
 	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0:
 		return false
+	if physical:
+		damage -= _spared(damage, source)
+		if damage <= 0:
+			p.invulnerable = INVULN_TIME
+			return false
 	var hp_before := p.hp
 	p.hp -= damage
 	log_event("%s hero -%d, hp %d->%d" % [source, damage, hp_before, maxi(p.hp, 0)])
@@ -2352,6 +2359,27 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 		respawn.died(self)
 		return true
 	return false
+
+
+## The share of the harm of physical hits that what the hero wears takes away.
+func defense() -> float:
+	return clampf(gear.defense() * _tuning.armor_strength, 0.0, MOST_DEFENSE) if gear != null else 0.0
+
+
+## How many hit points of [param damage] the hero's armor takes away. Fractions add up from hit to hit: at 25%,
+## every fourth hit of 1 does nothing.
+func _spared(damage: int, source: String) -> int:
+	var p := player
+	p.spared += damage * defense()
+	var points := mini(floori(p.spared + 0.0001), damage)
+	if points <= 0:
+		return 0
+	p.spared = maxf(0.0, p.spared - points)
+	log_event("%s armor takes %d" % [source, points])
+	note("spared", _kind_of(source), points)
+	gains.append(Actors.Gain.new(p.x, p.y + 10.0, "ARMOR", Actors.Gain.Kind.ARROWS))
+	sound("thud")
+	return points
 
 
 ## "red_slime#12 bump" -> "red_slime bump": what did it, for counting.
@@ -2519,7 +2547,7 @@ func _burst(e: Actors.Enemy) -> void:
 			shield_hit(e.tag() + " blast")
 			_throw_player(at, BLAST_PUSH * 0.5)
 		elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
-			if not _hurt_player(ex.damage, e.tag() + " blast"):
+			if not _hurt_player(ex.damage, e.tag() + " blast", false):
 				_throw_player(at, BLAST_PUSH)
 	for other: Actors.Enemy in enemies:
 		var to := Vector2(other.x, other.y) - at
