@@ -4720,7 +4720,7 @@ func _stage_loading() -> void:
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
-## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
+## "land_map_zoom" closer, "land_map_owners" whose land is whose, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
@@ -4768,6 +4768,12 @@ func _stage_land() -> void:
 			_refresh_map()
 			_map.zoom_at(_size / 2.0, 3.0)
 			_map.tap_tile(_world.land.store.plan.tile_of(_world.land.store.plan.features[0].cell) + Vector2i(40, 30))
+		elif pose == "land_map_owners":
+			tuning().warp_map = false
+			tuning().owners_on_map = true
+			_explore(640)
+			open_map()
+			_map.land.show_owners(true)
 		elif pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
 			open_map()
@@ -4780,6 +4786,24 @@ func _stage_land() -> void:
 	# The land itself without the zone's name across it.
 	elif _smoke_frames > (105 if pose.begins_with("land_map") else 400) and not _world.land.loading:
 		shot_ready = true
+
+
+## As if the hero had been everywhere this near the start (tiles).
+func _explore(near: int) -> void:
+	var store := _world.land.store
+	var atlas := _world.land.atlas
+	var middle := store.plan.tile_of(store.plan.start)
+	for i: int in atlas.spots.size():
+		var tile := atlas.tile_of(i)
+		if atlas.spots[i] != 0 or Vector2(tile).distance_to(middle) > near or store.plan.zone_at(tile / store.plan.cell_tiles) == WorldPlan.NO_ZONE:
+			continue
+		var c := store.chunk(LandChunk.of_tile(tile))
+		var k := posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)
+		atlas.spots[i] = 1 + mini(WorldAtlas.WOODS - 1, c.ground[k]) * 8 + mini(7, c.tiers[k])
+		atlas.news.append(i)
+		atlas._know(i)
+		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true
+	atlas.visited.erase(WorldPlan.NO_ZONE)
 
 
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,

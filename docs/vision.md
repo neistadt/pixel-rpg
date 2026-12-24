@@ -282,6 +282,9 @@ truth; propose changes via PR, don't silently diverge.
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
   - The player's map says nothing about any of this until it is discovered; the debug map shows the towns, and the
     preview has a view of who owns what.
+  - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
+    (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
+    discovered by who owns it. Until towns have people, TUNE Worldgen turns the button on for testing.
   - Worlds from before keep their size and have no territories.
 - While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
