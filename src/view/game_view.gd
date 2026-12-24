@@ -150,6 +150,8 @@ var _forts: FortLook = null
 var _homes: HomeDef = null
 var _pet_look: PetLook = PetLook.new()
 var _arm_look: ArmLook = ArmLook.new()
+var _crumble: CrumbleLook = null
+var _crumble_of: Actors.BossFall = null
 var _in_fort: FortSite = null
 ## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
 var _land_open: float = 1.0
@@ -394,6 +396,8 @@ func _ready() -> void:
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
+	for what: String in ["person", "sign", "chest"]:
+		_load_texture("do:" + what, "res://assets/sprites/home/do_%s.json" % what, {})
 	_load_terrain()
 	_scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))
 	if _scenery == null:
@@ -2094,7 +2098,11 @@ func _draw_standing(low: float, high: float) -> void:
 			_draw_props(y, top, false)
 			if person.y >= y and person.y < top:
 				_draw_neighbor(person)
+			var pet := _world.mission.rescue
+			_pet_look.wet = _wet_rows(pet)
 			_pet_look.draw(self, _world, y, top)
+			if _pet_look.shows(_world) and pet.y >= y and pet.y < top:
+				_cover_pet(pet)
 			top = y
 	_draw_props(low, top, false)
 
@@ -2332,7 +2340,7 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 	# Draw space: y down.
 	var line := -floorf(p.y - 2.0)
 	var x := floorf(p.x)
-	_draw_rings(Vector2(x, line), above > 0.0)
+	_draw_rings(Vector2(x, line), above > 0.0, swim.in_mud)
 	var rect := Rect2(x - floorf(w / 2.0), line - above, w, above)
 	var under := minf(6.0, h - above)
 	if PaperDoll.faces_left(p.aim):
@@ -2351,20 +2359,19 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 
 
 ## Two rings spreading from the waterline at [param at] (draw space), and foam along it.
-func _draw_rings(at: Vector2, foam: bool) -> void:
-	var mud := _world.swim.in_mud
+func _draw_rings(at: Vector2, foam: bool, mud: bool, half: float = 6.0) -> void:
 	for i: int in 2:
 		var k := fmod(_world.time * 0.7 + i * 0.5, 1.0)
-		_draw_ring(at, 8.0 + k * (4.0 if mud else 9.0), 0.55 * (1.0 - k), MudLook.LIGHT if mud else c_white)
+		_draw_ring(at, half + 2.0 + k * (4.0 if mud else 9.0), 0.55 * (1.0 - k), MudLook.LIGHT if mud else c_white)
 	if mud:
 		# It closes around them in a thick rim.
-		draw_rect(Rect2(at.x - 8.0, at.y, 16.0, 2.0), MudLook.DARK)
-		draw_rect(Rect2(at.x - 7.0, at.y, 14.0, 1.0), MudLook.MIDDLE)
+		draw_rect(Rect2(at.x - half - 2.0, at.y, half * 2.0 + 4.0, 2.0), MudLook.DARK)
+		draw_rect(Rect2(at.x - half - 1.0, at.y, half * 2.0 + 2.0, 1.0), MudLook.MIDDLE)
 		return
 	if foam:
-		for k: int in 13:
+		for k: int in int(half * 2.0) + 1:
 			if (k + int(_world.time * 6.0)) % 4 != 0:
-				draw_rect(Rect2(at.x - 6.0 + k, at.y, 1.0, 1.0), Color(c_white, 0.75))
+				draw_rect(Rect2(at.x - floorf(half) + k, at.y, 1.0, 1.0), Color(c_white, 0.75))
 
 
 ## A flat pixel ring on the water, [param r] wide to each side.
@@ -3195,7 +3202,11 @@ func _draw_deaths(origin: Vector2, s: float) -> void:
 ## Dead bosses' remains on the floor.
 func _draw_corpses(origin: Vector2, s: float) -> void:
 	for c: Actors.Corpse in _world.corpses:
-		_draw_sprite("corpse:" + c.def.id, c.x, c.y, c.facing_left, false, origin, s, c.def.scale)
+		var body: Texture2D = _textures.get("enemy:" + c.def.id)
+		var rest: Texture2D = _textures.get("corpse:" + c.def.id)
+		# On the ground it stood on.
+		var lower := (rest.get_height() - body.get_height()) * c.def.scale / 2.0 if body != null and rest != null else 0.0
+		_draw_sprite("corpse:" + c.def.id, c.x, c.y + lower, c.facing_left, false, origin, s, c.def.scale)
 
 
 ## A dying boss: it jitters and flashes as explosions ripple across it, then melts down
@@ -3210,6 +3221,13 @@ func _draw_boss_fall(origin: Vector2, s: float) -> void:
 	var t := bf.progress()
 	var m := bf.melt()
 	var corpse_key := "corpse:" + bf.def.id
+	if bf.def.crumbles and _textures.has(corpse_key):
+		if _crumble == null or _crumble_of != bf:
+			_crumble = _make_crumble(bf)
+			_crumble_of = bf
+		var shiver := (1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0) if m <= 0.0 else 0.0
+		_crumble.draw(self, Vector2(floorf(bf.x) + shiver, -floorf(bf.y)), m, bf.flash > 0.0)
+		return
 	if m > 0.0 and _textures.has(corpse_key):
 		_draw_sprite(corpse_key, bf.x, bf.y, bf.facing_left, false, origin, s, bf.def.scale, Color(1, 1, 1, m))
 	var tex: Texture2D = _white_textures[key] if bf.flash > 0.0 else _textures[key]
@@ -3242,6 +3260,30 @@ func _draw_boss_fall(origin: Vector2, s: float) -> void:
 		var at := Vector2(px, foot + top - slide)
 		_pixel(at + Vector2(0, -1), Color(c_outline, tint.a))
 		_pixel(at, Color(color, tint.a))
+
+
+## The boss as it stood, arms and all, ready to fall to pieces.
+func _make_crumble(bf: Actors.BossFall) -> CrumbleLook:
+	var body := (_textures["enemy:" + bf.def.id] as Texture2D).get_image()
+	var rubble := (_textures["corpse:" + bf.def.id] as Texture2D).get_image()
+	if bf.facing_left:
+		body.flip_x()
+		rubble.flip_x()
+	var tall := float(body.get_height())
+	var room := 48
+	var all := Image.create_empty(body.get_width() + room * 2, body.get_height() + room * 2, false, Image.FORMAT_RGBA8)
+	var middle := Vector2(all.get_size()) / 2.0
+	body.convert(Image.FORMAT_RGBA8)
+	rubble.convert(Image.FORMAT_RGBA8)
+	var arms := bf.def.fist != null
+	if arms:
+		_arm_look.paint(all, middle, bf.body, _world.time, true)
+	var lean := ArmLook.lean(bf.body).round()
+	all.blend_rect(body, Rect2i(Vector2i.ZERO, body.get_size()), Vector2i(room, room) + Vector2i(int(lean.x), -int(lean.y)))
+	if arms:
+		_arm_look.paint(all, middle, bf.body, _world.time, false)
+	var used := all.get_used_rect()
+	return CrumbleLook.new(all.get_region(used), middle - Vector2(used.position), rubble, tall)
 
 
 ## The most common bright color of a sprite (its body), cached per key.
@@ -3467,10 +3509,10 @@ func _draw_ui() -> void:
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
 	_draw_bark(maxf(2.0, u - 1.0))
-	# The weapon in use, or "ATK" if it has no icon; beside a neighbor or a sign what it does there.
+	# The weapon in use, or "ATK" if it has no icon; beside a neighbor, a sign or a chest a picture of what it does there.
 	var near := _world.mission.near(_world)
 	if near != "":
-		_draw_face(bpos, r, c_gold, null, 1.3, 1.0, u, {"person": "TALK", "chest": "OPEN"}.get(near, "READ"))
+		_draw_face(bpos, r, c_gold, _textures.get("do:" + near, null), 1.3, 1.0, u)
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -4608,6 +4650,46 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 				p.aim = Vector2.RIGHT
 				_frozen = true
 		return
+	if what.begins_with("fall_"):
+		# The guardian that many hundredths of the way through falling apart; from 100 on the chest flying out.
+		var part := int(what.get_slice("_", 1)) / 100.0
+		if _smoke_frames == 20:
+			for e: Actors.Enemy in _world.enemies.duplicate():
+				if e.def.id == Rescue.GUARDIAN:
+					e.x = p.x + 34.0
+					e.y = p.y + 8.0
+					_world.enemies.erase(e)
+					_world.mission.rescue.beaten(_world, e)
+					_world._start_boss_fall(e)
+		elif _smoke_frames > 20:
+			if (_world.boss_fall != null and _world.boss_fall.progress() >= part) or r._flown >= part - 1.0 and _world.boss_fall == null:
+				_frozen = true
+				shot_ready = true
+		return
+	if what.begins_with("pet_"):
+		# The pet beside the hero where this ground is: "pet_shallow", "pet_deep", "pet_tall_grass"...
+		if _smoke_frames == 26:
+			var map := _world.map
+			var spot := Vector2i((hero / GridPhysics.TILE).floor())
+			var least := INF
+			for i: int in map.width * map.height:
+				var at := Vector2i(i % map.width, i / map.width)
+				var far := Vector2(at - Vector2i((hero / GridPhysics.TILE).floor())).length()
+				if far < least and map.ground_at(at.x, at.y) != null and map.ground_at(at.x, at.y).id == what.trim_prefix("pet_"):
+					least = far
+					spot = at
+			r.step = Rescue.Step.FRIEND
+			r.mood = Rescue.Mood.WITH_HERO
+			r._placed = true
+			r._put((Vector2(spot) + Vector2(0.5, 0.5)) * GridPhysics.TILE)
+			r.vx = 60.0
+			r.stride = 9.0
+			_world.camera = Vector2(r.x, r.y)
+			p.x = r.x - 26.0
+			p.y = r.y
+			_frozen = true
+			shot_ready = true
+		return
 	if _smoke_frames == 20:
 		if what != "chest" and what != "chest_read":
 			_equipment.take_shield(Mission.SHIELD)
@@ -4679,13 +4761,13 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" or what.begins_with("fall_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
 	_world.tips.on = false
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if what in RESCUE_POSES or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
+	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("pet_") or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
 		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
@@ -5369,7 +5451,7 @@ func _draw_drop_shadows() -> void:
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
 		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
-		if _pet_look.shows(_world):
+		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
@@ -5842,6 +5924,34 @@ func _cover_player() -> void:
 		return
 	_draw_cover(p.x, floorf(p.y - p.radius - 1.0), 12.0, 18.0)
 	_cover_with_fort(p.x, floorf(p.y - p.radius - 1.0), 24.0, 28.0)
+
+
+## How many rows of the pet are under shallow water or mud.
+func _wet_rows(pet: Rescue) -> float:
+	var feet := pet.y - Rescue.RADIUS - 1.0
+	var g := _world.map.ground_at(floori(pet.x / GridPhysics.TILE), floori((feet + 2.0) / GridPhysics.TILE))
+	if g == null or not (g.wade or g.mire) or pet.swims(_world) or _wave_depth(pet.x, feet) < 0.0:
+		return 0.0
+	_pet_look.in_mud = g.mire
+	return maxf(2.0, roundf(g.hides * _pet_look.size(_world).y))
+
+
+## The neighbor's pet: in the grass and shallow water like any animal, with rings around it where it swims.
+func _cover_pet(pet: Rescue) -> void:
+	var size := _pet_look.size(_world)
+	if pet.swims(_world):
+		var mud := _world.map.is_mire(floori(pet.x / GridPhysics.TILE), floori(pet.y / GridPhysics.TILE))
+		_draw_rings(Vector2(roundf(pet.x), roundf(-pet.y)), true, mud, size.x * 0.4)
+		return
+	var feet := floorf(pet.y - Rescue.RADIUS - 1.0)
+	if _pet_look.wet > 0.0:
+		var ripple := int(_world.time * 6.0) % 3
+		for k: int in int(size.x) - 4:
+			if (k + ripple) % 3 != 0:
+				draw_rect(Rect2(roundf(pet.x - size.x / 2.0) + 2.0 + k, -(feet + _pet_look.wet), 1.0, 1.0), MudLook.LIGHT if _pet_look.in_mud else Color(c_white, 0.6))
+	else:
+		_draw_cover(pet.x, feet, size.x, size.y)
+	_cover_with_fort(pet.x, feet, size.x + 2.0, size.y + 2.0)
 
 
 func _cover_enemy(e: Actors.Enemy) -> void:

@@ -1,0 +1,37 @@
+{
+ "formatVersion": 1,
+ "name": "do_chest",
+ "width": 18,
+ "height": 17,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#1C1820",
+  "c": "#4E3027",
+  "d": "#6E4732",
+  "e": "#93643F",
+  "f": "#B98650",
+  "g": "#BF8E3C",
+  "h": "#F1D680",
+  "i": "#FFD36B",
+  "j": "#FFF1B8"
+ },
+ "pixels": [
+  "..aaaaaaaaaaaaaa..",
+  ".affffffffffffffa.",
+  ".aggccccccccccgga.",
+  ".aggccccccccccgga.",
+  ".aggccccccccccgga.",
+  ".aggddddddddddgga.",
+  "..abbbbjjjjbbbba..",
+  "..abbiiiiiiiibba..",
+  ".aabbiiiiiiiibbaa.",
+  "ahhffffffffffffhha",
+  "aggeeeehhhheeeegga",
+  "aggeeeeggggeeeegga",
+  "aggeeeegaageeeegga",
+  "aggeeeeggggeeeegga",
+  "aggddddddddddddgga",
+  "aggddddddddddddgga",
+  ".aaaaaaaaaaaaaaaa."
+ ]
+}

@@ -225,7 +225,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
   `home=door`); worlds whose home had no rooms get a new place for it.
 - First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`,
-  `chest`, `chest_read`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`. Bots play it to the end.
+  `chest`, `chest_read`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`,
+  `fall_NN` (the guardian NN hundredths into falling apart, from 100 the chest flying), `pet_<ground>` (the pet in it). Bots play it to the end.
   Works in worlds from before that have a home. Not weighed in on by David: what the chest holds, the reward at home.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (built), the dungeon inside the same world with eye

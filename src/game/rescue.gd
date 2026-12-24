@@ -35,6 +35,10 @@ const LOST := 320.0
 const CRUMB := 6.0
 ## So near its home (px) it runs ahead.
 const KNOWS_HOME := 130.0
+## The chest is thrown out of the rubble: how long it flies (s), how high (px), and how far clear of it it lands (tiles).
+const POP := 0.75
+const POP_HEIGHT := 34.0
+const CLEAR := Vector2i(3, 4)
 
 
 var step: Step = Step.GUARDED
@@ -56,6 +60,10 @@ var _trail: PackedVector2Array = []
 var _map: DungeonMap = null
 var _placed: bool = false
 var _met_boss: bool = false
+## Where the guardian fell (px), and how long the chest has been flying from there.
+var _fell: Vector2 = Vector2.ZERO
+var _flown: float = POP
+var _swims: bool = false
 
 
 func reset() -> void:
@@ -68,12 +76,15 @@ func reset() -> void:
 	_map = null
 	_placed = false
 	_met_boss = false
+	_flown = POP
+	_swims = false
 
 
 ## The land moved under everybody by [param by] px.
 func shift(by: Vector2) -> void:
 	x += by.x
 	y += by.y
+	_fell += by
 	for i: int in _trail.size():
 		_trail[i] += by
 
@@ -93,7 +104,7 @@ func is_locked() -> bool:
 
 
 func can_open_chest(w: GameWorld) -> bool:
-	return step == Step.BEATEN and w.boss_fall == null and Mission._spot(w, chest).distance_to(Vector2(w.player.x, w.player.y)) < CHEST_REACH
+	return step == Step.BEATEN and w.boss_fall == null and _flown >= POP and Mission._spot(w, chest).distance_to(Vector2(w.player.x, w.player.y)) < CHEST_REACH
 
 
 ## The chest is there to be seen (open or not).
@@ -101,11 +112,34 @@ func has_chest(w: GameWorld) -> bool:
 	return step >= Step.BEATEN and w.boss_fall == null
 
 
+## Where the chest is right now (px on the map), and how high above the ground.
+func chest_at(w: GameWorld) -> Vector3:
+	var there := Mission._spot(w, chest)
+	var k := clampf(_flown / POP, 0.0, 1.0)
+	# One big bow, and a little hop where it lands.
+	var up := sin(PI * k / 0.75) * POP_HEIGHT if k < 0.75 else sin(PI * (k - 0.75) / 0.25) * 5.0
+	var at := _fell.lerp(there, minf(1.0, k / 0.75)) if k < 1.0 else there
+	return Vector3(at.x, at.y, up if k < 1.0 else 0.0)
+
+
+func _throw_chest(w: GameWorld, dt: float) -> void:
+	if step != Step.BEATEN or w.boss_fall != null or _flown >= POP:
+		return
+	if _flown == 0.0:
+		w.sound("pop")
+	var before := _flown
+	_flown += dt
+	if before < POP * 0.75 and _flown >= POP * 0.75:
+		w.sound("thud")
+		w.shake = maxf(w.shake, 2.0)
+
+
 func update(w: GameWorld, home: Homestead, dt: float) -> void:
 	if _map != w.map:
 		_map = w.map
 		_shut_den(w, home, is_locked())
 	mood_time += dt
+	_throw_chest(w, dt)
 	if step == Step.GUARDED:
 		_guard(w, home)
 	elif step == Step.OPENED:
@@ -144,20 +178,26 @@ func beaten(w: GameWorld, e: Actors.Enemy) -> void:
 	if step != Step.GUARDED or e.def.id != GUARDIAN or w.map.home == null:
 		return
 	step = Step.BEATEN
-	chest = _free_spot(w, w.map.home, _tile(w, Vector2(e.x, e.y)))
+	_fell = Vector2(e.x, e.y)
+	_flown = 0.0
+	chest = _free_spot(w, w.map.home, _tile(w, _fell))
 	w.note("mission", "guardian beaten")
 	w.save_wanted = true
 
 
-## The nearest tile to [param from] in the ruins with room all around it.
+## The nearest tile in the ruins with room all around it that is clear of the rubble at [param from], and of the hero.
 static func _free_spot(w: GameWorld, home: Homestead, from: Vector2i) -> Vector2i:
 	var best := home.arena()
 	var least := INF
 	var area := home.ruins_area().grow(-1)
+	var hero := _tile(w, Vector2(w.player.x, w.player.y))
 	for ty: int in range(area.position.y, area.end.y):
 		for tx: int in range(area.position.x, area.end.x):
 			var t := Vector2i(tx, ty)
-			var far := Vector2(t).distance_to(from)
+			var off := (t - from).abs()
+			if off.x < CLEAR.x and off.y < CLEAR.y:
+				continue
+			var far := Vector2(t).distance_to(from) + (6.0 if Vector2(t).distance_to(hero) < 2.5 else 0.0)
 			if far >= least or home.den.area().grow(1).has_point(t):
 				continue
 			var free := true
@@ -231,6 +271,15 @@ func _update_pet(w: GameWorld, home: Homestead, dt: float) -> void:
 		_stay_home(w, home, dt)
 	else:
 		_follow(w, home, hero, dt)
+	if swims(w) != _swims:
+		_swims = not _swims
+		w.swim.splashes.append(Vector3(x, y, 0.0))
+		w.sound("splash" if _swims else "waterOut")
+
+
+## In deep water or deep mud, with only head and back above it.
+func swims(w: GameWorld) -> bool:
+	return w.map.is_swim(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
 
 
 func _put(at: Vector2) -> void:
@@ -435,7 +484,7 @@ func apply_dict(d: Dictionary) -> void:
 
 ## Everything, also what is going on right now (recorded runs).
 func to_snapshot() -> Array:
-	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss]
+	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss, _fell, _flown, _swims]
 
 
 func apply_snapshot(s: Array) -> void:
@@ -452,3 +501,7 @@ func apply_snapshot(s: Array) -> void:
 	_trail = s[10]
 	_placed = bool(s[11])
 	_met_boss = bool(s[12])
+	if s.size() > 15:
+		_fell = s[13]
+		_flown = float(s[14])
+		_swims = bool(s[15])

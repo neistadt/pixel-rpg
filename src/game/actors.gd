@@ -366,8 +366,11 @@ class BossFall:
 	var next_pop: float = 0.0
 	var flash: float = 0.0
 	var tag: String
+	## Who it was, just as they stood when they were hit.
+	var body: Enemy
 
 	func _init(e: Enemy, seconds: float) -> void:
+		body = e
 		x = e.x
 		y = e.y
 		def = e.def

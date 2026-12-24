@@ -1,0 +1,30 @@
+{
+ "formatVersion": 1,
+ "name": "do_person",
+ "width": 18,
+ "height": 17,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#C6D0DC",
+  "c": "#F4F4F4"
+ },
+ "pixels": [
+  "....aaaaaaaaaa....",
+  "..aaccccccccccaa..",
+  ".acccccccccccccca.",
+  ".acccccccccccccca.",
+  "acccccccccccccccca",
+  "acccccccccccccccca",
+  "acccaaccaaccaaccca",
+  "acccaaccaaccaaccca",
+  "acccaaccaaccaaccca",
+  "acccccccccccccccca",
+  ".acccccccccccccca.",
+  ".abbbbbbbbbbbbbba.",
+  "..aabbbbbbbbbbaa..",
+  "...accccaaaaaa....",
+  "...abbba..........",
+  "...abba...........",
+  "....aa............"
+ ]
+}
