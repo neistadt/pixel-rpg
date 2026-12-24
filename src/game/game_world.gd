@@ -1254,6 +1254,7 @@ func update(dt: float) -> void:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
 			cue("zone:" + land.atlas.plan.zones[came_to].name)
 			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
+			note("owner", land.atlas.plan.zones[came_to].people if land.atlas.plan.zones[came_to].people != "" else "nobody")
 			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
 	if land != null:
 		woods.update(self, dt)
