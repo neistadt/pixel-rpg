@@ -221,6 +221,8 @@ var _pending_zones: Array[int] = []
 var respawn: Respawn = Respawn.new()
 ## Whether the hero is among trees.
 var woods: Woods = Woods.new()
+## Pots and whatever else breaks at a blow.
+var pots: Pots = Pots.new()
 ## How far the stairs carried the hero since the view last looked (world px), so what the view
 ## itself keeps at world positions (trails) comes along. The view zeroes it.
 var carried: Vector2 = Vector2.ZERO
@@ -326,7 +328,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
-	if swim.active or mission.talk != null or mission.child.is_calling or mission.start(self):
+	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or mission.start(self):
 		return
 	player.charge_time = 0.0
 	if weapon.ranged:
@@ -469,6 +471,9 @@ func _update_arrows(dt: float) -> void:
 			a.range_left -= step
 			var nx := a.x + a.dir.x * step
 			var ny := a.y + a.dir.y * step
+			if pots.smash(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) + map.origin):
+				_end_arrow(a)
+				break
 			if map.blocks_flight(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 				_end_arrow(a)
 				break
@@ -537,7 +542,7 @@ func is_dashing() -> bool:
 ## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
 func dash(dir: Vector2, strike: bool) -> bool:
 	var p := player
-	if swim.active or mission.child.is_calling or p.dash_cooldown > 0.0 or dir.length() < 0.01:
+	if swim.active or mission.child.is_calling or mission.recovery.in_bed or p.dash_cooldown > 0.0 or dir.length() < 0.01:
 		return false
 	var d := dir.normalized()
 	if strike and _tuning.auto_aim:
@@ -698,6 +703,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	_boss_introduced.clear()
 	respawn.reset()
 	woods = Woods.new()
+	pots = Pots.new()
 	carried = Vector2.ZERO
 	leveling.reset()
 	stats.reset()
@@ -1178,6 +1184,9 @@ func _fill(z: int, count: int, known: Rect2i = Rect2i()) -> void:
 	var wild := Habitat.is_wild(self, z)
 	var full := enemies.size() + count
 	var misses := 0
+	if wild:
+		Habitat.line_the_way(self, z, known)
+		count = full - enemies.size()
 	for _i: int in count:
 		var before := enemies.size()
 		_spawn_enemy(z, known)
@@ -1265,6 +1274,7 @@ func update(dt: float) -> void:
 			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
 	if land != null:
 		woods.update(self, dt)
+		pots.update(self)
 	update_sight()
 	var live_slashes: Array[Actors.Slash] = []
 	for s: Actors.Slash in slashes:
@@ -1338,6 +1348,11 @@ func update(dt: float) -> void:
 
 func _update_player(dt: float) -> void:
 	var p := player
+	if mission.recovery.in_bed:
+		p.vx = 0.0
+		p.vy = 0.0
+		p.moving = false
+		return
 	if ledge_hop >= 0.0:
 		_update_ledge_hop(dt)
 		return
@@ -1513,6 +1528,8 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 		landed = true
 	if woods.strike(self, dir, arc, reach, damage):
 		landed = true
+	if pots.strike(self, dir, arc, reach):
+		landed = true
 	return landed
 
 
@@ -1521,6 +1538,11 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 ## [param source] names the attack in the event log. The hero's own hits ([param by_hero]) grow
 ## with their points and can be critical.
 func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit", by_hero: bool = true) -> void:
+	if e.sitting():
+		# As hard as the statue it looks like, but it feels that.
+		sound("clank")
+		_wake(e)
+		return
 	if not _hittable(e):
 		return
 	if _armor_blocks(e, away):
@@ -1528,6 +1550,9 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		sound("clank")
 		log_event("%s %s blocked by armor" % [source, e.tag()])
 		note("armor", e.def.id)
+		return
+	if Wildlife.is_guarded(e):
+		_glance_off(e, source)
 		return
 	if by_hero:
 		damage = _hero_damage(e, damage)
@@ -1666,6 +1691,8 @@ func _dash_hits() -> void:
 		landed = true
 	if woods.dash(self, move.damage) and not weapon.unarmed:
 		landed = true
+	if pots.dash(self):
+		landed = true
 	if landed:
 		_impact(1.0)
 
@@ -1764,6 +1791,8 @@ func _update_enemies(dt: float) -> void:
 		elif e.def.leap != null and _leap_ground(e, dt):
 			pass
 		elif e.def.cling != null and Clingers.ground(self, e, dt):
+			pass
+		elif e.def.sits != null and _sit(e, dt):
 			pass
 		elif e.guarding and not _aggro(e):
 			_return_home(e)
@@ -1918,7 +1947,7 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 func _handle_contacts() -> void:
 	var p := player
 	for e: Actors.Enemy in enemies:
-		if e.held or e.airborne() or e.aloft() or Wildlife.is_hidden(e) or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
+		if e.held or e.sitting() or e.airborne() or e.aloft() or Wildlife.is_hidden(e) or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
 			continue
 		var delta := Vector2(p.x - e.x, p.y - e.y)
 		var d := delta.length()
@@ -2459,7 +2488,7 @@ func _shove_off_shield(e: Actors.Enemy, away: Vector2) -> void:
 
 ## Jumping enemies can't be hit in the air (unless tuned so).
 func _hittable(e: Actors.Enemy) -> bool:
-	return not e.hopping() and not e.aloft() and (not e.airborne() or _tuning.hit_jumpers_midair)
+	return not e.sitting() and not e.hopping() and not e.aloft() and (not e.airborne() or _tuning.hit_jumpers_midair)
 
 
 ## True if armor takes a hit pushing the enemy along [param away] (the hit comes from the
@@ -2477,6 +2506,14 @@ func _guard(e: Actors.Enemy, away: Vector2, knock: float) -> void:
 		e.vy = away.y * push
 		e.stun = maxf(e.stun, 0.15)
 	shake = maxf(shake, 1.0)
+
+
+## A blow on an animal in its shell.
+func _glance_off(e: Actors.Enemy, source: String) -> void:
+	e.guard_flash = 0.15
+	sound("clank")
+	log_event("%s %s is in its shell" % [source, e.tag()])
+	note("tucked", e.def.id)
 
 
 func _turn_toward_player(e: Actors.Enemy, dt: float) -> void:
@@ -2672,6 +2709,33 @@ func _aggro(e: Actors.Enemy) -> bool:
 	return Vector2(player.x - e.home.x, player.y - e.home.y).length() < CHASE_SIGHT
 
 
+## Sitting, getting up or sitting down again. False once it is on its feet.
+func _sit(e: Actors.Enemy, dt: float) -> bool:
+	if not e.sitting():
+		return false
+	e.vx = 0.0
+	e.vy = 0.0
+	if not e.woken:
+		e.risen = maxf(0.0, e.risen - dt / e.def.sits.time)
+		if Vector2(player.x - e.x, player.y - e.y).length() < e.def.sits.wakes and in_sight(e.x, e.y):
+			_wake(e)
+		return true
+	e.risen = minf(1.0, e.risen + dt / e.def.sits.time)
+	shake = maxf(shake, 1.0)
+	if e.risen >= 1.0:
+		sound("thud")
+		shake = maxf(shake, 3.0)
+	return true
+
+
+func _wake(e: Actors.Enemy) -> void:
+	if e.woken:
+		return
+	e.woken = true
+	sound("rumble")
+	note("rises", e.def.id)
+
+
 ## Walks back to its spot and waits there, facing the way the player would come in.
 func _return_home(e: Actors.Enemy) -> void:
 	var to := e.home - Vector2(e.x, e.y)
@@ -2680,6 +2744,10 @@ func _return_home(e: Actors.Enemy) -> void:
 	if to.length() < 2.0:
 		e.vx = 0.0
 		e.vy = 0.0
+		# Down again, until somebody comes.
+		e.woken = false
+		if e.def.sits != null:
+			e.risen = minf(e.risen, 0.999)
 		return
 	var speed := _move_speed(e)
 	e.vx = to.x / to.length() * speed
@@ -3134,6 +3202,8 @@ func _punch() -> void:
 		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback, "punch")
 		landed = true
 	woods.strike(self, dir, PUNCH_ARC, reach, 0)
+	if pots.strike(self, dir, PUNCH_ARC, reach):
+		landed = true
 	if landed:
 		_impact(0.5)
 
@@ -3163,6 +3233,9 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 		log_event("%s %s does nothing" % [source, e.tag()])
 		note("armor", e.def.id)
 		return
+	if Wildlife.is_guarded(e):
+		_glance_off(e, source)
+		return
 	var damage := _hero_damage(e, _tuning.punch_damage) if _hittable(e) else 0
 	if damage > 0:
 		_hit(e, away, damage, knock, "none", source, false)
@@ -3170,7 +3243,7 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 	if not _hittable(e) or e.attached():
 		return
 	if e.def.wild != null:
-		Wildlife.hurt(self, e)
+		Wildlife.hurt(self, e, true)
 	# Too weak to hurt yet: it still flinches.
 	e.flash = 0.06
 	log_event("%s %s (%d%% of a hit)" % [source, e.tag(), roundi(e.chip * 100.0)])

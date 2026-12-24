@@ -144,6 +144,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `owner` | whose land it is (human, elf, orc, nobody), with each `zone` | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
+| `pot` | heart (what was in it), empty | hit points the hero had |
+| `rises` | the enemy that sat like a statue and gets up (stone_guardian) | |
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
@@ -155,8 +157,9 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
 | `quest` | tracks and the id of the quest (`first_mission`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
-| `pet` | bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
+| `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
+| `woke` | where the hero came back after a death in the open: home (the neighbor's bed) | tiles from where they fell |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a bot play live

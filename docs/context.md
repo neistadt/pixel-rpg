@@ -127,7 +127,7 @@ Keep it current when something important changes.
   `scripts/screenshot.sh ... --pose=worldgen|worldgen_danger [--set=worldTiles=4096]` stages it.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
   `--pose=land=10` (zone 10). `--pose=land_forest=0` (1, 2...) stands in a forest, `land_branches=0`
-  (1, 2...) beside branches across a way (`land_branches_cut=0`: chopping them). `--pose=land_animals=calm|wary|fierce|marks|run`
+  (1, 2...) beside branches across a way (`land_branches_cut=0`: chopping them). `--pose=land_animals=calm|wary|fierce|marks|slow|run`
   shows the animals. `--pose=land_ledge --face=left` hops down a ledge there. `Sight` looks around on another thread
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
@@ -234,7 +234,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Pictures: `scripts/screenshot.sh out.png 2400x1080 --pose=home=yard --seed=1 --hero=male,human,7`.
   Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
   `home=door`); worlds whose home had no rooms get a new place for it.
-- First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`,
+- First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`, `sits`, `rise_NN` (that many hundredths of the way up), `pots`, `wake`, `wake_talk`, `wake_up` (the neighbor's bed),
   `chest`, `chest_read`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`,
   `fall_NN` (the guardian NN hundredths into falling apart, from 100 the chest flying), `pet_<ground>` (the pet in it). Bots play it to the end.
   The neighbor's child who leads the hero there (Dec 24): poses `home=kid_hail`, `kid_ask`, `kid_met`, `kid_lead`, `kid_call`,

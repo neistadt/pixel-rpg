@@ -1,5 +1,5 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
+  "comment": "Things standing or lying about, and scenes made of them. breaks: one blow breaks it (it stands on one tile), and drops: what may be in it, as in enemies.json (only what the hero lacks, likelier the more they lack it). blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
   "props": [
     {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
@@ -26,6 +26,9 @@
     {"id": "column_fallen", "sprite": "sprites/home/column_fallen.json", "blocks": ["###"]},
     {"id": "rubble", "sprite": "sprites/home/rubble.json"},
     {"id": "flagstones", "sprite": "sprites/home/flagstones.json"},
+    {"id": "pot_round", "sprite": "sprites/scenery/pot_round.json", "blocks": ["#"], "breaks": true, "drops": {"only": "heart", "chance": 0.6}},
+    {"id": "pot_tall", "sprite": "sprites/scenery/pot_tall.json", "blocks": ["#"], "breaks": true, "drops": {"only": "heart", "chance": 0.6}},
+    {"id": "pot_small", "sprite": "sprites/scenery/pot_small.json", "blocks": ["#"], "breaks": true, "drops": {"only": "heart", "chance": 0.6}},
     {"id": "bowl", "sprite": "sprites/home/bowl.json"},
     {"id": "well", "sprite": "sprites/fort/well.json", "blocks": ["##", "##"]},
     {"id": "crate", "sprite": "sprites/fort/crate.json", "blocks": ["#"]},
@@ -116,7 +119,9 @@
       {"prop": "column_fallen", "at": [1, 5]}, {"prop": "column_fallen", "at": [24, 5]}, {"prop": "rubble", "at": [5, 10]}, {"prop": "rubble", "at": [21, 12]},
       {"prop": "rubble", "at": [3, 1]}, {"prop": "rubble", "at": [18, 1]}, {"prop": "rubble", "at": [24, 14]}, {"prop": "flagstones", "at": [12, 6]},
       {"prop": "flagstones", "at": [9, 4]}, {"prop": "flagstones", "at": [16, 3]}, {"prop": "flagstones", "at": [12, 2]}, {"prop": "flagstones", "at": [7, 7]},
-      {"prop": "flagstones", "at": [18, 7]}, {"prop": "ruin_wall", "at": [9, 1]}
+      {"prop": "flagstones", "at": [18, 7]}, {"prop": "ruin_wall", "at": [9, 1]},
+      {"prop": "pot_round", "at": [6, 9]}, {"prop": "pot_small", "at": [5, 8]}, {"prop": "pot_tall", "at": [21, 9]}, {"prop": "pot_round", "at": [23, 7]},
+      {"prop": "pot_small", "at": [6, 3]}, {"prop": "pot_tall", "at": [2, 3]}, {"prop": "pot_round", "at": [20, 3]}, {"prop": "pot_small", "at": [24, 3]}
     ], "patches": [
       {"ground": "pebbles", "at": [14, 10], "reach": [12.5, 8.5]},
       {"ground": "dirt", "at": [13, 6], "reach": [7, 3.6]}

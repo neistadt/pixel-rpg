@@ -15,6 +15,8 @@ const RAISE := 0.3
 const SINK := 0.3
 ## The fist is drawn this far short of the furthest spot it hits (px): its knuckles reach there.
 const KNUCKLES := 4.0
+## Where the fists of one that sits rest (px from its middle, y up).
+const SITS_ON := -20.0
 
 
 ## One arm: joints from the middle of the body (px, y up).
@@ -62,6 +64,9 @@ static func arms(e: Actors.Enemy, time: float) -> Array[Arm]:
 	var f := e.def.fist
 	var out: Array[Arm] = []
 	var body := lean(e)
+	if e.sitting():
+		# Lower shoulders, the fists on the ground beside it.
+		body.y -= e.def.sits.drops[e.def.sits.stage(e.risen)]
 	var state := e.fist_state
 	var dir := e.fist_dir
 	for side: float in [-1.0, 1.0]:
@@ -70,6 +75,8 @@ static func arms(e: Actors.Enemy, time: float) -> Array[Arm]:
 		# At rest: hanging, elbows out, swinging a little as it walks.
 		var sway := sin(time * 5.0) * side * minf(2.0, Vector2(e.vx, e.vy).length() * 0.1)
 		var rest := a.shoulder + Vector2(side * f.arm * 0.35, -f.arm * 1.45 + sway)
+		if e.sitting():
+			rest.y = maxf(rest.y, SITS_ON)
 		var punches := (dir.x >= 0.0) == (side > 0.0)
 		# Drawn back: the fist by the shoulder, away from the hero.
 		var back := a.shoulder - dir * f.arm * 0.75 + Vector2(side * f.arm * 0.45, 0.0)

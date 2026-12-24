@@ -42,6 +42,7 @@ var talk: Quest.Talk:
 		return quest.talk
 var rescue: Rescue = Rescue.new()
 var child: MissionChild = MissionChild.new()
+var recovery: Recovery = Recovery.new()
 ## The neighbor is throwing things to block.
 var lesson: bool = false
 ## Throws blocked in this lesson, and in how long the next one comes.
@@ -51,7 +52,7 @@ var _throw_in: float = 0.0
 var _met: int = 0
 ## What they are muttering, and for how much longer (s).
 var bark: String = ""
-## Who does: "person" or "child".
+## Who does: "person", "child" or "pet" (from behind the gate).
 var barker: String = "person"
 var bark_left: float = 0.0
 var _bark_in: float = 2.0
@@ -68,6 +69,7 @@ func reset() -> void:
 	quest.reset()
 	rescue.reset()
 	child.reset()
+	recovery.reset()
 	lesson = false
 	blocked = 0
 	_met = 0
@@ -105,7 +107,12 @@ static func _spot(w: GameWorld, tile: Vector2i) -> Vector2:
 ## Where the neighbor stands (px on the map), or INF.
 func person_at(w: GameWorld) -> Vector2:
 	var home := _home(w)
-	return _spot(w, home.person) if home != null else Vector2.INF
+	return _spot(w, _person_tile(home)) if home != null else Vector2.INF
+
+
+## In the yard, or by the bed of a hero they brought home.
+func _person_tile(home: Homestead) -> Vector2i:
+	return Recovery.nurse_at(home) if recovery.nursing else home.person
 
 
 ## Where their child is (px on the map), or INF.
@@ -116,7 +123,7 @@ func child_at(w: GameWorld) -> Vector2:
 ## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest", "folk" (of a town,
 ## see [Townsfolk]) or "" for nobody.
 func near(w: GameWorld) -> String:
-	if talk != null or lesson or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
+	if talk != null or lesson or recovery.in_bed or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
 		return ""
 	var what := _near_home(w)
 	if what == "" and w.townsfolk.near(w) != null:
@@ -129,7 +136,7 @@ func _near_home(w: GameWorld) -> String:
 	if home == null:
 		return ""
 	var at := Vector2(w.player.x, w.player.y)
-	var what := "person" if at.distance_to(_spot(w, home.person)) < TALK_REACH else "sign" if at.distance_to(_spot(w, home.post)) < READ_REACH else ""
+	var what := "person" if at.distance_to(person_at(w)) < TALK_REACH else "sign" if at.distance_to(_spot(w, home.post)) < READ_REACH else ""
 	if what == "" and child.step == MissionChild.Step.HOME and quest.stage != "new" and at.distance_to(child_at(w)) < READ_REACH:
 		what = "child"
 	if child.is_asking(w):
@@ -164,7 +171,7 @@ func find(w: GameWorld, id: String) -> Quest.Site:
 	if home == null:
 		return null
 	if id == "home":
-		return Quest.Site.new(home.person, "%s's %s" % [story["npc"], story["place"]])
+		return Quest.Site.new(_person_tile(home), "%s's %s" % [story["npc"], story["place"]])
 	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
 
 
@@ -317,6 +324,8 @@ func bark_by(who: String, line: String) -> void:
 
 ## Where the one who mutters is (px on the map), or INF.
 func barker_at(w: GameWorld) -> Vector2:
+	if barker == "pet":
+		return rescue.gate_at(w, w.map.home) if _home(w) != null else Vector2.INF
 	return child_at(w) if barker == "child" else person_at(w)
 
 
@@ -324,6 +333,10 @@ func update(w: GameWorld, dt: float) -> void:
 	bark_left -= dt
 	var from := person_at(w)
 	if from == Vector2.INF:
+		recovery.reset()
+		return
+	recovery.update(w, w.map.home, dt)
+	if recovery.in_bed:
 		return
 	rescue.update(w, w.map.home, dt)
 	var far := from.distance_to(Vector2(w.player.x, w.player.y))
@@ -358,6 +371,7 @@ func to_dict() -> Dictionary:
 	d["met"] = _met
 	d["rescue"] = rescue.to_dict()
 	d["child"] = child.to_dict()
+	d["nursing"] = recovery.nursing
 	return d
 
 
@@ -368,6 +382,7 @@ func apply_dict(d: Dictionary) -> void:
 	_met = int(d.get("met", 0))
 	rescue.apply_dict(d.get("rescue", {}))
 	child.apply_dict(d.get("child", {}), quest.stage not in ["", "new"])
+	recovery.nursing = bool(d.get("nursing", false))
 
 
 ## [param d] as it is saved now, also if it is from before quests were data.
@@ -387,6 +402,7 @@ func to_snapshot() -> Dictionary:
 	s["lesson"] = [blocked, _throw_in, lesson]
 	s["pet"] = rescue.to_snapshot()
 	s["kid"] = child.to_snapshot()
+	s["recovery"] = recovery.to_data()
 	s["barker"] = barker
 	s["bark"] = [bark, bark_left, _bark_in, _spoke]
 	s["talk"] = quest.talk_to_data()
@@ -404,6 +420,7 @@ func apply_snapshot(s: Dictionary) -> void:
 		rescue.apply_snapshot(s["pet"])
 	if s.has("kid"):
 		child.apply_snapshot(s["kid"])
+	recovery.apply_data(s.get("recovery", []))
 	barker = str(s.get("barker", "person"))
 	var mutters: Array = s["bark"]
 	bark = str(mutters[0])

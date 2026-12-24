@@ -270,6 +270,9 @@ func _think(w: GameWorld) -> void:
 		_let_go(w)
 		_steer(heart)
 		return
+	if foes.is_empty() and _break_pot(w):
+		doing = "heal"
+		return
 	if not foes.is_empty():
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
@@ -368,6 +371,27 @@ func _dress(w: GameWorld) -> void:
 		w.gear.wear(w, id, true)
 
 
+## Hurt, with a pot in view: there may be a heart in it.
+func _break_pot(w: GameWorld) -> bool:
+	if w.player.hp >= w.player.max_hp or not style.melee or w.weapon.ranged:
+		return false
+	var hero := Vector2(w.player.x, w.player.y)
+	var best := Vector2.ZERO
+	for tile: Vector2i in w.map.pots:
+		var to := (Vector2(tile - w.map.origin) + Vector2(0.5, 0.5)) * GridPhysics.TILE - hero
+		if w.pots.is_broken(tile) or absf(to.x) > _view.x or absf(to.y) > _view.y or (best != Vector2.ZERO and to.length() >= best.length()):
+			continue
+		if to.length() < 18.0 or BotGuide.clear(w.map, hero, hero + to - to.normalized() * 18.0):
+			best = to
+	if best == Vector2.ZERO:
+		return false
+	_let_go(w)
+	_steer(best.normalized())
+	if best.length() < 22.0:
+		_tap_attack(w)
+	return true
+
+
 ## Do broken branches lie right in front of the hero?
 static func _branches_ahead(w: GameWorld, way: Vector2) -> bool:
 	for far: float in [10.0, 18.0]:
@@ -413,7 +437,7 @@ func _foes(w: GameWorld, l: Look) -> Array[Seen]:
 			continue
 		if heeds(w, e):
 			continue
-		if e.def.boss and e.guarding and not w._aggro(e):
+		if e.def.boss and e.guarding and (not w._aggro(e) or e.sitting() and not e.woken):
 			continue
 		var p: Array = _patience.get(e.uid, [])
 		var far := FOLLOW if not p.is_empty() and w.time - float(p[2]) < 3.0 else FIGHT_AT
