@@ -15,6 +15,7 @@ const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
 const COVE_FILE := "cove.bin"
 const HOME_FILE := "home.bin"
+const BEGUN_FILE := "begun.bin"
 ## Added to the name of the file before the newest one, where that is kept.
 const OLD := ".old"
 ## Chunks this far from the hero (in chunks) leave the memory.
@@ -39,7 +40,10 @@ var _home: Homestead = null
 var _home_known: bool = false
 ## Found along with the beach ([method _cove_with_home]), not arranged yet.
 var _new_home: Homestead = null
-## Nobody ever walked in this world before.
+## Whose hero walks here, where everybody starts somewhere else ([member WorldPlan.origins]; "" = all
+## start in one place). The first beach and the neighbor are theirs alone, and stored under their name.
+var _people: String = ""
+## Nobody of theirs ever walked in this world before.
 var _new_world: bool = true
 ## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
 ## get (0 = as many as their zone's difficulty says) and the most ways down per floor.
@@ -74,6 +78,11 @@ static func folder_for(seed_value: int, options: WorldPlanner.Options) -> String
 	return "%s/%d-%s" % [FOLDER, seed_value, options.key()]
 
 
+## The seed of the world in [param folder], as [method folder_for] put it there.
+static func seed_of(folder: String) -> int:
+	return folder.get_file().get_slice("-", 0).to_int()
+
+
 ## The stored plan of a world, or null if it was never walked in.
 static func stored_plan(folder: String, world: WorldDef) -> WorldPlan:
 	var path := folder.path_join(PLAN_FILE)
@@ -83,12 +92,16 @@ static func stored_plan(folder: String, world: WorldDef) -> WorldPlan:
 
 
 ## The world [param seed_value] planned with [param options]: as it was stored in
-## [param folder] if it was ever walked in, else planned now.
-static func plan_for(folder: String, world: WorldDef, options: WorldPlanner.Options, seed_value: int) -> WorldPlan:
+## [param folder] if it was ever walked in, else planned now. [param people] is the hero's race.
+static func plan_for(folder: String, world: WorldDef, options: WorldPlanner.Options, seed_value: int, people: String = "", progress: WorldPlanner.Progress = null) -> WorldPlan:
 	var stored := stored_plan(folder, world)
-	return stored if stored != null else WorldPlanner.plan(world, options, seed_value)
+	if stored == null:
+		return WorldPlanner.plan(world, options, seed_value, people, progress)
+	stored.begin(people)
+	return stored
 
 
+## [param world_plan] knows whose hero it is ([method WorldPlan.begin]).
 func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, folder: String = "") -> void:
 	plan = world_plan
 	world = world_def
@@ -100,6 +113,16 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 	if _folder != "" and _new_world:
 		DirAccess.make_dir_recursive_absolute(_folder)
 		_write(PLAN_FILE, plan.to_bytes(world))
+	if plan.people != "":
+		_people = plan.people
+		_new_world = _folder == "" or not FileAccess.file_exists(_folder.path_join(_own(BEGUN_FILE)))
+		if _folder != "" and _new_world:
+			_write(_own(BEGUN_FILE), PackedByteArray([1]))
+
+
+## The name of a file about the start, which each people has its own of.
+func _own(file: String) -> String:
+	return file if _people == "" else "%s_%s" % [_people, file]
 
 
 ## The land at [param at]: from memory, from storage, or made now.
@@ -131,7 +154,7 @@ func start_scene() -> Scenery.Placed:
 
 ## Is the start on a beach that is shut in ([method start_cove])? Without working that out.
 func is_shut_in() -> bool:
-	return scenery != null and scenery.cove != null and (_new_world or (_folder != "" and FileAccess.file_exists(_folder.path_join(COVE_FILE))))
+	return scenery != null and scenery.cove != null and (_new_world or (_folder != "" and FileAccess.file_exists(_folder.path_join(_own(COVE_FILE)))))
 
 
 ## The rock around the beach where the hero washed ashore, or null: worlds from before it was
@@ -140,7 +163,7 @@ func start_cove() -> Cove:
 	if _cove_known:
 		return _cove
 	_cove_known = true
-	var path := _folder.path_join(COVE_FILE)
+	var path := _folder.path_join(_own(COVE_FILE))
 	if _folder != "" and FileAccess.file_exists(path):
 		_cove = Cove.from_bytes(FileAccess.get_file_as_bytes(path))
 		if _cove != null:
@@ -149,7 +172,7 @@ func start_cove() -> Cove:
 	elif _new_world and scenery != null and scenery.cove != null:
 		_cove = _cove_with_home()
 		if _cove != null and _folder != "":
-			_write(COVE_FILE, _cove.to_bytes())
+			_write(_own(COVE_FILE), _cove.to_bytes())
 	return _cove
 
 
@@ -181,7 +204,7 @@ func start_home() -> Homestead:
 	_home_known = true
 	if scenery == null or homes == null or not homes.kinds.has(home_kind) or not scenery.scenes.has("home_" + home_kind):
 		return null
-	var path := _folder.path_join(HOME_FILE)
+	var path := _folder.path_join(_own(HOME_FILE))
 	var known := _folder != "" and FileAccess.file_exists(path)
 	if known:
 		_home = Homestead.from_bytes(FileAccess.get_file_as_bytes(path))
@@ -190,7 +213,7 @@ func start_home() -> Homestead:
 		var cove := start_cove()
 		_home = _new_home if _new_home != null else Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
 		if _home != null and _folder != "":
-			_write(HOME_FILE, _home.to_bytes())
+			_write(_own(HOME_FILE), _home.to_bytes())
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home

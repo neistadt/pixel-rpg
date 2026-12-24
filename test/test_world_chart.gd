@@ -168,3 +168,13 @@ func _merged_world() -> GameWorld:
 
 func _defs() -> Array[EnemyDef]:
 	return EnemyDef.parse_all(asset("content/enemies.json"))
+
+
+func test_the_arrow_to_a_far_place_sits_on_the_edge_of_the_minimap() -> void:
+	var room := Rect2(10, 10, 100, 100)
+	var hero := Vector2(60, 60)
+	eq(MapView.edge_point(room, hero, Vector2(60, -900)), Vector2(60, 10), "straight up")
+	eq(MapView.edge_point(room, hero, Vector2(560, 160)), Vector2(110, 70), "mostly to the right")
+	eq(MapView.edge_point(room, hero, Vector2(-440, 560)), Vector2(10, 110), "into a corner")
+	eq(MapView.edge_point(room, Vector2(20, 60), Vector2(20, 960)), Vector2(20, 110), "under a hero off the middle")
+	check(room.grow(0.01).has_point(MapView.edge_point(room, Vector2(-30, 60), Vector2(-500, 90))), "never outside")

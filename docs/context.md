@@ -133,13 +133,16 @@ Keep it current when something important changes.
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
   `--seed=42 --beach --pose=land_mountain=1` shows a mountain dungeon's second cave, `land_mountain_in=1` inside it.
+- Territories, towns and the road (Dec 24): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
+  --pose=worldgen_owners` shows who owns what, `--pose=land_road=20` the road, `land_road=999` where the first town will
+  stand. Planning a 4096-tile world takes about 2 s on the build machine (a 2048 one 0.6 s); tests use smaller worlds.
 - Forts (Dec 22): see vision "The larger world". `scripts/screenshot.sh ... --seed=42 --beach
   --pose=land_fort=front|yard|passage|hall|kitchen|barracks|deck2` shows one from a place or in a
   kind of room (2 = the second such room); `--set=viewTiles=60` shows more of it at once.
   `FortPainter` paints it from the tiles in `assets/sprites/fort/`, ahead of time on a worker.
 - Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
   in `SavedGame` (as an added entry with a fallback, so older saves still load).
-- Inventory (Dec 24): see vision "Inventory". `scripts/screenshot.sh ... --pose=inventory` (also `inventory=off`, `empty`, `bare`, `full`, `look`, `look_bow`, `compare`, `drag`, `scroll`; `lesson=N`, `lesson_bare=N`: step N of its lesson) shows it.
+- Inventory (Dec 24): see vision "Inventory". `scripts/screenshot.sh ... --pose=inventory` (also `inventory=off`, `empty`, `bare`, `full`, `look`, `look_bow`, `compare`, `ring`, `keys`, `keys_none`, `keys_many`, `drag`, `scroll`; `lesson=N`, `lesson_bare=N`: step N of its lesson) shows it.
 - XP and levels (Dec 22): see vision "XP and levels". `scripts/screenshot.sh ... --pose=level_gain|level_up_40`
   stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".
@@ -220,7 +223,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Generation itself is still one whole map; per-chunk generation is the next step.
 - Quests as data (Dec 24, `docs/quests.md`): the first mission runs on `Quest`/`QuestDef`. The list of
   quests, the tracked one and its marks on the map are there (`QuestLog`; poses `home=quests`, and `map`, `mini`, `quests` with `_back`: the pet on
-  the way home; `quests_done`, `yard_news`: it can be turned in). Next, when David asks: a second quest with its
+  the way home; `quests_done`, `yard_news`: it can be turned in; `mini_near`: a little way from the ruins). Next, when David asks: a second quest with its
   own people and places, quest givers with a yellow "?", then the generator.
 - First mission, part one (Dec 24): road, signpost, neighbor, talk, shield, lesson and the mark on the map (vision "The
   first mission"). Claude's suggestions David hasn't

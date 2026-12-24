@@ -54,6 +54,8 @@ var mud: Dictionary = {}
 var mission: Dictionary = {}
 ## Which quest is tracked ([method QuestLog.to_dict]).
 var quests: Dictionary = {}
+## The keyring ([method Keyring.to_data]).
+var keys: Array = []
 ## Killed monsters that stay dead ([method Fallen.to_data]).
 var fallen: Array = []
 
@@ -97,6 +99,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.mud = w.mud.to_dict()
 	g.mission = w.mission.to_dict()
 	g.quests = w.quests.to_dict()
+	g.keys = w.keyring.to_data()
 	g.fallen = w.fallen.to_data()
 	return g
 
@@ -168,7 +171,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys,
 		"fallen": fallen,
 	})
 
@@ -208,6 +211,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.mud = d.get("mud", {})
 	g.mission = d.get("mission", {})
 	g.quests = d.get("quests", {})
+	g.keys = d.get("keys", [])
 	g.fallen = d.get("fallen", [])
 	return g
 

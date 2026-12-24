@@ -23,13 +23,15 @@ const MOUNTAIN_DUNGEONS := 0.2
 const FORTS := 0.25
 ## The same for forests, which are zones of their own.
 const FORESTS := 0.25
+## Share of all zones each people claims, likewise.
+const TERRITORIES := 0.16
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
 class Options:
 	extends RefCounted
 	## Tiles per side.
-	var world_tiles: int = 2048
+	var world_tiles: int = 4096
 	## A typical zone is this many tiles across.
 	var zone_tiles: int = 400
 	## Smallest and largest zone, as shares of the typical zone's area.
@@ -43,6 +45,8 @@ class Options:
 	var pass_tiles: int = PASS_TILES
 	## Share of the zones that are forest.
 	var forests: float = FORESTS
+	## Share of all zones each people claims; 0 = nobody owns land.
+	var territories: float = TERRITORIES
 	## Feature id -> share of zones, instead of the data's.
 	var density: Dictionary = {}
 
@@ -55,6 +59,8 @@ class Options:
 			parts.append(pass_tiles)
 		if not is_equal_approx(forests, FORESTS):
 			parts.append("forests %s" % forests)
+		if not is_equal_approx(territories, TERRITORIES):
+			parts.append("territories %s" % territories)
 		return "%08x" % str(parts).hash()
 
 
@@ -68,12 +74,20 @@ class Options:
 		o.pockets = t.danger_pockets
 		o.pass_tiles = t.pass_tiles
 		o.forests = t.forest_share
+		o.territories = t.territory_share
 		o.density = {"dungeon": t.dungeon_density}
 		if not is_equal_approx(t.mountain_dungeon_density, MOUNTAIN_DUNGEONS):
 			o.density["mountain_dungeon"] = t.mountain_dungeon_density
 		if not is_equal_approx(t.fort_density, FORTS):
 			o.density["fort"] = t.fort_density
 		return o
+
+
+## How far making a world has come. Written on a background thread, read by the screen.
+class Progress:
+	extends RefCounted
+	## 0 to 1.
+	var share: float = 0.0
 
 
 ## Hands back what was pushed cheapest first (same cost: first in, first out). Costs are
@@ -118,16 +132,24 @@ var _order: PackedInt32Array = []
 var _typical: int
 var _min_area: int
 var _max_area: int
-## Steps from the start to each cell (-1 = can't get there), and the most of them.
-var _walk: PackedInt32Array = []
-var _farthest: int = 1
+## Whoever has a start of their own ("" when nobody owns land) -> steps from it to each cell
+## (-1 = can't get there), and the most of them.
+var _walks: Dictionary[String, PackedInt32Array] = {}
+var _farthest: Dictionary[String, int] = {}
+var _progress: Progress
+## See [method _find_sites].
+var _sites: PackedInt32Array = []
 
 
-static func plan(def: WorldDef, options: Options, seed_value: int) -> WorldPlan:
-	return WorldPlanner.new(def, options, seed_value)._run()
+## [param people] is the hero's ([method WorldPlan.begin]): the world is the same for all.
+static func plan(def: WorldDef, options: Options, seed_value: int, people: String = "", progress: Progress = null) -> WorldPlan:
+	var made := WorldPlanner.new(def, options, seed_value, progress)._run()
+	made.begin(people)
+	return made
 
 
-func _init(def: WorldDef, options: Options, seed_value: int) -> void:
+func _init(def: WorldDef, options: Options, seed_value: int, progress: Progress = null) -> void:
+	_progress = progress
 	_def = def
 	_o = options
 	_rng.seed = seed_value
@@ -152,18 +174,35 @@ func _init(def: WorldDef, options: Options, seed_value: int) -> void:
 
 
 func _run() -> WorldPlan:
+	_step(0.12)
 	_shape_land()
+	_step(0.2)
 	_drain()
+	_step(0.55)
 	_grow_zones()
+	_step(0.66)
 	_pick_lands()
-	_pick_start()
-	_measure_walk()
+	var people := PeoplePlanner.new(_plan, _def, _o.territories)
+	people.claim(_beaches())
+	_pick_starts(people)
 	_grow_forests()
 	_set_difficulty()
+	_step(0.8)
+	_place_required()
+	people.place_towns(_walks)
 	_place_features()
 	_name_zones()
+	_step(0.86)
 	PassPlanner.run(_plan, _def, float(_o.pass_tiles) / _def.cell_tiles)
+	people.lay_roads()
+	_step(1.0)
 	return _plan
+
+
+## [param share] of the work is done, going by how long each part takes.
+func _step(share: float) -> void:
+	if _progress != null:
+		_progress.share = share
 
 
 # ------------------------------------------------------------------ land
@@ -291,6 +330,7 @@ func _drain() -> void:
 	for round_of: int in _def.erosion_rounds:
 		_find_ways_down()
 		_erode()
+		_step(lerpf(0.2, 0.55, (round_of + 1.0) / (_def.erosion_rounds + 1)))
 	_find_ways_down()
 	_plan.river_flow = maxi(6, roundi(_typical * 0.12 / maxf(0.05, _o.rivers)))
 	var sunk := PackedByteArray()
@@ -638,8 +678,9 @@ func _pick_lands() -> void:
 				break
 
 
-## Lands with a share take zones over from others: the one nearest to the start, so that there is
-## always one to find early on, then any. Its own dice leave the rest of the world as it was.
+## Lands with a share take zones over from others: the one nearest to each start, so that there is
+## always one to find early on, then as many as each people has in its land, then any that nobody
+## owns. Its own dice leave the rest of the world as it was.
 func _grow_forests() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([_plan.world_seed, "forests"])
@@ -648,20 +689,42 @@ func _grow_forests() -> void:
 		if land.share <= 0.0:
 			continue
 		# The data's share, unless TUNE says otherwise.
-		var share := land.share * _o.forests / FORESTS
-		var free: Array[Vector2] = []
+		var amount := _o.forests / FORESTS
+		var want := roundi(land.share * amount * _plan.zones.size())
+		var free: Array[int] = []
 		for z: int in _plan.zones.size():
-			if z != _plan.start_zone() and land.from.has(_def.lands[_plan.zones[z].land].id):
-				free.append(Vector2(dice.randf(), z))
-		var nearest := -1
-		for k: int in free.size():
-			if nearest < 0 or _plan.zones[int(free[k].y)].distance < _plan.zones[int(free[nearest].y)].distance:
-				nearest = k
-		if nearest >= 0:
-			free[nearest].x = -1.0
-		free.sort()
-		for k: int in mini(free.size(), roundi(share * _plan.zones.size())):
-			_plan.zones[int(free[k].y)].land = l
+			if land.from.has(_def.lands[_plan.zones[z].land].id):
+				free.append(z)
+		for o: WorldPlan.Origin in _plan.origins.values():
+			free.erase(_plan.zone_at(o.start))
+		_shuffle(free, dice)
+		if want <= 0:
+			continue
+		for o: WorldPlan.Origin in _plan.origins.values():
+			var nearest := -1
+			for z: int in free:
+				if nearest < 0 or o.distances[z] < o.distances[nearest]:
+					nearest = z
+			# It may be another start's nearest already.
+			var known := range(_plan.zones.size()).any(func(z: int) -> bool: return _plan.zones[z].land == l and (nearest < 0 or o.distances[z] < o.distances[nearest]))
+			if nearest >= 0 and not known:
+				_plan.zones[nearest].land = l
+				free.erase(nearest)
+				want -= 1
+		for p: WorldDef.People in _def.peoples:
+			var theirs := _plan.zones.filter(func(z: WorldPlan.Zone) -> bool: return z.people == p.id)
+			var has := theirs.filter(func(z: WorldPlan.Zone) -> bool: return z.land == l).size()
+			var more := roundi(minf(1.0, p.forests * amount) * theirs.size()) - has
+			for z: int in free.duplicate():
+				if more > 0 and _plan.zones[z].people == p.id:
+					_plan.zones[z].land = l
+					free.erase(z)
+					more -= 1
+					want -= 1
+		for z: int in free:
+			if want > 0 and _plan.zones[z].people == "":
+				_plan.zones[z].land = l
+				want -= 1
 
 
 func _on_shore(i: int) -> bool:
@@ -674,24 +737,53 @@ func _on_shore(i: int) -> bool:
 
 # ------------------------------------------------------------------ start and difficulty
 
-## A beach: low, dry land by the ocean, in a zone of the start land if there is one. Among
-## some at random, the one farthest from the mountains.
-func _pick_start() -> void:
-	var want := _def.land_index(_def.start_land)
-	var beaches := PackedInt32Array()
-	var others := PackedInt32Array()
+## Per zone: its cells on the ocean where a hero could wash ashore, low dry land if it has any.
+func _beaches() -> Array[PackedInt32Array]:
+	var low: Array[PackedInt32Array] = []
+	var others: Array[PackedInt32Array] = []
+	for z: int in _plan.zones.size():
+		low.append(PackedInt32Array())
+		others.append(PackedInt32Array())
 	for i: int in _n * _n:
-		if _plan.zone[i] < 0 or _plan.kind[i] == WorldPlan.LAKE or _plan.has_river(i) or not _on_shore(i):
+		var z := _plan.zone[i]
+		if z < 0 or _plan.kind[i] == WorldPlan.LAKE or not _on_shore(i) or _plan.has_river(i):
 			continue
-		if _plan.kind[i] == WorldPlan.LOW and _plan.zones[_plan.zone[i]].land == want:
-			beaches.append(i)
+		if _plan.kind[i] == WorldPlan.LOW:
+			low[z].append(i)
 		else:
-			others.append(i)
+			others[z].append(i)
+	for z: int in _plan.zones.size():
+		if low[z].is_empty():
+			low[z] = others[z]
+	return low
+
+
+## A start for everybody: on the coast of their own land, or, where nobody owns any, on a coast like
+## [member WorldDef.start_land].
+func _pick_starts(people: PeoplePlanner) -> void:
+	var beaches := _beaches()
+	var all := PackedInt32Array()
+	var coast := PackedInt32Array()
+	for z: int in beaches.size():
+		all.append_array(beaches[z])
+		if _plan.zones[z].land == _def.land_index(_def.start_land):
+			coast.append_array(beaches[z])
+	for id: String in people.homes if not people.homes.is_empty() else {"": WorldPlan.NO_ZONE}:
+		var zone: int = people.homes.get(id, WorldPlan.NO_ZONE)
+		var from := beaches[zone] if zone >= 0 else coast
+		if from.is_empty():
+			from = coast if not coast.is_empty() else all
+		var o := WorldPlan.Origin.new()
+		o.start = _pick_start(from)
+		_plan.origins[id] = o
+		_measure_walk(id, o)
+	_plan.begin("")
+
+
+## Among some of [param beaches] at random, the one farthest from the mountains.
+func _pick_start(beaches: PackedInt32Array) -> Vector2i:
 	if beaches.is_empty():
-		beaches = others
-	if beaches.is_empty():
-		_plan.start = _plan.zones[0].center
-		return
+		return _plan.zones[0].center
 	var best := beaches[0]
 	var lowest := INF
 	for attempt: int in 12:
@@ -704,85 +796,101 @@ func _pick_start() -> void:
 		if h < lowest:
 			lowest = h
 			best = i
-	_plan.start = _plan.cell_at(best)
+	return _plan.cell_at(best)
 
 
-## Steps over land from the start to everywhere.
-func _measure_walk() -> void:
-	_walk.resize(_n * _n)
-	_walk.fill(-1)
-	var open := PackedInt32Array([_plan.index(_plan.start)])
-	_walk[open[0]] = 0
+## Steps over land from the start [param o] of [param id] to everywhere.
+func _measure_walk(id: String, o: WorldPlan.Origin) -> void:
+	var walk := PackedInt32Array()
+	walk.resize(_n * _n)
+	walk.fill(-1)
+	var open := PackedInt32Array([_plan.index(o.start)])
+	walk[open[0]] = 0
 	var k := 0
 	while k < open.size():
 		var i := open[k]
 		k += 1
-		_farthest = maxi(_farthest, _walk[i])
 		for s: int in 4:
 			var j := _beside[i * 4 + s]
-			if j >= 0 and _walk[j] < 0 and _is_land(j):
-				_walk[j] = _walk[i] + 1
+			if j >= 0 and walk[j] < 0 and _is_land(j):
+				walk[j] = walk[i] + 1
 				open.append(j)
+	_walks[id] = walk
+	# The last one reached is the farthest.
+	_farthest[id] = maxi(1, walk[open[-1]])
 	for z: WorldPlan.Zone in _plan.zones:
-		z.distance = _distance(_plan.index(z.center))
-
-
-func _distance(i: int) -> float:
-	return float(_walk[i]) / _farthest
+		o.distances.append(float(walk[_plan.index(z.center)]) / _farthest[id])
+	o.difficulties.resize(_plan.zones.size())
+	o.difficulties.fill(1)
+	o.pockets.resize(_plan.zones.size())
 
 
 ## Zones get harder with distance from the start. A few in the near half are dangerous
-## pockets, never the one you start in.
+## pockets, never in the hero's own people's land.
 func _set_difficulty() -> void:
 	var levels := _def.difficulty_levels
-	var home := _plan.start_zone()
 	for id: int in _plan.zones.size():
-		var z := _plan.zones[id]
 		var roll := _rng.randf()
-		if id == home:
-			continue
-		z.difficulty = clampi(1 + roundi(z.distance * (levels - 1)), 1, levels)
-		if z.distance < 0.5 and roll < _o.pockets:
-			z.pocket = true
-			z.difficulty = mini(levels, z.difficulty + _def.pocket_extra)
+		for people: String in _plan.origins:
+			var o: WorldPlan.Origin = _plan.origins[people]
+			if id == _plan.zone_at(o.start):
+				continue
+			o.difficulties[id] = clampi(1 + roundi(o.distances[id] * (levels - 1)), 1, levels)
+			if o.distances[id] < 0.5 and roll < _o.pockets and (people == "" or _plan.zones[id].people != people):
+				o.pockets[id] = 1
+				o.difficulties[id] = mini(levels, o.difficulties[id] + _def.pocket_extra)
 
 
 # ------------------------------------------------------------------ features and names
 
-## The required features first, then the rest up to each one's share of the zones.
-func _place_features() -> void:
+## The features every world must have, near every start.
+func _place_required() -> void:
+	_find_sites()
 	for r: WorldDef.Required in _def.required:
 		var f := _def.feature(r.feature)
-		var best := PackedInt32Array()
-		var best_off := INF
-		for i: int in _n * _n:
-			if not _fits(f, i):
-				continue
-			var d := _distance(i)
-			var off := maxf(0.0, maxf(r.nearest - d, d - r.farthest))
-			if off < best_off:
-				best_off = off
-				best.clear()
-			if off == best_off:
-				best.append(i)
-		_place(f, best)
+		for id: String in _walks:
+			var walk := _walks[id]
+			var best := PackedInt32Array()
+			var best_off := INF
+			for i: int in _spots(f):
+				var d := float(walk[i] * _def.cell_tiles)
+				var off := maxf(0.0, maxf(r.nearest - d, d - r.farthest))
+				if off < best_off:
+					best_off = off
+					best.clear()
+				if off == best_off:
+					best.append(i)
+			_place(f, best)
+
+
+## The rest, up to each one's share of the zones.
+func _place_features() -> void:
 	for f: WorldDef.Feature in _def.features:
 		var share := float(_o.density.get(f.id, f.per_zone))
 		var want := roundi(share * _plan.zones.size()) - _count(f.id)
+		if want <= 0:
+			continue
 		var free: Array[int] = []
 		for z: int in _plan.zones.size():
 			free.append(z)
-		_shuffle(free)
+		_shuffle(free, _rng)
 		var by_zone: Array[PackedInt32Array] = []
 		for z: int in _plan.zones.size():
 			by_zone.append(PackedInt32Array())
-		for i: int in _n * _n:
-			if _fits(f, i):
-				by_zone[_plan.zone[i]].append(i)
+		for i: int in _spots(f):
+			by_zone[_plan.zone[i]].append(i)
+		# One in the next zone may come close meanwhile.
+		var closed := PackedByteArray()
+		closed.resize(_n * _n)
 		for z: int in free:
 			if want <= 0:
 				break
-			if not by_zone[z].is_empty() and _place(f, by_zone[z]):
+			var cells := PackedInt32Array()
+			for i: int in by_zone[z]:
+				if closed[i] == 0:
+					cells.append(i)
+			if _place(f, cells):
+				_close_around(f, _plan.features[-1], closed)
 				want -= 1
 
 
@@ -794,23 +902,45 @@ func _count(feature: String) -> int:
 	return count
 
 
-## Can [param f] stand on cell [param i]? Dry land inside a zone it likes, off the zone's
-## border and the start, in a zone without one yet.
-func _fits(f: WorldDef.Feature, i: int) -> bool:
-	var z := _plan.zone[i]
-	if z < 0 or _plan.kind[i] == WorldPlan.LAKE or _plan.has_river(i) or _walk[i] < 2:
-		return false
-	if not f.lands.is_empty() and not f.lands.has(_def.lands[_plan.zones[z].land].id):
-		return false
-	for s: int in 4:
-		var j := _beside[i * 4 + s]
-		if j < 0 or _plan.zone[j] != z:
-			return false
+## The cells anything could stand on: dry land off the zones' borders and the starts.
+func _find_sites() -> void:
+	for i: int in _n * _n:
+		var z := _plan.zone[i]
+		if z < 0 or _plan.kind[i] == WorldPlan.LAKE or _plan.has_river(i):
+			continue
+		var inside := true
+		for s: int in 4:
+			var j := _beside[i * 4 + s]
+			inside = inside and j >= 0 and _plan.zone[j] == z
+		if inside and _walks.values().all(func(walk: PackedInt32Array) -> bool: return walk[i] >= 2):
+			_sites.append(i)
+
+
+## Those of them for [param f]: in a zone it likes without one yet, away from what is there already.
+func _spots(f: WorldDef.Feature) -> PackedInt32Array:
+	var closed := PackedByteArray()
+	closed.resize(_n * _n)
+	var likes := PackedByteArray()
+	for z: WorldPlan.Zone in _plan.zones:
+		likes.append(1 if f.lands.is_empty() or f.lands.has(_def.lands[z.land].id) else 0)
 	for p: WorldPlan.Placed in _plan.features:
-		var off := (p.cell - _plan.cell_at(i)).abs()
-		if maxi(off.x, off.y) < maxi(f.room, _def.feature(p.feature).room) or (p.zone == z and p.feature == f.id):
-			return false
-	return true
+		if p.feature == f.id:
+			likes[p.zone] = 0
+		_close_around(f, p, closed)
+	var spots := PackedInt32Array()
+	for i: int in _sites:
+		if closed[i] == 0 and likes[_plan.zone[i]] == 1:
+			spots.append(i)
+	return spots
+
+
+## Marks the cells too close to [param p] for [param f] in [param closed].
+func _close_around(f: WorldDef.Feature, p: WorldPlan.Placed, closed: PackedByteArray) -> void:
+	var room := maxi(f.room, _def.feature(p.feature).room)
+	var around := Rect2i(p.cell - Vector2i.ONE * (room - 1), Vector2i.ONE * (room * 2 - 1)).intersection(Rect2i(0, 0, _n, _n))
+	for y: int in range(around.position.y, around.end.y):
+		for x: int in range(around.position.x, around.end.x):
+			closed[y * _n + x] = 1
 
 
 ## Puts [param f] on one of [param cells]: of a few at random, the one it likes best.
@@ -831,21 +961,26 @@ func _place(f: WorldDef.Feature, cells: PackedInt32Array) -> bool:
 	return true
 
 
-func _shuffle(list: Array[int]) -> void:
+static func _shuffle(list: Array[int], dice: RandomNumberGenerator) -> void:
 	for k: int in range(list.size() - 1, 0, -1):
-		var j := _rng.randi_range(0, k)
+		var j := dice.randi_range(0, k)
 		var kept := list[k]
 		list[k] = list[j]
 		list[j] = kept
 
 
-## Names from each land's words ("Saltmarsh Reach"), none twice while there are enough.
+## Names from each land's words ("Saltmarsh Reach"), or from those of the people who own it, none
+## twice while there are enough.
 func _name_zones() -> void:
 	var used: Dictionary = {}
 	for z: WorldPlan.Zone in _plan.zones:
 		var land := _def.lands[z.land]
+		var owner := _def.people(z.people)
 		for attempt: int in 40:
-			z.name = "%s%s %s" % [_word(land.first), _word(land.second), _word(land.places)]
+			if owner == null:
+				z.name = "%s%s %s" % [_word(land.first), _word(land.second), _word(land.places)]
+			else:
+				z.name = "%s%s %s" % [_word(owner.names.first), _word(owner.names.second), _word(owner.names.places if _rng.randf() < 0.5 else land.places)]
 			if not used.has(z.name):
 				break
 		used[z.name] = true

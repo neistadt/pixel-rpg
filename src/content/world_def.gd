@@ -112,12 +112,51 @@ class Feature:
 	var room: int = 1
 
 
-## A feature every world has, this far from the start (shares of the farthest walk).
+## A feature every world has, this far on foot (tiles) from where each people starts.
 class Required:
 	extends RefCounted
 	var feature: String = ""
 	var nearest: float = 0.0
-	var farthest: float = 1.0
+	var farthest: float = 0.0
+
+
+## Words that names are put together from.
+class Words:
+	extends RefCounted
+	var first: PackedStringArray = []
+	var second: PackedStringArray = []
+	var places: PackedStringArray = []
+
+
+## Somebody who owns land in the world: a race.
+class People:
+	extends RefCounted
+	## As in assets/characters/creation.json.
+	var id: String = ""
+	var name: String = ""
+	var color: Color = Color.WHITE
+	## Land id -> how gladly they claim it.
+	var likes: Dictionary = {}
+	## Share of their zones that is forest.
+	var forests: float = 0.0
+	## What their zones and their towns are called.
+	var names: Words = Words.new()
+	var town_names: Words = Words.new()
+
+
+## What all of them have in common ([PeoplePlanner]).
+class Territories:
+	extends RefCounted
+	## Share of all zones each one claims.
+	var share: float = 0.0
+	## The fewest and most towns each has, besides the capital, and the lands they may be in.
+	var towns: Vector2i = Vector2i.ZERO
+	var town_lands: PackedStringArray = []
+	## Level room for a town (tiles).
+	var site: Vector2i = Vector2i(16, 16)
+	## How far on foot (tiles) the first town is from the beach, and how wide the road there is.
+	var first_town: Vector2 = Vector2.ZERO
+	var road: int = 3
 
 
 ## Lands shut off from all others by rock, but for a few passes.
@@ -164,6 +203,8 @@ var lands: Array[Land] = []
 var borders: Borders = Borders.new()
 var features: Array[Feature] = []
 var required: Array[Required] = []
+var peoples: Array[People] = []
+var territories: Territories = Territories.new()
 
 
 ## The parsed world data, or null if it is invalid (see PixelAssets.last_error).
@@ -263,13 +304,58 @@ static func parse(text: String) -> WorldDef:
 	for item: Dictionary in d.get("required", []):
 		var r := Required.new()
 		r.feature = str(item.get("feature", ""))
-		var span: Array = item.get("distance", [0.0, 1.0])
+		var span: Array = item.get("distance", [0.0, 0.0])
 		if span.size() != 2 or w.feature(r.feature) == null:
 			return _bad("required feature '%s' is unknown or has no distance" % r.feature)
 		r.nearest = float(span[0])
 		r.farthest = float(span[1])
 		w.required.append(r)
-	return w
+	return w if _parse_peoples(w, d.get("peoples", {})) else null
+
+
+## False (see [method _bad]) if something is wrong with them.
+static func _parse_peoples(w: WorldDef, d: Dictionary) -> bool:
+	if d.is_empty():
+		return true
+	var t := w.territories
+	t.share = float(d.get("share", 0.0))
+	var towns: Array = d.get("towns", [0, 0])
+	t.towns = Vector2i(int(towns[0]), int(towns[1]))
+	var site: Array = d.get("site", [16, 16])
+	t.site = Vector2i(int(site[0]), int(site[1]))
+	var span: Array = d.get("firstTown", [0, 0])
+	t.first_town = Vector2(float(span[0]), float(span[1]))
+	t.road = int(d.get("road", t.road))
+	t.town_lands = _strings(d.get("townLands", []))
+	if t.share < 0.0 or t.towns.x < 1 or t.towns.y < t.towns.x or t.site.x < 1 or t.site.y < 1 or t.road < 1 or w.feature("town") == null or w.feature("capital") == null:
+		_bad("peoples need a share, towns, a site and the features town and capital")
+		return false
+	for item: Dictionary in d.get("each", []):
+		var p := People.new()
+		p.id = str(item.get("id", ""))
+		p.name = str(item.get("name", p.id))
+		p.color = Color.html(str(item.get("color", "#ffffff")))
+		p.likes = item.get("likes", {})
+		p.forests = float(item.get("forests", 0.0))
+		p.names = _parse_words(item.get("names", {}))
+		p.town_names = _parse_words(item.get("townNames", {}))
+		if p.id == "" or p.names.first.is_empty() or p.names.second.is_empty() or p.names.places.is_empty() or p.town_names.first.is_empty() or p.town_names.second.is_empty():
+			_bad("people '%s' needs an id and words for names" % p.id)
+			return false
+		for id: String in Array(t.town_lands) + p.likes.keys():
+			if w.land_index(id) < 0:
+				_bad("people '%s' and unknown land '%s'" % [p.id, id])
+				return false
+		w.peoples.append(p)
+	return true
+
+
+static func _parse_words(d: Dictionary) -> Words:
+	var words := Words.new()
+	words.first = _strings(d.get("first", []))
+	words.second = _strings(d.get("second", []))
+	words.places = _strings(d.get("places", []))
+	return words
 
 
 static func _parse_trees(d: Dictionary) -> Trees:
@@ -321,6 +407,14 @@ func land_index(id: String) -> int:
 		if lands[i].id == id:
 			return i
 	return -1
+
+
+## Null: no such people.
+func people(id: String) -> People:
+	for p: People in peoples:
+		if p.id == id:
+			return p
+	return null
 
 
 func feature(id: String) -> Feature:

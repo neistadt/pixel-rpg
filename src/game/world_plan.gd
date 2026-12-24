@@ -28,6 +28,19 @@ class Zone:
 	var center: Vector2i = Vector2i.ZERO
 	## How far its center is from the start: 0 = there, 1 = the farthest place in the world.
 	var distance: float = 0.0
+	## Whose land it is ([member WorldDef.People.id]; "" = nobody's).
+	var people: String = ""
+
+
+## Where the heroes of one people start, and what follows from that.
+class Origin:
+	extends RefCounted
+	## The beach they wash up on.
+	var start: Vector2i = Vector2i.ZERO
+	## Per zone: [member Zone.distance], [member Zone.difficulty] and [member Zone.pocket] for them.
+	var distances: PackedFloat32Array = []
+	var difficulties: PackedInt32Array = []
+	var pockets: PackedByteArray = []
 
 
 class Placed:
@@ -36,6 +49,10 @@ class Placed:
 	var feature: String = ""
 	var zone: int = 0
 	var cell: Vector2i = Vector2i.ZERO
+	## Of a town: whose it is, what it is called, and the level room it has (tiles).
+	var people: String = ""
+	var name: String = ""
+	var site: Vector2i = Vector2i.ZERO
 
 
 var world_seed: int = 0
@@ -56,8 +73,15 @@ var river_flow: int = 1
 var river_point: PackedVector2Array = []
 var zones: Array[Zone] = []
 var features: Array[Placed] = []
-## The beach the hero washes up on.
+## Where a hero starts, by their people. In a world without territories: one, under "". Empty in
+## worlds from before there were any.
+var origins: Dictionary[String, Origin] = {}
+## Roads, as the plan cells (indices) they run through, to the middle of a side of a town's site.
+var roads: Array[PackedInt32Array] = []
+## The beach the hero washes up on (see [method begin]).
 var start: Vector2i = Vector2i.ZERO
+## Whose hero that is ("" = everybody starts there).
+var people: String = ""
 ## Which side of the closed borders each cell is on (see [PassPlanner]): rock stands between
 ## cells of different sides. Empty = no closed borders.
 var side: PackedByteArray = []
@@ -65,15 +89,55 @@ var side: PackedByteArray = []
 var passes: Array[Vector2i] = []
 
 
+## The hero is of [param race]: puts the start where theirs is, with the difficulties that go
+## with it. Worlds from before there were territories have one start for everybody.
+func begin(race: String) -> void:
+	if origins.is_empty():
+		return
+	people = race if origins.has(race) else str(origins.keys()[0])
+	var from: Origin = origins[people]
+	start = from.start
+	for z: int in zones.size():
+		zones[z].distance = from.distances[z]
+		zones[z].difficulty = from.difficulties[z]
+		zones[z].pocket = from.pockets[z] == 1
+
+
+## The room of the town [param town] in tiles of the world.
+func site_of(town: Placed) -> Rect2i:
+	return Rect2i(tile_of(town.cell) - town.site / 2, town.site)
+
+
+## The town a hero of [param race] comes to first (the one with the road), or null.
+func first_town(race: String) -> Placed:
+	for f: Placed in features:
+		if f.feature == "town" and f.people == race:
+			return f
+	return null
+
+
+## The plan cells of the road from the start to [param town], or none.
+func road_to(town: Placed) -> PackedInt32Array:
+	if town != null:
+		for r: PackedInt32Array in roads:
+			if r[-1] == index(town.cell):
+				return r
+	return PackedInt32Array()
+
+
 ## For storage: the plan stays the same for a world even when later versions plan differently.
 func to_bytes(def: WorldDef) -> PackedByteArray:
 	var zone_list: Array = []
 	for z: Zone in zones:
-		zone_list.append([z.name, def.lands[z.land].id, z.difficulty, z.pocket, z.cells, z.center, z.distance])
+		zone_list.append([z.name, def.lands[z.land].id, z.difficulty, z.pocket, z.cells, z.center, z.distance, z.people])
 	var feature_list: Array = []
 	for f: Placed in features:
-		feature_list.append([f.feature, f.zone, f.cell])
-	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list, side, passes])
+		feature_list.append([f.feature, f.zone, f.cell, f.people, f.name, f.site])
+	var starts: Array = []
+	for id: String in origins:
+		var o: Origin = origins[id]
+		starts.append([id, o.start, o.distances, o.difficulties, o.pockets])
+	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list, side, passes, starts, roads])
 	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 
 
@@ -110,17 +174,33 @@ static func from_bytes(bytes: PackedByteArray, def: WorldDef) -> WorldPlan:
 		z.cells = int(item[4])
 		z.center = item[5]
 		z.distance = float(item[6])
+		z.people = str(item[7]) if item.size() > 7 else ""
 		p.zones.append(z)
 	for item: Array in d[12]:
 		var f := Placed.new()
 		f.feature = str(item[0])
 		f.zone = int(item[1])
 		f.cell = item[2]
+		if item.size() > 3:
+			f.people = str(item[3])
+			f.name = str(item[4])
+			f.site = item[5]
 		p.features.append(f)
 	# Worlds from before there were closed borders have none.
 	if d.size() > 14:
 		p.side = d[13]
 		p.passes.assign(d[14])
+	# Nor territories.
+	if d.size() > 16:
+		for item: Array in d[15]:
+			var o := Origin.new()
+			o.start = item[1]
+			o.distances = item[2]
+			o.difficulties = item[3]
+			o.pockets = item[4]
+			p.origins[str(item[0])] = o
+		p.roads.assign(d[16])
+		p.begin("")
 	return p
 
 
