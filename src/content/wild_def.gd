@@ -46,6 +46,9 @@ class Lives:
 	var weight: float = 1.0
 	## No more of them come once this many are around the hero (0 = no limit).
 	var most: int = 0
+	## One of those put out along the way from the first neighbor's home to the ruins, besides those
+	## that turn up by themselves (David, Dec 24: something slow and easy to hit on the way to the boss).
+	var on_the_way: bool = false
 	## How many come together, fewest and most.
 	var group: Vector2i = Vector2i.ONE
 	## Another animal that comes along, and how many of it.
@@ -68,6 +71,20 @@ var zigzag: float = 0.0
 var sideways: bool = false
 ## Moves in hops.
 var hops: bool = false
+## Never runs, whatever happens to it.
+var placid: bool = false
+## Sits this long (s, least and most) between short moves of [member moves] s. Zero = as any animal.
+var sits: Vector2 = Vector2.ZERO
+var moves: Vector2 = Vector2(0.8, 2.0)
+## A hit makes it pull into its shell for this long (s), then look out for [member peeks] s
+## before it goes on (0 = has none).
+var tucks: float = 0.0
+var peeks: float = 0.0
+## Nothing hurts it while it is in there.
+var hard_shell: bool = false
+## Rolls up when the hero comes this close (px) and stays so while they are; bumping into it then
+## stings (0 = doesn't).
+var curls: float = 0.0
 ## Hides in tall grass when nobody is near, until the hero comes this close (0 = doesn't hide).
 var hides: float = 0.0
 ## Others like it this close run when it does.
@@ -126,6 +143,13 @@ static func parse(d: Dictionary) -> WildDef:
 	w.zigzag = float(d.get("zigzag", 0.0))
 	w.sideways = bool(d.get("sideways", false))
 	w.hops = bool(d.get("hops", false))
+	w.placid = bool(d.get("placid", false))
+	w.sits = _span(d, "sits", w.sits)
+	w.moves = _span(d, "moves", w.moves)
+	w.tucks = float(d.get("tucks", 0.0))
+	w.peeks = float(d.get("peeks", 0.0))
+	w.hard_shell = bool(d.get("hardShell", false))
+	w.curls = float(d.get("curls", 0.0))
 	w.hides = float(d.get("hides", 0.0))
 	w.alarm = float(d.get("alarm", 0.0))
 	w.buried = bool(d.get("buried", false))
@@ -183,11 +207,17 @@ func _parse_lives(d: Dictionary) -> bool:
 	lives.difficulty = _pair(d, "difficulty", lives.difficulty)
 	lives.weight = float(d.get("weight", lives.weight))
 	lives.most = int(d.get("most", lives.most))
+	lives.on_the_way = bool(d.get("onTheWay", false))
 	lives.group = _pair(d, "group", lives.group)
 	var along: Dictionary = d.get("brings", {})
 	lives.brings = str(along.get("id", ""))
 	lives.brings_count = _pair(along, "count", Vector2i.ZERO)
 	return lives.weight > 0.0 and lives.group.x >= 1 and lives.group.y >= lives.group.x and lives.near in ["", "water", "ledge"]
+
+
+static func _span(d: Dictionary, key: String, fallback: Vector2) -> Vector2:
+	var a: Array = d.get(key, [fallback.x, fallback.y])
+	return Vector2(float(a[0]), float(a[1]))
 
 
 static func _pair(d: Dictionary, key: String, fallback: Vector2i) -> Vector2i:

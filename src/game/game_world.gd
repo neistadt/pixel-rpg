@@ -1171,6 +1171,9 @@ func _fill(z: int, count: int, known: Rect2i = Rect2i()) -> void:
 	var wild := Habitat.is_wild(self, z)
 	var full := enemies.size() + count
 	var misses := 0
+	if wild:
+		Habitat.line_the_way(self, z, known)
+		count = full - enemies.size()
 	for _i: int in count:
 		var before := enemies.size()
 		_spawn_enemy(z, known)
@@ -1519,6 +1522,9 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		sound("clank")
 		log_event("%s %s blocked by armor" % [source, e.tag()])
 		note("armor", e.def.id)
+		return
+	if Wildlife.is_guarded(e):
+		_glance_off(e, source)
 		return
 	if by_hero:
 		damage = _hero_damage(e, damage)
@@ -2464,6 +2470,14 @@ func _guard(e: Actors.Enemy, away: Vector2, knock: float) -> void:
 	shake = maxf(shake, 1.0)
 
 
+## A blow on an animal in its shell.
+func _glance_off(e: Actors.Enemy, source: String) -> void:
+	e.guard_flash = 0.15
+	sound("clank")
+	log_event("%s %s is in its shell" % [source, e.tag()])
+	note("tucked", e.def.id)
+
+
 func _turn_toward_player(e: Actors.Enemy, dt: float) -> void:
 	var to := Vector2(player.x - e.x, player.y - e.y)
 	if to.length() < 0.01:
@@ -3148,6 +3162,9 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 		log_event("%s %s does nothing" % [source, e.tag()])
 		note("armor", e.def.id)
 		return
+	if Wildlife.is_guarded(e):
+		_glance_off(e, source)
+		return
 	var damage := _hero_damage(e, _tuning.punch_damage) if _hittable(e) else 0
 	if damage > 0:
 		_hit(e, away, damage, knock, "none", source, false)
@@ -3155,7 +3172,7 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 	if not _hittable(e) or e.attached():
 		return
 	if e.def.wild != null:
-		Wildlife.hurt(self, e)
+		Wildlife.hurt(self, e, true)
 	# Too weak to hurt yet: it still flinches.
 	e.flash = 0.06
 	log_event("%s %s (%d%% of a hit)" % [source, e.tag(), roundi(e.chip * 100.0)])
