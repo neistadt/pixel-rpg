@@ -1,0 +1,404 @@
+class_name Homestead
+extends RefCounted
+## The land of the first mission (David, Dec 23): a road from the way off the first beach to a home
+## with somebody of the hero's own people, a signpost at its start, and the ruins it is about. Found once
+## for a new world and stored with it, like the [Cove]; laid over the land in play by [method stamp].
+## What the home looks like isn't stored, since that goes by the hero ([method kind_for]).
+
+## Land looked at in all directions from where the road starts (tiles).
+const REACH := 76
+## The room both places take: level dry land (tiles).
+const YARD := Vector2i(22, 16)
+## How long the road should be, and the shortest and longest it may be (steps).
+const ROAD := 62.0
+const SHORTEST := 40
+const LONGEST := 130
+## How far the ruins should be from the home, and at least from the home and the road (tiles).
+const RUINS := 62.0
+const RUINS_LEAST := 38.0
+## The signpost stands about this far along the road.
+const SIGN_AT := 6
+## Nothing fierce settles this close to the road, and to the middle of the home (tiles).
+const QUIET_ROAD := 12.0
+const QUIET_HOME := 26.0
+const FORMAT := 1
+const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
+## Race -> what their home is, unless everybody lives on a farm.
+const KINDS: Dictionary = {"human": "farm", "elf": "grove", "orc": "camp"}
+
+## Lower left tiles of the yard and of the ruins.
+var yard: Vector2i = Vector2i.ZERO
+var ruins: Vector2i = Vector2i.ZERO
+## The middle of the road, from its start to the edge of the yard, and where the signpost stands
+## (tiles of the world).
+var road: Array[Vector2i] = []
+var post: Vector2i = Vector2i.ZERO
+## See [method arrange].
+var kind: String = ""
+var props: Array[Scenery.Prop] = []
+## Where the one who lives there stands, and all tiles of the road.
+var person: Vector2i = Vector2i.ZERO
+var _paved: Dictionary[Vector2i, bool] = {}
+var _patches: Dictionary[Vector2i, String] = {}
+
+
+static func kind_for(race: String, fits: bool) -> String:
+	return str(KINDS.get(race, "farm")) if fits else "farm"
+
+
+func yard_area() -> Rect2i:
+	return Rect2i(yard, YARD)
+
+
+func ruins_area() -> Rect2i:
+	return Rect2i(ruins, YARD)
+
+
+## Nothing else may be built on [param area].
+func reserves(area: Rect2i) -> bool:
+	if area.intersects(yard_area().grow(3)) or area.intersects(ruins_area().grow(3)):
+		return true
+	var wide := area.grow(3)
+	return road.any(func(t: Vector2i) -> bool: return wide.has_point(t))
+
+
+## Too close to the road or the home for anything that attacks on sight?
+func is_quiet(tile: Vector2i) -> bool:
+	if Vector2(tile).distance_to(yard_area().get_center()) < QUIET_HOME:
+		return true
+	for i: int in range(0, road.size(), 4):
+		if Vector2(tile).distance_to(road[i]) < QUIET_ROAD:
+			return true
+	return false
+
+
+func is_road(tile: Vector2i) -> bool:
+	return _paved.has(tile)
+
+
+# ------------------------------------------------------------------ finding a place
+
+## The land around the start of the road, and the ways over it.
+class Walk:
+	extends RefCounted
+	var land: DungeonSite.Around
+	## Steps from the start (-1 = no way), and the cell before each one.
+	var steps: PackedInt32Array = []
+	var came: PackedInt32Array = []
+	## How many cells to the right of each one, itself included, are as level, dry and open.
+	var run: PackedInt32Array = []
+
+
+## The home and its road for a world where the hero comes from [param from], or null if there is no
+## room for them. The same land always gives the same one.
+static func around(store: LandStore, from: Vector2i, cove: Cove) -> Homestead:
+	var walk := Walk.new()
+	walk.land = DungeonSite.Around.new(store, from - Vector2i.ONE * REACH, REACH * 2 + 1)
+	if cove != null:
+		var land := walk.land
+		for i: int in land.open.size():
+			if cove.at(land.corner + Vector2i(i % land.side, i / land.side)) != Cove.NOTHING:
+				land.open[i] = 0
+	_find_ways(walk, from - walk.land.corner)
+	_measure(walk)
+	var home := Homestead.new()
+	var yards := _yards(walk)
+	if not home._pick_yard(walk, yards) or not home._pick_ruins(walk, yards):
+		return null
+	home._lay_road(walk)
+	return home if home._place_post(walk) else null
+
+
+## All ways from [param from], the easiest first: around water and along no walls, and a little
+## crooked.
+static func _find_ways(walk: Walk, from: Vector2i) -> void:
+	var land := walk.land
+	var n := land.side * land.side
+	walk.steps.resize(n)
+	walk.steps.fill(-1)
+	walk.came.resize(n)
+	walk.came.fill(-1)
+	var cost := PackedInt32Array()
+	cost.resize(n)
+	cost.fill(1 << 30)
+	# One list per cost, since no step costs much.
+	const LISTS := 32
+	var open: Array[PackedInt32Array] = []
+	for _i: int in LISTS:
+		open.append(PackedInt32Array())
+	var start := from.y * land.side + from.x
+	cost[start] = 0
+	walk.steps[start] = 0
+	open[0].append(start)
+	var now := 0
+	var idle := 0
+	while idle < LISTS:
+		var list := open[now % LISTS]
+		if list.is_empty():
+			idle += 1
+			now += 1
+			continue
+		idle = 0
+		open[now % LISTS] = PackedInt32Array()
+		for i: int in list:
+			if cost[i] != now:
+				continue
+			var x := i % land.side
+			var y := i / land.side
+			if x < 2 or y < 2 or x > land.side - 3 or y > land.side - 3:
+				continue
+			for d: Vector2i in SIDES:
+				var j := i + d.y * land.side + d.x
+				if land.open[j] == 0 or land.hard[j] == 1:
+					continue
+				var by := 2 + absi(hash([land.corner, (x + d.x) / 5, (y + d.y) / 5])) % 4 + land.water[j] * 16
+				for side: Vector2i in SIDES:
+					by += 1 - land.open[j + side.y * land.side + side.x]
+				if now + by < cost[j]:
+					cost[j] = now + by
+					walk.steps[j] = walk.steps[i] + 1
+					walk.came[j] = i
+					open[(now + by) % LISTS].append(j)
+
+
+static func _measure(walk: Walk) -> void:
+	var land := walk.land
+	walk.run.resize(land.side * land.side)
+	for i: int in range(land.side * land.side - 1, -1, -1):
+		if walk.steps[i] < 0 or land.water[i] == 1:
+			continue
+		var next := i + 1
+		var on := i % land.side < land.side - 1 and walk.run[next] > 0 and land.tier[next] == land.tier[i]
+		walk.run[i] = 1 + (walk.run[next] if on else 0)
+
+
+## Where a yard fits: lower left cells.
+static func _yards(walk: Walk) -> Array[Vector2i]:
+	var land := walk.land
+	var out: Array[Vector2i] = []
+	for y: int in range(1, land.side - YARD.y, 2):
+		for x: int in range(1, land.side - YARD.x, 2):
+			var fits := true
+			for dy: int in YARD.y:
+				var i := (y + dy) * land.side + x
+				if walk.run[i] < YARD.x or land.tier[i] != land.tier[y * land.side + x]:
+					fits = false
+					break
+			if fits:
+				out.append(Vector2i(x, y))
+	return out
+
+
+## The cell of the yard at [param at] that is the shortest way from the start.
+static func _nearest_edge(walk: Walk, at: Vector2i) -> Vector2i:
+	var best := at
+	var least := 1 << 30
+	for x: int in range(2, YARD.x - 2):
+		for y: int in [0, YARD.y - 1]:
+			var c := at + Vector2i(x, y)
+			var n := walk.steps[c.y * walk.land.side + c.x]
+			if n < least:
+				least = n
+				best = c
+	for y: int in range(2, YARD.y - 2):
+		for x: int in [0, YARD.x - 1]:
+			var c := at + Vector2i(x, y)
+			var n := walk.steps[c.y * walk.land.side + c.x]
+			if n < least:
+				least = n
+				best = c
+	return best
+
+
+func _pick_yard(walk: Walk, yards: Array[Vector2i]) -> bool:
+	var best := INF
+	for at: Vector2i in yards:
+		var edge := _nearest_edge(walk, at)
+		var n := walk.steps[edge.y * walk.land.side + edge.x]
+		if n < SHORTEST or n > LONGEST:
+			continue
+		var cost := absf(n - ROAD)
+		if cost < best:
+			best = cost
+			yard = at + walk.land.corner
+	return best < INF
+
+
+func _pick_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
+	var middle := Vector2(REACH, REACH)
+	var home := Vector2(yard - walk.land.corner)
+	var best := INF
+	for at: Vector2i in yards:
+		var far := Vector2(at).distance_to(home)
+		if far < RUINS_LEAST or (Vector2(at) + Vector2(YARD) / 2.0).distance_to(middle) < RUINS_LEAST:
+			continue
+		var cost := absf(far - RUINS)
+		if cost < best:
+			best = cost
+			ruins = at + walk.land.corner
+	return best < INF
+
+
+func _lay_road(walk: Walk) -> void:
+	var land := walk.land
+	var end := _nearest_edge(walk, yard - land.corner)
+	var way: Array[Vector2i] = []
+	var i := end.y * land.side + end.x
+	while i >= 0:
+		way.append(Vector2i(i % land.side, i / land.side) + land.corner)
+		i = walk.came[i]
+	way.reverse()
+	for tile: Vector2i in way:
+		road.append(tile)
+		if yard_area().has_point(tile):
+			break
+
+
+## The signpost stands beside the road where there is room to walk all around it.
+func _place_post(walk: Walk) -> bool:
+	var land := walk.land
+	for k: int in mini(road.size(), SIGN_AT * 4):
+		var at := road[mini(SIGN_AT + k, road.size() - 1)]
+		for d: Vector2i in [Vector2i(-2, 0), Vector2i(3, 0), Vector2i(0, 3), Vector2i(0, -2)]:
+			var c := at + d - land.corner
+			var level := land.tier[(at.y - land.corner.y) * land.side + at.x - land.corner.x]
+			var free := true
+			for n: Vector2i in Terrain.N8 + [Vector2i.ZERO]:
+				var j := (c.y + n.y) * land.side + c.x + n.x
+				free = free and land.open[j] == 1 and land.water[j] == 0 and land.hard[j] == 0 and land.tier[j] == level
+			if free and not _is_beside_road(at + d):
+				post = at + d
+				return true
+	return false
+
+
+## On the road itself (two tiles wide) or right where it goes on.
+func _is_beside_road(tile: Vector2i) -> bool:
+	for t: Vector2i in road:
+		if Rect2i(t, Vector2i(2, 2)).has_point(tile):
+			return true
+	return false
+
+
+# ------------------------------------------------------------------ in play
+
+## Builds up the home as [param to_kind], with what [param scenery] has for it. Do it before the land is used.
+func arrange(to_kind: String, scenery: SceneryDef) -> void:
+	if kind == to_kind:
+		return
+	kind = to_kind
+	props.clear()
+	_patches.clear()
+	_paved.clear()
+	var scene: SceneryDef.Scene = scenery.scenes["home_" + kind]
+	person = yard + scene.hero
+	_furnish(yard, scene)
+	_furnish(ruins, scenery.scenes["ruins"])
+	var board := Scenery.Prop.new()
+	board.def = scenery.by_id("signpost")
+	board.at = Vector2(post)
+	props.append(board)
+	var all := road + _path_in_yard()
+	for t: Vector2i in all:
+		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(0, 1), Vector2i.ONE]:
+			_paved[t + d] = true
+
+
+func _furnish(at: Vector2i, scene: SceneryDef.Scene) -> void:
+	for item: SceneryDef.Item in scene.items:
+		var p := Scenery.Prop.new()
+		p.def = item.prop
+		p.at = Vector2(at) + item.at
+		props.append(p)
+	for patch: SceneryDef.Patch in scene.patches:
+		for y: int in YARD.y:
+			for x: int in YARD.x:
+				var off := (Vector2(x + 0.5, y + 0.5) - patch.at) / patch.reach
+				var ragged := absi(hash([at, x / 2, y / 2])) % 4 * 0.06
+				if (maxf(absf(off.x), absf(off.y)) < 1.0) if patch.square else (off.length() < 1.0 - ragged):
+					_patches[at + Vector2i(x, y)] = patch.ground
+
+
+## From the end of the road to in front of whoever lives there, around what stands about.
+func _path_in_yard() -> Array[Vector2i]:
+	var blocked: Dictionary[Vector2i, bool] = {person: true}
+	for p: Scenery.Prop in props:
+		for c: Vector2i in p.cells():
+			for d: Vector2i in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
+				blocked[c + d] = true
+	var goal := person + Vector2i(0, -2)
+	var came: Dictionary[Vector2i, Vector2i] = {road[-1]: road[-1]}
+	var queue: Array[Vector2i] = [road[-1]]
+	var k := 0
+	while k < queue.size() and not came.has(goal):
+		for d: Vector2i in SIDES:
+			var c := queue[k] + d
+			if yard_area().has_point(c) and not came.has(c) and not blocked.has(c):
+				came[c] = queue[k]
+				queue.append(c)
+		k += 1
+	var out: Array[Vector2i] = []
+	var at := goal if came.has(goal) else road[-1]
+	while at != road[-1]:
+		out.append(at)
+		at = came[at]
+	return out
+
+
+## Puts it into a window on the land. [param growing]: see [method Cove.stamp].
+func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
+	var room := Rect2i(window.origin, Vector2i(window.width, window.height))
+	var def := window.terrain
+	for area: Rect2i in [yard_area(), ruins_area()]:
+		if not area.intersects(room):
+			continue
+		for y: int in area.size.y:
+			for x: int in area.size.x:
+				var tile := area.position + Vector2i(x, y)
+				if not room.has_point(tile):
+					continue
+				var c := tile - window.origin
+				var i := c.y * window.width + c.x
+				window.rise[i] = 0
+				growing[i] = 0
+				if _patches.has(tile):
+					window.ground[i] = def.ground_index(_patches[tile])
+	var trail := def.ground_index("dirt")
+	for t: Vector2i in _paved:
+		if not room.has_point(t):
+			continue
+		var c := t - window.origin
+		var i := c.y * window.width + c.x
+		var g := def.grounds[window.ground[i]]
+		if window._solid[i] == 1 or g.wade or g.id.begins_with("ramp"):
+			continue
+		window.ground[i] = trail
+		# Nothing on it or hanging over it.
+		for dy: int in range(-2, 2):
+			for dx: int in range(-1, 2):
+				if room.has_point(t + Vector2i(dx, dy)):
+					growing[i + dy * window.width + dx] = 0
+	for d: Vector2i in Terrain.N8 + [Vector2i.ZERO, Vector2i(0, -2), Vector2i(1, -2), Vector2i(-1, -2)]:
+		if room.has_point(post + d):
+			growing[(post.y + d.y - window.origin.y) * window.width + post.x + d.x - window.origin.x] = 0
+
+
+# ------------------------------------------------------------------ storage
+
+func to_bytes() -> PackedByteArray:
+	return var_to_bytes([FORMAT, yard, ruins, PackedVector2Array(road.map(func(t: Vector2i) -> Vector2: return Vector2(t))), post])
+
+
+## Null if [param bytes] isn't one.
+static func from_bytes(bytes: PackedByteArray) -> Homestead:
+	var stored: Variant = bytes_to_var(bytes) if bytes.size() >= 8 else null
+	if not stored is Array or (stored as Array).size() < 5 or int((stored as Array)[0]) != FORMAT:
+		return null
+	var d: Array = stored
+	var h := Homestead.new()
+	h.yard = d[1]
+	h.ruins = d[2]
+	for t: Vector2 in d[3] as PackedVector2Array:
+		h.road.append(Vector2i(t))
+	h.post = d[4]
+	return h if not h.road.is_empty() else null

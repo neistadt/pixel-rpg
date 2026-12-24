@@ -1,11 +1,40 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero.",
+  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
   "props": [
     {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
     {"id": "barrel", "sprite": "sprites/scenery/barrel.json", "blocks": ["#"]},
     {"id": "planks", "sprite": "sprites/scenery/planks.json"},
-    {"id": "oar", "sprite": "sprites/scenery/oar.json"}
+    {"id": "oar", "sprite": "sprites/scenery/oar.json"},
+    {"id": "signpost", "sprite": "sprites/home/signpost.json", "blocks": ["#"]},
+    {"id": "farmhouse", "sprite": "sprites/home/farmhouse.json", "blocks": ["#####", "#####", "#####"]},
+    {"id": "shed", "sprite": "sprites/home/shed.json", "blocks": ["###", "###"]},
+    {"id": "fence", "sprite": "sprites/home/fence.json", "blocks": ["##"]},
+    {"id": "fence_broken", "sprite": "sprites/home/fence_broken.json", "blocks": ["##"]},
+    {"id": "haystack", "sprite": "sprites/home/haystack.json", "blocks": ["##"]},
+    {"id": "scarecrow", "sprite": "sprites/home/scarecrow.json", "blocks": ["#"]},
+    {"id": "cabbages", "sprite": "sprites/home/cabbages.json"},
+    {"id": "treehouse", "sprite": "sprites/home/treehouse.json", "blocks": [".###.", "#####"]},
+    {"id": "lantern_post", "sprite": "sprites/home/lantern_post.json", "blocks": ["#"]},
+    {"id": "flowers", "sprite": "sprites/home/flowers.json"},
+    {"id": "standing_stone", "sprite": "sprites/home/standing_stone.json", "blocks": ["#"]},
+    {"id": "hide_tent", "sprite": "sprites/home/hide_tent.json", "blocks": [".###.", "#####", "#####"]},
+    {"id": "hide_rack", "sprite": "sprites/home/hide_rack.json", "blocks": ["##"]},
+    {"id": "log_seat", "sprite": "sprites/home/log_seat.json", "blocks": ["##"]},
+    {"id": "totem", "sprite": "sprites/home/totem.json", "blocks": ["#"]},
+    {"id": "ruin_wall", "sprite": "sprites/home/ruin_wall.json", "blocks": ["####"]},
+    {"id": "ruin_corner", "sprite": "sprites/home/ruin_corner.json", "blocks": ["##"]},
+    {"id": "column", "sprite": "sprites/home/column.json", "blocks": ["#"]},
+    {"id": "column_broken", "sprite": "sprites/home/column_broken.json", "blocks": ["#"]},
+    {"id": "column_fallen", "sprite": "sprites/home/column_fallen.json", "blocks": ["###"]},
+    {"id": "rubble", "sprite": "sprites/home/rubble.json"},
+    {"id": "flagstones", "sprite": "sprites/home/flagstones.json"},
+    {"id": "bowl", "sprite": "sprites/home/bowl.json"},
+    {"id": "well", "sprite": "sprites/fort/well.json", "blocks": ["##", "##"]},
+    {"id": "crate", "sprite": "sprites/fort/crate.json", "blocks": ["#"]},
+    {"id": "sack", "sprite": "sprites/fort/sack.json", "blocks": ["#"]},
+    {"id": "camp_fire", "sprite": "sprites/home/camp_fire.json", "blocks": ["#"]},
+    {"id": "spears", "sprite": "sprites/fort/rack_spears.json", "blocks": ["##"]}
   ],
   "scenes": {
     "shipwreck": {"size": [11, 7], "hero": [4, 1], "ground": "sand", "items": [
@@ -13,7 +42,34 @@
       {"prop": "barrel", "at": [8, 4]},
       {"prop": "planks", "at": [0.5, 2.3]},
       {"prop": "oar", "at": [6.4, 1.6]}
-    ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}}
+    ], "find": {"prop": "skeleton", "pickup": "short_sword", "at": [2.3, 0.5], "size": [3, 2]}},
+    "home_farm": {"size": [22, 16], "hero": [9, 7], "items": [
+      {"prop": "farmhouse", "at": [6, 9]}, {"prop": "shed", "at": [16, 11]}, {"prop": "haystack", "at": [14, 9]}, {"prop": "well", "at": [3, 8]},
+      {"prop": "barrel", "at": [12, 10]}, {"prop": "crate", "at": [13, 12]}, {"prop": "sack", "at": [14, 13]}, {"prop": "fence", "at": [13, 1]},
+      {"prop": "fence", "at": [16, 1]}, {"prop": "fence_broken", "at": [19, 1]}, {"prop": "cabbages", "at": [14, 5.8]}, {"prop": "cabbages", "at": [17, 5.8]},
+      {"prop": "cabbages", "at": [14, 4.4]}, {"prop": "cabbages", "at": [17, 4.4]}, {"prop": "cabbages", "at": [14, 3]}, {"prop": "cabbages", "at": [17, 3]},
+      {"prop": "scarecrow", "at": [17, 4]}, {"prop": "bowl", "at": [10.5, 7]}, {"prop": "fence", "at": [1, 13]}, {"prop": "fence", "at": [2, 3]}
+    ], "patches": [{"ground": "short_grass", "at": [11, 8], "reach": [10.5, 7.5]}, {"ground": "dirt", "at": [9, 8], "reach": [4, 2.6]}, {"ground": "dirt", "at": [17, 4.5], "reach": [3, 2], "square": true}]},
+    "home_grove": {"size": [22, 16], "hero": [10, 7], "items": [
+      {"prop": "treehouse", "at": [8, 9]}, {"prop": "lantern_post", "at": [5, 7]}, {"prop": "lantern_post", "at": [14, 7]},
+      {"prop": "standing_stone", "at": [3, 4]}, {"prop": "standing_stone", "at": [5, 2]}, {"prop": "standing_stone", "at": [2, 7]},
+      {"prop": "flowers", "at": [15, 10]}, {"prop": "flowers", "at": [4, 11]}, {"prop": "flowers", "at": [16, 4]}, {"prop": "flowers", "at": [7, 3]},
+      {"prop": "flowers", "at": [13, 2]}, {"prop": "log_seat", "at": [16, 8]}, {"prop": "bowl", "at": [12, 7]}, {"prop": "barrel", "at": [14, 11]},
+      {"prop": "flowers", "at": [2.5, 5.5]}, {"prop": "fence", "at": [15, 13]}, {"prop": "fence_broken", "at": [18, 13]}
+    ], "patches": [{"ground": "grass", "at": [11, 8], "reach": [10.5, 7.5]}, {"ground": "forest_floor", "at": [10, 9], "reach": [5, 3.4]}, {"ground": "shallow_water", "at": [17.5, 3], "reach": [3.2, 2.2]}, {"ground": "short_grass", "at": [4, 4.5], "reach": [3, 3.4]}]},
+    "home_camp": {"size": [22, 16], "hero": [9, 7], "items": [
+      {"prop": "hide_tent", "at": [7, 9]}, {"prop": "camp_fire", "at": [12, 6]}, {"prop": "log_seat", "at": [14, 7]}, {"prop": "log_seat", "at": [11, 4]},
+      {"prop": "hide_rack", "at": [3, 9]}, {"prop": "hide_rack", "at": [2, 5]}, {"prop": "spears", "at": [14, 11]}, {"prop": "totem", "at": [5, 7]},
+      {"prop": "totem", "at": [18, 9]}, {"prop": "sack", "at": [13, 13]}, {"prop": "crate", "at": [4, 12]}, {"prop": "bowl", "at": [7, 8]},
+      {"prop": "hide_rack", "at": [17, 5]}, {"prop": "fence", "at": [15, 1]}, {"prop": "fence_broken", "at": [18, 1]}
+    ], "patches": [{"ground": "short_grass", "at": [11, 8], "reach": [10.5, 7.5]}, {"ground": "dirt", "at": [10, 8], "reach": [6.5, 4.6]}]},
+    "ruins": {"size": [22, 16], "hero": [10, 6], "items": [
+      {"prop": "ruin_wall", "at": [4, 11]}, {"prop": "ruin_wall", "at": [12, 12]}, {"prop": "ruin_corner", "at": [18, 9]}, {"prop": "column", "at": [6, 7]},
+      {"prop": "column_broken", "at": [14, 8]}, {"prop": "column", "at": [14, 4]}, {"prop": "column_broken", "at": [6, 3]},
+      {"prop": "column_fallen", "at": [9, 9]}, {"prop": "ruin_corner", "at": [2, 6]}, {"prop": "rubble", "at": [10, 12]}, {"prop": "rubble", "at": [16, 7]},
+      {"prop": "rubble", "at": [4, 4]}, {"prop": "flagstones", "at": [9, 5]}, {"prop": "flagstones", "at": [8, 2]}, {"prop": "flagstones", "at": [11, 7]},
+      {"prop": "rubble", "at": [11, 3]}
+    ], "patches": [{"ground": "pebbles", "at": [11, 8], "reach": [9.5, 6.5]}, {"ground": "dirt", "at": [10, 5], "reach": [4, 3]}]}
   },
   "cove": {
     "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). wander: how far the edge where a piece begins winds to and fro. An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",

@@ -10,6 +10,8 @@ const DIM := Color(0.55, 0.55, 0.62)
 const NEAR := 7.0
 ## On the debug map zone names show from this much closer than all of it at once.
 const NAMES_FROM := 1.5
+## The map reaches at least this far around a mark (tiles).
+const MARK_ROOM := 24.0
 ## No dungeon there (see [method entrance_near]).
 const NOWHERE := Vector2i(-1, -1)
 
@@ -33,6 +35,9 @@ class Destination:
 var center: Vector2 = Vector2.ZERO
 ## Screen pixels per tile; 0 = whatever shows all there is to see.
 var px: float = 0.0
+## Places somebody marked on the map: [id, tile, name, is it where to go], and their icons by id.
+var marks: Array[Array] = []
+var mark_icons: Dictionary = {}
 var _font: PixelAssets.PixelFont
 ## Ground index -> its color on the map.
 var _colors: Array[Color] = []
@@ -116,6 +121,8 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	if _warp and _plan_texture == null:
 		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, false))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
+	for m: Array in marks:
+		_shown = _shown.merge(Rect2(Vector2(m[1] as Vector2i), Vector2.ONE).grow(MARK_ROOM))
 	center = _clamped(center)
 	queue_redraw()
 
@@ -303,6 +310,8 @@ func _draw() -> void:
 		for at: Vector2i in found:
 			_icon(_entrance, at)
 	_named.clear()
+	for m: Array in marks:
+		_draw_mark(m)
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
 			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
@@ -351,6 +360,18 @@ func _name(plan: WorldPlan, id: int, color: Color) -> void:
 	for k: int in words.size():
 		var wide := PixelText.width(_font, words[k]) * _unit
 		_text(words[k], (at + Vector2(-wide / 2.0, (k - words.size() / 2.0) * 9.0 * _unit)).round(), _unit, color)
+
+
+func _draw_mark(m: Array) -> void:
+	var at := _to_screen(Vector2(m[1] as Vector2i))
+	if bool(m[3]):
+		var beat := fmod(Time.get_ticks_msec() / 1000.0 + 0.8, 1.6) / 1.6
+		draw_arc(at, _unit * (5.0 + 7.0 * beat), 0.0, TAU, 32, Color(MapView.BORDER, 1.0 - beat), _unit)
+	_icon(mark_icons.get(m[0], null), m[1])
+	var wide := PixelText.width(_font, str(m[2])) * _unit
+	var room := Rect2(at + Vector2(-wide / 2.0, 7.0 * _unit), Vector2(wide, 9.0 * _unit))
+	_named.append(room)
+	_text(str(m[2]), room.position.round(), _unit, MapView.BORDER)
 
 
 func _icon(icon: Texture2D, tile: Vector2i) -> void:

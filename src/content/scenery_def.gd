@@ -33,6 +33,17 @@ class Find:
 	var size: Vector2i = Vector2i.ONE
 
 
+## Another ground around [member at] in a scene.
+class Patch:
+	extends RefCounted
+	var ground: String = ""
+	## Its middle, and how far it reaches from there (tiles).
+	var at: Vector2 = Vector2.ZERO
+	var reach: Vector2 = Vector2.ONE
+	## Straight edges, not a ragged oval.
+	var square: bool = false
+
+
 class Scene:
 	extends RefCounted
 	var size: Vector2i = Vector2i.ONE
@@ -41,6 +52,7 @@ class Scene:
 	## The ground it should be on.
 	var ground: String = ""
 	var items: Array[Item] = []
+	var patches: Array[Patch] = []
 	## Null: nothing.
 	var find: Find = null
 
@@ -50,6 +62,13 @@ var props: Array[PropDef] = []
 var scenes: Dictionary = {}
 ## What shuts in the beach a new world starts on, or null.
 var cove: CoveDef = null
+
+
+func by_id(id: String) -> PropDef:
+	for p: PropDef in props:
+		if p.id == id:
+			return p
+	return null
 
 
 ## Null if anything is invalid (see PixelAssets.last_error).
@@ -87,6 +106,14 @@ static func parse(text: String) -> SceneryDef:
 			item.at = _pair(entry.get("at", []))
 			valid = valid and item.prop != null
 			scene.items.append(item)
+		for entry: Dictionary in from.get("patches", []):
+			var patch := Patch.new()
+			patch.ground = str(entry.get("ground", ""))
+			patch.at = _pair(entry.get("at", []))
+			patch.reach = _pair(entry.get("reach", []))
+			patch.square = bool(entry.get("square", false))
+			valid = valid and patch.ground != "" and patch.reach.x > 0.0 and patch.reach.y > 0.0
+			scene.patches.append(patch)
 		if from.has("find"):
 			var d_find: Dictionary = from["find"]
 			scene.find = Find.new()

@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "name": "cabbages",
+  "width": 48,
+  "height": 13,
+  "palette": {
+    "a": "#21502F",
+    "b": "#43873C",
+    "c": "#66A544",
+    "d": "#93C653",
+    "e": "#C3DD8A"
+  },
+  "pixels": [
+    "................................................",
+    "....aaaaa.......aaaaa.......aaaaa......aaaaa....",
+    "...abbbbba.....abbbbba.....abbbbba....abbbbba...",
+    "..abbcccbba...abbcccbba...abbcccbba..abbcccbba..",
+    ".abccdddccba.abccdddccba.abccdddccbaabccdddccba.",
+    ".abcddbbdcba.abcddbbdcba.abcddbbdcbaabcddbbdcba.",
+    "abccbbeebccbabccbbeebccbabccbbeebccbbccbbeebccba",
+    "abcbdeeebccbabcbdeeebccbabcbdeeebccbbcbdeeebccba",
+    ".abcddcccbba.abcddcccbba.abcddcccbbaabcddcccbba.",
+    ".abcccccccba.abcccccccba.abcccccccbaabcccccccba.",
+    "..abbcccbba...abbcccbba...abbcccbba..abbcccbba..",
+    "...abbbbba.....abbbbba.....abbbbba....abbbbba...",
+    "....aaaaa.......aaaaa.......aaaaa......aaaaa...."
+  ]
+}

@@ -35,6 +35,8 @@ var _nudge: Vector2 = Vector2.ZERO
 ## Where it goes to grind next (a tile of the world), and until when it tries to get there.
 var _grind_to: Vector2i = Vector2i.MAX
 var _grind_until: float = -1.0
+## It knows that there is somebody to visit.
+var _saw_sign: bool = false
 
 
 ## [param view]: how far it sees from the hero, across and up (px); [param curious], [param sights]: see [BotSkill].
@@ -194,12 +196,39 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+## Outdoors: along the road once it has seen the sign, to whoever lives there, and to the mark they
+## put on the map; or (-1, -1).
+func _errand(w: GameWorld) -> Vector2i:
+	var home := w.map.home
+	if home == null or w.mission.story.is_empty() or w.mission.reached():
+		return Vector2i(-1, -1)
+	var origin := w.map.origin
+	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
+	if w.mission.goal() == "ruins":
+		var there := home.ruins_area().get_center() - origin
+		return there if room.has_point(there) and not w.map.is_solid(there.x, there.y) else _toward(w, cell_of(Vector2(w.player.x, w.player.y)), there)
+	_saw_sign = _saw_sign or w.chart.state_at(home.post.x - origin.x, home.post.y - origin.y) == WorldChart.SEEN
+	if not _saw_sign:
+		return Vector2i(-1, -1)
+	var beside := home.person + Vector2i(0, -2) - origin
+	if room.has_point(beside):
+		return beside
+	for i: int in range(home.road.size() - 1, -1, -1):
+		if room.has_point(home.road[i] - origin):
+			return home.road[i] - origin
+	return Vector2i(-1, -1)
+
+
 ## Outdoors: into the nearest dungeon it has seen that isn't too hard, or (-1, -1).
 func _entrance(w: GameWorld, from: Vector2i) -> Vector2i:
 	var map := w.map
 	var level := w.leveling.level
 	if _plan_of.doing(w) == BotPlan.GRIND:
 		return Vector2i(-1, -1)
+	var errand := _errand(w)
+	if errand.x >= 0:
+		aim = "mission"
+		return errand
 	var best := Vector2i(-1, -1)
 	for s: Stairwell in map.stairs:
 		if s.site is FortSite:
