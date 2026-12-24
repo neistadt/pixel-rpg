@@ -138,6 +138,7 @@ func update(w: GameWorld, dt: float) -> void:
 		_settle(w, here)
 	if not _is_in and here.is_inside(tile):
 		_is_in = true
+		w.land.atlas.note_town(here.heart)
 		w.cue("town:%s|%s" % [here.story.name, here.story.known])
 		w.note("town", "%s: %s, %s" % [here.people, here.story.name, here.story.fact_id])
 	if w.map.storey > 0 or w._in_fort != null:

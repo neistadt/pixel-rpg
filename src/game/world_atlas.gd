@@ -34,6 +34,8 @@ var entrances: Dictionary = {}
 var insides: Dictionary = {}
 ## Has somebody told the hero whose land is whose? Only then the map can show it.
 var knows_owners: bool = false
+## The towns the hero has been in: plan cell -> true.
+var towns: Dictionary = {}
 var _zone: int = WorldPlan.NO_ZONE
 var _next: int = WorldPlan.NO_ZONE
 var _next_time: float = 0.0
@@ -120,6 +122,13 @@ func has_seen_inside(site: DungeonSite, tile: Vector2i) -> bool:
 	return (insides[site.cell] as PackedByteArray)[at.y * area.size.x + at.x] != 0
 
 
+## The hero is in the town around [param tile].
+func note_town(tile: Vector2i) -> void:
+	for f: WorldPlan.Placed in plan.features:
+		if f.site != Vector2i.ZERO and plan.site_of(f).has_point(tile):
+			towns[f.cell] = true
+
+
 ## Has the hero seen the land at [param tile]?
 func has_seen(tile: Vector2i) -> bool:
 	var spot := Vector2i((Vector2(tile) / SPOT).floor()) + Vector2i.ONE * MARGIN
@@ -172,11 +181,11 @@ func forget_place() -> void:
 
 ## What is stored: safe to turn into bytes on another thread.
 func snapshot() -> Array:
-	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(true), insides.duplicate(true), knows_owners]
+	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(true), insides.duplicate(true), knows_owners, towns.duplicate()]
 
 
 static func pack(shot: Array) -> PackedByteArray:
-	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD), shot[4], shot[5], shot[6]])
+	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD), shot[4], shot[5], shot[6], shot[7]])
 
 
 ## Takes over what was stored by [method pack] for the same world (anything else is ignored).
@@ -211,6 +220,8 @@ func restore(bytes: PackedByteArray) -> void:
 	# Added with the lands of the peoples.
 	if d.size() > 6:
 		knows_owners = d[6]
+	if d.size() > 7:
+		towns = d[7]
 	for z: int in d[2]:
 		if z >= 0 and z < plan.zones.size():
 			visited[z] = true

@@ -4830,7 +4830,7 @@ func _stage_loading() -> void:
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
-## "land_map_zoom" closer, "land_map_owners" whose land is whose, "land_map_ask" after a tap on a zone with a dungeon.
+## "land_map_zoom" closer, "land_map_owners" whose land is whose, "land_map_towns" the towns there, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
@@ -4880,6 +4880,13 @@ func _stage_land() -> void:
 			_refresh_map()
 			_map.zoom_at(_size / 2.0, 3.0)
 			_map.tap_tile(_world.land.store.plan.tile_of(_world.land.store.plan.features[0].cell) + Vector2i(40, 30))
+		elif pose == "land_map_towns":
+			tuning().warp_map = false
+			_explore(640)
+			for f: WorldPlan.Placed in _world.land.store.plan.features:
+				if _world.land.atlas.has_seen(_world.land.store.plan.tile_of(f.cell)):
+					_world.land.atlas.note_town(_world.land.store.plan.tile_of(f.cell))
+			open_map()
 		elif pose == "land_map_owners":
 			tuning().warp_map = false
 			tuning().owners_on_map = true
