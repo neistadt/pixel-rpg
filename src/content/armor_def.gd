@@ -1,0 +1,29 @@
+class_name ArmorDef
+extends RefCounted
+## Something to wear, defined as data (assets/content/armors.json).
+
+var id: String = ""
+var display_name: String = ""
+var slot: String = "Body"
+## Hit points it adds.
+var hp: int = 0
+## Kilograms: the more the hero carries, the faster swimming tires them.
+var weight: float = 0.0
+
+
+## Returns all armor, or an empty array if any entry is invalid (see PixelAssets.last_error).
+static func parse_all(text: String) -> Array[ArmorDef]:
+	var d: Dictionary = PixelAssets.parse_json(text)
+	var result: Array[ArmorDef] = []
+	for item: Dictionary in d.get("armors", []):
+		var a := ArmorDef.new()
+		a.id = str(item.get("id", ""))
+		a.display_name = str(item.get("name", a.id))
+		a.slot = str(item.get("slot", "Body"))
+		a.hp = int(item.get("hp", 0))
+		a.weight = float(item.get("weight", 0.0))
+		if a.id == "" or a.hp < 0 or a.weight < 0.0:
+			PixelAssets.last_error = "Armor '%s' is invalid" % a.id
+			return []
+		result.append(a)
+	return result

@@ -308,8 +308,8 @@ truth; propose changes via PR, don't silently diverge.
   - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
   - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
     (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and a list of missions come here. MENU keeps the testing tools.
-- The first mission (David, Dec 23), in parts. Built: the road, the neighbor, the shield. To come: the ruins with a simple
-  boss and a chest, the den behind it, and the pet, which charges, bonks into the shield, sniffs the hero and comes home.
+- The first mission (David, Dec 23): the road, the neighbor, the shield, the ruins with a simple boss and a chest, the den
+  behind it, and the pet that comes home with the hero.
   - Where the beach's way out opens into the land a road begins (`Homestead`, laid over the land like the cove), with a
     signpost that can be read. It leads to the home of somebody of the hero's own race: a farm, an elf grove or an orc
     camp (Claude's suggestion; TUNE Worldgen "Home fits the race"). Animals that attack keep off the road (TUNE).
@@ -322,6 +322,14 @@ truth; propose changes via PR, don't silently diverge.
     (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
     ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must
     never settle what the storm really is.
+  - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
+    enough. It leaves a treasure chest with the first armor, a padded coat (+2 hit points; `armors.json`, Body slot), and
+    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and hit points are Claude's choice.
+  - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
+    hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
+    nobody gets stuck. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.
+  - Back home the neighbor thanks the hero (experience, wounds healed, a shield if they have none) and at last tells what
+    they know about the storm: still only their belief.
   - Its tone is serious (David, Dec 23): the first neighbor sets the tone of the world and the stakes. A land shut in by a
     storm that has taken somebody from everyone; plain words, grief and warmth, no jokes. Funny characters come later.
   - Worlds from before have no road; the rare new one where none fits goes without.
@@ -581,7 +589,8 @@ truth; propose changes via PR, don't silently diverge.
   - **Shell** (`shell`): takes the damage until it breaks, cracking through one sprite per
     stage (visible damage progression), slower while it holds; chunks fly when it breaks.
   - **Fist** (`fist`): stone arms; a fist pulls back and blinks, then punches out (the shield
-    blocks it: TUNE toggle).
+    blocks it: TUNE toggle). `ArmLook` draws real arms (David, Dec 23): shoulder, elbow and fist, drawn back elbow first
+    and thrust out while the body leans into it, the other arm up as a guard. `shoulder`, `arm` and `colors` are data.
   - **Shoot** (`shoot`): balls fired at the player; the shield stops them.
   - **Burst** (`burst`): shakes, then bursts out 4 to 6 minions picked from a list.
   - **Cling** (`cling`): when you come close it tenses (blinking), shoots at you and sticks on.

@@ -41,12 +41,16 @@ var shield_index: int = 0
 var arrow_index: int = 0
 ## In torn clothes, as the sea left them (until there is something to wear in the Body slot).
 var rags: bool = false
+## What they wear in the Body slot, or null.
+var body: ArmorDef = null
+var _armor_data: Array[ArmorDef] = []
 var _weapon_data: Array[WeaponDef] = []
 var _shield_data: Array[ShieldDef] = []
 var _arrow_data: Array[ArrowDef] = []
 
 
-func _init(weapon_data: Array[WeaponDef], shield_data: Array[ShieldDef], arrow_data: Array[ArrowDef] = []) -> void:
+func _init(weapon_data: Array[WeaponDef], shield_data: Array[ShieldDef], arrow_data: Array[ArrowDef] = [], armor_data: Array[ArmorDef] = []) -> void:
+	_armor_data = armor_data
 	_weapon_data = weapon_data
 	_shield_data = shield_data
 	_arrow_data = arrow_data
@@ -76,6 +80,7 @@ func reset() -> void:
 	shield_index = 0
 	arrow_index = 0
 	rags = false
+	body = null
 
 
 func weapon() -> WeaponDef:
@@ -124,6 +129,16 @@ func take_shield(id: String) -> bool:
 	for i: int in shields.size():
 		if shields[i].id == id:
 			shield_index = i
+			return true
+	return false
+
+
+## Puts on the armor [param id]. False if there is no such armor.
+func take_armor(id: String) -> bool:
+	for a: ArmorDef in _armor_data:
+		if a.id == id:
+			body = a
+			rags = false
 			return true
 	return false
 
@@ -183,6 +198,8 @@ func weight() -> float:
 		kg += shield().weight
 	if ranged_weapon() != null:
 		kg += ranged_weapon().weight
+	if body != null:
+		kg += body.weight
 	return kg
 
 
@@ -195,7 +212,7 @@ func arrow_weight() -> float:
 func slot_item(slot: String) -> String:
 	match slot:
 		"Body":
-			return "Torn clothes" if rags else "(empty)"
+			return "%s (+%d HP)" % [body.display_name, body.hp] if body != null else "Torn clothes" if rags else "(empty)"
 		"Right hand":
 			return weapon().display_name + (" (both hands)" if weapon().two_handed else "")
 		"Left hand":
@@ -370,7 +387,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"rags": rags, "weapon": weapon().id, "melee": melee_weapon().id,
+	return {"rags": rags, "body": body.id if body != null else "", "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -379,6 +396,8 @@ func to_dict() -> Dictionary:
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
 func apply_dict(d: Dictionary) -> void:
 	rags = bool(d.get("rags", false))
+	body = null
+	take_armor(str(d.get("body", "")))
 	var tweaks: Dictionary = d.get("weapons", {})
 	for i: int in weapons.size():
 		var w := weapons[i]

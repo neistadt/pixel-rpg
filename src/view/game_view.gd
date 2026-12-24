@@ -148,6 +148,8 @@ var _dungeon_defs: Array[DungeonDef] = []
 ## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
 var _forts: FortLook = null
 var _homes: HomeDef = null
+var _pet_look: PetLook = PetLook.new()
+var _arm_look: ArmLook = ArmLook.new()
 var _in_fort: FortSite = null
 ## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
 var _land_open: float = 1.0
@@ -348,7 +350,7 @@ func _ready() -> void:
 	var arrows := ArrowDef.parse_all(_content("content/arrows.json"))
 	if arrows.is_empty():
 		push_error("Bad arrows: " + PixelAssets.last_error)
-	_equipment = Equipment.new(weapons, shields, arrows)
+	_equipment = Equipment.new(weapons, shields, arrows, ArmorDef.parse_all(PixelAssets.read_text("res://assets/content/armors.json")))
 	if replay == null:
 		Stores.EquipmentStore.load_into(_equipment)
 		if resume != null and not resume.gear.is_empty():
@@ -1989,7 +1991,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 		if e.attached():
 			continue
 		if not player_drawn and e.y < p.y:
-			_draw_props(p.y, from, false)
+			_draw_standing(p.y, from)
 			_draw_trees(p.y)
 			from = p.y
 			_draw_clingers(true, origin, s)
@@ -1997,7 +1999,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_draw_clingers(false, origin, s)
 			_cover_player()
 			player_drawn = true
-		_draw_props(e.y, from, false)
+		_draw_standing(e.y, from)
 		_draw_trees(e.y)
 		from = e.y
 		# Out of sight (field of view): hidden. High up: over everything (below).
@@ -2005,15 +2007,16 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 			_draw_enemy(e, origin, s)
 			_cover_enemy(e)
 	if not player_drawn:
-		_draw_props(p.y, from, false)
+		_draw_standing(p.y, from)
 		_draw_trees(p.y)
 		from = p.y
 		_draw_clingers(true, origin, s)
 		_draw_player(origin, s)
 		_draw_clingers(false, origin, s)
 		_cover_player()
-	_draw_props(-INF, from, false)
+	_draw_standing(-INF, from)
 	_draw_trees(-INF)
+	_pet_look.draw_mood(self, _world)
 	for e: Actors.Enemy in sorted:
 		if e.aloft() and _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
@@ -2039,13 +2042,31 @@ func _draw_trees(low: float) -> void:
 		_trees.draw(self, low)
 
 
+## Everything standing between [param low] and [param high] (world pixels, y up) that no enemy or hero is part of:
+## props, the neighbor and what [Rescue] is about, the furthest first.
+func _draw_standing(low: float, high: float) -> void:
+	var person := _world.mission.person_at(_world)
+	var top := high
+	if person != Vector2.INF:
+		var cuts := _pet_look.feet(_world)
+		cuts.append(person.y)
+		cuts.sort()
+		cuts.reverse()
+		for y: float in cuts:
+			if y < low or y >= top:
+				continue
+			_draw_props(y, top, false)
+			if person.y >= y and person.y < top:
+				_draw_neighbor(person)
+			_pet_look.draw(self, _world, y, top)
+			top = y
+	_draw_props(low, top, false)
+
+
 ## The props lying [param flat], or standing, whose middle is between [param low] and
 ## [param high] (world pixels, y up).
 func _draw_props(low: float, high: float, flat: bool) -> void:
 	const T := GridPhysics.TILE
-	var person := _world.mission.person_at(_world)
-	if not flat and person != Vector2.INF and person.y >= low and person.y < high:
-		_draw_neighbor(person)
 	for prop: Scenery.Prop in _near_props:
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
@@ -2074,10 +2095,10 @@ func _draw_neighbor(at: Vector2) -> void:
 	var bob := roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))
 	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), feet - tex.get_height(), tex.get_width(), tex.get_height())
 	if PaperDoll.faces_left(dir) and PaperDoll.direction_for(dir) == "side":
-		r = Rect2(r.end.x, r.position.y, -r.size.x, r.size.y)
+		r.size.x = -r.size.x
 	draw_texture_rect(tex, r, false)
 	var m := _world.mission
-	if m.stage <= Mission.Stage.ASKED and m.talk == null and m.bark_left <= 0.0:
+	if m.has_news() and m.talk == null and m.bark_left <= 0.0:
 		var top := Vector2(roundf(at.x), feet - 29.0 - bob)
 		draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
 		draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
@@ -2948,11 +2969,12 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_draw_armor_plate(e)
 	var arms := e.def.fist != null and e.in_phase(e.def.fist.phase)
 	if arms:
-		_draw_arms(e, true)
+		_arm_look.draw(self, e, _world.time, true)
 	var feet := AnimalLook.feet(e.def, float((_textures[key] as Texture2D).get_height()))
-	_draw_sprite(key, e.x + jitter, e.y + lift + feet, e.facing_left, flash, origin, s, e.def.scale, tint)
+	var lean := ArmLook.lean(e).round() if arms else Vector2.ZERO
+	_draw_sprite(key, e.x + jitter + lean.x, e.y + lift + feet + lean.y, e.facing_left, flash, origin, s, e.def.scale, tint)
 	if arms:
-		_draw_arms(e, false)
+		_arm_look.draw(self, e, _world.time, false)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
@@ -3412,7 +3434,7 @@ func _draw_ui() -> void:
 	# The weapon in use, or "ATK" if it has no icon; beside a neighbor or a sign what it does there.
 	var near := _world.mission.near(_world)
 	if near != "":
-		_draw_face(bpos, r, c_gold, null, 1.3, 1.0, u, "TALK" if near == "person" else "READ")
+		_draw_face(bpos, r, c_gold, null, 1.3, 1.0, u, {"person": "TALK", "chest": "OPEN"}.get(near, "READ"))
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -4009,54 +4031,6 @@ func _shell_key(def: EnemyDef, stage: int) -> String:
 	return "enemy:%s:shell%d" % [def.id, stage]
 
 
-## Stone arms ending in fists. At rest the fists hang at its sides; winding up, the punching
-## fist pulls in and blinks; punching, the arm shoots out toward the player. Arms reaching up
-## the screen are drawn behind the body ([param behind]), the rest in front.
-func _draw_arms(e: Actors.Enemy, behind: bool) -> void:
-	var f := e.def.fist
-	var center := Vector2(e.x, e.y)
-	var rest_l := center + Vector2(-(e.radius + f.size * 0.3), -e.radius * 0.35)
-	var rest_r := center + Vector2(e.radius + f.size * 0.3, -e.radius * 0.35)
-	if e.fist_state == Actors.Enemy.FistState.READY:
-		if not behind:
-			_draw_fist(rest_l, f.size, false)
-			_draw_fist(rest_r, f.size, false)
-		return
-	# The arm on the side it punches toward does the punching.
-	var punching_right := e.fist_dir.x >= 0.0
-	var idle := rest_l if punching_right else rest_r
-	var reaching_up := e.fist_dir.y > 0.4
-	if not behind:
-		_draw_fist(idle, f.size, false)
-	if reaching_up != behind:
-		return
-	var shoulder := center + e.fist_dir * e.radius * 0.7
-	var fist := e.fist_pos()
-	var steps := maxi(1, int(shoulder.distance_to(fist) / 3.0))
-	for i: int in steps + 1:
-		var at := shoulder.lerp(fist, float(i) / steps)
-		draw_rect(Rect2(floorf(at.x) - 3.0, -(floorf(at.y) + 4.0), 7.0, 7.0), c_outline)
-	for i: int in steps + 1:
-		var at := shoulder.lerp(fist, float(i) / steps)
-		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 5.0, 5.0), c_stone)
-		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 2.0, 1.0), c_stone_light)
-	var blink := e.fist_state == Actors.Enemy.FistState.WINDUP and int(_world.time * 14.0) % 2 == 0
-	_draw_fist(fist, f.size, blink)
-
-
-## A boulder fist: an outlined stone ball with a highlight and knuckle lines.
-func _draw_fist(at: Vector2, size: float, white: bool) -> void:
-	var c := Vector2(floorf(at.x) + 0.5, -floorf(at.y) - 0.5)
-	var r := size * 0.5
-	draw_circle(c, r + 1.0, c_outline)
-	draw_circle(c, r, c_white if white else c_stone)
-	if white:
-		return
-	draw_circle(c + Vector2(-r * 0.35, -r * 0.35), r * 0.35, c_stone_light)
-	for k: int in 3:
-		draw_rect(Rect2(floorf(c.x - r * 0.5 + k * r * 0.4), floorf(c.y + r * 0.25), 1.0, 1.0), c_outline)
-
-
 ## Enemy shots: green slime balls with a wobbling highlight.
 func _draw_shots() -> void:
 	for b: Actors.Shot in _world.shots:
@@ -4545,8 +4519,75 @@ func _stage_tip() -> void:
 	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
 
 
+const RESCUE_POSES: Array[String] = ["warn", "charge", "dazed", "sniff", "friend", "follow"]
+
+
+func _pose_rescue(what: String, home: Homestead) -> void:
+	var r := _world.mission.rescue
+	var p := _world.player
+	var hero := Vector2(p.x, p.y)
+	_world.player.aim = Vector2.UP
+	if what == "guardian":
+		for e: Actors.Enemy in _world.enemies:
+			if e.def.id == Rescue.GUARDIAN and _smoke_frames == 20:
+				e.x = p.x + 40.0
+				e.y = p.y - 2.0
+				e.fist_state = Actors.Enemy.FistState.SWING
+				e.fist_time = e.def.fist.swing_time * 0.4
+				e.fist_dir = Vector2.LEFT
+				e.facing_left = true
+				p.aim = Vector2.RIGHT
+				_frozen = true
+		return
+	if _smoke_frames == 20:
+		if what != "chest" and what != "chest_read":
+			_equipment.take_shield(Mission.SHIELD)
+			_equipment.take_armor(Rescue.COAT)
+			apply_equipment(true)
+		_world.enemies.clear()
+		r.step = Rescue.Step.BEATEN
+		r.chest = home.arena() + Vector2i(1, -2)
+		if what in ["chest", "chest_read"]:
+			_world.corpses.append(Actors.Corpse.new(p.x - 34.0, p.y + 44.0, _world.def_by_id(Rescue.GUARDIAN), false))
+	if _smoke_frames < 20 or what == "chest":
+		return
+	if what == "chest_read":
+		if _smoke_frames == 24:
+			_world.mission.start(_world)
+		if _talk.open:
+			_talk.hurry()
+		return
+	r.step = Rescue.Step.BEATEN if what == "gate" else Rescue.Step.UNLOCKED
+	r._placed = true
+	var moods: Dictionary = {"warn": Rescue.Mood.WARNING, "charge": Rescue.Mood.CHARGING, "dazed": Rescue.Mood.DAZED, "sniff": Rescue.Mood.SNIFFING, "friend": Rescue.Mood.HAPPY, "follow": Rescue.Mood.WITH_HERO}
+	if what == "reunion":
+		r.step = Rescue.Step.HOME
+		if _smoke_frames == 24:
+			_world.mission.stage = Mission.Stage.SEARCH
+			_world.mission.start(_world)
+		if _talk.open:
+			_talk.hurry()
+	elif what != "gate" and _smoke_frames == 26:
+		var off: Dictionary = {"warn": 48.0, "charge": 34.0, "dazed": 26.0, "sniff": 19.0, "friend": 20.0, "follow": 24.0}
+		p.aim = Vector2.RIGHT
+		p.facing_left = false
+		r._put(hero + Vector2(float(off[what]), 0.0))
+		r.faces_left = true
+		r.mood = moods[what]
+		r.mood_time = 1.35
+		r.vx = -Rescue.CHARGE_SPEED if what == "charge" else 0.0
+		r.stride = 9.0
+		if what == "friend":
+			r.step = Rescue.Step.FRIEND
+		if what == "dazed":
+			p.shield_flash = 0.1
+		_frozen = true
+		shot_ready = true
+
+
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
-## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins".
+## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins";
+## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -4569,12 +4610,15 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.ruins_area().get_center() if what == "ruins" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
 	_world.tips.on = false
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
+	if what in RESCUE_POSES or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
+		_pose_rescue(what, home)
+		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
 		if what in ["lesson", "map", "mini", "again"]:
@@ -5256,6 +5300,8 @@ func _draw_drop_shadows() -> void:
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
 		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
+		if _pet_look.shows(_world):
+			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
 			continue

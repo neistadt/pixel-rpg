@@ -8,6 +8,9 @@ extends FortSite
 ## How far north of it its picture reaches (tiles).
 const HIDDEN := 8
 
+## What it is ([member HomeDef.kinds]): "farm", "den"...
+var kind: String = ""
+
 
 static func build(layout: HomeDef.Layout, at: Vector2i) -> HomeSite:
 	var h := HomeSite.new()
@@ -37,6 +40,15 @@ func raise(_window: DungeonMap) -> Array[DungeonMap]:
 ## The two cells of its door, and the way in front of it, that have to stay free (tiles of the world).
 func doorstep() -> Rect2i:
 	return Rect2i(corner + Vector2i(plan.gate, -2), Vector2i(2, 3))
+
+
+## The free cell the furthest straight in from the door (tiles of the world).
+func far_end() -> Vector2i:
+	var free := plan.walkable(0)
+	var c := Vector2i(plan.gate, 1)
+	while free.has(c + Vector2i(0, 1)):
+		c.y += 1
+	return corner + c
 
 
 ## The land its roof (or crown) hides: whatever grew there would stick out of it.

@@ -1,12 +1,13 @@
 class_name Mission
 extends RefCounted
-## The first mission as far as it goes (David, Dec 23): a neighbor of the hero's own people knows
+## The first mission (David, Dec 23): a neighbor of the hero's own people knows
 ## something about the storm, but their pet is gone. The hero offers help, gets a shield and learns to
-## block with it, and has the ruins the pet ran to marked on the map. What is said is the story of
+## block with it, and has the ruins the pet ran to marked on the map ([Rescue]). With the pet back home
+## they hear everything the neighbor knows. What is said is the story of
 ## this game ([MissionBook]); while somebody talks the world stands still. Saved with the game.
 
-enum Stage { NONE, ASKED, PRACTICE, SEARCH }
-const STAGE_NAMES: Array[String] = ["none", "asked", "practice", "search"]
+enum Stage { NONE, ASKED, PRACTICE, SEARCH, DONE }
+const STAGE_NAMES: Array[String] = ["none", "asked", "practice", "search", "done"]
 ## How near the hero has to be (px) to talk, to read the signpost and to hear them mutter.
 const TALK_REACH := 34.0
 const READ_REACH := 28.0
@@ -14,6 +15,8 @@ const HEAR_REACH := 120.0
 ## Nobody chats with an enemy this near (px).
 const DANGER := 88.0
 const SHIELD := "old_shield"
+## Experience for bringing the pet home.
+const REWARD := 40
 ## The lesson: how many throws to block, how long between them, how they fly, and how far away the
 ## hero may walk before it is over (px).
 const THROWS := 3
@@ -50,6 +53,7 @@ var book: MissionBook = null
 var story: Dictionary = {}
 var stage: Stage = Stage.NONE
 var talk: Talk = null
+var rescue: Rescue = Rescue.new()
 ## Throws blocked in this lesson, and in how long the next one comes.
 var blocked: int = 0
 var _throw_in: float = 0.0
@@ -67,12 +71,15 @@ var _bark_in: float = 2.0
 var _barks: int = 0
 ## They already spoke up by themselves this time around (TUNE).
 var _spoke: bool = false
+## It is all over; another lesson doesn't change that.
+var _was_done: bool = false
 
 
 func reset() -> void:
 	story = {}
 	stage = Stage.NONE
 	talk = null
+	rescue.reset()
 	blocked = 0
 	_missed = 0
 	_told = 0
@@ -84,14 +91,18 @@ func reset() -> void:
 	_bark_in = 2.0
 	_barks = 0
 	_spoke = false
+	_was_done = false
 
 
 ## The hero came to the land of [param w]: the first time somebody lives there and has a story.
 func settle(w: GameWorld) -> void:
-	if book == null or not story.is_empty() or w.map.home == null:
+	if book == null or w.map.home == null or story.has("truth"):
 		return
 	var race := str(w.look.get("race", "human"))
-	story = book.roll(race, w.map.home.kind, hash([w.world_seed(), int(w.look.get("seed", 0)), race, "first mission"]))
+	var rolled := book.roll(race, w.map.home.kind, hash([w.world_seed(), int(w.look.get("seed", 0)), race, "first mission"]))
+	# A game from before the pet could be found keeps what was said.
+	rolled.merge(story, true)
+	story = rolled
 
 
 # ------------------------------------------------------------------ where
@@ -117,7 +128,14 @@ func near(w: GameWorld) -> String:
 		return ""
 	var at := Vector2(w.player.x, w.player.y)
 	var what := "person" if at.distance_to(_spot(w, home.person)) < TALK_REACH else "sign" if at.distance_to(_spot(w, home.post)) < READ_REACH else ""
+	if rescue.can_open_chest(w):
+		what = "chest"
 	return what if what != "" and not _is_danger(w) else ""
+
+
+## The neighbor has something new to say.
+func has_news() -> bool:
+	return stage <= Stage.ASKED or (rescue.step == Rescue.Step.HOME and stage != Stage.DONE)
 
 
 static func _is_danger(w: GameWorld) -> bool:
@@ -133,13 +151,14 @@ func marks(w: GameWorld) -> Dictionary[String, Vector2i]:
 	var home := w.land.store.start_home() if w.land != null and not story.is_empty() else null
 	if home != null:
 		for id: String in marked:
-			out[id] = home.person if id == "home" else home.ruins_area().get_center()
+			out[id] = home.person if id == "home" else home.arena()
 	return out
 
 
 ## The mark to go to now ("" = none).
 func goal() -> String:
-	return "ruins" if stage == Stage.SEARCH and marked.has("ruins") else ""
+	var to := "home" if rescue.is_friend() else "ruins"
+	return to if stage == Stage.SEARCH and marked.has(to) else ""
 
 
 ## The hero has been to the ruins.
@@ -168,7 +187,7 @@ func start(w: GameWorld) -> bool:
 	w.has_move_target = false
 	w.player.vx = 0.0
 	w.player.vy = 0.0
-	var there := _spot(w, w.map.home.person if who == "person" else w.map.home.post) - Vector2(w.player.x, w.player.y)
+	var there := _spot(w, w.map.home.person if who == "person" else rescue.chest if who == "chest" else w.map.home.post) - Vector2(w.player.x, w.player.y)
 	if there.length() > 1.0:
 		w.player.aim = there.normalized()
 		w.player.facing_left = there.x < 0.0
@@ -179,10 +198,22 @@ func start(w: GameWorld) -> bool:
 		w.note("sign", str(story["place"]))
 		_go_on(w)
 		return true
+	if who == "chest":
+		rescue.open_chest(w)
+		_say(_list("chest"), [])
+		talk.who = "chest"
+		_go_on(w)
+		return true
 	_met += 1
 	w.note("talk", "met " + STAGE_NAMES[stage], _met)
 	_mark(w, "home")
+	if rescue.step == Rescue.Step.HOME and stage != Stage.DONE:
+		_say(_list("reunion"), ["truth"])
+		_go_on(w)
+		return true
 	match stage:
+		Stage.DONE:
+			_say([_nth("after", _met)], ["practice", "bye"])
 		Stage.NONE:
 			_say([str(story["hello"])], ["storm", "all_right"])
 		Stage.ASKED:
@@ -261,6 +292,8 @@ func choose(w: GameWorld, index: int) -> void:
 			_say([str(story["no"])], [])
 		"offer":
 			_say([str(story["thanks"]), str(story["shield"]), str(story["mark"]), str(story["jumpy"]), str(story["teach"])], [], "lesson")
+		"truth":
+			_say(_list("truth"), [], "done")
 		"where":
 			_ask_again([str(story["where"])])
 		"more":
@@ -281,11 +314,28 @@ func _after(w: GameWorld, then: String) -> void:
 			_start_lesson(w)
 		"practice":
 			_start_lesson(w)
+		"done":
+			_finish(w)
 		"search":
+			if stage == Stage.DONE or _was_done:
+				stage = Stage.DONE
+				return
 			stage = Stage.SEARCH
 			w.note("mission", "search " + str(story["pet"]))
 	# There is something to lose now.
 	w.save_wanted = true
+
+
+## The pet is home and everything is said.
+func _finish(w: GameWorld) -> void:
+	stage = Stage.DONE
+	_was_done = true
+	# Whoever went to the ruins by themselves gets it now.
+	if w.gear != null and not w.gear.shield_equipped():
+		_give_shield(w)
+	w.player.hp = w.player.max_hp
+	w.leveling.add(w, REWARD)
+	w.note("mission", "done", REWARD)
 
 
 func _give_shield(w: GameWorld) -> void:
@@ -355,7 +405,10 @@ func caught(w: GameWorld, by_shield: bool) -> void:
 		_bark(_nth("blocked", blocked))
 		return
 	stage = Stage.SEARCH
-	_say([str(story["praise"]), str(story["promise"]), str(story["bye"])], [], "search")
+	if _was_done:
+		_say([str(story["praise"])], [], "search")
+	else:
+		_say([str(story["praise"]), str(story["promise"]), str(story["bye"])], [], "search")
 	_go_on(w)
 	w.cancel_charge()
 
@@ -372,6 +425,7 @@ func update(w: GameWorld, dt: float) -> void:
 	var from := person_at(w)
 	if from == Vector2.INF:
 		return
+	rescue.update(w, w.map.home, dt)
 	var far := from.distance_to(Vector2(w.player.x, w.player.y))
 	if stage == Stage.PRACTICE:
 		_update_lesson(w, dt)
@@ -389,12 +443,12 @@ func update(w: GameWorld, dt: float) -> void:
 	_bark_in -= dt
 	if _bark_in <= 0.0 and bark_left <= 0.0:
 		_bark_in = BARK_EVERY
-		_bark(_nth("barks", _barks))
+		_bark(_nth("glad" if rescue.step == Rescue.Step.HOME else "barks", _barks))
 		_barks += 1
 
 
 func to_dict() -> Dictionary:
-	return {"story": story, "stage": stage, "told": _told, "met": _met, "marked": marked, "found": _found}
+	return {"story": story, "stage": Stage.DONE if _was_done else stage, "told": _told, "met": _met, "marked": marked, "found": _found, "rescue": rescue.to_dict()}
 
 
 ## Games from before there was a mission have none.
@@ -409,12 +463,16 @@ func apply_dict(d: Dictionary) -> void:
 	_met = int(d.get("met", 0))
 	marked.assign(d.get("marked", []))
 	_found = bool(d.get("found", false))
+	_was_done = stage == Stage.DONE
+	rescue.apply_dict(d.get("rescue", {}))
 
 
 ## Everything, also what is going on right now (recorded runs).
 func to_snapshot() -> Dictionary:
 	var s := to_dict().duplicate(true)
+	s["wasDone"] = _was_done
 	s["lesson"] = [blocked, _missed, _throw_in, stage]
+	s["pet"] = rescue.to_snapshot()
 	s["bark"] = [bark, bark_left, _bark_in, _barks, _spoke]
 	if talk != null:
 		s["talk"] = [talk.who, talk.pages, talk.page, talk.ids, talk.answers, talk.then]
@@ -428,6 +486,9 @@ func apply_snapshot(s: Dictionary) -> void:
 	_missed = int(lesson[1])
 	_throw_in = float(lesson[2])
 	stage = int(lesson[3]) as Stage
+	_was_done = _was_done or bool(s.get("wasDone", false))
+	if s.has("pet"):
+		rescue.apply_snapshot(s["pet"])
 	var mutters: Array = s["bark"]
 	bark = str(mutters[0])
 	bark_left = float(mutters[1])

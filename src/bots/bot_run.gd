@@ -82,7 +82,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	world.play_log.on = true
 	var style := rules.bots.style(order.style)
 	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]), rules.bots.pace)
-	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows)
+	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows, rules.armors)
 	if not style.melee:
 		gear.ranged_active = true
 	if order.kind == JOURNEY and tuning.bare_start:

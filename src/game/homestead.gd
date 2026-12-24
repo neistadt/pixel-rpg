@@ -37,8 +37,11 @@ var post: Vector2i = Vector2i.ZERO
 var kind: String = ""
 var props: Array[Scenery.Prop] = []
 var house: HomeSite = null
+## What still stands of the ruins, where the pet is.
+var den: HomeSite = null
 ## Where the one who lives there stands, and all tiles of the road.
 var person: Vector2i = Vector2i.ZERO
+var _arena: Vector2i = Vector2i.ZERO
 var _paved: Dictionary[Vector2i, bool] = {}
 var _patches: Dictionary[Vector2i, String] = {}
 
@@ -63,9 +66,16 @@ func reserves(area: Rect2i) -> bool:
 	return road.any(func(t: Vector2i) -> bool: return wide.has_point(t))
 
 
-## Too close to the road or the home for anything that attacks on sight?
+## The middle of the open ground in the ruins, in front of the den.
+func arena() -> Vector2i:
+	return _arena
+
+
+## Too close to the road, the home or the ruins for anything that attacks on sight?
 func is_quiet(tile: Vector2i) -> bool:
 	if Vector2(tile).distance_to(yard_area().get_center()) < QUIET_HOME:
+		return true
+	if Vector2(tile).distance_to(ruins_area().get_center()) < QUIET_HOME:
 		return true
 	for i: int in range(0, road.size(), 4):
 		if Vector2(tile).distance_to(road[i]) < QUIET_ROAD:
@@ -304,6 +314,11 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 	# Everybody has their own way to live in it.
 	var layouts: Array[HomeDef.Layout] = homes.kinds[kind]
 	house = HomeSite.build(layouts[absi(hash([yard, kind, "rooms"])) % layouts.size()], yard + scene.house)
+	house.kind = kind
+	var dens: Array[HomeDef.Layout] = homes.kinds["den"]
+	den = HomeSite.build(dens[absi(hash([ruins, "den"])) % dens.size()], ruins + (scenery.scenes["ruins"] as SceneryDef.Scene).house)
+	den.kind = "den"
+	_arena = ruins + (scenery.scenes["ruins"] as SceneryDef.Scene).hero
 	_furnish(yard, scene)
 	_furnish(ruins, scenery.scenes["ruins"])
 	var board := Scenery.Prop.new()
@@ -378,6 +393,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 				if _patches.has(tile):
 					window.ground[i] = def.ground_index(_patches[tile])
 	house.stamp(window)
+	den.stamp(window)
 	var trail := def.ground_index("dirt")
 	for t: Vector2i in _paved:
 		if not room.has_point(t):

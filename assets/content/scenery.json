@@ -79,16 +79,16 @@
       {"ground": "short_grass", "at": [14, 10], "reach": [13.5, 9.5]},
       {"ground": "dirt", "at": [13, 6], "reach": [9.5, 4.8]}
     ]},
-    "ruins": {"size": [28, 20], "hero": [13, 8], "items": [
-      {"prop": "ruin_wall", "at": [7, 13]}, {"prop": "ruin_wall", "at": [15, 14]}, {"prop": "ruin_corner", "at": [21, 11]}, {"prop": "column", "at": [9, 9]},
-      {"prop": "column_broken", "at": [17, 10]}, {"prop": "column", "at": [17, 6]}, {"prop": "column_broken", "at": [9, 5]}, {"prop": "column_fallen", "at": [12, 11]},
-      {"prop": "ruin_corner", "at": [5, 8]}, {"prop": "rubble", "at": [13, 14]}, {"prop": "rubble", "at": [19, 9]}, {"prop": "rubble", "at": [7, 6]},
-      {"prop": "flagstones", "at": [12, 7]}, {"prop": "flagstones", "at": [11, 4]}, {"prop": "flagstones", "at": [14, 9]}, {"prop": "rubble", "at": [14, 5]},
-      {"prop": "ruin_wall", "at": [18, 16]}, {"prop": "ruin_corner", "at": [2, 13]}, {"prop": "column_broken", "at": [23, 5]}, {"prop": "rubble", "at": [22, 14]},
-      {"prop": "rubble", "at": [3, 3]}, {"prop": "column", "at": [24, 11]}, {"prop": "flagstones", "at": [15, 13]}
+    "ruins": {"size": [28, 20], "hero": [13, 5], "house": [7, 10], "items": [
+      {"prop": "ruin_wall", "at": [1, 17]}, {"prop": "ruin_wall", "at": [22, 17]}, {"prop": "ruin_corner", "at": [2, 12]}, {"prop": "ruin_corner", "at": [24, 11]},
+      {"prop": "column", "at": [4, 8]}, {"prop": "column_broken", "at": [22, 8]}, {"prop": "column", "at": [22, 3]}, {"prop": "column_broken", "at": [4, 3]},
+      {"prop": "column_fallen", "at": [1, 5]}, {"prop": "column_fallen", "at": [24, 5]}, {"prop": "rubble", "at": [5, 10]}, {"prop": "rubble", "at": [21, 12]},
+      {"prop": "rubble", "at": [3, 1]}, {"prop": "rubble", "at": [18, 1]}, {"prop": "rubble", "at": [24, 14]}, {"prop": "flagstones", "at": [12, 6]},
+      {"prop": "flagstones", "at": [9, 4]}, {"prop": "flagstones", "at": [16, 3]}, {"prop": "flagstones", "at": [12, 2]}, {"prop": "flagstones", "at": [7, 7]},
+      {"prop": "flagstones", "at": [18, 7]}, {"prop": "ruin_wall", "at": [9, 1]}
     ], "patches": [
       {"ground": "pebbles", "at": [14, 10], "reach": [12.5, 8.5]},
-      {"ground": "dirt", "at": [13, 7.5], "reach": [5, 4]}
+      {"ground": "dirt", "at": [13, 6], "reach": [7, 3.6]}
     ]}
   },
   "cove": {

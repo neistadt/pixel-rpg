@@ -273,7 +273,7 @@ func _think(w: GameWorld) -> void:
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
 		return
-	if _is_with_neighbor(w):
+	if _is_with_neighbor(w) or _is_with_pet(w):
 		return
 	doing = _guide.aim
 	_let_go(w)
@@ -307,7 +307,7 @@ func _talk(w: GameWorld) -> void:
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)
-	if w.mission.stage == Mission.Stage.SEARCH and n > 0:
+	if w.mission.stage >= Mission.Stage.SEARCH and n > 0:
 		# Heard it all.
 		_controls.stat = n - 1
 
@@ -321,11 +321,37 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near == "" or near == "person" and w.mission.stage == Mission.Stage.SEARCH or near == "sign" and _knows_sign:
+	if near == "" or near == "person" and not w.mission.has_news() or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
 	_controls.acts |= HeroControls.PRESS
+	return true
+
+
+## Goes through the door of the den, lets the pet run into the shield, waits until it is a friend, and
+## goes out again.
+func _is_with_pet(w: GameWorld) -> bool:
+	var home := w.map.home
+	if home == null or w.mission.story.is_empty() or w.mission.stage < Mission.Stage.SEARCH:
+		return false
+	var r := w.mission.rescue
+	var hero := Vector2(w.player.x, w.player.y)
+	var door := (Vector2(home.den.doorstep().position - w.map.origin) + Vector2(1.0, 0.5)) * T
+	var inside := w._in_fort == home.den
+	if not inside and (r.step not in [Rescue.Step.OPENED, Rescue.Step.UNLOCKED] or hero.distance_to(door) > T * 3.0):
+		return false
+	doing = "pet"
+	_let_go(w)
+	var to := Vector2(r.x, r.y) - hero
+	# In and out in one line with the door.
+	var aside := Vector2(signf(door.x - hero.x), 0.0) if absf(hero.x - door.x) > 4.0 and absf(hero.y - door.y) > T else Vector2.ZERO
+	if r.is_friend():
+		_steer(aside if aside != Vector2.ZERO else Vector2(clampf((door.x - hero.x) / T, -1.0, 1.0), -1.0).normalized())
+	elif hero.y < door.y + T * 5.0:
+		_steer(aside if aside != Vector2.ZERO else Vector2(clampf((door.x - hero.x) / T, -1.0, 1.0), 1.0).normalized())
+	else:
+		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 	return true
 
 

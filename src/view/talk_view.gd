@@ -19,6 +19,7 @@ var _talk: Mission.Talk = null
 var _page: int = -1
 var _age: float = 0.0
 ## The neighbor's head, and what the sign points along (world, y up).
+var _chest: ImageTexture = null
 var _face: Texture2D = null
 var way: Vector2 = Vector2.ZERO
 ## Letters shown so far.
@@ -97,6 +98,7 @@ func _draw() -> void:
 	_rects.clear()
 	var u := _unit
 	var is_sign := _talk.who == "sign"
+	var is_chest := _talk.who == "chest"
 	var w := minf(WIDE * u, _safe.size.x - 8.0 * u)
 	var chars := int((w / u - PAD * 3.0 - FACE) / (_font.width + 1))
 	var lines := PixelText.wrap(_talk.text(), chars)
@@ -127,10 +129,15 @@ func _draw() -> void:
 	draw_rect(face.grow(-u), c_dim)
 	if is_sign:
 		_draw_way(face)
+	elif is_chest:
+		if _chest == null:
+			_chest = PixelAssets.make_texture(PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/home/treasure_open.json")))
+		var scale := minf(face.size.x / _chest.get_width(), face.size.y / _chest.get_height()) * 0.8
+		draw_texture_rect(_chest, Rect2(face.get_center() - _chest.get_size() * scale / 2.0, _chest.get_size() * scale), false)
 	elif _face != null:
 		draw_texture_rect(_face, face.grow(-u), false)
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)
-	_text("Signpost" if is_sign else str(_world.mission.story["npc"]), at, u, c_gold)
+	_text("Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["npc"]), at, u, c_gold)
 	at.y += 14.0 * u
 	var left := _shown
 	for line: String in lines:

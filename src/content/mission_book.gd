@@ -4,9 +4,10 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Lists of lines everybody shares, and those every temper has of its own.
-const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where"]
+const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
+	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
-const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye"]
+const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
 
 var _data: Dictionary = {}
 
@@ -96,7 +97,21 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 		story[key] = _shuffled(rng, _data[key]).map(tell)
 	for key: String in HERO:
 		story["hero_" + key] = some.call(hero, key)
+	# The rest came later: picked last, so that games from before keep their story.
+	story["chest"] = [some.call(_data, "chests"), some.call(_data, "keys")]
+	story["reunion"] = [some.call(_data, "reunions"), some.call(_data, "debts")]
+	story["truth"] = more.slice(0, 2).map(tell) + [some.call(_data, "changes"), some.call(_data, "truths")]
+	story["after"] = _shuffled(rng, _data["afters"]).map(tell)
+	story["glad"] = _shuffled(rng, _data["glads"]).map(tell)
 	return story
+
+
+## What kind of animal the pet [param id] is: its sprite, palette and sounds.
+func pet(id: String) -> Dictionary:
+	for p: Dictionary in _data["pets"]:
+		if p["id"] == id:
+			return p
+	return {}
 
 
 static func _said(line: String, says: Dictionary) -> String:

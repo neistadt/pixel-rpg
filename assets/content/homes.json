@@ -21,6 +21,41 @@
     {"id": "hide_rug", "sprite": "sprites/home/hide_rug.json", "size": [4, 3], "hangs": true}
   ],
   "homes": {
+    "den": {
+      "walls": "", "face": "sprites/home/den.json", "faceLeft": -16,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "W,,,,,,,,,,,W",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "##W##DD##W###"
+          ],
+          "things": [["crate", 1, 7], ["barrel", 2, 7], ["sack", 1, 6], ["stones", 9, 1], ["pillar", 3, 4], ["pillar", 9, 4], ["tapestry_red", 5, 7]],
+          "torches": [[8, 8]]
+        },
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "W,,,,,,,,,,,W",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "#,,,,,,,,,,,#",
+            "##W##DD##W###"
+          ],
+          "things": [["stones", 1, 1], ["crate", 11, 1], ["crate", 10, 1], ["barrel", 11, 2], ["pillar", 3, 4], ["pillar", 9, 4], ["tapestry_blue", 3, 7]],
+          "torches": [[7, 8]]
+        }
+      ]
+    },
     "farm": {
       "walls": "farm", "face": "sprites/home/farm.json", "faceLeft": -16,
       "layouts": [

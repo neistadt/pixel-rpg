@@ -69,6 +69,12 @@ class Fist:
 	## The fist itself (world px).
 	var size: float = 6.0
 	var phase: Phase = Phase.ANY
+	## Where the right arm is joined to the body, from its middle (sprite px, y up); the left one mirrors it.
+	var shoulder: Vector2 = Vector2(12.0, 2.0)
+	## How long the upper arm and the forearm each look at rest (px).
+	var arm: float = 12.0
+	## Outline, dark, middle and light of the arms, then moss if they have any.
+	var colors: Array[Color] = [Color("#1a1c2c"), Color("#333c57"), Color("#566c86"), Color("#94b0c2")]
 
 
 ## Shoots balls at the player when they are within [member shot_range]. The shield stops them.
@@ -313,6 +319,13 @@ static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
 		e.fist.knockback = float(d.get("knockback", e.fist.knockback))
 		e.fist.size = float(d.get("size", e.fist.size))
 		e.fist.phase = _phase(str(d.get("phase", "any")))
+		e.fist.arm = float(d.get("arm", e.fist.arm))
+		var at: Array = d.get("shoulder", [])
+		if at.size() == 2:
+			e.fist.shoulder = Vector2(float(at[0]), float(at[1]))
+		var colors: Array = d.get("colors", [])
+		if colors.size() >= 4:
+			e.fist.colors.assign(colors.map(func(c: Variant) -> Color: return Color(str(c))))
 	if item.has("shoot"):
 		var d: Dictionary = item["shoot"]
 		e.shooter = Shooter.new()
