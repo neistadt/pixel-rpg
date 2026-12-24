@@ -40,6 +40,8 @@ var px: float = 0.0
 ## Marks on the map: [icon, tile, name, is it where to go], and the icons by id.
 var marks: Array[Array] = []
 var mark_icons: Dictionary = {}
+## The waypoints the hero woke (tiles).
+var waypoints: Array[Vector2i] = []
 var _font: PixelAssets.PixelFont
 ## Ground index -> its color on the map.
 var _colors: Array[Color] = []
@@ -89,6 +91,18 @@ func _init(font: PixelAssets.PixelFont, colors: Array[Color], entrance: Texture2
 
 ## Shows what [param atlas] knows with the hero ([param tile]) in the middle.
 func open(atlas: WorldAtlas, tile: Vector2) -> void:
+	picture(atlas)
+	if atlas.visited.size() != _outlined:
+		_outlines = outlines(atlas.plan, atlas.visited)
+		_outlined = atlas.visited.size()
+	_seen_lines = seen_part(_outlines, atlas)
+	_hero = tile
+	center = tile
+	visible = true
+
+
+## The land seen so far, one pixel per spot of [param atlas] and north up ([method pixel_of]).
+func picture(atlas: WorldAtlas) -> Texture2D:
 	if atlas != _atlas:
 		_atlas = atlas
 		_image = Image.create_empty(atlas.size, atlas.size, false, Image.FORMAT_RGBA8)
@@ -108,13 +122,13 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_paint(atlas.news[k])
 	_painted = atlas.news.size()
 	_texture.update(_image)
-	if atlas.visited.size() != _outlined:
-		_outlines = outlines(atlas.plan, atlas.visited)
-		_outlined = atlas.visited.size()
-	_seen_lines = seen_part(_outlines, atlas)
-	_hero = tile
-	center = tile
-	visible = true
+	return _texture
+
+
+## Where a tile of the world is on [method picture].
+static func pixel_of(atlas: WorldAtlas, tile: Vector2) -> Vector2:
+	var spot := tile / WorldAtlas.SPOT + Vector2.ONE * WorldAtlas.MARGIN
+	return Vector2(spot.x, atlas.size - spot.y)
 
 
 ## Colors the land seen by whose it is, or back to how it looks.
@@ -357,6 +371,8 @@ func _draw() -> void:
 	for found: Array in _atlas.entrances.values():
 		for at: Vector2i in found:
 			_icon(_entrance, at)
+	for at: Vector2i in waypoints:
+		_icon(mark_icons.get("waypoint", null), at)
 	_named.clear()
 	for m: Array in marks:
 		_draw_mark(m)

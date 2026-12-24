@@ -58,6 +58,9 @@ var quests: Dictionary = {}
 var keys: Array = []
 ## Killed monsters that stay dead ([method Fallen.to_data]).
 var fallen: Array = []
+## The waypoints awake ([method Waypoints.to_dict]) and what was found ([method Discoveries.to_dict]; empty: saved before that counted).
+var waypoints: Dictionary = {}
+var found: Dictionary = {}
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -101,6 +104,8 @@ static func of(w: GameWorld) -> SavedGame:
 	g.quests = w.quests.to_dict()
 	g.keys = w.keyring.to_data()
 	g.fallen = w.fallen.to_data()
+	g.waypoints = w.waypoints.to_dict()
+	g.found = w.discoveries.to_dict()
 	return g
 
 
@@ -172,7 +177,7 @@ func to_bytes() -> PackedByteArray:
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
 		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys,
-		"fallen": fallen,
+		"fallen": fallen, "waypoints": waypoints, "found": found,
 	})
 
 
@@ -213,6 +218,8 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.quests = d.get("quests", {})
 	g.keys = d.get("keys", [])
 	g.fallen = d.get("fallen", [])
+	g.waypoints = d.get("waypoints", {})
+	g.found = d.get("found", {})
 	return g
 
 

@@ -508,6 +508,8 @@ class Gain:
 	var text: String
 	var kind: Kind
 	var age: float = 0.0
+	## Seconds it shows.
+	var lasts: float = DURATION
 
 	func _init(px: float, py: float, label: String, what: Kind) -> void:
 		x = px

@@ -95,6 +95,9 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		clear.append(home.house.behind())
 		clear.append(home.den.behind())
 		clear.append(home.ruins_area())
+	for site: WaypointSites.Site in store.waypoints_in(area):
+		WaypointSites.stamp(site, map, trees)
+		clear.append(site.clearing())
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	# No surf in the pond of the first valley.

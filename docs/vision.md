@@ -461,6 +461,17 @@ truth; propose changes via PR, don't silently diverge.
   arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
   through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
+- Waypoints (`WaypointSites`, `Waypoints`, `WaypointLook`, `TravelView`; David, Dec 24): an old stone with a gem, one in the
+  middle of every town's square and one in every other zone. It sleeps until the hero comes close, then it stays awake for
+  good. At one that is awake the action button shows a gem and opens the list of all the others awake, nearest first,
+  with a map; the hero dissolves into light and comes together there. Fast travel is only between waypoints. The world
+  stands still meanwhile, and the light swells and fades slowly, never a flash. Neither map nor list tells of one that
+  still sleeps. After dying in the open the hero comes to at the nearest one awake, at the beach before there is any.
+  Their places follow from the plan and the land, so worlds planned before have them too; the first ruins have theirs
+  within 30 tiles or so. TUNE World: wake at waypoints, list opens by itself (off).
+- Finding things gives XP once (`Discoveries`; David, Dec 24): a new zone, dungeon, fort or town, more where it is more
+  dangerous. The amounts are data (`world.json`: `discovery`, `xp` of a feature), TUNE scales them. The zone the hero
+  starts in gives none, nor does what an older saved game had seen already.
 - Steps left: more missions (the first has begun, see above) and closed zones. The easy zones hold animals (see "Animals"); monsters
   picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.

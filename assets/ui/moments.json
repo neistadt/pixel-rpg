@@ -1,9 +1,11 @@
 {
-  "notes": "Big moments the game stages (issue 54). Keys are the cues the rules send; a boss cue (boss:<id>) uses \"boss\" and {name} becomes the boss's name. A zone of the larger world (zone:<name>) uses \"zone\" the same way. text: large letters in the middle. subtitle: smaller letters under it; subtitleBelow: the same on a dungeon's lower floors, {n} is how far down. A new level (level:<number>) uses \"level\" the same way. letterbox: black bars slide in at top and bottom. hold: seconds the text stays.",
+  "notes": "Big moments the game stages (issue 54). Keys are the cues the rules send; a boss cue (boss:<id>) uses \"boss\" and {name} becomes the boss's name. A zone of the larger world (zone:<name>) uses \"zone\" the same way. text: large letters in the middle. subtitle: smaller letters under it; subtitleBelow: the same on a dungeon's lower floors, {n} is how far down. A slash and a number after it is the XP for finding it, {n} in subtitleBelow. A town found (town:<name>/<XP>) and a waypoint that wakes (waypoint:) have their own. A new level (level:<number>) uses \"level\" the same way. letterbox: black bars slide in at top and bottom. hold: seconds the text stays.",
   "area:dungeon": {"text": "The Dungeon", "subtitle": "Ground floor", "subtitleBelow": "B{n}", "letterbox": false, "hold": 1.6},
   "area:fort": {"text": "The Fort", "letterbox": false, "hold": 1.6},
   "area:outdoors": {"text": "The Outdoors", "letterbox": false, "hold": 1.6},
   "level": {"text": "Level {name}", "letterbox": false, "hold": 1.0},
-  "zone": {"text": "{name}", "letterbox": false, "hold": 1.6},
+  "waypoint": {"text": "Waypoint awake", "subtitle": "Touch it to travel between them", "letterbox": false, "hold": 1.6},
+  "town": {"text": "{name}", "subtitleBelow": "Town found: +{n} XP", "letterbox": false, "hold": 2.0},
+  "zone": {"text": "{name}", "subtitleBelow": "New land: +{n} XP", "letterbox": false, "hold": 1.6},
   "boss": {"text": "{name}", "letterbox": true, "hold": 2.2}
 }

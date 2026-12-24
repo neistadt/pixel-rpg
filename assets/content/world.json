@@ -16,6 +16,7 @@
   },
   "startLand": "coast",
   "difficulty": {"levels": 10, "pocketExtra": 4},
+  "discovery": {"zone": 15, "harder": 0.25},
   "lands": [
     {"id": "mountains", "name": "Mountains", "color": "#8b93a3", "measure": "mountain", "atLeast": 0.42, "base": "pebbles", "cliff": "crag",
       "trees": {"branches": 0.0004, "open": 0.008, "dense": 0.12, "woodsFrom": 0.45, "grounds": ["short_grass", "dirt"], "mix": [["dead", 2], ["pine", 8], ["stump", 0.5]]},
@@ -75,11 +76,11 @@
     ]}
   ],
   "features": [
-    {"id": "dungeon", "name": "Dungeon", "perZone": 0.5, "lands": [], "likes": "high"},
-    {"id": "mountain_dungeon", "name": "Mountain dungeon", "perZone": 0.2, "lands": ["mountains", "hills"], "likes": "high", "room": 8},
-    {"id": "fort", "name": "Fort", "perZone": 0.25, "lands": ["plains", "coast", "hills", "lakeland", "forest"], "likes": "", "room": 8},
-    {"id": "town", "name": "Town", "perZone": 0.0, "lands": [], "likes": "", "room": 8},
-    {"id": "capital", "name": "Capital", "perZone": 0.0, "lands": [], "likes": "", "room": 8}
+    {"id": "dungeon", "xp": 20, "name": "Dungeon", "perZone": 0.5, "lands": [], "likes": "high"},
+    {"id": "mountain_dungeon", "xp": 25, "name": "Mountain dungeon", "perZone": 0.2, "lands": ["mountains", "hills"], "likes": "high", "room": 8},
+    {"id": "fort", "xp": 25, "name": "Fort", "perZone": 0.25, "lands": ["plains", "coast", "hills", "lakeland", "forest"], "likes": "", "room": 8},
+    {"id": "town", "xp": 40, "name": "Town", "perZone": 0.0, "lands": [], "likes": "", "room": 8},
+    {"id": "capital", "xp": 80, "name": "Capital", "perZone": 0.0, "lands": [], "likes": "", "room": 8}
   ],
   "peoples": {
     "share": 0.16, "towns": [4, 5], "site": [72, 64], "firstTown": [600, 1100], "road": 3,

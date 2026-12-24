@@ -110,6 +110,8 @@ class Feature:
 	var likes: String = ""
 	## No other feature is this close (cells).
 	var room: int = 1
+	## XP for finding one ([Discoveries]).
+	var xp: int = 0
 
 
 ## A feature every world has, this far on foot (tiles) from where each people starts.
@@ -199,6 +201,9 @@ var start_land: String = ""
 var walk: Walk = null
 var difficulty_levels: int = 1
 var pocket_extra: int = 0
+## XP for coming to a new zone, and how much more each level of difficulty adds (a share of it).
+var discovery_zone: int = 0
+var discovery_harder: float = 0.0
 var lands: Array[Land] = []
 var borders: Borders = Borders.new()
 var features: Array[Feature] = []
@@ -232,6 +237,9 @@ static func parse(text: String) -> WorldDef:
 	var difficulty: Dictionary = d.get("difficulty", {})
 	w.difficulty_levels = int(difficulty.get("levels", 1))
 	w.pocket_extra = int(difficulty.get("pocketExtra", 0))
+	var discovery: Dictionary = d.get("discovery", {})
+	w.discovery_zone = int(discovery.get("zone", 0))
+	w.discovery_harder = float(discovery.get("harder", 0.0))
 	if w.cell_tiles < 1 or not (0.0 < w.sea and w.sea < w.hills and w.hills < w.mountains) or w.edge_share <= 0.0 or w.rim_cells < 1 or w.difficulty_levels < 1:
 		return _bad("its sizes or heights are out of order")
 	var names: Dictionary = d.get("names", {})
@@ -295,6 +303,7 @@ static func parse(text: String) -> WorldDef:
 		f.lands = _strings(item.get("lands", []))
 		f.likes = str(item.get("likes", ""))
 		f.room = int(item.get("room", 1))
+		f.xp = int(item.get("xp", 0))
 		for id: String in f.lands:
 			if w.land_index(id) < 0:
 				return _bad("feature '%s' wants unknown land '%s'" % [f.id, id])

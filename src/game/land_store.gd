@@ -15,6 +15,7 @@ const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
 const COVE_FILE := "cove.bin"
 const HOME_FILE := "home.bin"
+const WAYPOINT_FILE := "waypoints.bin"
 const BEGUN_FILE := "begun.bin"
 ## Added to the name of the file before the newest one, where that is kept.
 const OLD := ".old"
@@ -38,6 +39,7 @@ var home_kind: String = "farm"
 var homes: HomeDef = null
 var _home: Homestead = null
 var _home_known: bool = false
+var _waypoints: WaypointSites = null
 ## Whose hero walks here, where everybody starts somewhere else ([member WorldPlan.origins]; "" = all
 ## start in one place). The first beach and the neighbor are theirs alone, and stored under their name.
 var _people: String = ""
@@ -195,6 +197,20 @@ func start_home() -> Homestead:
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home
+
+
+## The waypoints in [param area] (tiles of the world) or right beside it.
+func waypoints_in(area: Rect2i) -> Array[WaypointSites.Site]:
+	var path := _folder.path_join(_own(WAYPOINT_FILE))
+	if _waypoints == null and _folder != "" and FileAccess.file_exists(path):
+		_waypoints = WaypointSites.from_bytes(FileAccess.get_file_as_bytes(path))
+	var settled: Array[bool] = [_waypoints == null]
+	if _waypoints == null:
+		_waypoints = WaypointSites.of(plan, start_home())
+	var out := _waypoints.within(self, area, settled)
+	if settled[0] and _folder != "":
+		_write(_own(WAYPOINT_FILE), _waypoints.to_bytes())
+	return out
 
 
 ## There are dungeons like [param defs] in this world.

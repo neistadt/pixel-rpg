@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## For now: full hit points, quiver and stamina, on the floor you died on by the stairs you
 ## came down (TUNE "Respawn on the floor you died on"; off, or on the ground floor: at the
-## dungeon's start; in a larger world: on the beach where they woke up). Bosses start over (David,
+## dungeon's start; in a larger world: at the nearest waypoint they woke,
+## or on the beach where they came ashore as long as there is none; TUNE "Dying in the open"). Bosses start over (David,
 ## Dec 23; TUNE "Bosses heal when you die"); other enemies and loot stay as they were.
 
 ## Nothing hurts the hero for this long after coming back (seconds).
@@ -73,6 +74,12 @@ func revive(w: GameWorld) -> void:
 	w.refill_quiver()
 	w.stamina.refill()
 	if w.land != null and not (w.below != null and w.tuning().respawn_on_floor):
+		var tile := w.below.front() if w.below != null else Vector2i(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)) + w.map.origin
+		var by := w.waypoints.nearest(tile) if w.tuning().wake_at_waypoint else ""
+		w.note("woke", "beach" if by == "" else "waypoint", Vector2((w.land.home if by == "" else w.waypoints.awake[by]) - tile).length())
+		if by != "":
+			w.waypoints.bring(w, by)
+			return
 		# Back where they woke up, which may be far from here.
 		w.land.go_to(w.land.home)
 		return

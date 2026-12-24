@@ -61,17 +61,17 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 ## fills {name}. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
 	var key := cue_id.get_slice(":", 0)
-	if key not in ["boss", "zone", "level"]:
+	if key not in ["boss", "zone", "level", "town", "waypoint"]:
 		key = cue_id.get_slice("/", 0)
 	if not _moments.has(key):
 		return false
 	var m: Dictionary = _moments[key]
-	text = str(m.get("text", "")).replace("{name}", boss_name)
+	text = str(m.get("text", "")).replace("{name}", boss_name.get_slice("/", 0))
 	subtitle = floor_name(cue_id)
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
-	_zone = key == "zone"
-	var quick := boss or key == "level"
+	_zone = key == "zone" or key == "town"
+	var quick := boss or key == "level" or key == "waypoint"
 	fade_in = FADE_IN if quick else place_wipe
 	fade_out = FADE_OUT if quick else place_wipe
 	hold = float(m.get("hold", 1.5))
@@ -88,7 +88,7 @@ func title(cue_id: String) -> String:
 ## The floor a cue names, "Ground floor" or "B1" ("" for places without floors). A number
 ## after a slash is how many floors down it is: "area:dungeon/2".
 func floor_name(cue_id: String) -> String:
-	var m: Dictionary = _moments.get(cue_id.get_slice("/", 0), {})
+	var m: Dictionary = _moments.get(cue_id.get_slice("/", 0), _moments.get(cue_id.get_slice(":", 0), {}))
 	if not cue_id.contains("/"):
 		return str(m.get("subtitle", ""))
 	return str(m.get("subtitleBelow", "")).replace("{n}", cue_id.get_slice("/", 1))
