@@ -318,6 +318,8 @@ truth; propose changes via PR, don't silently diverge.
     (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
     ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must
     never settle what the storm really is.
+  - Its tone is serious (David, Dec 23): the first neighbor sets the tone of the world and the stakes. A land shut in by a
+    storm that has taken somebody from everyone; plain words, grief and warmth, no jokes. Funny characters come later.
   - Worlds from before have no road; the rare new one where none fits goes without.
 - Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
   `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is

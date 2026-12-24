@@ -1096,7 +1096,12 @@ func neighbor() -> HeroSprites:
 	var who := "%s,%s,%d" % [story["sex"], story["race"], story["look"]]
 	if who != _neighbor_for:
 		_neighbor_for = who
-		_neighbor = HeroSprites.new(HeroSprites.roll(str(story["sex"]), str(story["race"]), int(story["look"])))
+		var look := HeroSprites.roll(str(story["sex"]), str(story["race"]), int(story["look"]))
+		# Nobody who misses a friend smiles.
+		for i: int in look.parts.size():
+			if look.parts[i] in ["mouth_smile", "mouth_grin", "mouth_smirk"]:
+				look.parts[i] = "mouth_frown"
+		_neighbor = HeroSprites.new(look)
 	return _neighbor
 
 

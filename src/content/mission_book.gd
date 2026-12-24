@@ -28,7 +28,7 @@ static func parse(json: String) -> MissionBook:
 	for belief: Dictionary in d.get("beliefs", []):
 		if _lines(belief, "say").is_empty() or _lines(belief, "more").is_empty():
 			missing.append("belief " + str(belief.get("id", "?")))
-	for key: String in ["tempers", "beliefs", "pets", "names", "he", "she", "signs", "toss", "places"]:
+	for key: String in ["tempers", "beliefs", "pets", "names", "signs", "toss", "places"]:
 		if not d.has(key):
 			missing.append(key)
 	if not missing.is_empty():
@@ -53,16 +53,15 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	var temper: Dictionary = _pick(rng, _data["tempers"])
 	var belief: Dictionary = _pick(rng, _for(race, _data["beliefs"]))
 	var pet: Dictionary = _pick(rng, _for(race, _data["pets"]))
-	var called := str(_pick(rng, pet["names"]))
-	# The pet's; a few names only fit one.
-	var male := (rng.randf() < 0.5 or (_data["he"] as Array).has(called)) and not (_data["she"] as Array).has(called)
+	# The pet.
+	var male := rng.randf() < 0.5
 	var sex := "male" if rng.randf() < 0.5 else "female"
 	var names: Dictionary = _data["names"]
 	var ruin := str(_pick(rng, _data["ruins"]))
 	var says := {
 		"npc": str(_pick(rng, (names.get(race, names["human"]) as Dictionary)[sex])), "place": str((_data["places"] as Dictionary).get(kind, kind)),
-		"pet": str(pet["id"]), "name": called, "ruins": ruin,
-		"he": "he" if male else "she", "him": "him" if male else "her", "his": "his" if male else "her",
+		"pet": str(pet["id"]), "name": str(_pick(rng, pet["names"])), "ruins": ruin,
+		"he": "he" if male else "she", "him": "him" if male else "her", "his": "his" if male else "her", "himself": "himself" if male else "herself",
 		"He": "He" if male else "She", "His": "His" if male else "Her",
 		"toss": str(_pick(rng, (_data["toss"] as Dictionary)[kind])),
 	}
