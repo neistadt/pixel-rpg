@@ -71,6 +71,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		for p: Scenery.Prop in home.props:
 			if area.grow(8).has_point(Vector2i(p.at)):
 				props.append(p)
+	for town: TownSite in store.towns_in(area):
+		town.stamp(map, trees)
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
 		var piece := p.def as FortDef.Piece

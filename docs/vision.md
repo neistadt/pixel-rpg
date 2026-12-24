@@ -284,7 +284,7 @@ truth; propose changes via PR, don't silently diverge.
     preview has a view of who owns what.
   - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
-    discovered by who owns it. Until towns have people, TUNE Worldgen turns the button on for testing.
+    discovered by who owns it. The first innkeeper they speak to tells them. TUNE Worldgen turns the button on for testing.
   - Worlds from before keep their size and have no territories.
 - While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
@@ -474,6 +474,24 @@ truth; propose changes via PR, don't silently diverge.
 - Steps left: more missions (the first has begun, see above) and closed zones. The easy zones hold animals (see "Animals"); monsters
   picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
+
+## Towns (Dec 24, David)
+
+- A town is 6 to 8 houses around a square. Whoever sells something uses their home as the shop. People sleep on a second
+  floor or in a back room, and every town has an inn with a guest or two. Every house has real space inside that matches
+  its outside. Pictures approved by David ("Looks really good").
+- Three looks: human (timber houses, cobble), elf (hollow trees, a grove), orc (hides and poles behind a palisade).
+- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
+  it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
+  world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- Kept free for later: the middle of the square (`TownSite.heart`, 7x7 tiles) for a waypoint, and a round stone floor
+  in the inn (`stash()`) for the magic stash.
+- Tiny bits of character (David: "a wide variety"): every shop has a sign with its own name, every way in a sign with the
+  town's name and what it is known for ("Origin of hogmead"). Whoever has to do with that brings it up: the innkeeper their
+  signature drink. All of it is words that combine in `town_tales.json`; more can be added there without code.
+- Townsfolk (`Townsfolk`): shopkeepers behind the counter, guests and families at home, others stroll, children run.
+  Speak to them with the action button. Nothing fierce comes into a town.
+- Not yet: food and drink (hogmead gives back a few hearts, too much sways the view), gold, buying and selling, the stash.
 
 ## Map (Dec 22, David)
 

@@ -1,0 +1,113 @@
+class_name TownView
+extends RefCounted
+## Shows the people of a town ([Townsfolk]), and what its signs say once the hero is near one.
+
+## So near a sign can be read, and from where on its words come in (px).
+const READS := 46.0
+const FADES := 14.0
+## People's looks made per frame at most: each takes a moment.
+const PER_FRAME := 1
+
+const C_OUTLINE := Color("1a1c2c")
+const C_PAPER := Color("efe2bf")
+const C_INK := Color("3b2a26")
+const C_SMALL := Color("7a5a3c")
+
+## [Townsfolk.Person] -> [HeroSprites] or [ChildSprites].
+var _looks: Dictionary = {}
+var _made: int = 0
+
+
+## Call every frame: has the looks of those near ready before they are in view.
+func refresh(world: GameWorld) -> void:
+	_made = 0
+	for p: Townsfolk.Person in _looks.keys():
+		if not world.townsfolk.people.has(p):
+			_looks.erase(p)
+	for p: Townsfolk.Person in world.townsfolk.people:
+		if _made >= PER_FRAME:
+			return
+		if not _looks.has(p):
+			_look(p)
+
+
+func _look(p: Townsfolk.Person) -> RefCounted:
+	if not _looks.has(p):
+		_made += 1
+		var look := HeroSprites.roll(p.sex, p.race, p.look)
+		_looks[p] = ChildSprites.new(look, p.race, p.sex, p.look, true) if p.is_child() else HeroSprites.new(look)
+	return _looks[p]
+
+
+func texture(p: Townsfolk.Person, direction: String, frame: int) -> Texture2D:
+	var look := _look(p)
+	return (look as ChildSprites).texture(direction, frame) if look is ChildSprites else (look as HeroSprites).texture(direction, frame)
+
+
+## The head of who speaks, for the box with the words.
+func face(p: Townsfolk.Person) -> Texture2D:
+	var out := AtlasTexture.new()
+	out.atlas = texture(p, "down", 0)
+	out.region = Rect2(4, 5 if p.is_child() else 0, 16, 16)
+	return out
+
+
+## Who is to be drawn on this map now, the furthest first.
+static func shown(world: GameWorld) -> Array[Townsfolk.Person]:
+	var out: Array[Townsfolk.Person] = []
+	if world.map.towns.is_empty():
+		return out
+	for p: Townsfolk.Person in world.townsfolk.people:
+		if world.townsfolk.is_near(world, p):
+			out.append(p)
+	out.sort_custom(func(a: Townsfolk.Person, b: Townsfolk.Person) -> bool: return a.at.y > b.at.y)
+	return out
+
+
+func draw(on: CanvasItem, p: Townsfolk.Person, at: Vector2) -> void:
+	var direction := PaperDoll.direction_for(p.face)
+	var tex := texture(p, direction, 1 + int(p.stride / 9.0) % 2 if p.moving else 0)
+	if tex == null:
+		return
+	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), roundf(-at.y) + 7.0 - tex.get_height(), tex.get_width(), tex.get_height())
+	if PaperDoll.faces_left(p.face) and direction == "side":
+		r.size.x = -r.size.x
+	on.draw_texture_rect(tex, r, false)
+
+
+## The words of the sign nearest to the hero, above it. [param origin], [param zoom]: where the map's lower left is on
+## the screen, and how large its pixels are there.
+static func draw_sign(on: CanvasItem, world: GameWorld, font: PixelAssets.PixelFont, origin: Vector2, zoom: float, u: float, safe: Rect2) -> void:
+	if world.map.towns.is_empty() or world._in_fort != null or world.below != null or world.mission.talk != null:
+		return
+	var hero := Vector2(world.player.x, world.player.y)
+	var nearest: TownSite.Sign = null
+	var least := READS
+	for town: TownSite in world.map.towns:
+		for s: TownSite.Sign in town.signs:
+			var d := hero.distance_to(spot(world, s))
+			if d < least:
+				least = d
+				nearest = s
+	if nearest == null:
+		return
+	var fade := clampf((READS - least) / FADES, 0.0, 1.0)
+	var at := spot(world, nearest)
+	var wide := maxi(PixelText.width(font, nearest.title), PixelText.width(font, nearest.below))
+	var high := 13.0 + (10.0 if nearest.below != "" else 0.0)
+	var box := Rect2(origin + Vector2(at.x, -at.y - 34.0) * zoom - Vector2(wide / 2.0 + 6.0, high) * u, Vector2(wide + 12.0, high) * u)
+	box.position.x = clampf(box.position.x, safe.position.x + 2.0 * u, maxf(safe.end.x - 2.0 * u - box.size.x, safe.position.x + 2.0 * u))
+	box.position.y = maxf(box.position.y, safe.position.y + 2.0 * u)
+	box.position = box.position.round()
+	on.draw_rect(box, Color(C_OUTLINE, fade))
+	on.draw_rect(box.grow(-u), Color(C_PAPER, fade))
+	var y := box.position.y + 3.0 * u
+	for line: Array in [[nearest.title, C_INK], [nearest.below, C_SMALL]]:
+		var x := box.get_center().x - PixelText.width(font, str(line[0])) * u / 2.0
+		PixelText.draw(on, font, str(line[0]), Vector2(x, y).round(), u, Color(line[1] as Color, fade))
+		y += 10.0 * u
+
+
+## Its middle (px on the map).
+static func spot(world: GameWorld, s: TownSite.Sign) -> Vector2:
+	return (Vector2(s.at - world.map.origin) + Vector2(0.5, 0.5)) * GridPhysics.TILE

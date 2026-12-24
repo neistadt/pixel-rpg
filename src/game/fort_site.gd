@@ -214,6 +214,9 @@ func _raised(window: DungeonMap, storey: int, at: Vector2i) -> DungeonMap:
 	m.seen.resize(n)
 	m.halls = [Rect2i(at, plan.size)]
 	m.fort = self
+	# Seen from up here, but nothing to walk into.
+	m.forts = window.forts
+	m.towns = window.towns
 	m.storey = storey
 	var open := plan.walkable(storey)
 	var cells := PackedInt32Array()

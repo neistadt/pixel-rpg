@@ -22,6 +22,8 @@ var scenery: SceneryDef
 var forts: FortDef
 var armors: Array[ArmorDef] = []
 var homes: HomeDef
+var towns: TownDef
+var tales: TownTales
 var dungeons: Array[DungeonDef] = []
 
 
@@ -46,6 +48,8 @@ func _init(tweaks: Dictionary = {}) -> void:
 	scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))
 	forts = FortDef.parse(PixelAssets.read_text("res://assets/content/fort.json"))
 	homes = HomeDef.parse(PixelAssets.read_text("res://assets/content/homes.json"), forts)
+	towns = TownDef.parse(PixelAssets.read_text("res://assets/content/towns.json"), scenery, homes, terrain)
+	tales = TownTales.parse(PixelAssets.read_text("res://assets/content/town_tales.json"))
 	dungeons = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
 
 

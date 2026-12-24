@@ -10,6 +10,8 @@ class Talk:
 	extends RefCounted
 	## Whose words ([member QuestDef.Talk.speaker]).
 	var who: String = "person"
+	## Who that is, if it isn't somebody of this quest.
+	var title: String = ""
 	## Where in the [QuestDef] it is.
 	var id: String = ""
 	var node: String = ""
@@ -222,6 +224,10 @@ func next(w: GameWorld) -> void:
 	if not talk.is_last():
 		talk.page += 1
 		w.sound("talk")
+	elif talk.ids.is_empty() and talk.id == "":
+		# Small talk ([Townsfolk]): nothing comes of it.
+		talk = null
+		w.sound("talkEnd")
 	elif talk.ids.is_empty():
 		var node := def.talks[talk.id].nodes[talk.node]
 		talk = null

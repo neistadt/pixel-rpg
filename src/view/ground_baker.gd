@@ -44,10 +44,15 @@ const APRON := 2
 const MOUNTAIN_FROM := 2
 
 
+## Ground index -> how many tiles wide its pattern is (0 = its variants are picked at random).
+var _patterns: PackedInt32Array = []
+
+
 func _init(def: TerrainDef) -> void:
 	_def = def
 	for g: GroundDef in def.grounds:
 		var variants: Array[Image] = []
+		_patterns.append(0)
 		for path: String in g.sprites:
 			var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + path))
 			if sprite == null:
@@ -56,7 +61,8 @@ func _init(def: TerrainDef) -> void:
 				blank.fill(Color.MAGENTA)
 				variants.append(blank)
 			else:
-				variants.append(PixelAssets.make_image(sprite))
+				_patterns[-1] = sprite.width / T if sprite.width > T else 0
+				variants.append_array(_tiles_of(PixelAssets.make_image(sprite)))
 		_images.append(variants)
 	var face := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/" + def.grounds[def.role("face")].sprites[0]))
 	if face != null:
@@ -681,8 +687,21 @@ func _layer_edge(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 		img.blit_rect_mask(_base[(ty + d.y) * map.width + tx + d.x], edge.masks[i], rect, corner)
 
 
+## A sprite as tiles, the upper row first: a larger one is a pattern that goes on from tile to tile.
+static func _tiles_of(image: Image) -> Array[Image]:
+	var out: Array[Image] = []
+	for y: int in image.get_height() / T:
+		for x: int in image.get_width() / T:
+			out.append(image.get_region(Rect2i(x * T, y * T, T, T)))
+	return out
+
+
 func _cell_image(map: DungeonMap, tx: int, ty: int) -> Image:
-	var variants: Array = _images[map.ground[ty * map.width + tx]]
+	var ground := map.ground[ty * map.width + tx]
+	var variants: Array = _images[ground]
+	var wide := _patterns[ground]
+	if wide > 0:
+		return variants[posmod(-ty - map.origin.y, wide) * wide + posmod(tx + map.origin.x, wide)]
 	return variants[map_hash(map, tx, ty) % variants.size()]
 
 

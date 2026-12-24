@@ -117,6 +117,8 @@ var props: Array[Scenery.Prop] = []
 var cove: Cove = null
 ## The home of the hero's first neighbor, wherever it is in this world.
 var home: Homestead = null
+## The towns that reach into it.
+var towns: Array[TownSite] = []
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
 ## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
 ## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).
