@@ -6,13 +6,13 @@ extends RefCounted
 ## What the home looks like isn't stored, since that goes by the hero ([method kind_for]).
 
 ## Land looked at in all directions from where the road starts (tiles), and where that has no room.
-const REACHES: Array[int] = [76, 112]
+const REACHES: Array[int] = [76, 112, 150]
 ## The room both places take: level dry land (tiles).
 const YARD := Vector2i(28, 20)
 ## How long the road should be, and the shortest and longest it may be (steps).
 const ROAD := 62.0
 const SHORTEST := 40
-const LONGEST := 130
+const LONGEST := 150
 ## How far the ruins should be from the home (David, Dec 24: further, in the same zone), and at least from the home and
 ## the start of the road (tiles). Half a minute on foot, more around what is in the way.
 const RUINS := 180.0
@@ -136,8 +136,7 @@ class Walk:
 static func around(store: LandStore, from: Vector2i, cove: Cove) -> Homestead:
 	for reach: int in REACHES:
 		var home := _within(store, from, cove, reach)
-		if home != null:
-			home._move_ruins_away(store)
+		if home != null and (home._move_ruins_away(store) or home.ruins != Vector2i.MAX):
 			return home
 	return null
 
@@ -154,8 +153,9 @@ static func _within(store: LandStore, from: Vector2i, cove: Cove, reach: int) ->
 	_measure(walk)
 	var home := Homestead.new()
 	var yards := _yards(walk)
-	if not home._pick_yard(walk, yards) or not home._pick_near_ruins(walk, yards):
+	if not home._pick_yard(walk, yards):
 		return null
+	home._pick_near_ruins(walk, yards)
 	home._lay_road(walk)
 	home._lay_branch(walk, store.plan, cove)
 	return home if home._place_post(walk) else null
@@ -276,10 +276,12 @@ func _pick_yard(walk: Walk, yards: Array[Vector2i]) -> bool:
 	return best < INF
 
 
-func _pick_near_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
+## MAX if there is no room for them near the home.
+func _pick_near_ruins(walk: Walk, yards: Array[Vector2i]) -> void:
 	var middle := Vector2.ONE * (walk.land.side / 2.0)
 	var home := Vector2(yard - walk.land.corner)
 	var best := INF
+	ruins = Vector2i.MAX
 	for at: Vector2i in yards:
 		var far := Vector2(at).distance_to(home)
 		if far < RUINS_NEAREST or (Vector2(at) + Vector2(YARD) / 2.0).distance_to(middle) < RUINS_NEAREST:
@@ -288,11 +290,10 @@ func _pick_near_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
 		if cost < best:
 			best = cost
 			ruins = at + walk.land.corner
-	return best < INF
 
 
 ## Puts the ruins about as far off as [constant RUINS] in the zone of the home, if there is a place one can walk to.
-func _move_ruins_away(store: LandStore) -> void:
+func _move_ruins_away(store: LandStore) -> bool:
 	var tried: Array[Vector2i] = []
 	for middle: Vector2i in _far_places(store.plan):
 		if tried.any(func(t: Vector2i) -> bool: return Vector2(t).distance_to(middle) < LOOKS):
@@ -307,9 +308,10 @@ func _move_ruins_away(store: LandStore) -> void:
 			way = cut_corners(store, way)
 			for i: int in range(WAY_FROM, way.size() - WAY_FROM, WAY_STEP):
 				stops.append(way[i])
-			return
+			return true
 		if tried.size() >= TRIES:
-			return
+			return false
+	return false
 
 
 ## The middles of the plan's cells the ruins could be in, the best first: well inside the zone of the home, away from

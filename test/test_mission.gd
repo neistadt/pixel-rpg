@@ -239,9 +239,12 @@ func test_nothing_but_furniture_is_in_the_way_at_home() -> void:
 				w.player.x = from.x
 				w.player.y = from.y
 				w.has_move_target = true
-				w.move_target = from + Vector2(200.0, 0.0)
-				_run(w, 1.0)
-				check(w.player.x > from.x + 2.5 * GridPhysics.TILE, "%s %d: walks over %s" % [kind, i, t.piece.id])
+				# In the world, since the window may move along.
+				var start := w.map.origin.x * GridPhysics.TILE + w.player.x
+				for _i: int in roundi(1.0 / DT):
+					w.move_target = Vector2(w.player.x + 200.0, w.player.y)
+					w.update(DT)
+				check(w.map.origin.x * GridPhysics.TILE + w.player.x > start + 2.5 * GridPhysics.TILE, "%s %d: walks over %s" % [kind, i, t.piece.id])
 	store.home_kind = "farm"
 	home.kind = ""
 	home.arrange("farm", store.scenery, store.homes)

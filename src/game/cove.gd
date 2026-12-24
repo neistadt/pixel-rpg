@@ -22,7 +22,15 @@ const POCKETS := 60
 const TRIES := 80
 ## Tiles in front of the way out that have to be level and dry.
 const FRONT := 3
+## Land looked at beyond its end (tiles, on and to both sides), and what it costs if all of that is water: the way
+## out should lead inland, not onto a headland with no room for a road (David, Dec 24).
+const BEYOND := Vector2i(27, 20)
+const NO_LAND := 80.0
+## What each tile of water right in front of the gap costs: there has to be room to fight for it (David, Dec 24).
+const WET_LANDING := 2.0
 const FORMAT := 1
+## So many rows of an open piece lead over to its middle at both ends.
+const ENDS := 3
 ## How thick the cliffs beside the way out stay where it runs along the sea.
 const CLIFFS := 5
 ## How strong the current is one tile out, as a part of the hero's running speed; twice that two
@@ -56,6 +64,10 @@ var _back: PackedInt32Array = []
 var _out: PackedByteArray = []
 ## The first tile outside.
 var exit: Vector2i = Vector2i.ZERO
+## Tiles of the world in front of the gap that are sand even where the sea was.
+var landing: Dictionary[Vector2i, bool] = {}
+## Which way it leads off the beach. Known only when just laid.
+var inland: Vector2i = Vector2i.ZERO
 
 
 func area() -> Rect2i:
@@ -99,8 +111,8 @@ class Option:
 
 
 ## Shuts in the beach around the wreck [param scene], or null if that would close off other land.
-## The same land always gives the same one.
-static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef) -> Cove:
+## The same land always gives the same one. The way out leads in none of the directions [param but].
+static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef, but: Array[Vector2i] = []) -> Cove:
 	if scene.props.is_empty():
 		return null
 	var middle := scene.center
@@ -108,18 +120,20 @@ static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef) -> Cov
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach, reach * 2 + 1)
 	var ocean := _ocean(store, land)
 	for part: float in PARTS:
-		var cove := _find(land, ocean, scene, def.smaller(part), reach)
+		var cove := _find(land, ocean, scene, def.smaller(part), reach, but)
 		if cove != null:
 			cove.open_sea(store)
 			return cove
 	return null
 
 
-static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scenery.Placed, def: CoveDef, reach: int) -> Cove:
+static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scenery.Placed, def: CoveDef, reach: int, but: Array[Vector2i]) -> Cove:
 	var hero := scene.hero - land.corner
 	var level := land.tier[hero.y * land.side + hero.x]
 	var options: Array[Option] = []
 	for inland: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+		if inland in but:
+			continue
 		for gate: int in [def.gate, -def.gate, def.gate - 4, 4 - def.gate, 0]:
 			for turn: int in [-8, 8, -4, 4, 0]:
 				for longer: int in [0, 2, 4, 6, 8]:
@@ -300,7 +314,27 @@ static func _cost(land: DungeonSite.Around, def: CoveDef, o: Option, level: int,
 			var c := center + o.inland * u + side * ((o.shifts[0] + o.shifts[1]) / 2 + v)
 			var i := c.y * land.side + c.x
 			cost += land.water[i] * 4.0 + (1.0 if land.tier[i] != level or land.open[i] == 0 else 0.0)
-	return cost
+	for off: Vector2i in _landing(def):
+		var c := center + o.inland * (start + off.x) + side * (o.shifts[0] + off.y)
+		cost += land.water[c.y * land.side + c.x] * WET_LANDING
+	var wet := 0
+	var all := 0
+	for u: int in range(end, end + BEYOND.x, 3):
+		for v: int in range(-BEYOND.y, BEYOND.y + 1, 4):
+			var c := center + o.inland * u + side * (o.shifts[-1] + v)
+			wet += land.water[c.y * land.side + c.x]
+			all += 1
+	return cost + NO_LAND * wet / all
+
+
+## The open beach in front of the gap: tiles inland from it (all negative) and to the side.
+static func _landing(def: CoveDef) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for u: int in range(-floori(def.landing.y), 0):
+		for v: int in range(-floori(def.landing.x), floori(def.landing.x) + 1):
+			if Vector2(v / (def.landing.x + 0.5), (u + 1) / def.landing.y).length() < 1.0:
+				out.append(Vector2i(u, v))
+	return out
 
 
 static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef, o: Option, reach: int, scene: Scenery.Placed) -> Cove:
@@ -344,6 +378,11 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 	for u: int in range(0, u0):
 		for v: int in 2:
 			open[center + o.inland * u + side * (o.shifts[0] + v)] = BEACH
+	for off: Vector2i in _landing(def):
+		var c := center + o.inland * (u0 + off.x) + side * (o.shifts[0] + off.y)
+		open[c] = BEACH
+		cove.landing[c + land.corner] = true
+	cove.inland = o.inland
 	var shift := 0
 	# Where each piece begins that has a wandering edge: [its first row, its code].
 	var edges: Array[Vector2i] = []
@@ -356,6 +395,12 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 		var middle := o.shifts[shift]
 		if p.open:
 			middle = floori((o.shifts[shift] + o.shifts[shift + 1]) / 2.0)
+			# A small one may lie beside what leads to it and on from it.
+			for at_end: int in 2:
+				var to := o.shifts[shift + at_end]
+				for u: int in ENDS:
+					for v: int in range(mini(to, middle), maxi(to, middle) + 2):
+						open[center + o.inland * (u0 + (length - 1 - u if at_end == 1 else u)) + side * v] = code
 			shift += 1
 		var left := middle - (p.width - 1) / 2
 		for u: int in length:
@@ -557,13 +602,13 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 			if k == BEACH:
 				# Branches across a way take a sword to clear, which may lie on their other side.
 				var plant := growing[i] & ~LandChunk.CUT
-				if plant > 0 and def.trees[plant - 1].across:
+				if landing.has(corner + Vector2i(x, y)) or (plant > 0 and def.trees[plant - 1].across):
 					growing[i] = 0
 				# The sea comes in, everything else is flat beach.
-				if g.wade or g.swim:
+				if (g.wade or g.swim) and not landing.has(corner + Vector2i(x, y)):
 					window.tiers[i] = level
 					continue
-				if window._solid[i] == 1 or window.tiers[i] != level:
+				if g.wade or g.swim or window._solid[i] == 1 or window.tiers[i] != level:
 					window.ground[i] = sand
 					growing[i] = 0
 			else:
@@ -624,7 +669,7 @@ func _rock(def: TerrainDef, deep: PackedByteArray, x: int, y: int, up: int) -> i
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit, trees, grown])
+	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit, trees, grown, landing.keys()])
 
 
 ## Null if [param bytes] isn't one.
@@ -649,4 +694,7 @@ static func from_bytes(bytes: PackedByteArray) -> Cove:
 	else:
 		c.grown.resize(c.pieces.size())
 		c.grown.fill(GROWN)
+	if d.size() > 12:
+		for t: Vector2i in d[12]:
+			c.landing[t] = true
 	return c if c.cells.size() == c.size.x * c.size.y else null

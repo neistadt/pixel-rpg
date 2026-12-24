@@ -516,3 +516,60 @@ func test_nothing_is_in_the_way_while_the_hero_wakes_up() -> void:
 
 func test_a_narrow_land_gets_a_small_valley_rather_than_none() -> void:
 	check(_store(57).start_cove() != null, "the way out is there")
+
+
+func test_there_is_room_in_front_of_the_gap() -> void:
+	# Water came right up to it on 15 and 76.
+	for seed_value: int in [15, 76, 1]:
+		var store := _store(seed_value)
+		var cove := store.start_cove()
+		check(cove.landing.size() >= 50, "seed %d: %d tiles of open beach" % [seed_value, cove.landing.size()])
+		var map := LandWindow.build(store, LandStream.corner_for(cove.landing.keys()[0]))
+		var bad := 0
+		for tile: Vector2i in cove.landing:
+			var c := tile - map.origin
+			var g := map.ground_at(c.x, c.y)
+			bad += int(cove.at(tile) != Cove.BEACH or map.is_solid(c.x, c.y) or g.wade or g.swim)
+		check(bad == 0, "seed %d: dry and open" % seed_value)
+		check(Cove.from_bytes(cove.to_bytes()).landing == cove.landing, "stored with it")
+
+
+func test_the_way_out_leads_to_where_a_road_has_room() -> void:
+	# From the mud on 38 and 105 one came out on a headland, with neither signpost nor road.
+	var rules := RunRules.new()
+	for seed_value: int in [38, 105, 27]:
+		var store := _store(seed_value)
+		store.homes = rules.homes
+		var home := store.start_home()
+		check(home != null and home.road.size() >= Homestead.SHORTEST, "seed %d: a road" % seed_value)
+		check(home != null and home.road[0].distance_to(store.start_cove().exit) < 3.0, "seed %d: from the end of the mud" % seed_value)
+
+
+func test_every_shape_of_the_way_out_can_be_walked() -> void:
+	# A small valley could begin beside the gap, which then led onto bare rock.
+	var store := _store(1)
+	var scene := store.start_scene()
+	var full := _scenery.cove
+	var reach := ceili(maxf(full.beach.x, full.beach.y)) + full.way_length() + 8 + full.wall + Cove.AROUND
+	var land := DungeonSite.Around.new(store, scene.center - Vector2i.ONE * reach, reach * 2 + 1)
+	var no_sea := PackedByteArray()
+	no_sea.resize(land.side * land.side)
+	for part: float in Cove.PARTS:
+		var def := full.smaller(part)
+		for gate: int in [def.gate, -def.gate, def.gate - 4, 0]:
+			for turn: int in [-8, 8, 0]:
+				var o := Cove.Option.new()
+				o.inland = Vector2i.UP
+				o.shifts = [gate, gate + turn]
+				var cove := Cove._lay(land, no_sea, def, o, reach, scene)
+				var seen: Dictionary[Vector2i, bool] = {scene.center: true}
+				var queue: Array[Vector2i] = [scene.center]
+				var k := 0
+				while k < queue.size():
+					for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+						var c := queue[k] + d
+						if not seen.has(c) and (cove.is_inside(c) or c == cove.exit):
+							seen[c] = true
+							queue.append(c)
+					k += 1
+				check(seen.has(cove.exit), "%d%% of the valley, gap at %d, turning %d" % [roundi(part * 100.0), gate, turn])
