@@ -5552,6 +5552,7 @@ func _stage_animals() -> void:
 		var calm := Actors.Enemy.Mood.CALM
 		var warn := Actors.Enemy.Mood.WARN
 		var angry := Actors.Enemy.Mood.ANGRY
+		var tucked := Actors.Enemy.Mood.TUCKED
 		# Who, where from the hero (px), mood, speed.
 		var staged: Dictionary = {
 			"calm": [["rabbit", -34, 22, calm, 0], ["rabbit", -62, 2, calm, 120], ["field_mouse", 24, 22, calm, 0], ["field_mouse", 40, 14, calm, 90],
@@ -5562,6 +5563,8 @@ func _stage_animals() -> void:
 			"fierce": [["wild_boar", -44, 6, angry, 200], ["wolf", 50, 38, angry, 110], ["wolf", 68, 4, angry, 110], ["wolf", 40, -34, warn, 0],
 				["bear", -56, 52, angry, 0], ["mountain_lion", -58, -40, angry, 0], ["snake", 4, -34, warn, 0], ["hawk", 24, 20, angry, 60]],
 			"marks": [["wild_boar", 40, 24, warn, 0], ["buck", 46, -26, warn, 0], ["wild_boar", -36, 24, warn, 0], ["buck", -40, -26, warn, 0], ["goose", 4, 46, warn, 0]],
+			"slow": [["giant_snail", -58, 34, calm, 5], ["giant_snail", 50, -44, tucked, 0], ["old_toad", 46, 40, calm, 0], ["old_toad", -30, -34, calm, 46],
+				["tortoise", 62, 0, calm, 7], ["tortoise", -66, -8, tucked, 0], ["hedgehog", 4, 34, calm, 12], ["hedgehog", 8, -40, tucked, 0]],
 			"run": [["deer", -60, 74, calm, 140], ["buck", 0, 74, calm, 140], ["mountain_goat", 58, 74, calm, 140], ["wild_horse", -60, 30, calm, 140], ["wild_boar", 60, 34, calm, 140],
 				["wolf", -56, -14, calm, 140], ["mountain_lion", 56, -10, calm, 140], ["bear", -50, -58, calm, 140], ["badger", 10, -40, calm, 140], ["rabbit", 60, -48, calm, 140]],
 		}

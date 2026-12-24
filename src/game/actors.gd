@@ -49,7 +49,7 @@ class Enemy:
 	enum FistState { READY, WINDUP, SWING }
 	enum ClingState { READY, AIM, FLY, ATTACHED, HOP }
 	## What an animal is up to (see [Wildlife]). GONE = got away: it is taken off the map.
-	enum Mood { CALM, HIDDEN, WARN, FLEE, ANGRY, GONE }
+	enum Mood { CALM, HIDDEN, WARN, FLEE, ANGRY, GONE, TUCKED }
 	var def: EnemyDef
 	var hp: int = 1
 	## Punch damage that hasn't added up to a whole hit point yet.
