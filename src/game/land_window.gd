@@ -73,6 +73,10 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				props.append(p)
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
+		var piece := p.def as FortDef.Piece
+		if piece != null and piece.hangs:
+			# Rugs, and what hangs on the walls of a home.
+			continue
 		for c: Vector2i in p.cells():
 			if area.has_point(c):
 				map._solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1

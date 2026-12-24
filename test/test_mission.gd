@@ -204,6 +204,39 @@ func test_you_can_walk_into_the_house() -> void:
 	check(w._in_fort == null, "and out again")
 
 
+## In the land itself, not only in the ground plan: rugs were as solid as tables once.
+func test_nothing_but_furniture_is_in_the_way_at_home() -> void:
+	var store := _store(911)
+	var home := store.start_home()
+	for race: String in RACES:
+		var kind := str(Homestead.KINDS[race])
+		store.home_kind = kind
+		home.arrange(kind, store.scenery, store.homes)
+		var layouts: Array[HomeDef.Layout] = store.homes.kinds[kind]
+		for i: int in layouts.size():
+			home.house = HomeSite.build(layouts[i], home.house.corner)
+			home.house.kind = kind
+			var w := _game(store, race)
+			var free := home.house.plan.walkable(0)
+			var corner := home.house.corner - w.map.origin
+			for c: Vector2i in free:
+				check(not w.map.is_solid(corner.x + c.x, corner.y + c.y), "%s %d: free at %s" % [kind, i, c])
+			for t: FortPlan.Thing in home.house.plan.things:
+				if not t.piece.id.contains("rug"):
+					continue
+				# Along its middle, from one side to the other.
+				var from := (Vector2(corner + t.at) + Vector2(0.5, 1.5)) * GridPhysics.TILE
+				w.player.x = from.x
+				w.player.y = from.y
+				w.has_move_target = true
+				w.move_target = from + Vector2(200.0, 0.0)
+				_run(w, 1.0)
+				check(w.player.x > from.x + 2.5 * GridPhysics.TILE, "%s %d: walks over %s" % [kind, i, t.piece.id])
+	store.home_kind = "farm"
+	home.kind = ""
+	home.arrange("farm", store.scenery, store.homes)
+
+
 func test_the_home_is_stored_with_its_world() -> void:
 	_clear_folder()
 	var home := _store(911, "farm", FOLDER).start_home()
