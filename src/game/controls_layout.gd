@@ -6,6 +6,9 @@ extends RefCounted
 
 ## Which side the attack button is on. RIGHT (default) = right thumb attacks.
 enum Side { LEFT, RIGHT }
+## One row of the panel beside the food button, and the room around the rows (font pixels).
+const FOOD_ROW := Vector2(172.0, 23.0)
+const FOOD_PAD := 4.0
 
 var width: int = 1
 var height: int = 1
@@ -16,6 +19,8 @@ var button_radius: int = 1
 var swap_x: int = 0
 var swap_y: int = 0
 var swap_radius: int = 1
+## The food button, as big as SWAP: in its place until there is something to swap, then above it ([method place_food]).
+var food_y: int = 0
 var home_x: int = 0
 var home_y: int = 0
 ## The part of the screen clear of notches, rounded corners and system bars. Buttons and
@@ -37,6 +42,39 @@ func hits_button(p: Vector2) -> bool:
 func hits_swap(p: Vector2) -> bool:
 	var r := swap_radius * 1.25
 	return p.distance_squared_to(Vector2(swap_x, swap_y)) <= r * r
+
+
+## [param up]: how far the food button has made way for SWAP (0 = in its place, 1 = above it).
+func place_food(up: float) -> void:
+	food_y = swap_y - int(button_radius * 1.65 * up)
+
+
+func hits_food(p: Vector2) -> bool:
+	return p.distance_to(Vector2(swap_x, food_y)) <= swap_radius * 1.2
+
+
+## The panel with [param count] things to eat, beside the food button towards the middle of the screen. [param s]:
+## screen pixels to a font pixel.
+func food_panel(count: int, s: float) -> Rect2:
+	var room := Vector2(FOOD_ROW.x, FOOD_ROW.y * count) * s + Vector2.ONE * FOOD_PAD * 2.0 * s
+	var x := button_x + food_gap() if swap_x * 2 < width else button_x - food_gap() - room.x
+	var y := clampf(food_y - room.y / 2.0, safe.position.y, maxf(safe.position.y, safe.end.y - room.y))
+	return Rect2(Vector2(x, y).round(), room)
+
+
+## From the middle of the attack button to the panel, which leaves it free.
+func food_gap() -> float:
+	return button_radius * 1.35
+
+
+## Screen pixels to a font pixel in the panel, for a screen drawn at [param unit]: smaller if it would not fit.
+func food_scale(unit: float) -> float:
+	var room := safe.end.x - button_x if swap_x * 2 < width else button_x - safe.position.x
+	return maxf(1.0, minf(roundf(unit * 0.66), floorf((room - food_gap()) / (FOOD_ROW.x + FOOD_PAD * 2.0 + 2.0))))
+
+
+func food_row(i: int, count: int, s: float) -> Rect2:
+	return Rect2(food_panel(count, s).position + Vector2(FOOD_PAD, FOOD_PAD + FOOD_ROW.y * i) * s, FOOD_ROW * s)
 
 
 func contains(p: Vector2) -> bool:
@@ -84,6 +122,8 @@ static func compute(w: int, h: int, side: int, safe_area: Rect2i = Rect2i()) -> 
 		l.button_x = sx + inset
 		l.home_x = sx + sw - int(short_side * 0.3)
 	l.swap_radius = int(r * 0.6)
-	l.swap_x = l.button_x
+	# In line with the attack button on the side of the screen's edge.
+	l.swap_x = l.button_x + (r - l.swap_radius) * (1 if side == Side.RIGHT else -1)
 	l.swap_y = y - int(r * 2.3)
+	l.place_food(0.0)
 	return l

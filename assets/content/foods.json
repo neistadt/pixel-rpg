@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "notes": "Food and drink the hero carries (Provisions) and eats with the button above SWAP. by: which shops of a town hand it out (a role in towns.json). name: words in braces are picked by town (town_tales.json); word: if the town is known for one, it is that (\"brew\": its own drink). heal: hit points, over: seconds that takes (0 = at once). stamina: share of the full bar. tipsy: how much closer to drunk (above 1 the hero sways); sobers: clears the head at once. give: what the shopkeeper says with it, {food} is its name.",
+  "foods": [
+    {"id": "brew", "name": "{beast}{brew_end}", "word": "brew", "by": ["inn"], "sprite": "sprites/food/brew.json", "heal": 2, "tipsy": 1.0,
+      "give": ["Take some {food} for the road. One warms you. After two, mind the trees.", "Here, a bottle of {food}. Don't drink it all at once. People do. We find them in the hedge."]},
+    {"id": "pie", "name": "{fruit} pie", "word": "dish", "by": ["food"], "sprite": "sprites/food/pie.json", "heal": 3, "over": 6.0,
+      "give": ["Here, some {food}. Eat it slowly, it does you good for a while.", "You're too thin for this road. Take the {food}. No, take it."]},
+    {"id": "tea", "name": "{herb} tea", "by": ["herbs"], "sprite": "sprites/food/tea.json", "heal": 1, "stamina": 1.0, "sobers": true,
+      "give": ["A flask of {food}. It gets you back on your feet, and clears the head after a long evening.", "Take the {food}. It tastes of roof. It works."]},
+    {"id": "jerky", "name": "{beast} jerky", "by": ["hunt"], "sprite": "sprites/food/jerky.json", "heal": 2, "over": 2.0,
+      "give": ["{food}. Chew. Keep chewing. That is the whole secret.", "Take this {food}. If it moves, it's the wind."]},
+    {"id": "biscuit", "name": "anvil biscuit", "by": ["smith"], "sprite": "sprites/food/biscuit.json", "heal": 1,
+      "give": ["Have an {food}. I bake them in the forge. Mind your teeth.", "Here, an {food}. You can eat it or throw it. I've done both."]}
+  ]
+}

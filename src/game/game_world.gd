@@ -155,6 +155,8 @@ var mission: Mission = Mission.new()
 var townsfolk: Townsfolk = Townsfolk.new()
 ## The keys the hero has found.
 var keyring: Keyring = Keyring.new()
+## The food and drink the hero carries.
+var provisions: Provisions = Provisions.new()
 ## All quests, and the one that is tracked.
 var quests: QuestLog = QuestLog.new([mission.quest])
 var arrows_equipped: bool = true
@@ -792,6 +794,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	townsfolk.reset()
 	quests.reset()
 	keyring.keys.clear()
+	provisions.reset()
 	waypoints.reset()
 	discoveries.reset()
 	land = stream
@@ -808,6 +811,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	mission.apply_dict(game.mission)
 	quests.apply_dict(game.quests)
 	keyring.apply_data(game.keys)
+	provisions.apply_data(game.food, stream.store.foods)
 	waypoints.apply_dict(game.waypoints)
 	if game.found.is_empty():
 		discoveries.from_atlas(stream.atlas)
@@ -1338,6 +1342,7 @@ func update(dt: float) -> void:
 	waypoints.update(self, dt)
 	discoveries.update(self, dt)
 	townsfolk.update(self, dt)
+	provisions.update(self, dt)
 	quests.update(self)
 	leveling.update(self, dt)
 	stats.apply(self)
@@ -1380,7 +1385,7 @@ func _update_player(dt: float) -> void:
 		p.aim = (mission.child.on_map(self) - Vector2(p.x, p.y)).normalized()
 		p.facing_left = p.aim.x < 0.0
 	elif has_move_target:
-		desired = Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning)
+		desired = provisions.stray(Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning), _tuning.drunk_sway)
 	if swim.active:
 		if swim.tire(self, dt):
 			return
