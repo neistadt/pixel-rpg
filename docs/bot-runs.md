@@ -134,7 +134,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |
 | `point` | stat | 1, or -1 taken back |
-| `place` | outdoors, fort, home (inside a house), den (where the pet is), dungeon, dungeon B2 | |
+| `place` | outdoors, fort, home (inside a house), inn, shop (of a town), den (where the pet is), dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
 | `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
@@ -144,16 +144,25 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `owner` | whose land it is (human, elf, orc, nobody), with each `zone` | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
+| `pot` | heart (what was in it), empty | hit points the hero had |
+| `rises` | the enemy that sat like a statue and gets up (stone_guardian) | |
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
+| `waypoint` | the zone or town whose waypoint the hero woke | how many are awake now |
+| `travel` | the zone or town they went to from another waypoint (bots don't travel yet) | tiles between the two |
+| `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
+| `town` | came into a town: its people, its name and the id of what it is known for (`town_tales.json`) | |
+| `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
+| `lands` | an innkeeper told the hero whose land is whose (the map can show it now), and that innkeeper's people | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
 | `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, train or no_training (the offer to whoever has a shield already), truth (what they know about the storm, at the end), bye | met: how many times by now |
 | `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
 | `quest` | tracks and the id of the quest (`first_mission`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
-| `pet` | bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
+| `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
+| `woke` | where the hero came back after a death in the open: home (the neighbor's bed), waypoint, beach | tiles from where they fell |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a bot play live

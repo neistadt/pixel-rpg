@@ -133,6 +133,9 @@ Keep it current when something important changes.
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).
   `--seed=42 --beach --pose=land_mountain=1` shows a mountain dungeon's second cave, `land_mountain_in=1` inside it.
+- Towns (Dec 24): see vision "Towns". `scripts/screenshot.sh ... --seed=42 --hero=female,human,7
+  --pose=land_town=human,square` (also elf, orc; instead of square: sign, shop, south, inn, smith, home..., inn1 = upstairs,
+  inn_talk). Claude's choices David hasn't weighed in on: what the four shops are, no fierce animals near towns, sizes.
 - Territories, towns and the road (Dec 24): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
   --pose=worldgen_owners` shows who owns what, `--pose=land_road=20` the road, `land_road=999` where the first town will
   stand. Planning a 4096-tile world takes about 2 s on the build machine (a 2048 one 0.6 s); tests use smaller worlds.
@@ -231,7 +234,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Pictures: `scripts/screenshot.sh out.png 2400x1080 --pose=home=yard --seed=1 --hero=male,human,7`.
   Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
   `home=door`); worlds whose home had no rooms get a new place for it.
-- First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`,
+- First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`, `sits`, `rise_NN` (that many hundredths of the way up), `pots`, `wake`, `wake_talk`, `wake_up` (the neighbor's bed),
   `chest`, `chest_read`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`,
   `fall_NN` (the guardian NN hundredths into falling apart, from 100 the chest flying), `pet_<ground>` (the pet in it). Bots play it to the end.
   The neighbor's child who leads the hero there (Dec 24): poses `home=kid_hail`, `kid_ask`, `kid_met`, `kid_lead`, `kid_call`,

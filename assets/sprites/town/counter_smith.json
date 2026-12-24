@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "name": "counter_smith",
+  "width": 64,
+  "height": 26,
+  "palette": {
+    "a": "#D2CDBE",
+    "b": "#918C88",
+    "c": "#D98A2B",
+    "d": "#6E4732",
+    "e": "#2A1B1E",
+    "f": "#D9B27A",
+    "g": "#93643F"
+  },
+  "pixels": [
+    "........ab......ab......ab......ab......ab......ab..............",
+    "........ab......ab......ab......ab......ab......ab..............",
+    "........ab......ab......ab......ab......ab......ab..............",
+    "........ab......ab......ab......ab......ab......ab..............",
+    "........ab......ab......ab......ab......ab......ab..............",
+    "......cccccc..cccccc..cccccc..cccccc..cccccc..cccccc............",
+    "........dd......dd......dd......dd......dd......dd..............",
+    "........dd......dd......dd......dd......dd......dd..............",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+    "effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+    "effffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe",
+    "effeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeffe",
+    "edddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddde",
+    "egggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "egggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggggggggdgggge",
+    "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  ]
+}

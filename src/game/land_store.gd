@@ -15,6 +15,7 @@ const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
 const COVE_FILE := "cove.bin"
 const HOME_FILE := "home.bin"
+const WAYPOINT_FILE := "waypoints.bin"
 const BEGUN_FILE := "begun.bin"
 ## Added to the name of the file before the newest one, where that is kept.
 const OLD := ".old"
@@ -36,10 +37,18 @@ var _cove_known: bool = false
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
 var homes: HomeDef = null
+## What towns are made of, and what is told in them. Null: there are none.
+var towns: TownDef = null
+var tales: TownTales = null
+## Lower left tile -> [TownSite].
+var _towns: Dictionary[Vector2i, TownSite] = {}
+## Towns besides those in the plan: [people, lower left tile] (tests and pictures).
+var extra_towns: Array[Array] = []
 var _home: Homestead = null
 var _home_known: bool = false
 ## Found along with the beach ([method _cove_with_home]), not arranged yet.
 var _new_home: Homestead = null
+var _waypoints: WaypointSites = null
 ## Whose hero walks here, where everybody starts somewhere else ([member WorldPlan.origins]; "" = all
 ## start in one place). The first beach and the neighbor are theirs alone, and stored under their name.
 var _people: String = ""
@@ -217,6 +226,41 @@ func start_home() -> Homestead:
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home
+
+
+## The waypoints in [param area] (tiles of the world) or right beside it.
+func waypoints_in(area: Rect2i) -> Array[WaypointSites.Site]:
+	var path := _folder.path_join(_own(WAYPOINT_FILE))
+	if _waypoints == null and _folder != "" and FileAccess.file_exists(path):
+		_waypoints = WaypointSites.from_bytes(FileAccess.get_file_as_bytes(path))
+	var settled: Array[bool] = [_waypoints == null]
+	if _waypoints == null:
+		_waypoints = WaypointSites.of(plan, start_home())
+	var out := _waypoints.within(self, area, settled)
+	if settled[0] and _folder != "":
+		_write(_own(WAYPOINT_FILE), _waypoints.to_bytes())
+	return out
+
+
+## The towns that reach into [param area] (tiles).
+func towns_in(area: Rect2i) -> Array[TownSite]:
+	var out: Array[TownSite] = []
+	if towns == null or tales == null:
+		return out
+	for f: WorldPlan.Placed in plan.features:
+		if towns.peoples.has(f.people) and f.site == towns.size:
+			_add_town(out, area, f.people, plan.site_of(f).position, f.name)
+	for one: Array in extra_towns:
+		_add_town(out, area, str(one[0]), one[1], "")
+	return out
+
+
+func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String) -> void:
+	if not Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
+		return
+	if not _towns.has(at):
+		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called)
+	to.append(_towns[at])
 
 
 ## There are dungeons like [param defs] in this world.

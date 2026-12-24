@@ -149,6 +149,9 @@ var _dungeon_defs: Array[DungeonDef] = []
 ## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
 var _forts: FortLook = null
 var _homes: HomeDef = null
+var _towns: TownDef = null
+var _tales: TownTales = null
+var _town_view: TownView = TownView.new()
 var _pet_look: PetLook = PetLook.new()
 var _arm_look: ArmLook = ArmLook.new()
 var _crumble: CrumbleLook = null
@@ -172,9 +175,13 @@ const GLARE_LEFT := 0.45
 ## How much of the dungeons' darkness a fort has: it has windows and people live in it.
 const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
+var _near_folk: Array[Townsfolk.Person] = []
 var _near_props: Array[Scenery.Prop] = []
+## Prop id -> the colors of its shards.
+var _shard_colors: Dictionary = {}
 var _trees: TreeLook = null
 ## Wood, bark and leaves of struck branches.
+const DUST: Array[Color] = [Color("a29d94"), Color("c4beae"), Color("7f7b78"), Color("5b7f3c")]
 const SPLINTERS: Array[Color] = [Color(0.82, 0.65, 0.42), Color(0.43, 0.28, 0.2), Color(0.4, 0.65, 0.27), Color(0.31, 0.19, 0.15)]
 ## Trees don't hide enemies this close to the hero (px).
 const SHOW_FOES := 110.0
@@ -269,6 +276,9 @@ var _hero_button: Button
 var _hero_menu: HeroMenu
 var _inventory: InventoryView
 var _quests: QuestsView
+## Where to travel from a waypoint, and what waypoints look like.
+var _travel: TravelView
+var _waypoint_look := WaypointLook.new()
 var _tip: TipView
 var _lesson: LessonView
 ## What is being said, and who the neighbor is (made when the hero first has one).
@@ -328,6 +338,9 @@ func _ready() -> void:
 		_store.current.show_debug_overlay = false
 		_store.current.opening_scene = false
 		_store.current.warp_map = false
+		if not replay.tuning.has("wakeAtWaypoint"):
+			# From before there were waypoints.
+			_store.current.wake_at_waypoint = false
 		_settings.haptics = false
 	if not tuning_overrides.is_empty():
 		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
@@ -403,10 +416,16 @@ func _ready() -> void:
 		if def.shell != null:
 			for i: int in def.shell.sprites.size():
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
+		if def.sits != null:
+			for i: int in def.sits.sprites.size():
+				_load_texture("enemy:%s/sits%d" % [def.id, i], "res://assets/" + def.sits.sprites[i], def.palette_override)
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	for what: String in ["person", "sign", "chest"]:
 		_load_texture("do:" + what, "res://assets/sprites/home/do_%s.json" % what, {})
+	_load_texture("do:waypoint", "res://assets/sprites/waypoint/do_waypoint.json", {})
+	for part: String in WaypointLook.PARTS:
+		_load_texture("waypoint:" + part, "res://assets/sprites/waypoint/%s.json" % part, {})
 	_load_terrain()
 	_scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))
 	if _scenery == null:
@@ -425,6 +444,11 @@ func _ready() -> void:
 		_homes = HomeDef.parse(PixelAssets.read_text("res://assets/content/homes.json"), forts)
 		if _homes == null:
 			push_error("Bad homes: " + PixelAssets.last_error)
+		else:
+			_towns = TownDef.parse(PixelAssets.read_text("res://assets/content/towns.json"), _scenery, _homes, _terrain)
+			_tales = TownTales.parse(PixelAssets.read_text("res://assets/content/town_tales.json"))
+			if _towns == null or _tales == null:
+				push_error("Bad towns: " + PixelAssets.last_error)
 		for id: String in _homes.pieces if _homes != null else {}:
 			_load_texture("prop:" + id, "res://assets/" + (_homes.pieces[id] as FortDef.Piece).sprite_path, {})
 	_dungeon_defs = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
@@ -700,6 +724,11 @@ func _build_ui() -> void:
 	_quests.play = play_sound
 	_quests.icon = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
 	_ui_layer.add_child(_quests)
+	_travel = TravelView.new(_font)
+	_travel.play = play_sound
+	_travel.icon = _map.icon("waypoint")
+	_travel.picture = func() -> Texture2D: return _map.land.picture(_world.land.atlas)
+	_ui_layer.add_child(_travel)
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
@@ -854,6 +883,8 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
 	stream.store.homes = _homes
+	stream.store.towns = _towns
+	stream.store.tales = _tales
 	stream.store.home_kind = Homestead.kind_for(str(_world.look.get("race", "human")), tuning().home_fits_race)
 	stream.store.tree_amount = tuning().tree_amount
 	stream.store.branch_amount = tuning().branch_amount
@@ -960,7 +991,7 @@ func _hide_ui_in_opening() -> void:
 	# The HUD says that the world is being made.
 	hidden = hidden or pose.begins_with("land_animals")
 	_hud.visible = _starting or not hidden and not _talk.open
-	_ui_layer.visible = not _starting and not hidden
+	_ui_layer.visible = not _starting and not hidden and _world.waypoints.step == Waypoints.Step.NONE
 	if demo != null:
 		_hud.visible = false
 		_ui_layer.visible = false
@@ -1048,6 +1079,9 @@ func close_map() -> bool:
 	if _quests.open:
 		_quests.close()
 		return true
+	if _travel.open:
+		_travel.close()
+		return true
 	if _hero_menu.open:
 		_hero_menu.close()
 		return true
@@ -1060,7 +1094,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _talk.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1127,6 +1161,16 @@ func open_quests() -> void:
 	_quests.show_for(_world)
 
 
+## The waypoints to travel to, once the hero touched one.
+func _update_travel() -> void:
+	if not _world.waypoints.asked:
+		return
+	_world.waypoints.asked = false
+	if _replayer == null and not _travel.open:
+		_release_controls()
+		_travel.show_for(_world)
+
+
 ## The picture of an item the hero can have (see [method Equipment.items]).
 func item_icon(id: String) -> Texture2D:
 	var key := "item:" + id
@@ -1172,7 +1216,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1274,6 +1318,8 @@ func _child() -> ChildSprites:
 ## The head of who is speaking, for the box with the words; null for a sign.
 func _face_of(who: String) -> Texture2D:
 	var face := AtlasTexture.new()
+	if who == "folk":
+		return _town_view.face(_world.townsfolk.speaker)
 	if who == "child" and _child() != null:
 		face.atlas = _child().texture("down", 0)
 		face.region = Rect2(4, 5, 16, 16)
@@ -1341,6 +1387,7 @@ func _refresh_map() -> void:
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_quests.refresh(_size, Rect2(_safe), _unit())
+	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
@@ -1406,6 +1453,11 @@ func _update_cinematic(dt: float) -> void:
 		if id.begins_with("level:"):
 			_level_cue = id
 			continue
+		if id.begins_with("town:"):
+			# Its name, and what it is known for.
+			_cinematic.start("zone:", id.trim_prefix("town:").get_slice("|", 0))
+			_cinematic.subtitle = id.get_slice("|", 1)
+			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
 	_world.cues.clear()
@@ -1416,7 +1468,7 @@ func _update_cinematic(dt: float) -> void:
 			_cinematic.subtitle = "%d points to spend" % left if left > 1 else "1 point to spend"
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
-	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
+	_cinematic.darkness = _opening.darkness() if _opening != null else _world.mission.recovery.darkness()
 	if _storm != null:
 		_cinematic.darkness = _storm.storm.darkness()
 	if _opening != null and _opening.take_title():
@@ -1623,8 +1675,9 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
+	_update_travel()
 	_follow_talk(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
@@ -1894,6 +1947,9 @@ func _input(event: InputEvent) -> void:
 	if _quests.open:
 		_quests.handle(event)
 		return
+	if _travel.open:
+		_travel.handle(event)
+		return
 	if _map.open:
 		_map.handle(event)
 		return
@@ -2016,6 +2072,7 @@ func _draw_world() -> void:
 	_find_trees(origin, s)
 	_draw_tiles(cam, s)
 	_draw_props(-INF, INF, true)
+	_waypoint_look.draw_floors(self, _world, _textures)
 	_draw_corpses(origin, s)
 	_draw_boss_door()
 	_draw_waves()
@@ -2026,6 +2083,7 @@ func _draw_world() -> void:
 	_draw_splashes()
 	_draw_mud()
 	_draw_splinters()
+	_draw_shards()
 	_draw_deaths(origin, s)
 	_draw_pickups()
 	_draw_entities(origin, s)
@@ -2226,6 +2284,21 @@ func _draw_trees(low: float) -> void:
 ## Everything standing between [param low] and [param high] (world pixels, y up) that no enemy or hero is part of:
 ## props, the neighbor and what [Rescue] is about, the furthest first.
 func _draw_standing(low: float, high: float) -> void:
+	var top := high
+	for one: Townsfolk.Person in _near_folk:
+		var at := Townsfolk.on_map(_world, one.at)
+		if at.y < low or at.y >= high:
+			continue
+		if at.y < top:
+			_draw_neighbors(at.y, top)
+			top = at.y
+		_town_view.draw(self, one, at)
+		_draw_cover(at.x, at.y - 7.0, 12.0, 18.0)
+		_cover_with_fort(at.x, at.y - 7.0, 24.0, 28.0)
+	_draw_neighbors(low, top)
+
+
+func _draw_neighbors(low: float, high: float) -> void:
 	var person := _world.mission.person_at(_world)
 	var top := high
 	if person != Vector2.INF:
@@ -2239,7 +2312,7 @@ func _draw_standing(low: float, high: float) -> void:
 			if y < low or y >= top:
 				continue
 			_draw_props(y, top, false)
-			if person.y >= y and person.y < top:
+			if person.y >= y and person.y < top and _shows_neighbor():
 				_draw_neighbor(person)
 			if child.y >= y and child.y < top:
 				_draw_child(child)
@@ -2250,6 +2323,7 @@ func _draw_standing(low: float, high: float) -> void:
 				_cover_pet(pet)
 			top = y
 	_draw_props(low, top, false)
+	_waypoint_look.draw_stones(self, _world, _textures, low, high)
 
 
 ## The props lying [param flat], or standing, whose middle is between [param low] and
@@ -2257,6 +2331,8 @@ func _draw_standing(low: float, high: float) -> void:
 func _draw_props(low: float, high: float, flat: bool) -> void:
 	const T := GridPhysics.TILE
 	for prop: Scenery.Prop in _near_props:
+		if prop.def.breaks and _world.pots.is_broken(Vector2i(prop.at)):
+			continue
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
 		var piece := prop.def as FortDef.Piece
@@ -2270,6 +2346,14 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
 		if piece != null and piece.glow > 0.0:
 			_draw_fire(prop, piece)
+		if piece != null and piece.pillow != Vector2i.ZERO and _world.mission.recovery.in_bed and Vector2i(prop.at) == _world.map.home.house.corner + Recovery.bed(_world.map.home).at:
+			var rest := "in_bed_awake" if _world.mission.recovery.age > Recovery.EYES_OPEN else "in_bed"
+			draw_texture(_hero.pose(rest), Vector2(left, -at.y - tex.get_height()).round() + Vector2(piece.pillow - _hero.pose_feet(rest)))
+
+
+## Not through the roof of their house.
+func _shows_neighbor() -> bool:
+	return not _world.mission.recovery.nursing or _in_fort != null
 
 
 ## They look at the hero once that one is near.
@@ -2323,7 +2407,7 @@ func _draw_child(at: Vector2) -> void:
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
 	var at := m.barker_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Mission.HEAR_REACH * 1.2):
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
@@ -2332,7 +2416,8 @@ func _draw_bark(u: float) -> void:
 	for line: String in lines:
 		wide = maxi(wide, PixelText.width(_font, line))
 	var box := Rect2(top - Vector2(wide / 2.0 + 4.0, lines.size() * 9.0 + 6.0) * u, Vector2(wide + 8.0, lines.size() * 9.0 + 5.0) * u)
-	box.position.y = maxf(box.position.y, _safe.position.y + 4.0 * u)
+	# At the edge when they are out of sight.
+	box.position.y = clampf(box.position.y, _safe.position.y + 4.0 * u, maxf(_safe.end.y - 4.0 * u - box.size.y, _safe.position.y + 4.0 * u))
 	box.position.x = clampf(box.position.x, _safe.position.x + 4.0 * u, maxf(_safe.end.x - 4.0 * u - box.size.x, _safe.position.x + 4.0 * u))
 	_hud.draw_rect(box, Color(c_outline, 0.8 * fade))
 	for i: int in lines.size():
@@ -2383,6 +2468,12 @@ func _find_forts(origin: Vector2, s: float) -> void:
 	var map := _world.map
 	_in_fort = FortSite.around(_world) if _has_forts() and not is_outdoors() else null
 	_near_props.clear()
+	_near_folk.clear()
+	_town_view.refresh(_world)
+	for one: Townsfolk.Person in TownView.shown(_world):
+		var spot := Townsfolk.on_map(_world, one.at)
+		if Rect2(-origin / s, _size / s).grow(2.0 * T).has_point(Vector2(spot.x, -spot.y)) and _visible_at(spot.x, spot.y):
+			_near_folk.append(one)
 	var view := Rect2(-origin / s, _size / s)
 	for prop: Scenery.Prop in map.props:
 		var at := (prop.at - Vector2(map.origin)) * T
@@ -2436,6 +2527,11 @@ func _draw_player(origin: Vector2, s: float) -> void:
 
 func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	if _world.waypoints.step != Waypoints.Step.NONE:
+		_waypoint_look.draw_traveler(self, _hero.texture(PaperDoll.direction_for(p.aim), 0), Vector2(p.x, -(p.y - p.radius - 1.0)), PaperDoll.faces_left(p.aim) and PaperDoll.direction_for(p.aim) == "side", _world.waypoints)
+		return
+	if _world.mission.recovery.in_bed:
+		return
 	if _opening != null and _opening.pose() != "":
 		_draw_pose(_opening.pose(), Vector2(p.x, p.y - p.radius - 1.0), origin, s)
 		return
@@ -2659,6 +2755,40 @@ func _draw_mud() -> void:
 			var k := fmod(_world.time * 0.9 + i * 0.37, 1.0)
 			var drop := feet + Vector2(float((i * 5 + int(_world.time * 0.9 + i * 0.37) * 3) % 13) - 6.0, -12.0 + 12.0 * k * k)
 			draw_rect(Rect2(drop.floor(), Vector2(1.0, 2.0 if k < 0.9 else 1.0)), MudLook.MIDDLE)
+
+
+## A broken pot: its shards fly up and out, and lie there.
+func _draw_shards() -> void:
+	for tile: Vector2i in _world.pots.broken:
+		if not _world.map.pots.has(tile):
+			continue
+		var id := _world.map.pots[tile].def.id
+		if not _shard_colors.has(id):
+			_shard_colors[id] = _shards_of(id)
+		var colors: PackedColorArray = _shard_colors[id]
+		var since: float = _world.time - _world.pots.broken[tile]
+		var k := clampf(since / 0.45, 0.0, 1.0)
+		var from := (Vector2(tile - _world.map.origin) + Vector2(0.5, 0.5)) * GridPhysics.TILE
+		if absf(from.x - _world.player.x) > SHOW_FOES or absf(from.y - _world.player.y) > SHOW_FOES:
+			continue
+		for i: int in 11:
+			var a := i * 2.4 + tile.x
+			var out := Vector2(cos(a), sin(a) * 0.55) * (3.0 + (i % 4) * 2.6) * (0.35 + 0.65 * k)
+			var at := (Vector2(from.x, -from.y + 4.0) + out - Vector2(0.0, sin(PI * k) * (6.0 + i % 3 * 4.0))).floor()
+			var size := Vector2(3.0, 2.0) if i % 3 == 0 else Vector2(2.0, 2.0) if i % 3 == 1 else Vector2(2.0, 1.0)
+			draw_rect(Rect2(at + Vector2(0.0, 1.0), size), Color(c_outline, 0.6))
+			draw_rect(Rect2(at, size), colors[i % colors.size()])
+
+
+## The colors a thing's shards have: some of its own.
+func _shards_of(id: String) -> PackedColorArray:
+	var out := PackedColorArray()
+	var image := (_textures["prop:" + id] as Texture2D).get_image()
+	for i: int in 40:
+		var c := image.get_pixel((i * 7) % image.get_width(), (i * 5 + 3) % image.get_height())
+		if c.a > 0.5 and c.get_luminance() > 0.25:
+			out.append(c)
+	return out if not out.is_empty() else PackedColorArray([c_white])
 
 
 ## Struck branches: bits of wood and a few leaves fly up and fall.
@@ -3113,6 +3243,9 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var key := "enemy:" + e.def.id
 	if e.shelled():
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	var rising := e.sitting() and e.risen > 0.0
+	if e.sitting():
+		key += "/sits%d" % e.def.sits.stage(e.risen)
 	if e.def.wild != null:
 		if Wildlife.is_hidden(e):
 			if e.def.wild.buried:
@@ -3128,6 +3261,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	if e.shaking > 0.0 and not e.held:
 		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
 		flash = flash or int(_world.time * 12.0) % 3 == 0
+	if rising:
+		jitter = 1.0 if int(_world.time * 24.0) % 2 == 0 else 0.0
 	var status := ""
 	var remaining := 0.0
 	if e.element_timer > 0.0 and e.element != "fire":
@@ -3188,6 +3323,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	_draw_sprite(key, e.x + jitter + lean.x, e.y + lift + feet + lean.y, e.facing_left, flash, origin, s, e.def.scale, tint)
 	if arms:
 		_arm_look.draw(self, e, _world.time, false)
+	if rising:
+		_draw_falling_dust(e)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
@@ -3197,6 +3334,15 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var mark := Wildlife.mark(_world, e)
 	if mark != Wildlife.Mark.NONE and shape != null:
 		_draw_mark(Vector2((shape.x0 + shape.x1) / 2.0, shape.y1 + 3.0), mark == Wildlife.Mark.DANGER)
+
+
+## Dust and pebbles that lay on it trickle off a statue that gets up.
+func _draw_falling_dust(e: Actors.Enemy) -> void:
+	for i: int in 16:
+		var k := fmod(e.risen * 3.0 + i * 0.37, 1.0)
+		var at := Vector2(e.x + float((i * 23) % 50) - 25.0, -e.y - 8.0 + (i % 5) * 3.0 + k * k * 26.0).floor()
+		var big := 2.0 if i % 4 == 0 else 1.0
+		draw_rect(Rect2(at, Vector2(big, big)), Color(DUST[i % DUST.size()], (1.0 - k) * minf(1.0, (1.0 - e.risen) * 4.0)))
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
@@ -3660,6 +3806,9 @@ func _draw_progress(middle: Vector2, u: float) -> void:
 
 func _draw_ui() -> void:
 	var u := _unit()
+	if not _starting and _world.waypoints.step == Waypoints.Step.ARRIVING and _world.land.loading:
+		_waypoint_look.draw_veil(_hud, _font, _size, u, 1.0, _world)
+		return
 	if _starting or (_world.land != null and _world.land.loading):
 		# The opening fades in from black.
 		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
@@ -3693,6 +3842,7 @@ func _draw_ui() -> void:
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
 	_draw_bark(maxf(2.0, u - 1.0))
+	TownView.draw_sign(_hud, _world, _font, _world_origin, float(_scale), maxf(2.0, u - 1.0), _safe)
 	# The weapon in use, or "ATK" if it has no icon; beside a neighbor, a sign or a chest a picture of what it does there.
 	var near := _world.mission.near(_world)
 	if near != "":
@@ -3700,7 +3850,9 @@ func _draw_ui() -> void:
 			# The first thing to do with it that isn't a fight: rings go out from the button.
 			var wave := fmod(Time.get_ticks_msec() / 900.0, 1.0)
 			_hud.draw_arc(bpos, r + u * (1.0 + 11.0 * wave), 0.0, TAU, 48, Color(c_gold, 1.0 - wave), u * 2.0)
-		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near == "child" else near), null), 1.3, 1.0, u)
+		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk"] else near), null), 1.3, 1.0, u)
+	elif _world.waypoints.near(_world) != null:
+		_draw_face(bpos, r, c_gold, _textures.get("do:waypoint", null), 1.3, 1.0, u)
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -3710,6 +3862,8 @@ func _draw_ui() -> void:
 		_draw_bot_thumb(u)
 	elif tuning().show_debug_overlay:
 		_draw_steering_guide()
+	if _world.waypoints.veil() > 0.0:
+		_waypoint_look.draw_veil(_hud, _font, _size, u, _world.waypoints.veil(), _world)
 
 
 ## A watched run: the bot's steering thumb, and how far it can go.
@@ -4596,7 +4750,7 @@ func _draw_gleam(at: Vector2, age: float) -> void:
 ## light blue for XP from a beaten enemy, orange for a critical hit.
 func _draw_gains() -> void:
 	for g: Actors.Gain in _world.gains:
-		var t := g.age / Actors.Gain.DURATION
+		var t := g.age / g.lasts
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
 		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange}.get(g.kind, c_gold)
@@ -4620,7 +4774,7 @@ func _draw_meter(r: Rect2, frac: float, fill: Color, u: float, frame: Color = c_
 func _draw_boss_bar(u: float) -> void:
 	var boss: Actors.Enemy = null
 	for e: Actors.Enemy in _world.enemies:
-		if e.def.boss and e.hp > 0:
+		if e.def.boss and e.hp > 0 and (e.woken or not e.sitting()):
 			boss = e
 	if boss == null:
 		return
@@ -4731,12 +4885,16 @@ func _stage_land() -> void:
 		_preview.start_walk()
 	elif pose == "land_ledge" or pose.begins_with("land_gap"):
 		_stage_ledge(200)
+	elif pose.begins_with("land_waypoint"):
+		_stage_waypoint(pose.get_slice("=", 1))
 	elif pose.begins_with("land_dungeon"):
 		_stage_land_dungeon()
 	elif pose.begins_with("land_mountain"):
 		_stage_land_mountain()
 	elif pose.begins_with("land_animals"):
 		_stage_animals()
+	elif pose.begins_with("land_town="):
+		_stage_town()
 	elif pose.begins_with("land_fort"):
 		_stage_land_fort()
 	elif pose.begins_with("land_forest") and _smoke_frames == 60:
@@ -4803,7 +4961,78 @@ func _explore(near: int) -> void:
 		atlas.news.append(i)
 		atlas._know(i)
 		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true
-	atlas.visited.erase(WorldPlan.NO_ZONE)
+
+
+## Screenshots of a waypoint: "land_waypoint=asleep", "waking_50" (half awake), "awake", "town" (in the middle of one), "alone" (the list
+## with nowhere to go), "list" (as if many were found), "map", "leave_50", "arrive_50" (halfway through), "veil" (in between).
+func _stage_waypoint(what: String) -> void:
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	tuning().animal_count = 0
+	tuning().warp_map = false
+	var land := _world.land
+	if _starting or land == null or land.loading or not _world.map.windowed or _smoke_frames < 60:
+		return
+	_world.tips.on = false
+	var points := _world.waypoints
+	if _smoke_pose_at < 0.0:
+		_smoke_pose_at = 0.0
+		land.finish()
+		land.store.waypoints_in(Rect2i(_world.map.origin, Vector2i.ONE))
+		var plan := land.store.plan
+		var site: WaypointSites.Site = null
+		for s: WaypointSites.Site in land.store._waypoints.all:
+			if site == null and (s.is_town() if what == "town" else s.id == "zone:%d" % plan.start_zone()):
+				site = s
+		if site.tile == WaypointSites.NOWHERE:
+			land.store.waypoints_in(Rect2i(site.tries[0], Vector2i.ONE))
+		_smoke_frames = 60
+		warp_to(site.tile - Vector2i(0, 5))
+		return
+	_cinematic.stop()
+	var here := _world.map.waypoints[0]
+	if _smoke_frames == 70:
+		points.reset()
+		_place_hero(Vector2(here.tile - _world.map.origin) + (Vector2(-1.5, -5.0) if what == "asleep" else Vector2(-1.0, -1.7)))
+		if what in ["list", "map", "veil"] or what.begins_with("leave") or what.begins_with("arrive"):
+			_find_waypoints(what in ["list", "map"])
+	var share := what.get_slice("_", 1).to_float() / 100.0
+	if _smoke_frames > 74 and what.begins_with("waking"):
+		_frozen = points.since >= share * Waypoints.WAKE_TIME
+		shot_ready = _frozen
+		return
+	if _smoke_frames == 75:
+		points.since = Waypoints.WAKE_TIME
+	if _smoke_frames == 80:
+		if what in ["list", "alone"]:
+			points.touch(_world)
+		elif what == "map":
+			open_map()
+		elif what.begins_with("leave") or what == "veil":
+			points.travel(_world, TravelView.others(points.awake, here.id)[0])
+		elif what.begins_with("arrive"):
+			points.goal = here.id
+			points.step = Waypoints.Step.ARRIVING
+	if _smoke_frames > 80 and (what.begins_with("leave") or what.begins_with("arrive")):
+		_frozen = points.age >= share * (Waypoints.LEAVE_TIME if what.begins_with("leave") else Waypoints.ARRIVE_TIME)
+		shot_ready = _frozen
+	elif what == "veil":
+		_frozen = points.veil() > 0.97
+		shot_ready = _frozen
+	else:
+		shot_ready = _smoke_frames > 200
+
+
+## As if the hero had woken the waypoints around the start and, with [param seen], walked all over that land.
+func _find_waypoints(seen: bool) -> void:
+	var middle := _world.map.waypoints[0].tile
+	for s: WaypointSites.Site in _world.land.store._waypoints.all:
+		var to := s.tile if s.tile != WaypointSites.NOWHERE else s.tries[0] if not s.tries.is_empty() else middle
+		if Vector2(to).distance_to(middle) < 1900.0:
+			_world.waypoints.awake[s.id] = to
+	if seen:
+		_world.land.finish()
+		_explore(600)
 
 
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,
@@ -4977,6 +5206,36 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 				p.aim = Vector2.RIGHT
 				_frozen = true
 		return
+	if what == "sits" or what.begins_with("rise_"):
+		# Sitting there, or that many hundredths of the way up.
+		for e: Actors.Enemy in _world.enemies:
+			if e.def.id == Rescue.GUARDIAN:
+				e.woken = what != "sits"
+				e.risen = 0.0 if what == "sits" else int(what.get_slice("_", 1)) / 100.0
+				e.x = p.x + 40.0
+				e.y = p.y + 6.0
+				if _smoke_frames > 20:
+					_frozen = true
+		return
+	if what == "pots":
+		# Two of them just struck.
+		if not _world.map.pots.is_empty() and _world.pots.broken.is_empty():
+			var there := _world.map.pots.keys()
+			there.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_to(home.arena()) < Vector2(b).distance_to(home.arena()))
+			p.hp = 1
+			r.step = Rescue.Step.UNLOCKED
+			_world.enemies.clear()
+			for tile: Vector2i in [there[0], there[1]]:
+				_world.pots.smash(_world, tile)
+			var at := Mission._spot(_world, there[0])
+			p.x = at.x + 20.0
+			p.y = at.y - 4.0
+			_world.camera = Vector2(p.x, p.y)
+		for tile: Vector2i in _world.pots.broken:
+			# The shards still about, the heart up.
+			shot_ready = shot_ready or _world.time - float(_world.pots.broken[tile]) > 0.25
+		_frozen = shot_ready
+		return
 	if what.begins_with("fall_"):
 		# The guardian that many hundredths of the way through falling apart; from 100 on the chest flying out.
 		var part := int(what.get_slice("_", 1)) / 100.0
@@ -5037,6 +5296,9 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		return
 	r.step = Rescue.Step.BEATEN if what == "gate" else Rescue.Step.UNLOCKED
 	r._placed = true
+	if what == "gate":
+		shot_ready = _smoke_frames > 60 and r.called > 0.3 and r.called < 1.5
+		_frozen = shot_ready
 	var moods: Dictionary = {"warn": Rescue.Mood.WARNING, "charge": Rescue.Mood.CHARGING, "dazed": Rescue.Mood.DAZED, "sniff": Rescue.Mood.SNIFFING, "friend": Rescue.Mood.HAPPY, "follow": Rescue.Mood.WITH_HERO}
 	if what == "reunion":
 		r.step = Rescue.Step.HOME
@@ -5067,7 +5329,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5095,7 +5357,7 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" or what.begins_with("fall_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
@@ -5108,8 +5370,21 @@ func _stage_home() -> void:
 		m.child.reset()
 		m.child.step = MissionChild.Step.HOME
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("pet_") or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
+	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
+		return
+	if what in ["wake", "wake_talk", "wake_up"]:
+		if m.quest.stage == "new" and _smoke_frames == 20:
+			m.quest.stage = "search"
+			m.quest.marked.assign(["home", "ruins"])
+			_world.respawn.died(_world)
+		var bed := m.recovery
+		if what == "wake_up" and _talk.open:
+			m.next(_world)
+		if _talk.open:
+			_talk.hurry()
+		shot_ready = bed.in_bed and bed.age > Recovery.DARK.y if what == "wake" else m.talk != null and _smoke_frames > 60 and bed.age >= Recovery.SLEEPS and _talk.top < INF if what == "wake_talk" else bed.nursing and not bed.in_bed and _smoke_frames > 200
+		_frozen = shot_ready and what == "wake"
 		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
@@ -5288,6 +5563,57 @@ func _stage_land_dungeon() -> void:
 		if pose.ends_with("_surface"):
 			_map.show_level(MapView.SURFACE)
 	shot_ready = _smoke_frames > 480
+
+
+## Screenshots of a town, "land_town=<people>,<where>": square, sign, shop, south, or a
+## role with a storey ("inn1") or with whoever is there talking ("inn_talk").
+func _stage_town() -> void:
+	if _world.land == null:
+		return
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	tuning().animal_count = 0
+	_world.tips.on = false
+	var parts := pose.trim_prefix("land_town=").split(",")
+	var where := parts[1] if parts.size() > 1 else "square"
+	var store := _world.land.store
+	if _smoke_frames == 60:
+		warp_to(store.plan.site_of(store.plan.first_town(parts[0])).position + Vector2i(36, 30))
+	if _smoke_frames < 200 or _world.land.loading:
+		return
+	_world.clear_enemies()
+	var town := _world.map.towns[0]
+	if _smoke_frames == 200:
+		var to := Vector2(town.heart) + Vector2(0.5, -1.0)
+		var storey := 0
+		if where == "sign":
+			to = Vector2(town.signs[-1].at) + Vector2(0.5, -1.0)
+		elif where == "south":
+			to = Vector2(town.corner) + Vector2(36.0, 7.0)
+		elif where == "shop":
+			to = Vector2(town.signs[1].at) + Vector2(0.5, -1.0)
+		elif where != "square" and where != "all":
+			storey = int(where.right(1)) if where.right(1).is_valid_int() else 0
+			var role := where.trim_suffix("1").trim_suffix("_talk")
+			var house := town.houses.filter(func(h: HomeSite) -> bool: return h.role == role and h.plan.levels() > storey)[0] as HomeSite
+			to = Vector2(house.hearth_side()) + Vector2(0.5, 0.5)
+			if where.ends_with("_talk"):
+				to = Vector2(house.corner + house.plan.people[0].at) + Vector2(0.5, -1.5)
+			if storey > 0:
+				var f := house.plan.flights[0]
+				_place_hero(Vector2(house.corner + f.foot().position - _world.map.origin) + Vector2(1.0, 0.5))
+				_world.update(0.0)
+				_world.resume_storey(house, storey, (Vector2(house.corner + f.top().position - _world.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE)
+		if storey == 0:
+			_place_hero(to - Vector2(_world.map.origin))
+	if _smoke_frames == 230 and where.ends_with("_talk"):
+		_world.mission.start(_world)
+	if _smoke_frames > 240 and _talk.open:
+		_talk.hurry()
+	if _smoke_frames == 210 and where != "square":
+		_cinematic.stop()
+		_world.cues.clear()
+	shot_ready = _smoke_frames > 262
 
 
 ## Screenshots of a fort, "land_fort=<where>": front, yard, passage, or a kind of room
@@ -5807,15 +6133,19 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
+	if not _world.swim.active and not _world.mission.recovery.in_bed and (_opening == null or _opening.pose() == "") and _world.waypoints.presence() > 0.5:
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
-		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
+		if _shows_neighbor():
+			_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
 		var child := _world.mission.child_at(_world)
 		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
+	for one: Townsfolk.Person in _near_folk:
+		var at := Townsfolk.on_map(_world, one.at)
+		_draw_drop_shadow(at.x, floorf(at.y - 7.0), 9.0 if one.is_child() else 12.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
 			continue
@@ -6016,6 +6346,10 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 	if _world.leveling.glow >= 0.0:
 		var left := 1.0 - _world.leveling.glow / Leveling.GLOW_TIME
 		_add_light(lights, Vector2(p.x, p.y), 90.0, Color(1.0, 0.8, 0.45) * left, origin, s)
+	for site: WaypointSites.Site in Waypoints.around(_world):
+		var strong := _world.waypoints.glow(site.id)
+		if strong > 0.0:
+			_add_light(lights, Waypoints.spot(_world, site) + Vector2(0.0, 18.0), 60.0, Color(0.1, 0.25, 0.28) * strong, origin, s)
 	for w: Actors.Wave in _world.waves:
 		# Like the fire ring itself, stays bright before it fades.
 		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))

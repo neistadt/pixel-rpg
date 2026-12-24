@@ -270,6 +270,9 @@ func _think(w: GameWorld) -> void:
 		_let_go(w)
 		_steer(heart)
 		return
+	if foes.is_empty() and _break_pot(w):
+		doing = "heal"
+		return
 	if not foes.is_empty():
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
@@ -327,7 +330,7 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near == "" or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "sign" and _knows_sign:
+	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
@@ -366,6 +369,27 @@ func _dress(w: GameWorld) -> void:
 	var id := w.gear.armor_in_bag() if w.gear != null else ""
 	if id != "" and (w.gear.item(id) as ArmorDef).defense > w.gear.defense_at(w.gear.place_of(id)):
 		w.gear.wear(w, id, true)
+
+
+## Hurt, with a pot in view: there may be a heart in it.
+func _break_pot(w: GameWorld) -> bool:
+	if w.player.hp >= w.player.max_hp or not style.melee or w.weapon.ranged:
+		return false
+	var hero := Vector2(w.player.x, w.player.y)
+	var best := Vector2.ZERO
+	for tile: Vector2i in w.map.pots:
+		var to := (Vector2(tile - w.map.origin) + Vector2(0.5, 0.5)) * GridPhysics.TILE - hero
+		if w.pots.is_broken(tile) or absf(to.x) > _view.x or absf(to.y) > _view.y or (best != Vector2.ZERO and to.length() >= best.length()):
+			continue
+		if to.length() < 18.0 or BotGuide.clear(w.map, hero, hero + to - to.normalized() * 18.0):
+			best = to
+	if best == Vector2.ZERO:
+		return false
+	_let_go(w)
+	_steer(best.normalized())
+	if best.length() < 22.0:
+		_tap_attack(w)
+	return true
 
 
 ## Do broken branches lie right in front of the hero?
@@ -413,7 +437,7 @@ func _foes(w: GameWorld, l: Look) -> Array[Seen]:
 			continue
 		if heeds(w, e):
 			continue
-		if e.def.boss and e.guarding and not w._aggro(e):
+		if e.def.boss and e.guarding and (not w._aggro(e) or e.sitting() and not e.woken):
 			continue
 		var p: Array = _patience.get(e.uid, [])
 		var far := FOLLOW if not p.is_empty() and w.time - float(p[2]) < 3.0 else FIGHT_AT

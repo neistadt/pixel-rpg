@@ -22,12 +22,14 @@ const TILES: Array[String] = ["paving", "flagstone", "planks", "tiles", "cobble"
 	"merlon", "crenel", "merlon_flat", "crenel_flat", "window", "window_lit", "slit", "door", "door_lit", "gate",
 	"stairs_north_up", "stairs_north_down", "stairs_west_up", "stairs_west_down", "stairs_south_up", "stairs_south_down"]
 ## Homes have these of their own, and are about this high (px).
-const HOME_TILES: Array[String] = ["wall", "wall_top", "planks"]
+const HOME_TILES: Array[String] = ["wall", "wall_top", "planks", "stairs_north_up", "stairs_north_down"]
 const HOME_HIGH := 84.0
+const HOME_STOREY := 30.0
 const FLIGHT_NAMES: Array[String] = ["north", "west", "south"]
 
 const C_LINE := Color("2a2433")
 const C_LIGHT := Color("d8d0bc")
+const C_RAIL := Color("b98650")
 const C_DARK := Color("5d5654")
 const C_PANE := Color("eee8c8")
 const C_BARS := Color("2a2f42")
@@ -114,7 +116,7 @@ func _portrait(plan: FortPlan) -> Picture:
 	_out.across = maxi(plan.size.x + margin + SHADE.x, ceili(face.get_width() / float(T)))
 	_out.image = Image.create_empty(_out.across * T, _out.ground + SHADE.y * T, false, Image.FORMAT_RGBA8)
 	_out.cover.resize(_out.across * (_out.ground / T + SHADE.y))
-	_highest = HOME_HIGH
+	_highest = HOME_HIGH + HOME_STOREY * (plan.levels() - 1)
 	_tops.resize(plan.size.x * plan.size.y)
 	for i: int in _tops.size():
 		_tops[i] = 0.0 if plan.cells[0][i] == FortPlan.VOID else _highest
@@ -292,7 +294,7 @@ func _edge(c: Vector2i, level: int) -> int:
 ## [param high] px of masonry standing on the picture's row [param base], a course along its top.
 func _wall(c: Vector2i, base: int, high: int) -> void:
 	var x := posmod(c.x, 4) * T
-	_out.image.blit_rect(_tiles["wall"], Rect2i(x, STOREY - high, T, high), Vector2i(c.x * T, base - high))
+	_out.image.blit_rect(_own_tile("wall"), Rect2i(x, STOREY - high, T, high), Vector2i(c.x * T, base - high))
 	_rect(c.x * T, base - high, T, 2, C_LIGHT)
 	_rect(c.x * T, base - high + 2, T, 1, C_DARK)
 
@@ -350,12 +352,13 @@ func _door(o: FortPlan.Doorway) -> void:
 
 ## The opening in a roof that stairs come up through.
 func _way_down(f: FortFlight) -> void:
-	var image: Image = _tiles["stairs_%s_down" % FLIGHT_NAMES[f.way]]
+	var image: Image = _own_tile("stairs_%s_down" % FLIGHT_NAMES[f.way])
 	var x := f.rect.position.x * T
 	var bottom := _base(f.rect.position.y, f.level + 1)
 	var size := f.rect.size * T
 	_blend(image, x, bottom - size.y)
 	# A kerb on the sides you can't step over.
+	var light := C_LIGHT if _plan.style == "" else C_RAIL
 	var open := -FortFlight.TOWARD[f.way] * -1
 	for side: Vector2i in Terrain.N4:
 		if side == open:
@@ -363,11 +366,11 @@ func _way_down(f: FortFlight) -> void:
 		if side.x != 0:
 			var edge := x - 3 if side.x < 0 else x + size.x
 			_rect(edge, bottom - size.y - 2, 3, size.y + 4, C_LINE)
-			_rect(edge + 1, bottom - size.y - 1, 1, size.y + 2, C_LIGHT)
+			_rect(edge + 1, bottom - size.y - 1, 1, size.y + 2, light)
 		else:
 			var edge := bottom - size.y - 3 if side.y > 0 else bottom
 			_rect(x - 2, edge, size.x + 4, 3, C_LINE)
-			_rect(x - 1, edge + 1, size.x + 2, 1, C_LIGHT)
+			_rect(x - 1, edge + 1, size.x + 2, 1, light)
 
 
 # ------------------------------------------------------------------ shadows
@@ -459,7 +462,7 @@ func _cut_open(level: int) -> void:
 		_cut_wall(c, level)
 	for f: FortFlight in _plan.flights:
 		if f.level == level:
-			var image: Image = _tiles["stairs_%s_up" % FLIGHT_NAMES[f.way]]
+			var image: Image = _own_tile("stairs_%s_up" % FLIGHT_NAMES[f.way])
 			_blend(image, f.rect.end.x * T - image.get_width(), _base(f.rect.position.y, level) - image.get_height())
 	for w: FortPlan.Pane in _plan.windows:
 		if w.level == level:

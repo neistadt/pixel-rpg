@@ -135,7 +135,7 @@ func _draw() -> void:
 	elif _face != null:
 		draw_texture_rect(_face, face.grow(-u), false)
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)
-	_text("Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"]), at, u, c_gold)
+	_text(_talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"]), at, u, c_gold)
 	at.y += 14.0 * u
 	var left := _shown
 	for line: String in lines:

@@ -117,10 +117,16 @@ var props: Array[Scenery.Prop] = []
 var cove: Cove = null
 ## The home of the hero's first neighbor, wherever it is in this world.
 var home: Homestead = null
+## The waypoints on it or beside it.
+var waypoints: Array[WaypointSites.Site] = []
+## The towns that reach into it.
+var towns: Array[TownSite] = []
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
 ## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
 ## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).
 var trees: PackedByteArray = PackedByteArray()
+## Tile of the world -> what stands there and breaks at a blow ([Pots]).
+var pots: Dictionary[Vector2i, Scenery.Prop] = {}
 var crowns: PackedByteArray = PackedByteArray()
 ## Half a trunk (px). With the hero's radius it is more than half a cell: nobody as big as the
 ## hero gets their middle into a tree's cell.

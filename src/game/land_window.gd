@@ -71,6 +71,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		for p: Scenery.Prop in home.props:
 			if area.grow(8).has_point(Vector2i(p.at)):
 				props.append(p)
+	for town: TownSite in store.towns_in(area):
+		town.stamp(map, trees)
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
 		var piece := p.def as FortDef.Piece
@@ -80,6 +82,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		for c: Vector2i in p.cells():
 			if area.has_point(c):
 				map._solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
+				if p.def.breaks:
+					map.pots[c] = p
 	var clear: Array[Rect2i] = []
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)
@@ -95,6 +99,9 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		clear.append(home.house.behind())
 		clear.append(home.den.behind())
 		clear.append(home.ruins_area())
+	for site: WaypointSites.Site in store.waypoints_in(area):
+		WaypointSites.stamp(site, map, trees)
+		clear.append(site.clearing())
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	# No surf in the pond of the first valley.

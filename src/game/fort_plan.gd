@@ -67,6 +67,14 @@ class Doorway:
 	var level: int = 0
 
 
+## Somebody who is at home there: "keeper" (of the shop or the inn), "guest", "family" or "child".
+class Dweller:
+	extends RefCounted
+	var who: String = ""
+	var at: Vector2i = Vector2i.ZERO
+	var level: int = 0
+
+
 var size: Vector2i = Vector2i.ZERO
 ## Per storey, the ground first: what each cell is, and what its floor is made of.
 var cells: Array[PackedByteArray] = []
@@ -90,6 +98,10 @@ var has_well: bool = true
 var style: String = ""
 var face: String = ""
 var face_left: int = 0
+## How far north of its walls that picture reaches (tiles).
+var face_hides: int = 8
+## Who is at home in it, if anybody ([Townsfolk]).
+var people: Array[Dweller] = []
 
 var _def: FortDef
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -110,47 +122,55 @@ static func make(def: FortDef, seed_value: int, flip: bool = false) -> FortPlan:
 	return null
 
 
-## One storey drawn as text, the north first: "#" wall, "W" a wall with a window, "D" the door out, and floor:
-## "." planks, "," flagstones, ":" tiles, "|" the same as "." in a way through a wall.
-static func from_rows(rows: Array[String]) -> FortPlan:
+## Drawn as text, the north first: "#" wall, "W" a wall with a window, "D" the door out, and floor:
+## "." planks, "," flagstones, ":" tiles, "|" the same as "." in a way through a wall. [param upper] is the storey
+## above, if there is one: stairs lead there, whose lower left cell is [param stairs].
+static func from_rows(rows: Array[String], upper: Array[String] = [], stairs: Vector2i = Vector2i.ZERO) -> FortPlan:
 	var p := FortPlan.new()
 	p.has_well = false
 	p.size = Vector2i(rows[0].length(), rows.size())
-	p._levels(1)
-	for y: int in p.size.y:
-		var row := rows[p.size.y - 1 - y]
-		for x: int in p.size.x:
+	p._levels(1 if upper.is_empty() else 2)
+	p._draw(rows, 0)
+	if not upper.is_empty():
+		p._draw(upper, 1)
+		p.flights.append(FortFlight.new(FortFlight.Way.NORTH, stairs, 0))
+	return p
+
+
+func _draw(rows: Array[String], level: int) -> void:
+	for y: int in size.y:
+		var row := rows[size.y - 1 - y]
+		for x: int in size.x:
 			var c := Vector2i(x, y)
 			match row[x]:
-				"#":
-					p._lay(c, 0, WALL)
-				"W":
-					p._lay(c, 0, WALL)
+				"#", "W":
+					_lay(c, level, WALL)
 				"D":
-					p._lay(c, 0, DOOR, PLANKS)
+					_lay(c, level, DOOR, PLANKS)
 				".", "|":
-					p._lay(c, 0, ROOM, PLANKS)
+					_lay(c, level, ROOM, PLANKS)
 				",":
-					p._lay(c, 0, ROOM, FLAGSTONE)
+					_lay(c, level, ROOM, FLAGSTONE)
 				":":
-					p._lay(c, 0, ROOM, TILES)
-	for y: int in p.size.y:
-		for x: int in p.size.x:
+					_lay(c, level, ROOM, TILES)
+	for y: int in size.y:
+		for x: int in size.x:
 			var c := Vector2i(x, y)
-			var sign := rows[p.size.y - 1 - y][x]
+			var sign := rows[size.y - 1 - y][x]
 			if sign == "W":
 				var pane := Pane.new()
 				pane.at = c
+				pane.level = level
 				for d: Vector2i in Terrain.N4:
-					if p.at(c + d, 0) == VOID:
+					if at(c + d, level) == VOID:
 						pane.out = d
-				p.windows.append(pane)
-			elif sign == "D" and p.at(c + Vector2i(-1, 0), 0) != DOOR:
+				windows.append(pane)
+			elif sign == "D" and at(c + Vector2i(-1, 0), level) != DOOR:
 				var way := Doorway.new()
 				way.rect = Rect2i(c, Vector2i(2, 1))
-				p.openings.append(way)
-				p.gate = x
-	return p
+				way.level = level
+				openings.append(way)
+				gate = x
 
 
 func levels() -> int:

@@ -202,6 +202,7 @@ func _tab_levels() -> void:
 	_toggle("A new level fills health and stamina", "level_up_heals")
 	_toggle("Animals that only run away give XP", "shy_animals_xp")
 	_toggle("XP numbers float up from beaten enemies", "xp_numbers")
+	_slider("XP for finding zones and places (x)", 0.0, 5.0, 0.25, "discovery_xp")
 	_slider("Points for each level", 0.0, 10.0, 1.0, "points_per_level")
 	_slider("What a point does (x)", 0.5, 5.0, 0.5, "point_strength")
 	_slider("Critical hits: damage (x)", 1.0, 5.0, 0.25, "crit_damage")
@@ -322,6 +323,8 @@ func _tab_world() -> void:
 		visible = false
 	))
 	_toggle("Respawn on the floor you died on (off = at the start)", "respawn_on_floor")
+	_toggle("Dying in the open: wake at the nearest waypoint (off = always on the beach)", "wake_at_waypoint")
+	_toggle("Waypoint list opens when you walk up to one (off = tap the gem button)", "waypoint_opens")
 	_toggle("Bosses heal when you die (and their minions are gone)", "boss_heals")
 	_toggle("Stay dead: killed monsters don't come back while you are around (off = a new one after 3 s)", "stay_dead")
 	_slider("Stay dead until you are this many tiles away (200 = about 27 s of walking)", 100.0, 800.0, 50.0, "stay_dead_tiles")

@@ -150,6 +150,8 @@
   "dungeonFloors": 0,
   "stairsPerFloor": 3,
   "respawnOnFloor": true,
+  "wakeAtWaypoint": true,
+  "waypointOpens": false,
   "bossHeals": true,
   "homeFitsRace": true,
   "quietRoad": true,
@@ -184,6 +186,7 @@
   "levelUpHeals": true,
   "shyAnimalsXp": true,
   "xpNumbers": true,
+  "discoveryXp": 1.0,
   "pointsPerLevel": 2,
   "pointStrength": 1.0,
   "critDamage": 2.0

@@ -30,9 +30,9 @@ const FIELDS: Array[String] = [
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "stormScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"animals", "animalsWarn", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
-	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
+	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "wakeAtWaypoint", "waypointOpens", "bossHeals", "stayDead", "stayDeadTiles",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "territoryShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "childLeash", "worldsKept",
-	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
+	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers", "discoveryXp",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
 
@@ -150,6 +150,10 @@ var tree_shadows: bool = true
 var pass_tiles: int = 240
 ## Dying on a lower floor puts you back at the stairs you came down by (off = the start).
 var respawn_on_floor: bool = true
+## Dying out in the open brings you to the nearest waypoint you woke (off = always to the beach).
+var wake_at_waypoint: bool = true
+## Open question: the list of waypoints opens when you walk up to one (off = tap the button there).
+var waypoint_opens: bool = false
 ## When you die, a boss gets its health and shell back and its minions are gone.
 var boss_heals: bool = true
 ## The first neighbor's home goes by their race: a human's farm, an elf's grove, an orc's camp (off =
@@ -325,6 +329,8 @@ var point_strength: float = 1.0
 var crit_damage: float = 2.0
 ## "+4 XP" floats up from beaten enemies.
 var xp_numbers: bool = true
+## Scales the XP for finding zones, dungeons, forts and towns.
+var discovery_xp: float = 1.0
 ## Seconds a pickup stays on the floor before fading (0 = forever).
 var pickup_lifetime: float = 15.0
 ## Open question: how much of a hit a bare-handed punch does (fractions add up per enemy).

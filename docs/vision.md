@@ -284,7 +284,7 @@ truth; propose changes via PR, don't silently diverge.
     preview has a view of who owns what.
   - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
-    discovered by who owns it. Until towns have people, TUNE Worldgen turns the button on for testing.
+    discovered by who owns it. The first innkeeper they speak to tells them. TUNE Worldgen turns the button on for testing.
   - Worlds from before keep their size and have no territories.
 - While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
@@ -400,6 +400,16 @@ truth; propose changes via PR, don't silently diverge.
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
     throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded tunic (10 defense; `armors.json`), and
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
+  - The guardian sits there like a statue (David, Dec 24), its eyes dark, and gets up once the hero is within 6 tiles and can see it; only then
+    does its name come up. Until it is up nobody can hurt it or be hurt; a blow or an arrow wakes it. Left alone it sits down again (`sits` in enemies.json works for any enemy).
+  - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
+    hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
+    screen's edge if the gate is out of sight.
+  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach, as long as no waypoint is awake:
+    the neighbor found them and brought them back, and says so in other words each time, or with the pet, that it stayed beside them (David, Dec 24:
+    "a unique case"). They stay by the bed until the hero is on their way (`Recovery`). In a dungeon you still wake by its stairs.
+  - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
+    lacks, here hearts: likelier the more they are hurt, none in full health. They are whole again once the hero has been far away, as after a death.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.
@@ -464,9 +474,39 @@ truth; propose changes via PR, don't silently diverge.
   arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
   through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
+- Waypoints (`WaypointSites`, `Waypoints`, `WaypointLook`, `TravelView`; David, Dec 24): an old stone with a gem, one in the
+  middle of every town's square and one in every other zone. It sleeps until the hero comes close, then it stays awake for
+  good. At one that is awake the action button shows a gem and opens the list of all the others awake, nearest first,
+  with a map; the hero dissolves into light and comes together there. Fast travel is only between waypoints. The world
+  stands still meanwhile, and the light swells and fades slowly, never a flash. Neither map nor list tells of one that
+  still sleeps. After dying in the open the hero comes to at the nearest one awake, before there is any at the beach
+  or, during the first errand, in the neighbor's bed (David, Dec 24).
+  Their places follow from the plan and the land, so worlds planned before have them too; the first ruins have theirs
+  within 30 tiles or so. TUNE World: wake at waypoints, list opens by itself (off).
+- Finding things gives XP once (`Discoveries`; David, Dec 24): a new zone, dungeon, fort or town, more where it is more
+  dangerous. The amounts are data (`world.json`: `discovery`, `xp` of a feature), TUNE scales them. The zone the hero
+  starts in gives none, nor does what an older saved game had seen already.
 - Steps left: more missions (the first has begun, see above) and closed zones. The easy zones hold animals (see "Animals"); monsters
   picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
+
+## Towns (Dec 24, David)
+
+- A town is 6 to 8 houses around a square. Whoever sells something uses their home as the shop. People sleep on a second
+  floor or in a back room, and every town has an inn with a guest or two. Every house has real space inside that matches
+  its outside. Pictures approved by David ("Looks really good").
+- Three looks: human (timber houses, cobble), elf (hollow trees, a grove), orc (hides and poles behind a palisade).
+- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
+  it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
+  world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- Kept free for later: the middle of the square (`TownSite.heart`, 7x7 tiles) for a waypoint, and a round stone floor
+  in the inn (`stash()`) for the magic stash.
+- Tiny bits of character (David: "a wide variety"): every shop has a sign with its own name, every way in a sign with the
+  town's name and what it is known for ("Origin of hogmead"). Whoever has to do with that brings it up: the innkeeper their
+  signature drink. All of it is words that combine in `town_tales.json`; more can be added there without code.
+- Townsfolk (`Townsfolk`): shopkeepers behind the counter, guests and families at home, others stroll, children run.
+  Speak to them with the action button. Nothing fierce comes into a town.
+- Not yet: food and drink (hogmead gives back a few hearts, too much sways the view), gold, buying and selling, the stash.
 
 ## Map (Dec 22, David)
 
