@@ -74,7 +74,7 @@ classDiagram
 - **Talks** begin at the first entry whose conditions hold; the last one has none, so somebody always has something to say.
   `news` shows the "!" over their head.
 - **Nodes** say their lines, a page each. Then the hero answers, or the talk ends and `do` happens. `choices` can
-  name another node to share its answers.
+  name another node to share its answers. The same answer can be there more than once: the first whose conditions hold counts.
 - **Lines** are keys into the words of this game (`Quest.words`; the first mission's come from `MissionBook`). A list is
   said in full; `{"next": key}` says one line of it, another one each time. The words of an answer are `hero_<say>`.
 
@@ -84,6 +84,8 @@ classDiagram
 | `{"fact": id}` | that happened |
 | `{"race": id}` | the hero is one |
 | `{"wears": "shield"}`, `"armor"` | has one on |
+| `{"has": "shield"}` | owns one, worn or in the bag |
+| `{"holds": "shield"}` | could block with it right now: on the arm, with a hand free |
 | `{"left": key}` | not all lines of that list were told yet |
 | `{"not": condition}` | the other way around |
 

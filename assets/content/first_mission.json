@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), child (their child's name), kid (son or daughter), parent, Parent (mother or father, as the child says it), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. child: what their child says: hails when the hero is near or walks off, asks while it waits to be spoken to, hello, plea and tells at the signpost, follow, waits, calls, fetches and careful on the way, arrives and then led (the neighbor, to the child, before hello) at the home; barks and hopes while the pet is gone, plays and together once it is home. log: what the list of quests says: its title, what to do next, and how it ended. NOBODY LIVES ALONE: every neighbor has that child with them (David), so no line may sound childless. THE STORM IS NEW (David): it began about two years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that; other lines don't repeat the number. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
+  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), child (their child's name), kid (son or daughter), parent, Parent (mother or father, as the child says it), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). shields: given to a hero who has none; own_shields: the offer to train to one who has, on the arm or in the bag; put_on: it has to be on the arm for that; trusts: they would rather not. races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. child: what their child says: hails when the hero is near or walks off, asks while it waits to be spoken to, hello, plea and tells at the signpost, follow, waits, calls, fetches and careful on the way, arrives and then led (the neighbor, to the child, before hello) at the home; barks and hopes while the pet is gone, plays and together once it is home. log: what the list of quests says: its title, what to do next, and how it ended. NOBODY LIVES ALONE: every neighbor has that child with them (David), so no line may sound childless. THE STORM IS NEW (David): it began about two years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that; other lines don't repeat the number. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
   "names": {
     "human": {"male": ["Odo", "Wilkin", "Tam", "Bram", "Corwin", "Piers", "Joss"], "female": ["Marta", "Hesper", "Greta", "Nell", "Ada", "Joan", "Tilda"]},
     "elf": {"male": ["Ilven", "Sorrel", "Lioren", "Fenn", "Yaril", "Silvan", "Caith"], "female": ["Thessa", "Aerin", "Maelis", "Oriel", "Wren", "Ysolde", "Nimue"]},
@@ -378,6 +378,23 @@
     "I made this myself, the first winter after the storm came. I hoped nobody would ever have to use it.",
     "Here. It turned a blade that was meant for me. I hope it does the same for you."
   ],
+  "own_shields": [
+    "You have a shield already. Do you know how to use it? I could throw {toss}, and you stop it.",
+    "I see you found a shield of your own. Good. Shall we practice before you go? I'd rest easier.",
+    "I would have given you my shield, but you have one. Do you want to train with it first?",
+    "It's good that you have a shield. I can show you what I know about using one, if you want.",
+    "You have a shield, so you've seen some of what's out there. Do you want to train before you meet the rest?"
+  ],
+  "put_on": [
+    "First get that shield on your arm, with a hand free to hold it. Then talk to me again.",
+    "I don't see a shield on your arm. Take it up, with a hand free for it. Then we'll begin.",
+    "Not like that. The shield has to be on your arm, and your hand free to hold it. Come back when it is."
+  ],
+  "trusts": [
+    "Then I'll trust you with it. Face what strikes at you.",
+    "As you like. If you change your mind, you know where I am.",
+    "All right. It has brought you this far. Let it bring you back, too."
+  ],
   "jumpy_pet": [
     "One more thing. When {name} is afraid, {he} charges. Don't strike back. Let the shield take it, and give {him} time.",
     "Be careful with {him}. After days in there {he} won't know friend from foe. Keep the shield up and stand still.",
@@ -504,7 +521,9 @@
     "not_now": ["Not now.", "I can't, right now.", "Maybe later."],
     "more": ["Tell me more about the storm.", "What else do you know about the storm?", "You had more to say about the storm."],
     "where": ["Where do I go again?", "Show me the way again.", "Where was that?"],
-    "practice": ["Let me practice blocking.", "Show me the shield again.", "One more lesson."],
+    "practice": ["Let me practice blocking.", "I want to train with my shield.", "Help me practice with the shield."],
+    "train": ["Yes. Show me.", "I could use the practice.", "Let's train."],
+    "no_training": ["I know how to use it.", "There's no time. I'll go now.", "I'll manage."],
     "truth": ["Now tell me about the storm.", "You promised me the truth about that storm.", "Then help me understand. What is that storm?", "What do you know?"],
     "bye": ["I'm on my way.", "I have to go.", "I'll be back."]
   }

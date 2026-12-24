@@ -3,7 +3,7 @@ extends RefCounted
 ## A tip of the tutorial, defined as data (assets/content/tips.json, which explains every entry).
 
 ## What can bring one up (see [Tips]).
-const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "lesson"]
+const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "has_shield"]
 const ACTS: Array[String] = ["press", "release", "swipe", "walk", "stop", "throw"]
 
 
@@ -90,7 +90,7 @@ static func parse(json: String) -> Book:
 		t.after.assign(item.get("after", []))
 		t.done_by.assign(item.get("doneBy", []))
 		t.scene = _scene(item.get("scene", {}))
-		if t.id == "" or t.title == "" or t.text == "" or not WHENS.has(t.when) or (t.distance <= 0.0 and not t.when.contains("mud") and t.when != "lesson") or t.scene == null or t.after.any(func(a: String) -> bool: return book.by_id(a) == null):
+		if t.id == "" or t.title == "" or t.text == "" or not WHENS.has(t.when) or (t.distance <= 0.0 and not t.when.contains("mud")) or t.scene == null or t.after.any(func(a: String) -> bool: return book.by_id(a) == null):
 			PixelAssets.last_error = "Tip '%s' is invalid" % t.id
 			return null
 		book.tips.append(t)
