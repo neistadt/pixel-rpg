@@ -30,6 +30,8 @@ var ranged_active: bool = false
 ## Ids of what the hero found, oldest first. What is equipped may be missing here (games saved before
 ## there was a bag, the gear screen), so ask [method items].
 var found: Array[String] = []
+## Which item is in which pocket of the bag; ask [method pocketed].
+var pockets: Array[String] = []
 ## The weapon in use. Setting it picks that weapon into its own set and makes the set active.
 var weapon_index: int:
 	get:
@@ -238,26 +240,74 @@ func item(id: String) -> RefCounted:
 	return null
 
 
-## What the item does, in a few words.
-func does(id: String) -> String:
+## What there is to know about an item: [what, how much] each.
+func details(id: String) -> Array[Array]:
 	var def := item(id)
+	var place := place_of(id)
+	var out: Array[Array] = [["Worn as", place]]
 	if def is ArmorDef:
-		return "+%d defense" % (def as ArmorDef).defense
-	if def is ShieldDef:
-		return "Blocks %d degrees in front" % roundi((def as ShieldDef).arc_degrees)
-	if def is ArrowDef:
+		out.append(["Defense", "+%d" % (def as ArmorDef).defense])
+	elif def is ShieldDef:
+		out.append(["Arc", "%d degrees" % roundi((def as ShieldDef).arc_degrees)])
+		if is_worn(id) and not melee_shield_free():
+			out.append(["No hand free", ""])
+	elif def is ArrowDef:
 		var a := def as ArrowDef
-		return "%s arrows" % a.element.capitalize() if a.element != "none" else "Pierces %d" % a.pierce if a.pierce > 0 else "Plain arrows"
-	if def is WeaponDef:
+		out.append(["Damage", str(a.damage)])
+		if a.element != "none":
+			out.append(["Element", a.element.capitalize()])
+		if a.pierce > 0:
+			out.append(["Pierces", str(a.pierce)])
+	elif def is WeaponDef:
 		var w := def as WeaponDef
-		var words: Array[String] = []
+		out.append(["Hands", "Both" if w.two_handed else "One"])
 		if w.element != "none":
-			words.append(w.element.capitalize())
-		if w.two_handed:
-			words.append("both hands")
-		words.append("%d charge levels" % w.levels())
-		return ", ".join(words)
-	return ""
+			out.append(["Element", w.element.capitalize()])
+		out.append(["Range", "%.0f tiles" % (w.shot_range / GridPhysics.TILE)] if w.ranged else ["Reach", "x%.1f" % w.reach])
+		out.append(["Charge", "%d levels" % w.levels()])
+	if def != null:
+		out.append(["Weight", "%.1f kg" % float(def.get("weight"))])
+	return out
+
+
+## The bag's pockets, "" where one is empty. What is new in the bag goes in the first empty one.
+func pocketed() -> Array[String]:
+	var inside := bag()
+	for i: int in pockets.size():
+		if not inside.has(pockets[i]) or pockets.find(pockets[i]) < i:
+			pockets[i] = ""
+	for id: String in inside:
+		if not pockets.has(id):
+			var free := pockets.find("")
+			if free >= 0:
+				pockets[free] = id
+			else:
+				pockets.append(id)
+	while not pockets.is_empty() and pockets.back() == "":
+		pockets.pop_back()
+	return pockets
+
+
+## Puts an item in a pocket of the bag, from another one or off the hero of [param w]. It changes places with what is in there;
+## what can't go where it came from goes in the first empty pocket. False if nothing changed.
+func put_in(w: GameWorld, id: String, pocket: int) -> bool:
+	if pocket < 0 or not items().has(id):
+		return false
+	var there := pocketed()[pocket] if pocket < pocketed().size() else ""
+	if there == id:
+		return false
+	if is_worn(id):
+		if there != "" and place_of(there) == place_of(id):
+			return wear(w, there, true)
+		if not wear(w, id, false):
+			return false
+	var from := pocketed().find(id)
+	while pockets.size() <= pocket:
+		pockets.append("")
+	pockets[from] = pockets[pocket]
+	pockets[pocket] = id
+	w.save_wanted = true
+	return true
 
 
 ## Equips [param id] from the bag, or puts it back there, for the hero of [param w]. False if they
@@ -266,6 +316,8 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 	if not items().has(id) or is_worn(id) == on:
 		return false
 	_keep()
+	var pocket := pocketed().find(id)
+	var before := worn(place_of(id))
 	match place_of(id):
 		"Weapon":
 			var empty := _unarmed()
@@ -286,6 +338,9 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 				clothes.erase(place)
 			# Under a coat or a shirt are still the torn clothes.
 			_settle_rags(place in ["Coat", "Shirt"])
+	if pocket >= 0:
+		# They change places.
+		pockets[pocket] = before
 	give_to(w)
 	w.gear_changed = true
 	w.note("gear", ("on " if on else "off ") + id)
@@ -568,7 +623,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"found": items(), "rags": rags, "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
+	return {"found": items(), "pockets": pocketed().duplicate(), "rags": rags, "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -587,6 +642,7 @@ func apply_dict(d: Dictionary) -> void:
 			clothes[a.slot] = a
 	_settle_rags(false)
 	found.clear()
+	pockets.assign(d.get("pockets", []))
 	for id: Variant in d.get("found", []):
 		if place_of(str(id)) != "":
 			found.append(str(id))

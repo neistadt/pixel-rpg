@@ -233,3 +233,8 @@ func test_one_of_several_quests_is_tracked() -> void:
 	quests.update(w)
 	eq(quests.tracked, "", "nothing left to do")
 	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "quest" and r.what == "tracks bears"), "logged")
+
+
+func test_a_long_list_of_quests_has_pages() -> void:
+	eq([QuestsView.pages_of(0, 5), QuestsView.pages_of(5, 5)], [1, 1], "all of it fits")
+	eq([QuestsView.pages_of(6, 5), QuestsView.pages_of(8, 5), QuestsView.pages_of(9, 5)], [2, 2, 3], "4 on each")

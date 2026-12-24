@@ -1,15 +1,21 @@
 class_name InventoryView
 extends MenuScreen
 ## The inventory, opened from the player's own menu (David, Dec 24): what the hero wears around their
-## picture, what else they found in the bag, and one button to equip or unequip what is picked.
+## picture, and the bag, which scrolls left and right once it is full. A tap on an item opens a closer look at it
+## with EQUIP or UNEQUIP and arrows to the other items. Items can also be dragged on, off and around the bag.
 
 const TILE := 26.0
 const PITCH := 29.0
+## The bag's pockets fill column by column, so they keep their places when the phone is turned.
 const BAG_ROWS := 2
 ## A worn item's square with its name under it, and the room for the longest name.
 const PLACE_H := 35.0
 const PLACE_W := 34.0
 const HERO_SCALE := 3.0
+## The closer look: its width, the zoomed picture, and the height of one line about the item. It grows with the lines.
+const CARD_W := 178.0
+const PICTURE := 66.0
+const LINE := 11.0
 ## Where the places are drawn around the hero, row by row; "" = the hero's room.
 const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", "", "", "Shirt"], ["Gloves", "", "", "", "Belt"],
 	["Leggings", "", "", "", "Boots"], ["Weapon", "Shield", "", "Bow", "Quiver"]]
@@ -22,81 +28,237 @@ var icon: Callable = Callable()
 var hero: Callable = Callable()
 
 var _world: GameWorld
-## The item picked.
-var _picked: String = ""
-## Which part of a bag too full for the screen is shown.
-var _page: int = 0
+## The item looked at closely ("" = none).
+var _look: String = ""
+var _touch := BagTouch.new()
+## The item under the finger, picked up or not yet.
+var _held: String = ""
+## Columns the bag is scrolled by, where that is settling, and where it was when the finger came down.
+var _scroll: float = 0.0
+var _scroll_to: float = 0.0
+var _scroll_from: float = 0.0
+var _last_tick: int = 0
+## Filled while drawing: place -> square, pocket number -> square, and the two areas.
+var _place_rects: Dictionary = {}
+var _pocket_rects: Dictionary = {}
+var _worn_area: Rect2 = Rect2()
+var _bag_area: Rect2 = Rect2()
 
 
-## Starts with what was found last.
 func show_for(world: GameWorld) -> void:
 	_world = world
-	var items := world.gear.items()
-	_page = 0
-	_picked = items.back() if not items.is_empty() else ""
+	_look = ""
+	_held = ""
+	_touch.stop()
+	_scroll = 0.0
+	_scroll_to = 0.0
+	_last_tick = Time.get_ticks_msec()
 	_open()
 
 
-func _choose(id: String) -> void:
-	if id == "done":
+## Android's back: first the closer look, then the inventory.
+func back() -> void:
+	if _look != "":
+		_look = ""
+	else:
 		close()
-	elif id == "wear":
-		var on := not _world.gear.is_worn(_picked)
-		if _world.gear.wear(_world, _picked, on) and play.is_valid():
-			play.call("pickup" if on else "empty")
-	elif id == "more":
-		_page += 1
-	elif id.begins_with("item:"):
-		_picked = id.trim_prefix("item:")
 
+
+## Opens the closer look at an item.
+func look_at_item(id: String) -> void:
+	_look = id
+
+
+func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
+	super.refresh(screen, safe, unit)
+	if not open:
+		return
+	var now := Time.get_ticks_msec()
+	tick(minf(0.1, (now - _last_tick) / 1000.0))
+	_last_tick = now
+
+
+func tick(dt: float) -> void:
+	_touch.tick(dt)
+	var most := float(columns_of(_world.gear.pocketed(), _columns()) - _columns())
+	match _touch.doing:
+		BagTouch.Doing.SCROLLING:
+			_scroll = clampf(_scroll_from - (_touch.at.x - _touch.start.x) / (PITCH * _unit), 0.0, most)
+			_scroll_to = roundf(_scroll)
+		BagTouch.Doing.CARRYING:
+			# At the edge of the bag it moves on.
+			var edge := TILE * 0.6 * _unit
+			if _touch.at.y > _bag_area.position.y and _touch.at.y < _bag_area.end.y:
+				var way := int(_touch.at.x > _bag_area.end.x - edge) - int(_touch.at.x < _bag_area.position.x + edge and _touch.at.x > _bag_area.position.x - edge)
+				_scroll = clampf(_scroll + way * 4.0 * dt, 0.0, most)
+				_scroll_to = roundf(_scroll)
+		_:
+			_scroll_to = clampf(_scroll_to, 0.0, most)
+			_scroll = move_toward(lerpf(_scroll, _scroll_to, minf(1.0, dt * 14.0)), _scroll_to, dt)
+
+
+func _columns() -> int:
+	return 5 if _screen.x > _screen.y else 6
+
+
+## How many columns the bag has: those on the screen, and more once it is full. There is always a free pocket.
+static func columns_of(pockets: Array[String], shown: int) -> int:
+	var columns := maxi(shown, ceili(float(pockets.size()) / BAG_ROWS))
+	var is_full := pockets.size() == columns * BAG_ROWS and not pockets.has("")
+	return columns + int(is_full)
+
+
+# ------------------------------------------------------------------ touch
+
+func handle(event: InputEvent) -> void:
+	if _look == "":
+		_handle_items(event)
+	super.handle(event)
+
+
+func _handle_items(event: InputEvent) -> void:
+	_touch.slop = 8.0 * _unit
+	if event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		_touch.move(drag.index, drag.position)
+		return
+	if not event is InputEventScreenTouch:
+		return
+	var touch := event as InputEventScreenTouch
+	if touch.pressed:
+		if _touch.doing != BagTouch.Doing.NOTHING:
+			return
+		_held = _item_at(touch.position)
+		_scroll_from = _scroll
+		var scrolls := _bag_area.has_point(touch.position) and columns_of(_world.gear.pocketed(), _columns()) > _columns()
+		_touch.press(touch.index, touch.position, _held != "", scrolls)
+		return
+	# Where the finger got to since the last frame counts too.
+	var start_x := _touch.start.x
+	match _touch.release(touch.index, touch.position, touch.canceled):
+		BagTouch.Doing.PRESSING:
+			_look = _held
+		BagTouch.Doing.CARRYING:
+			_drop(_held, touch.position)
+		BagTouch.Doing.SCROLLING:
+			_scroll_to = roundf(_scroll_from - (touch.position.x - start_x) / (PITCH * _unit))
+
+
+## The item under a finger, or "".
+func _item_at(pos: Vector2) -> String:
+	for place: String in _place_rects:
+		if (_place_rects[place] as Rect2).has_point(pos):
+			return _world.gear.worn(place)
+	var pocket := _pocket_at(pos)
+	var pockets := _world.gear.pocketed()
+	return pockets[pocket] if pocket >= 0 and pocket < pockets.size() else ""
+
+
+func _pocket_at(pos: Vector2) -> int:
+	for pocket: int in _pocket_rects:
+		if (_pocket_rects[pocket] as Rect2).has_point(pos):
+			return pocket
+	return -1
+
+
+## Lets go of an item: over the hero it is put on, over the bag it goes in that pocket. Elsewhere it stays where it was.
+func _drop(id: String, pos: Vector2) -> void:
+	var gear := _world.gear
+	var was_on := gear.is_worn(id)
+	if _worn_area.has_point(pos):
+		if not was_on:
+			_wear(id, true)
+	elif _bag_area.has_point(pos):
+		var pocket := _pocket_at(pos)
+		if pocket < 0:
+			if was_on:
+				_wear(id, false)
+		elif gear.put_in(_world, id, pocket) and play.is_valid():
+			play.call("empty")
+
+
+func _wear(id: String, on: bool) -> void:
+	if _world.gear.wear(_world, id, on) and play.is_valid():
+		play.call("pickup" if on else "empty")
+
+
+func _choose(id: String) -> void:
+	match id:
+		"done":
+			close()
+		"wear":
+			_wear(_look, not _world.gear.is_worn(_look))
+			_look = ""
+		"next", "before":
+			var all := in_order()
+			_look = all[posmod(all.find(_look) + (1 if id == "next" else -1), all.size())]
+		"close", "outside":
+			_look = ""
+
+
+## Every item as the arrows go through them: what is worn, then the bag.
+func in_order() -> Array[String]:
+	var gear := _world.gear
+	var out: Array[String] = []
+	for place: String in Equipment.PLACES:
+		out.append(gear.worn(place))
+	out.append_array(gear.pocketed())
+	return out.filter(func(id: String) -> bool: return id != "")
+
+
+## Screenshots: a finger that drags the coat, or scrolls the bag.
+func stage(what: String) -> void:
+	var from: Vector2 = (_place_rects["Coat"] as Rect2).get_center() if what == "drag" else (_pocket_rects[8] as Rect2).get_center()
+	var to: Vector2 = (_pocket_rects[3] as Rect2).get_center() if what == "drag" else from - Vector2(PITCH * 2.0 * _unit, 0.0)
+	var press := InputEventScreenTouch.new()
+	press.position = from
+	press.pressed = true
+	handle(press)
+	var drag := InputEventScreenDrag.new()
+	drag.position = to
+	handle(drag)
+
+
+# ------------------------------------------------------------------ drawing
 
 func _draw() -> void:
 	if not open:
 		return
 	_rects.clear()
+	_place_rects.clear()
+	_pocket_rects.clear()
 	draw_rect(Rect2(Vector2.ZERO, _screen), c_back)
 	var u := _unit
-	var bag := _world.gear.bag()
 	var wide := _screen.x > _screen.y
 	var places := SIDEWAYS if wide else UPRIGHT
-	var columns := 5 if wide else 6
 	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H) * u
-	var bag_w := (columns * PITCH - (PITCH - TILE)) * u
-	var details_h := (30.0 + BUTTON) * u
-	var head_h := 32.0 * u
-	# As many rows as it takes, if the screen has room for them; what doesn't fit is behind "...".
-	var room := _safe.size.y - head_h - details_h - 12.0 * u - (0.0 if wide else worn.y)
-	var rows := clampi(ceili(float(bag.size()) / columns), BAG_ROWS, maxi(BAG_ROWS, floori(room / (PITCH * u))))
-	if room < BAG_ROWS * PITCH * u:
-		rows = 1
-	var pages := pages_of(bag.size(), rows * columns)
-	_page = posmod(_page, pages)
-	if pages > 1:
-		bag = bag.slice(_page * (rows * columns - 1), (_page + 1) * (rows * columns - 1))
-	var bag_h := (12.0 + rows * PITCH) * u
-	var total := head_h + (maxf(worn.y, bag_h + details_h) if wide else worn.y + bag_h + details_h)
+	var bag := Vector2(_columns() * PITCH - (PITCH - TILE), 12.0 + BAG_ROWS * PITCH + 5.0) * u
+	var foot := (BUTTON + 2.0) * u
+	var head := 32.0 * u
+	var total := head + (maxf(worn.y, bag.y + foot) if wide else worn.y + bag.y + foot)
 	var middle := _safe.get_center().x
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Inventory", y, u * 2.0, c_gold)
 	_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 19.0 * u, u, c_muted)
-	y += head_h
-	if wide:
-		var gap := 10.0 * u
-		var left := roundf(middle - (worn.x + gap + bag_w) / 2.0)
-		_draw_worn(places, Vector2(left, y))
-		left += worn.x + gap
-		_draw_bag(bag, rows, columns, pages > 1, Vector2(left, y))
-		_draw_details(Vector2(left, y + bag_h), bag_w)
-	else:
-		_draw_worn(places, Vector2(roundf(middle - worn.x / 2.0), y))
-		var left := roundf(middle - bag_w / 2.0)
-		_draw_bag(bag, rows, columns, pages > 1, Vector2(left, y + worn.y))
-		_draw_details(Vector2(left, y + worn.y + bag_h), bag_w)
-
-
-## How many pages [param count] things take with [param tiles] squares, one of them for "..." if there are several.
-static func pages_of(count: int, tiles: int) -> int:
-	return 1 if count <= tiles else ceili(float(count) / (tiles - 1))
+	y += head
+	var gap := 10.0 * u
+	var worn_at := Vector2(roundf(middle - (worn.x + gap + bag.x if wide else worn.x) / 2.0), y)
+	var bag_at := Vector2(worn_at.x + worn.x + gap, y) if wide else Vector2(roundf(middle - bag.x / 2.0), y + worn.y)
+	_worn_area = Rect2(worn_at, worn)
+	_bag_area = Rect2(bag_at, bag)
+	# The bag first: what scrolls out of it goes under the rest.
+	_draw_bag(bag_at, bag.x)
+	_draw_worn(places, worn_at)
+	var done := 50.0 * u
+	var foot_y := bag_at.y + bag.y
+	_small_text("Tap: closer look", Vector2(bag_at.x, foot_y + 3.0 * u), c_dim)
+	_small_text("Drag: put on, move", Vector2(bag_at.x, foot_y + 11.0 * u), c_dim)
+	_button("done", "DONE", Rect2(bag_at.x + bag.x - done, foot_y, done, BUTTON * u), true, c_box)
+	if _touch.doing == BagTouch.Doing.CARRYING:
+		# A little above the finger, to be seen.
+		_picture(_held, Rect2(_touch.at - Vector2(TILE, TILE * 1.5) * u, Vector2.ONE * TILE * 2.0 * u))
+	if _look != "":
+		_draw_look()
 
 
 func _draw_worn(places: Array[Array], at: Vector2) -> void:
@@ -106,6 +268,7 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
 		draw_texture_rect(tex, Rect2((at + (room - size) / 2.0).floor(), size), false)
+	var goes := _world.gear.place_of(_held) if _touch.doing == BagTouch.Doing.CARRYING else ""
 	for row: int in places.size():
 		for column: int in places[row].size():
 			var place := str(places[row][column])
@@ -113,70 +276,116 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 				continue
 			var r := Rect2((at + Vector2(column * PLACE_W + (PLACE_W - TILE) / 2.0, row * PLACE_H) * u).floor(), Vector2.ONE * TILE * u)
 			var id := _world.gear.worn(place)
-			_tile(id, r)
-			_small(place, r.position.y + (TILE + 1.0) * u, r.get_center().x, c_muted if id != "" else c_dim)
+			_place_rects[place] = r.grow(u)
+			_tile(id, r, 1.0, place == goes)
+			var s := _small_scale()
+			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_muted if id != "" else c_dim)
 
 
-func _draw_bag(bag: Array[String], rows: int, columns: int, more: bool, at: Vector2) -> void:
+func _draw_bag(at: Vector2, w: float) -> void:
 	var u := _unit
 	_text("Bag", at + Vector2(0.0, 1.0) * u, u, c_muted)
 	var kg := "Carrying %.1f kg" % _world.carried_weight()
-	_text(kg, at + Vector2(columns * PITCH - (PITCH - TILE) - PixelText.width(_font, kg), 1.0) * u, u, c_muted)
-	for i: int in rows * columns:
-		var tile := at + Vector2(i % columns * PITCH, 12.0 + i / columns * PITCH) * u
-		var r := Rect2(tile, Vector2.ONE * TILE * u)
-		if more and i == rows * columns - 1:
-			_button("more", "...", r, true, c_box)
-		else:
-			_tile(bag[i] if i < bag.size() else "", r)
+	_text(kg, at + Vector2(w - PixelText.width(_font, kg) * u, u), u, c_muted)
+	var pockets := _world.gear.pocketed()
+	var shown := _columns()
+	var columns := columns_of(pockets, shown)
+	var over := _pocket_at_finger()
+	for i: int in columns * BAG_ROWS:
+		var column := i / BAG_ROWS - _scroll
+		# Those half out of the bag fade.
+		var seen := 1.0 - 2.0 * maxf(maxf(-column, column - (shown - 1)), 0.0)
+		if seen <= 0.0:
+			continue
+		var r := Rect2((at + Vector2(column * PITCH, 12.0 + i % BAG_ROWS * PITCH) * u).floor(), Vector2.ONE * TILE * u)
+		if seen > 0.5:
+			_pocket_rects[i] = r.grow(u)
+		_tile(pockets[i] if i < pockets.size() else "", r, seen, i == over)
+	if columns > shown:
+		var track := Rect2(at.x, at.y + (12.0 + BAG_ROWS * PITCH) * u, w, 2.0 * u)
+		draw_rect(track, Color(c_box, 0.5))
+		draw_rect(Rect2(track.position.x + w * _scroll / columns, track.position.y, w * shown / columns, track.size.y), c_muted)
 
 
-## What is picked, what it does, and the buttons.
-func _draw_details(at: Vector2, w: float) -> void:
+## The pocket an item carried by the finger would go in, or -1. From the squares of the last frame.
+func _pocket_at_finger() -> int:
+	if _touch.doing != BagTouch.Doing.CARRYING or not _bag_area.has_point(_touch.at):
+		return -1
+	var u := _unit
+	var spot := (_touch.at - _bag_area.position) / u - Vector2(0.0, 12.0)
+	var row := floori(spot.y / PITCH)
+	return roundi(floorf(spot.x / PITCH + _scroll)) * BAG_ROWS + row if row >= 0 and row < BAG_ROWS else -1
+
+
+## The closer look: a card over the rest.
+func _draw_look() -> void:
 	var u := _unit
 	var gear := _world.gear
-	var def := gear.item(_picked)
+	var def := gear.item(_look)
 	if def == null:
-		_text("Nothing found yet", at + Vector2(0.0, 4.0) * u, u, c_muted)
-	else:
-		var each := " each" if def is ArrowDef else ""
-		_text(str(def.get("display_name")), at + Vector2(0.0, 2.0) * u, u, c_white)
-		var line := gear.does(_picked)
-		if gear.is_worn(_picked) and gear.place_of(_picked) == "Shield" and not gear.melee_shield_free():
-			line = "No hand free for it"
-		_text(line, at + Vector2(0.0, 13.0) * u, _small_scale(), c_gold)
-		_text("%.1f kg%s" % [float(def.get("weight")), each], at + Vector2(0.0, 21.0) * u, _small_scale(), c_muted)
-	var y := at.y + 30.0 * u
-	var done := 50.0 * u
-	var wear := w - done - 5.0 * u
-	if def != null:
-		var on := gear.is_worn(_picked)
-		_button("wear", "UNEQUIP" if on else "EQUIP", Rect2(at.x, y, wear, BUTTON * u), true, c_box if on else c_gold)
-	_button("done", "DONE", Rect2(at.x + w - done, y, done, BUTTON * u), true, c_box)
-
-
-## A square with an item in it, to pick it ("" = empty).
-func _tile(id: String, r: Rect2) -> void:
-	var u := _unit
-	draw_rect(r, c_gold if id != "" and id == _picked else c_outline)
-	draw_rect(r.grow(-u), c_box if id != "" else Color(c_box, 0.35))
-	if id == "":
+		_look = ""
 		return
-	_rects["item:" + id] = r.grow(u)
+	# Only the card's own buttons work under it.
+	_rects.clear()
+	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.75))
+	var rows := gear.details(_look)
+	var size := Vector2(CARD_W, 26.0 + maxf(PICTURE, rows.size() * LINE) + BUTTON + 14.0) * u
+	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
+	draw_rect(card, c_muted)
+	draw_rect(card.grow(-u), c_back)
+	var at := card.position + Vector2(8.0, 8.0) * u
+	var w := card.size.x - 16.0 * u
+	_text(str(def.get("display_name")), at + Vector2(0.0, 3.0) * u, u, c_gold)
+	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
+	var picture := Rect2(at + Vector2(0.0, 18.0) * u, Vector2.ONE * PICTURE * u)
+	draw_rect(picture, c_outline)
+	draw_rect(picture.grow(-u), c_box)
+	_picture(_look, picture.grow(-4.0 * u))
+	var x := picture.end.x + 7.0 * u
+	var y := picture.position.y + u
+	for row: Array in rows:
+		_text(str(row[0]), Vector2(x, y), u, c_muted)
+		var value := str(row[1])
+		_text(value, Vector2(at.x + w - PixelText.width(_font, value) * u, y), u, c_white)
+		y += LINE * u
+	y = card.end.y - (BUTTON + 7.0) * u
+	var several := in_order().size() > 1
+	var arrow := 28.0 * u
+	_button("before", "<", Rect2(at.x, y, arrow, BUTTON * u), several, c_box)
+	_button("next", ">", Rect2(at.x + w - arrow, y, arrow, BUTTON * u), several, c_box)
+	var on := gear.is_worn(_look)
+	_button("wear", "UNEQUIP" if on else "EQUIP", Rect2(at.x + arrow + 6.0 * u, y, w - 2.0 * (arrow + 6.0 * u), BUTTON * u), true, c_box if on else c_gold)
+	_rects["card"] = card
+	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+
+
+## A square with an item in it ("" = empty). [param seen]: how solid it is. [param chosen]: an item carried could go here.
+func _tile(id: String, r: Rect2, seen: float, chosen: bool) -> void:
+	var is_carried := id != "" and id == _held and _touch.doing == BagTouch.Doing.CARRYING
+	draw_rect(r, Color(c_gold if chosen else c_outline, seen))
+	draw_rect(r.grow(-_unit), Color(c_box if id != "" and not is_carried else c_box.lerp(c_back, 0.65), seen))
+	if id != "" and not is_carried:
+		var tex: Texture2D = icon.call(id)
+		if tex != null:
+			# Small ones twice as large.
+			var size := tex.get_size() * _unit
+			if maxf(size.x, size.y) * 2.0 <= r.size.x:
+				size *= 2.0
+			draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false, Color(1.0, 1.0, 1.0, seen))
+
+
+## An item as large as fits in [param r].
+func _picture(id: String, r: Rect2) -> void:
 	var tex: Texture2D = icon.call(id)
-	if tex != null:
-		# Small ones twice as large.
-		var size := tex.get_size() * u
-		if maxf(size.x, size.y) * 2.0 <= r.size.x:
-			size *= 2.0
-		draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false)
+	if tex == null:
+		return
+	var size := tex.get_size() * maxf(1.0, floorf(minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())))
+	draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false)
 
 
 func _small_scale() -> float:
 	return maxf(1.0, floorf(_unit * 0.7))
 
 
-## Small text around [param x].
-func _small(line: String, y: float, x: float, color: Color) -> void:
-	var s := _small_scale()
-	_text(line, Vector2(roundf(x - PixelText.width(_font, line) * s / 2.0), y), s, color)
+func _small_text(line: String, at: Vector2, color: Color) -> void:
+	_text(line, at, _small_scale(), color)

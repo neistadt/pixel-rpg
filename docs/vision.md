@@ -153,7 +153,13 @@ truth; propose changes via PR, don't silently diverge.
 ## Inventory (Dec 24, David)
 
 - `InventoryView`, from the player's menu: what the hero wears around their picture (weapons, shield, quiver
-  and eight places for armor), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
+  and eight places for armor) and what else they found in the bag. The GEAR screen stays for testing variants.
+- By touch (David, Dec 24): a tap on an item opens a popup with a zoomed picture, what there is to know about it (`Equipment.details`; it
+  grows with the lines, richer items will need them), EQUIP or UNEQUIP, and arrows to the other items. Items can be dragged on, off and
+  to any pocket (`Equipment.pockets`, saved); a taken one swaps. A full bag gets more columns and scrolls left and right.
+- Scroll or drag (`BagTouch`, Claude's calls): in a bag that scrolls a sideways swipe scrolls; hold an item 0.25 s, or drag it up or down,
+  to pick it up. Everywhere else dragging picks up at once. The popup closes after equipping. An item that can't go where the other came from
+  goes in the first empty pocket.
 - Only what was really found is in it (`Equipment.found`, saved with the game). What is found is put on right away, and what
   it replaces goes in the bag. Things can't be thrown away yet.
 - Defense (David, Dec 24): armor never adds health, it adds to the hero's defense, and every enemy's `attack` strength

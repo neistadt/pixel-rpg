@@ -1017,7 +1017,7 @@ func close_map() -> bool:
 		_stats.close()
 		return true
 	if _inventory.open:
-		_inventory.close()
+		_inventory.back()
 		return true
 	if _quests.open:
 		_quests.close()
@@ -4673,13 +4673,14 @@ func _stage_opening() -> void:
 
 
 ## Screenshots of the inventory: "inventory" with the coat on, "inventory=off" without it,
-## "inventory=empty" at the very start, "inventory=full" with many things.
+## "inventory=empty" at the very start, "inventory=full" with many things, "look" and "look_bow" a closer look at one,
+## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
 	var what := pose.get_slice("=", 1)
 	if _smoke_frames == 3:
 		_equipment.apply_dict(Equipment.NOTHING)
-		if what == "full":
+		if what in ["full", "scroll", "drag", "look_bow"]:
 			for id: String in ["storm_sword", "longsword", "flame_sword", "frost_sword", "bow"]:
 				_equipment.take(id)
 			_equipment.take_shield("buckler")
@@ -4696,7 +4697,14 @@ func _stage_inventory() -> void:
 		if what == "off":
 			_equipment.wear(_world, Rescue.COAT, false)
 		open_inventory()
-	shot_ready = _smoke_frames > 5
+	if _smoke_frames == 6:
+		if what == "look" or what == "look_bow":
+			_inventory.look_at_item(Rescue.COAT if what == "look" else "bow")
+		elif what in ["drag", "scroll"]:
+			if what == "scroll":
+				_equipment.put_in(_world, "longsword", 15)
+			_inventory.stage(what)
+	shot_ready = _smoke_frames > 40
 
 
 ## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;

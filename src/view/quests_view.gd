@@ -78,9 +78,14 @@ func _draw() -> void:
 		_button("done", "DONE", Rect2(roundf(_safe.get_center().x - half / 2.0), y, half, BUTTON * u), true, c_box)
 
 
+## How many pages [param count] quests take with [param rows] lines, one of them for "..." if there are several.
+static func pages_of(count: int, rows: int) -> int:
+	return 1 if count <= rows else ceili(float(count) / (rows - 1))
+
+
 func _draw_list(all: Array[Quest], rows: int, at: Vector2, w: float) -> void:
 	var u := _unit
-	var pages := InventoryView.pages_of(all.size(), rows) if rows > 1 else 1
+	var pages := pages_of(all.size(), rows) if rows > 1 else 1
 	_page = posmod(_page, pages)
 	var some: Array[Quest] = all.slice(_page * (rows - 1), (_page + 1) * (rows - 1)) if pages > 1 else all.slice(0, rows)
 	for i: int in some.size():
