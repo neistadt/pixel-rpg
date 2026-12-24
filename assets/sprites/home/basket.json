@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "name": "basket",
+  "width": 22,
+  "height": 15,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#94682F",
+    "c": "#A83A3C",
+    "d": "#BF8E3C",
+    "e": "#D05F4A",
+    "f": "#DDB455"
+  },
+  "pixels": [
+    ".....aaaaaaaaaaaa.....",
+    "...aafdffdffdffdfaa...",
+    "..adffdceccccecdffda..",
+    ".afdfccecccceccccfdfa.",
+    "affdccecccceccccecdffa",
+    "affdceccccecccceccdffa",
+    "affdecccceccccecccdffa",
+    "affdccccecccceccccdffa",
+    "abfdfccecccceccccfdfba",
+    "abddffdccccecccdffddba",
+    "adbbdfdffdffdffdfdbbda",
+    "adbbddbbddbbddbbddbbda",
+    ".addbbddbbddbbddbbdda.",
+    "..aabbddbbddbbddbbaa..",
+    "....aabbddbbddbbaa...."
+  ]
+}

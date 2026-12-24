@@ -23,6 +23,7 @@ func _store(seed_value: int, kind: String = "farm", folder: String = "") -> Land
 	var plan := LandStore.plan_for(folder, r.world, WorldPlanner.Options.from_tuning(defaults()), seed_value)
 	var store := LandStore.new(plan, r.world, r.terrain, folder)
 	store.scenery = r.scenery
+	store.homes = r.homes
 	store.home_kind = kind
 	if folder == "":
 		_worlds[seed_value] = store
@@ -120,6 +121,7 @@ func test_a_road_leads_from_the_first_beach_to_a_home() -> void:
 					queue.append(c + d)
 		check(reached.has(home.person + Vector2i(0, -2) - there.origin), "world %d: up to the neighbor" % s)
 		check(there.is_solid(home.person.x - there.origin.x, home.person.y - there.origin.y), "nobody walks through them")
+		check(reached.has(home.house.doorstep().position + Vector2i(0, 3) - there.origin), "world %d: in through the door" % s)
 	check(made >= 4, "nearly every world has one (%d of 5)" % made)
 
 
@@ -139,6 +141,67 @@ func test_the_home_fits_the_race() -> void:
 				stood[at] = item.prop.id
 		for d: Vector2i in [Vector2i.ZERO, Vector2i(0, -1), Vector2i(0, -2), Vector2i.LEFT, Vector2i.RIGHT]:
 			check(not stood.has(scene.hero + d), kind + ": room to talk")
+		for layout: HomeDef.Layout in _shared().homes.kinds.get(kind.trim_prefix("home_"), [] as Array[HomeDef.Layout]):
+			var house := HomeSite.build(layout, scene.house)
+			check(Rect2i(Vector2i.ONE, Homestead.YARD - Vector2i.ONE * 2).encloses(house.area()), kind + ": the house is in the yard")
+			check(not house.area().has_point(scene.hero) and not house.doorstep().has_point(scene.hero), kind + ": nobody stands in the door")
+			for at: Vector2i in stood:
+				check(not house.area().has_point(at) and not house.doorstep().has_point(at), "%s: %s is in the way" % [kind, stood[at]])
+
+
+func test_homes_can_be_lived_in() -> void:
+	for kind: String in Homestead.KINDS.values():
+		var layouts: Array[HomeDef.Layout] = _shared().homes.kinds[kind]
+		check(layouts.size() >= 3, kind + ": not all alike")
+		for n: int in layouts.size():
+			var plan := layouts[n].plan
+			var name := "%s %d" % [kind, n]
+			eq(plan.size, layouts[0].plan.size, name + ": fits the picture")
+			eq(plan.gate, layouts[0].plan.gate, name + ": the door of the picture")
+			var beds := 0
+			var taken: Dictionary[Vector2i, String] = {}
+			for t: FortPlan.Thing in plan.things:
+				beds += 1 if t.piece.id.contains("bed") else 0
+				for c: Vector2i in t.piece.blocks:
+					eq(plan.at(t.at + c, 0), FortPlan.ROOM, "%s: %s is on the floor" % [name, t.piece.id])
+					if not t.piece.hangs:
+						check(not taken.has(t.at + c), "%s: %s stands in %s" % [name, t.piece.id, taken.get(t.at + c, "")])
+						taken[t.at + c] = t.piece.id
+				if t.piece.lift > 0:
+					eq(plan.at(t.at + Vector2i(0, 1), 0), FortPlan.WALL, "%s: %s hangs on a wall" % [name, t.piece.id])
+			check(beds >= 1, name + ": somewhere to sleep")
+			for at: Vector3i in plan.torches:
+				check(plan.at(Vector2i(at.x, at.y), 0) == FortPlan.WALL and plan.at(Vector2i(at.x, at.y - 1), 0) == FortPlan.ROOM, name + ": light on a wall")
+			# Every free bit of floor can be walked to, and there is a lot of it.
+			var free := plan.walkable(0)
+			var reached := {Vector2i(plan.gate, 0): true}
+			var queue: Array[Vector2i] = [Vector2i(plan.gate, 0)]
+			while not queue.is_empty():
+				var c: Vector2i = queue.pop_back()
+				for d: Vector2i in Homestead.SIDES:
+					if free.has(c + d) and not reached.has(c + d):
+						reached[c + d] = true
+						queue.append(c + d)
+			eq(reached.size(), free.size(), name + ": no corner is shut off")
+			check(reached.size() >= 50, name + ": room to move (%d)" % reached.size())
+
+
+func test_you_can_walk_into_the_house() -> void:
+	var store := _store(911)
+	var w := _game(store)
+	var home := store.start_home()
+	var door := (Vector2(home.house.doorstep().position - w.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE
+	w.player.x = door.x
+	w.player.y = door.y
+	_run(w, 0.1)
+	check(w._in_fort == null, "outside")
+	w.has_move_target = true
+	w.move_target = door + Vector2(0.0, 80.0)
+	_run(w, 1.2)
+	check(w._in_fort == home.house, "inside")
+	w.move_target = door - Vector2(0.0, 40.0)
+	_run(w, 2.0)
+	check(w._in_fort == null, "and out again")
 
 
 func test_the_home_is_stored_with_its_world() -> void:
@@ -151,6 +214,7 @@ func test_the_home_is_stored_with_its_world() -> void:
 	DirAccess.remove_absolute(FOLDER.path_join(LandStore.HOME_FILE))
 	var old := LandStore.new(LandStore.plan_for(FOLDER, _shared().world, WorldPlanner.Options.from_tuning(defaults()), 911), _shared().world, _shared().terrain, FOLDER)
 	old.scenery = _shared().scenery
+	old.homes = _shared().homes
 	old._new_world = false
 	check(old.start_home() == null, "worlds from before stay as they were")
 	_clear_folder()

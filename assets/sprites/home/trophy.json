@@ -1,0 +1,43 @@
+{
+  "formatVersion": 1,
+  "name": "trophy",
+  "width": 34,
+  "height": 28,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#6E4732",
+    "c": "#8F8470",
+    "d": "#CFC4A6",
+    "e": "#F2EBD3"
+  },
+  "pixels": [
+    "..a.............................a.",
+    ".ada...........................ada",
+    ".ada...aa.................aa...ada",
+    "..ada.acda...............adca.ada.",
+    "..ada.acda...............adca.ada.",
+    "..ada.acda...............adca.ada.",
+    "...adaacda...............adcaada..",
+    "...adaacdaaaaaaaaaaaaaaaaadcaada..",
+    "...adddcdaaaaaaaaaaaaaaaaadcddda..",
+    "....addcdabbbbbbbbbbbbbbaadcdda...",
+    ".....aaddddbddddddddddbbddddaa....",
+    ".......aaddddeeeeeeeeeddddaa......",
+    "........aabddeeeeeeeeeddaa........",
+    "........aabbeeeeeeeeeebbaa........",
+    "........aabbeaaeeeeaaebbaa........",
+    "........aabbbaaddddaabbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbdddddddbbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aabbbbeeaeaeebbbaa........",
+    "........aabbbbeeeeeeebbbaa........",
+    "........aaaaaaaaaaaaaaaaaa........",
+    ".........aaaaaaaaaaaaaaaa.........",
+    ".................................."
+  ]
+}

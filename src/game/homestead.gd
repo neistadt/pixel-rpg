@@ -5,10 +5,10 @@ extends RefCounted
 ## for a new world and stored with it, like the [Cove]; laid over the land in play by [method stamp].
 ## What the home looks like isn't stored, since that goes by the hero ([method kind_for]).
 
-## Land looked at in all directions from where the road starts (tiles).
-const REACH := 76
+## Land looked at in all directions from where the road starts (tiles), and where that has no room.
+const REACHES: Array[int] = [76, 112]
 ## The room both places take: level dry land (tiles).
-const YARD := Vector2i(22, 16)
+const YARD := Vector2i(28, 20)
 ## How long the road should be, and the shortest and longest it may be (steps).
 const ROAD := 62.0
 const SHORTEST := 40
@@ -21,7 +21,7 @@ const SIGN_AT := 6
 ## Nothing fierce settles this close to the road, and to the middle of the home (tiles).
 const QUIET_ROAD := 12.0
 const QUIET_HOME := 26.0
-const FORMAT := 1
+const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
 const KINDS: Dictionary = {"human": "farm", "elf": "grove", "orc": "camp"}
@@ -36,6 +36,7 @@ var post: Vector2i = Vector2i.ZERO
 ## See [method arrange].
 var kind: String = ""
 var props: Array[Scenery.Prop] = []
+var house: HomeSite = null
 ## Where the one who lives there stands, and all tiles of the road.
 var person: Vector2i = Vector2i.ZERO
 var _paved: Dictionary[Vector2i, bool] = {}
@@ -92,8 +93,16 @@ class Walk:
 ## The home and its road for a world where the hero comes from [param from], or null if there is no
 ## room for them. The same land always gives the same one.
 static func around(store: LandStore, from: Vector2i, cove: Cove) -> Homestead:
+	for reach: int in REACHES:
+		var home := _within(store, from, cove, reach)
+		if home != null:
+			return home
+	return null
+
+
+static func _within(store: LandStore, from: Vector2i, cove: Cove, reach: int) -> Homestead:
 	var walk := Walk.new()
-	walk.land = DungeonSite.Around.new(store, from - Vector2i.ONE * REACH, REACH * 2 + 1)
+	walk.land = DungeonSite.Around.new(store, from - Vector2i.ONE * reach, reach * 2 + 1)
 	if cove != null:
 		var land := walk.land
 		for i: int in land.open.size():
@@ -225,7 +234,7 @@ func _pick_yard(walk: Walk, yards: Array[Vector2i]) -> bool:
 
 
 func _pick_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
-	var middle := Vector2(REACH, REACH)
+	var middle := Vector2.ONE * (walk.land.side / 2.0)
 	var home := Vector2(yard - walk.land.corner)
 	var best := INF
 	for at: Vector2i in yards:
@@ -283,7 +292,7 @@ func _is_beside_road(tile: Vector2i) -> bool:
 # ------------------------------------------------------------------ in play
 
 ## Builds up the home as [param to_kind], with what [param scenery] has for it. Do it before the land is used.
-func arrange(to_kind: String, scenery: SceneryDef) -> void:
+func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 	if kind == to_kind:
 		return
 	kind = to_kind
@@ -292,6 +301,9 @@ func arrange(to_kind: String, scenery: SceneryDef) -> void:
 	_paved.clear()
 	var scene: SceneryDef.Scene = scenery.scenes["home_" + kind]
 	person = yard + scene.hero
+	# Everybody has their own way to live in it.
+	var layouts: Array[HomeDef.Layout] = homes.kinds[kind]
+	house = HomeSite.build(layouts[absi(hash([yard, kind, "rooms"])) % layouts.size()], yard + scene.house)
 	_furnish(yard, scene)
 	_furnish(ruins, scenery.scenes["ruins"])
 	var board := Scenery.Prop.new()
@@ -322,6 +334,8 @@ func _furnish(at: Vector2i, scene: SceneryDef.Scene) -> void:
 ## From the end of the road to in front of whoever lives there, around what stands about.
 func _path_in_yard() -> Array[Vector2i]:
 	var blocked: Dictionary[Vector2i, bool] = {person: true}
+	for c: Vector2i in FortPlan._of(house.area().grow_individual(1, 1, 0, 0)):
+		blocked[c] = true
 	for p: Scenery.Prop in props:
 		for c: Vector2i in p.cells():
 			for d: Vector2i in [Vector2i.ZERO, Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
@@ -363,6 +377,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 				growing[i] = 0
 				if _patches.has(tile):
 					window.ground[i] = def.ground_index(_patches[tile])
+	house.stamp(window)
 	var trail := def.ground_index("dirt")
 	for t: Vector2i in _paved:
 		if not room.has_point(t):
@@ -370,7 +385,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 		var c := t - window.origin
 		var i := c.y * window.width + c.x
 		var g := def.grounds[window.ground[i]]
-		if window._solid[i] == 1 or g.wade or g.id.begins_with("ramp"):
+		if window._solid[i] == 1 or house.holds(t) or g.wade or g.id.begins_with("ramp"):
 			continue
 		window.ground[i] = trail
 		# Nothing on it or hanging over it.

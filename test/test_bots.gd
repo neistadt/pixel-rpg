@@ -34,6 +34,7 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 		r.unpack_land(folder)
 		var store := LandStore.new(LandStore.stored_plan(folder, rules.world), rules.world, rules.terrain, folder)
 		store.scenery = rules.scenery
+		store.homes = rules.homes
 		store.add_dungeons(rules.dungeons)
 		var stream := LandStream.new(store)
 		stream.punctual = true
@@ -290,6 +291,7 @@ func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	var plan := LandStore.plan_for("", rules.world, WorldPlanner.Options.from_tuning(w.tuning()), 5)
 	var store := LandStore.new(plan, rules.world, rules.terrain, "")
 	store.scenery = rules.scenery
+	store.homes = rules.homes
 	store.add_dungeons(rules.dungeons)
 	var stream := LandStream.new(store)
 	stream.home = plan.tile_of(plan.start)
