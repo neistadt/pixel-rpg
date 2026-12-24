@@ -18,7 +18,21 @@
     {"id": "trophy", "sprite": "sprites/home/trophy.json", "size": [2, 1], "hangs": true, "lift": 18},
     {"id": "rug_red", "sprite": "sprites/home/rug_red.json", "size": [4, 3], "hangs": true},
     {"id": "rug_blue", "sprite": "sprites/home/rug_blue.json", "size": [4, 3], "hangs": true},
-    {"id": "hide_rug", "sprite": "sprites/home/hide_rug.json", "size": [4, 3], "hangs": true}
+    {"id": "hide_rug", "sprite": "sprites/home/hide_rug.json", "size": [4, 3], "hangs": true},
+    {"id": "counter_smith", "sprite": "sprites/town/counter_smith.json", "size": [4, 1]},
+    {"id": "counter_food", "sprite": "sprites/town/counter_food.json", "size": [4, 1]},
+    {"id": "counter_cloth", "sprite": "sprites/town/counter_cloth.json", "size": [4, 1]},
+    {"id": "counter_herbs", "sprite": "sprites/town/counter_herbs.json", "size": [4, 1]},
+    {"id": "counter_hunt", "sprite": "sprites/town/counter_hunt.json", "size": [4, 1]},
+    {"id": "shelf_food", "sprite": "sprites/town/shelf_food.json", "size": [2, 1]},
+    {"id": "shelf_cloth", "sprite": "sprites/town/shelf_cloth.json", "size": [2, 1]},
+    {"id": "shelf_herbs", "sprite": "sprites/town/shelf_herbs.json", "size": [2, 1]},
+    {"id": "bar", "sprite": "sprites/town/bar.json", "size": [5, 1]},
+    {"id": "cask", "sprite": "sprites/town/cask.json", "size": [2, 1]},
+    {"id": "stash_spot", "sprite": "sprites/town/stash_spot.json", "size": [3, 2], "hangs": true},
+    {"id": "forge", "sprite": "sprites/town/forge.json", "size": [3, 1], "glow": 140, "fire": [24, 12]},
+    {"id": "dress_blue", "sprite": "sprites/town/dress_blue.json", "size": [1, 1]},
+    {"id": "dress_red", "sprite": "sprites/town/dress_red.json", "size": [1, 1]}
   ],
   "homes": {
     "den": {
@@ -247,6 +261,660 @@
             ["chest", 16, 7], ["crate", 15, 7], ["hide_rug", 13, 2]
           ],
           "torches": [[6, 8], [14, 8]]
+        }
+      ]
+    },
+    "human_inn": {
+      "face": "sprites/town/human_inn.json", "faceLeft": -16, "walls": "farm", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "###################",
+            "###################",
+            "#............#....#",
+            "#............#....#",
+            "#............#....#",
+            "W............#....W",
+            "#.................#",
+            "#.................#",
+            "#............#....#",
+            "#W##W###DD###W##W##"
+          ],
+          "things": [["stash_spot", 10, 6], ["cook_fire", 14, 7], ["kitchen_table", 14, 4], ["counter", 14, 1], ["cask", 4, 7], ["cask", 6, 7], ["bar", 4, 5], ["small_table", 4, 1], ["stool", 7, 3], ["rug_red", 9, 1], ["barrel", 12, 1], ["crate", 17, 1]],
+          "torches": [[3, 8], [9, 8]],
+          "stairs": [1, 2],
+          "upper": {
+            "rows": [
+              "###################",
+              "###################",
+              "#.................#",
+              "#.................#",
+              "#..####..###..#...#",
+              "W..#.....#....#...W",
+              "#..#.....#....#...#",
+              "#..#.....#....#...#",
+              "#..#.....#....#...#",
+              "#W##W########W##W##"
+            ],
+            "things": [["crate", 1, 1], ["basket", 2, 1], ["bed_red", 4, 1], ["chest", 6, 1], ["basket", 6, 3], ["bed_blue", 10, 1], ["chest", 13, 1], ["bed_green", 15, 1], ["chest", 17, 1], ["wardrobe", 5, 7], ["books", 9, 7], ["loom", 14, 7]],
+            "torches": [[4, 8], [12, 8]]
+          },
+          "people": [["keeper", 6, 6, 0], ["guest", 9, 3, 0], ["family", 16, 3, 0], ["guest", 13, 6, 1]]
+        }
+      ]
+    },
+    "human_smith": {
+      "face": "sprites/town/human_smith.json", "faceLeft": -16, "walls": "farm", "hides": 4,
+      "layouts": [
+        {
+          "rows": [
+            "###############",
+            "###############",
+            "#..........#..#",
+            "#..........#..#",
+            "W.............W",
+            "#.............#",
+            "#..........#..#",
+            "#..........#..#",
+            "#W#DD#W##W###W#"
+          ],
+          "things": [["forge", 8, 6], ["anvil", 7, 4], ["rack_swords", 1, 6], ["rack_shields", 4, 6], ["counter_smith", 5, 2], ["armor", 1, 3], ["crate", 10, 1], ["bed_blue", 12, 4], ["chest", 13, 2], ["basket", 13, 1]],
+          "torches": [[7, 7]],
+          "people": [["keeper", 6, 3, 0]]
+        }
+      ]
+    },
+    "human_food": {
+      "face": "sprites/town/human_food.json", "faceLeft": -16, "walls": "farm", "hides": 11,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#...........#",
+            "#...........#",
+            "W...........W",
+            "#...........#",
+            "#...........#",
+            "#...........#",
+            "##DD#W#W#W#W#"
+          ],
+          "things": [["sack", 1, 6], ["barrel", 2, 6], ["counter_food", 5, 2], ["shelf_food", 3, 6], ["shelf_food", 5, 6], ["cook_fire", 8, 6], ["kitchen_table", 8, 4], ["sack", 11, 1], ["sack", 10, 1], ["barrel", 7, 6]],
+          "torches": [[2, 7]],
+          "stairs": [1, 2],
+          "upper": {
+            "rows": [
+              "#############",
+              "#############",
+              "#...........#",
+              "#...........#",
+              "W..#...#....W",
+              "#..#...#....#",
+              "#..#...#....#",
+              "#..#...#....#",
+              "#######W##W##"
+            ],
+            "things": [["crate", 1, 1], ["basket", 2, 1], ["bed_red", 4, 1], ["chest", 6, 1], ["bed_green", 10, 1], ["stool", 8, 1], ["wardrobe", 4, 6], ["loom", 9, 6], ["chest", 11, 6]],
+            "torches": [[7, 7]]
+          },
+          "people": [["keeper", 6, 3, 0], ["child", 8, 4, 1]]
+        }
+      ]
+    },
+    "human_cloth": {
+      "face": "sprites/town/human_cloth.json", "faceLeft": -16, "walls": "farm", "hides": 11,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#...........#",
+            "#...........#",
+            "W...........W",
+            "#...........#",
+            "#...........#",
+            "#...........#",
+            "###W#W##DD#W#"
+          ],
+          "things": [["sack", 1, 6], ["barrel", 2, 6], ["counter_cloth", 4, 3], ["shelf_cloth", 3, 6], ["shelf_cloth", 5, 6], ["dress_blue", 8, 6], ["dress_red", 10, 6], ["loom", 10, 3], ["chest", 11, 1], ["basket", 4, 1]],
+          "torches": [[7, 7]],
+          "stairs": [1, 2],
+          "upper": {
+            "rows": [
+              "#############",
+              "#############",
+              "#...........#",
+              "#...........#",
+              "W..#...#....W",
+              "#..#...#....#",
+              "#..#...#....#",
+              "#..#...#....#",
+              "#W##W########"
+            ],
+            "things": [["crate", 1, 1], ["basket", 2, 1], ["bed_blue", 4, 1], ["chest", 6, 1], ["bed_red", 9, 1], ["stool", 8, 1], ["loom", 4, 6], ["wardrobe", 8, 6], ["basket", 11, 1]],
+            "torches": [[7, 7]]
+          },
+          "people": [["keeper", 5, 4, 0], ["family", 6, 5, 1]]
+        }
+      ]
+    },
+    "human_herbs": {
+      "face": "sprites/town/human_herbs.json", "faceLeft": -16, "walls": "farm", "hides": 4,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#.......#...#",
+            "#.......#...#",
+            "W...........W",
+            "#...........#",
+            "#.......#...#",
+            "#.......#...#",
+            "##DD#W####W##"
+          ],
+          "things": [["counter_herbs", 3, 3], ["shelf_herbs", 1, 6], ["shelf_herbs", 3, 6], ["shelf_herbs", 5, 6], ["basket", 6, 1], ["barrel", 7, 1], ["bed_red", 10, 4], ["chest", 9, 1], ["herbs", 9, 6], ["stool", 11, 1]],
+          "torches": [[7, 7]],
+          "people": [["keeper", 4, 4, 0]]
+        }
+      ]
+    },
+    "human_home1": {
+      "face": "sprites/town/human_home1.json", "faceLeft": -16, "walls": "farm", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "############",
+            "############",
+            "#..........#",
+            "#..........#",
+            "W..........W",
+            "#..........#",
+            "#..........#",
+            "#..........#",
+            "###DD#W##W##"
+          ],
+          "things": [["fireplace", 4, 6], ["kitchen_table", 6, 3], ["stool", 5, 3], ["stool", 9, 3], ["cupboard", 9, 6], ["barrel", 10, 1], ["sack", 9, 1]],
+          "torches": [[8, 7]],
+          "stairs": [1, 2],
+          "upper": {
+            "rows": [
+              "############",
+              "############",
+              "#..........#",
+              "#..........#",
+              "W..#...#...W",
+              "#..#...#...#",
+              "#..#...#...#",
+              "#..#...#...#",
+              "#W#####W##W#"
+            ],
+            "things": [["crate", 1, 1], ["basket", 2, 1], ["bed_red", 4, 1], ["chest", 6, 1], ["bed_blue", 8, 1], ["stool", 10, 1], ["wardrobe", 4, 6], ["loom", 8, 6]],
+            "torches": [[6, 7]]
+          },
+          "people": [["family", 4, 2, 0], ["child", 7, 5, 1]]
+        }
+      ]
+    },
+    "human_home2": {
+      "face": "sprites/town/human_home2.json", "faceLeft": -16, "walls": "farm", "hides": 4,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#.......#...#",
+            "#.......#...#",
+            "W.......#...W",
+            "#...........#",
+            "#...........#",
+            "#.......#...#",
+            "##W##DD#W##W#"
+          ],
+          "things": [["fireplace", 1, 6], ["cupboard", 5, 6], ["kitchen_table", 2, 3], ["stool", 1, 3], ["stool", 5, 3], ["barrel", 7, 6], ["sack", 1, 1], ["bed_red", 9, 4], ["chest", 11, 6], ["loom", 10, 1], ["basket", 7, 1]],
+          "torches": [[10, 7]],
+          "people": [["family", 6, 2, 0]]
+        }
+      ]
+    },
+    "human_home3": {
+      "face": "sprites/town/human_home3.json", "faceLeft": -16, "walls": "farm", "hides": 10,
+      "layouts": [
+        {
+          "rows": [
+            "############",
+            "############",
+            "#..........#",
+            "#..........#",
+            "W..........W",
+            "#..........#",
+            "#..........#",
+            "#..........#",
+            "##W##DD#W###"
+          ],
+          "things": [["fireplace", 6, 6], ["kitchen_table", 7, 3], ["stool", 6, 3], ["stool", 10, 3], ["cupboard", 4, 6], ["barrel", 10, 1], ["basket", 4, 1]],
+          "torches": [[2, 7]],
+          "stairs": [1, 2],
+          "upper": {
+            "rows": [
+              "############",
+              "############",
+              "#..........#",
+              "#..........#",
+              "W..#...#...W",
+              "#..#...#...#",
+              "#..#...#...#",
+              "#..#...#...#",
+              "#W########W#"
+            ],
+            "things": [["crate", 1, 1], ["basket", 2, 1], ["bed_green", 4, 1], ["chest", 6, 1], ["bed_red", 8, 1], ["basket", 10, 1], ["books", 4, 6], ["wardrobe", 8, 6]],
+            "torches": [[6, 7]]
+          },
+          "people": [["family", 6, 5, 0], ["child", 5, 5, 1]]
+        }
+      ]
+    },
+    "elf_inn": {
+      "face": "sprites/town/elf_inn.json", "faceLeft": -48, "walls": "grove", "hides": 9,
+      "layouts": [
+        {
+          "rows": [
+            "   ##############   ",
+            " ################## ",
+            "#..................#",
+            "#..................#",
+            "#..................#",
+            "W..................W",
+            "#..................#",
+            "#..................#",
+            " ##..............## ",
+            "   #W##W#DD##W##W   "
+          ],
+          "things": [["stash_spot", 14, 5], ["books", 7, 7], ["herbs", 5, 7], ["bar", 8, 5], ["cupboard", 11, 7], ["root_table", 5, 2], ["root_table", 12, 2], ["stool", 4, 3], ["stool", 8, 2], ["stool", 15, 2], ["cask", 14, 7], ["basket", 16, 3]],
+          "torches": [[6, 8], [10, 8], [13, 8]],
+          "stairs": [2, 3],
+          "upper": {
+            "rows": [
+              "   ##############   ",
+              " ################## ",
+              "#..................#",
+              "#..................#",
+              "#...##..###..###...#",
+              "W...#...#....#.....W",
+              "#...#...#....#.....#",
+              "#...#...#....#.....#",
+              " ##.#...#....#...## ",
+              "   #W##W#####W##W   "
+            ],
+            "things": [["leaf_bed", 5, 1], ["chest", 7, 1], ["leaf_bed", 9, 1], ["chest", 12, 2], ["leaf_bed", 14, 1], ["basket", 17, 3], ["books", 6, 7], ["loom", 14, 7]],
+            "torches": [[5, 8], [9, 8], [12, 8]]
+          },
+          "people": [["keeper", 10, 6, 0], ["guest", 6, 4, 0], ["guest", 11, 6, 1]]
+        }
+      ]
+    },
+    "elf_smith": {
+      "face": "sprites/town/elf_smith.json", "faceLeft": -48, "walls": "grove", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "   #########   ",
+            " ############# ",
+            "#.........#...#",
+            "#.........#...#",
+            "W.............W",
+            "#.............#",
+            "#.........#...#",
+            " ##.......#.## ",
+            "   DD#W#W###   "
+          ],
+          "things": [["forge", 7, 6], ["anvil", 6, 4], ["rack_swords", 4, 6], ["counter_smith", 6, 2], ["armor", 2, 3], ["leaf_bed", 12, 3], ["chest", 12, 2], ["basket", 13, 2], ["stool", 2, 4]],
+          "torches": [[6, 7]],
+          "people": [["keeper", 8, 3, 0]]
+        }
+      ]
+    },
+    "elf_food": {
+      "face": "sprites/town/elf_food.json", "faceLeft": -48, "walls": "grove", "hides": 10,
+      "layouts": [
+        {
+          "rows": [
+            "   ########   ",
+            " ############ ",
+            "#............#",
+            "#............#",
+            "W............W",
+            "#............#",
+            "#............#",
+            " ##........## ",
+            "   #DD##W#W   "
+          ],
+          "things": [["counter_food", 6, 3], ["shelf_food", 5, 6], ["shelf_food", 7, 6], ["herbs", 9, 6], ["barrel", 11, 3], ["sack", 12, 3], ["cupboard", 10, 5]],
+          "torches": [[4, 7], [9, 7]],
+          "stairs": [1, 3],
+          "upper": {
+            "rows": [
+              "   ########   ",
+              " ############ ",
+              "#............#",
+              "#............#",
+              "W...#........W",
+              "#...#........#",
+              "#...#........#",
+              " ##.#......## ",
+              "   ####W##W   "
+            ],
+            "things": [["leaf_bed", 5, 1], ["leaf_bed", 9, 1], ["stool", 7, 2], ["basket", 11, 3], ["books", 5, 6], ["loom", 8, 6]],
+            "torches": [[4, 7], [8, 7]]
+          },
+          "people": [["keeper", 7, 4, 0], ["child", 8, 5, 1]]
+        }
+      ]
+    },
+    "elf_cloth": {
+      "face": "sprites/town/elf_cloth.json", "faceLeft": -48, "walls": "grove", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "   ########   ",
+            " ############ ",
+            "#........#...#",
+            "#........#...#",
+            "W............W",
+            "#............#",
+            "#........#...#",
+            " ##......#.## ",
+            "   #DD#W###   "
+          ],
+          "things": [["counter_cloth", 5, 3], ["shelf_cloth", 4, 6], ["shelf_cloth", 6, 6], ["dress_blue", 8, 6], ["dress_red", 2, 3], ["leaf_bed", 11, 3], ["chest", 11, 2], ["stool", 12, 2]],
+          "torches": [[8, 7]],
+          "people": [["keeper", 6, 4, 0]]
+        }
+      ]
+    },
+    "elf_herbs": {
+      "face": "sprites/town/elf_herbs.json", "faceLeft": -48, "walls": "grove", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "   #########   ",
+            " ############# ",
+            "#.........#...#",
+            "#.........#...#",
+            "W.............W",
+            "#.............#",
+            "#.........#...#",
+            " ##.......#.## ",
+            "   #DD##W###   "
+          ],
+          "things": [["counter_herbs", 5, 3], ["shelf_herbs", 4, 6], ["shelf_herbs", 6, 6], ["herbs", 8, 6], ["basket", 2, 3], ["barrel", 9, 1], ["leaf_bed", 12, 3], ["chest", 12, 2], ["stool", 13, 2]],
+          "torches": [[9, 7]],
+          "people": [["keeper", 6, 4, 0]]
+        }
+      ]
+    },
+    "elf_home1": {
+      "face": "sprites/town/elf_home1.json", "faceLeft": -48, "walls": "grove", "hides": 10,
+      "layouts": [
+        {
+          "rows": [
+            "   #######   ",
+            " ########### ",
+            "#...........#",
+            "#...........#",
+            "W...........W",
+            "#...........#",
+            "#...........#",
+            " ##.......## ",
+            "   W#DD##W   "
+          ],
+          "things": [["root_table", 6, 3], ["stool", 5, 3], ["stool", 9, 3], ["cupboard", 4, 6], ["books", 7, 6], ["basket", 10, 2]],
+          "torches": [[6, 7]],
+          "stairs": [1, 3],
+          "upper": {
+            "rows": [
+              "   #######   ",
+              " ########### ",
+              "#...........#",
+              "#...........#",
+              "W...#.......W",
+              "#...#.......#",
+              "#...#.......#",
+              " ##.#.....## ",
+              "   #######   "
+            ],
+            "things": [["leaf_bed", 5, 1], ["leaf_bed", 8, 1], ["stool", 7, 1], ["chest", 10, 3], ["loom", 6, 6]],
+            "torches": [[5, 7]]
+          },
+          "people": [["family", 7, 5, 0], ["child", 7, 5, 1]]
+        }
+      ]
+    },
+    "elf_home2": {
+      "face": "sprites/town/elf_home2.json", "faceLeft": -48, "walls": "grove", "hides": 7,
+      "layouts": [
+        {
+          "rows": [
+            "   #######   ",
+            " ########### ",
+            "#........#..#",
+            "#........#..#",
+            "W...........W",
+            "#...........#",
+            "#........#..#",
+            " ##......### ",
+            "   W##DD#W   "
+          ],
+          "things": [["leaf_bed", 10, 4], ["books", 4, 6], ["cupboard", 6, 6], ["root_table", 3, 3], ["stool", 2, 3], ["stool", 6, 3], ["basket", 2, 5], ["barrel", 8, 1], ["chest", 11, 2]],
+          "torches": [[8, 7]],
+          "people": [["family", 7, 2, 0]]
+        }
+      ]
+    },
+    "elf_home3": {
+      "face": "sprites/town/elf_home3.json", "faceLeft": -48, "walls": "grove", "hides": 10,
+      "layouts": [
+        {
+          "rows": [
+            "   #######   ",
+            " ########### ",
+            "#...........#",
+            "#...........#",
+            "W...........W",
+            "#...........#",
+            "#...........#",
+            " ##.......## ",
+            "   W#DD#W#   "
+          ],
+          "things": [["root_table", 7, 2], ["stool", 6, 2], ["stool", 10, 3], ["books", 4, 6], ["loom", 7, 6], ["basket", 4, 2]],
+          "torches": [[6, 7]],
+          "stairs": [1, 3],
+          "upper": {
+            "rows": [
+              "   #######   ",
+              " ########### ",
+              "#...........#",
+              "#...........#",
+              "W...#.......W",
+              "#...#.......#",
+              "#...#.......#",
+              " ##.#.....## ",
+              "   #######   "
+            ],
+            "things": [["leaf_bed", 5, 1], ["leaf_bed", 8, 1], ["chest", 7, 1], ["cupboard", 5, 6]],
+            "torches": [[7, 7]]
+          },
+          "people": [["family", 6, 4, 0], ["child", 8, 5, 1]]
+        }
+      ]
+    },
+    "orc_inn": {
+      "face": "sprites/town/orc_inn.json", "faceLeft": -32, "walls": "camp", "hides": 4,
+      "layouts": [
+        {
+          "rows": [
+            "####################",
+            "####################",
+            "#............#.....#",
+            "#............#.....#",
+            "#............#.....#",
+            "#..................#",
+            "W..................W",
+            "#..................#",
+            "#............#.....#",
+            "#............#.....#",
+            "#W##W##W#DD##W##W###"
+          ],
+          "things": [["stash_spot", 10, 7], ["fire_pit", 6, 4], ["stool", 5, 5], ["stool", 8, 5], ["hide_rug", 1, 4], ["trophy", 3, 8], ["trophy", 7, 8], ["cask", 1, 8], ["bar", 1, 2], ["meat_rack", 5, 8], ["small_table", 10, 1], ["drum", 12, 5], ["barrel", 1, 1], ["fur_bed", 15, 6], ["fur_bed", 17, 6], ["sack", 14, 8], ["hide_rug", 15, 1]],
+          "torches": [[5, 9], [9, 9], [16, 9]],
+          "people": [["keeper", 3, 3, 0], ["guest", 10, 5, 0], ["guest", 16, 3, 0]]
+        }
+      ]
+    },
+    "orc_smith": {
+      "face": "sprites/town/orc_smith.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "###############",
+            "###############",
+            "#.........#...#",
+            "#.........#...#",
+            "W.............W",
+            "#.............#",
+            "#.........#...#",
+            "#.........#...#",
+            "#W#DD#W##W##W##"
+          ],
+          "things": [["forge", 7, 6], ["anvil", 7, 4], ["rack_mixed", 1, 6], ["rack_shields", 4, 6], ["counter_smith", 5, 2], ["fur_bed", 12, 4], ["barrel", 9, 1]],
+          "torches": [[2, 7]],
+          "people": [["keeper", 6, 3, 0]]
+        }
+      ]
+    },
+    "orc_food": {
+      "face": "sprites/town/orc_food.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "##############",
+            "##############",
+            "#.........#..#",
+            "#.........#..#",
+            "W............W",
+            "#............#",
+            "#.........#..#",
+            "#.........#..#",
+            "#W#DD#W##W##W#"
+          ],
+          "things": [["counter_food", 5, 2], ["meat_rack", 1, 6], ["meat_rack", 3, 6], ["shelf_food", 5, 6], ["sack", 8, 6], ["barrel", 9, 6], ["barrel", 1, 1], ["fur_bed", 11, 4], ["chest", 12, 1]],
+          "torches": [[4, 7]],
+          "people": [["keeper", 6, 3, 0]]
+        }
+      ]
+    },
+    "orc_cloth": {
+      "face": "sprites/town/orc_cloth.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "##############",
+            "##############",
+            "#.........#..#",
+            "#.........#..#",
+            "W............W",
+            "#............#",
+            "#.........#..#",
+            "#.........#..#",
+            "#W#DD#W##W##W#"
+          ],
+          "things": [["counter_hunt", 5, 2], ["meat_rack", 1, 6], ["meat_rack", 3, 6], ["trophy", 5, 6], ["rack_spears", 7, 6], ["hide_rug", 1, 3], ["fur_bed", 11, 4], ["chest", 11, 1]],
+          "torches": [[4, 7]],
+          "people": [["keeper", 6, 3, 0]]
+        }
+      ]
+    },
+    "orc_herbs": {
+      "face": "sprites/town/orc_herbs.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "##############",
+            "##############",
+            "#.........#..#",
+            "#.........#..#",
+            "W............W",
+            "#............#",
+            "#.........#..#",
+            "#.........#..#",
+            "#W#DD#W##W##W#"
+          ],
+          "things": [["counter_herbs", 5, 2], ["shelf_herbs", 1, 6], ["shelf_herbs", 3, 6], ["trophy", 5, 6], ["barrel", 8, 6], ["drum", 1, 1], ["hide_rug", 1, 3], ["fur_bed", 11, 4], ["basket", 12, 1]],
+          "torches": [[7, 7]],
+          "people": [["keeper", 6, 3, 0]]
+        }
+      ]
+    },
+    "orc_home1": {
+      "face": "sprites/town/orc_home1.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "############",
+            "############",
+            "#.......#..#",
+            "#.......#..#",
+            "W..........W",
+            "#..........#",
+            "#..........#",
+            "#.......#..#",
+            "##W##DD##W##"
+          ],
+          "things": [["fire_pit", 3, 3], ["stool", 2, 4], ["stool", 5, 4], ["meat_rack", 1, 6], ["trophy", 3, 6], ["drum", 6, 6], ["sack", 1, 1], ["fur_bed", 9, 4], ["chest", 10, 1]],
+          "torches": [[5, 7]],
+          "people": [["child", 6, 2, 0]]
+        }
+      ]
+    },
+    "orc_home2": {
+      "face": "sprites/town/orc_home2.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "#############",
+            "#############",
+            "#.......#...#",
+            "#.......#...#",
+            "W...........W",
+            "#...........#",
+            "#.......#...#",
+            "#.......#...#",
+            "##W##DD###W##"
+          ],
+          "things": [["fire_pit", 3, 3], ["stool", 2, 4], ["stool", 5, 4], ["rack_spears", 1, 6], ["meat_rack", 5, 6], ["sack", 1, 1], ["barrel", 2, 1], ["fur_bed", 9, 4], ["chest", 11, 6], ["basket", 11, 1]],
+          "torches": [[4, 7]],
+          "people": [["family", 6, 2, 0]]
+        }
+      ]
+    },
+    "orc_home3": {
+      "face": "sprites/town/orc_home3.json", "faceLeft": -32, "walls": "camp", "hides": 3,
+      "layouts": [
+        {
+          "rows": [
+            "############",
+            "############",
+            "#..#.......#",
+            "#..#.......#",
+            "W..........W",
+            "#..........#",
+            "#..#.......#",
+            "#..#.......#",
+            "#W##DD##W###"
+          ],
+          "things": [["fire_pit", 6, 3], ["stool", 5, 4], ["stool", 8, 4], ["trophy", 5, 6], ["meat_rack", 8, 6], ["drum", 10, 1], ["barrel", 10, 6], ["sack", 9, 1], ["fur_bed", 1, 4], ["chest", 1, 1]],
+          "torches": [[4, 7]],
+          "people": [["family", 7, 2, 0]]
         }
       ]
     }

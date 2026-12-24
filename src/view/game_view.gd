@@ -149,6 +149,9 @@ var _dungeon_defs: Array[DungeonDef] = []
 ## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
 var _forts: FortLook = null
 var _homes: HomeDef = null
+var _towns: TownDef = null
+var _tales: TownTales = null
+var _town_view: TownView = TownView.new()
 var _pet_look: PetLook = PetLook.new()
 var _arm_look: ArmLook = ArmLook.new()
 var _crumble: CrumbleLook = null
@@ -172,6 +175,7 @@ const GLARE_LEFT := 0.45
 ## How much of the dungeons' darkness a fort has: it has windows and people live in it.
 const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
+var _near_folk: Array[Townsfolk.Person] = []
 var _near_props: Array[Scenery.Prop] = []
 var _trees: TreeLook = null
 ## Wood, bark and leaves of struck branches.
@@ -421,6 +425,11 @@ func _ready() -> void:
 		_homes = HomeDef.parse(PixelAssets.read_text("res://assets/content/homes.json"), forts)
 		if _homes == null:
 			push_error("Bad homes: " + PixelAssets.last_error)
+		else:
+			_towns = TownDef.parse(PixelAssets.read_text("res://assets/content/towns.json"), _scenery, _homes, _terrain)
+			_tales = TownTales.parse(PixelAssets.read_text("res://assets/content/town_tales.json"))
+			if _towns == null or _tales == null:
+				push_error("Bad towns: " + PixelAssets.last_error)
 		for id: String in _homes.pieces if _homes != null else {}:
 			_load_texture("prop:" + id, "res://assets/" + (_homes.pieces[id] as FortDef.Piece).sprite_path, {})
 	_dungeon_defs = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
@@ -841,6 +850,8 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
 	stream.store.homes = _homes
+	stream.store.towns = _towns
+	stream.store.tales = _tales
 	stream.store.home_kind = Homestead.kind_for(str(_world.look.get("race", "human")), tuning().home_fits_race)
 	stream.store.tree_amount = tuning().tree_amount
 	stream.store.branch_amount = tuning().branch_amount
@@ -1253,6 +1264,8 @@ func _child() -> ChildSprites:
 ## The head of who is speaking, for the box with the words; null for a sign.
 func _face_of(who: String) -> Texture2D:
 	var face := AtlasTexture.new()
+	if who == "folk":
+		return _town_view.face(_world.townsfolk.speaker)
 	if who == "child" and _child() != null:
 		face.atlas = _child().texture("down", 0)
 		face.region = Rect2(4, 5, 16, 16)
@@ -1384,6 +1397,11 @@ func _update_cinematic(dt: float) -> void:
 			continue
 		if id.begins_with("level:"):
 			_level_cue = id
+			continue
+		if id.begins_with("town:"):
+			# Its name, and what it is known for.
+			_cinematic.start("zone:", id.trim_prefix("town:").get_slice("|", 0))
+			_cinematic.subtitle = id.get_slice("|", 1)
 			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
@@ -2205,6 +2223,20 @@ func _draw_trees(low: float) -> void:
 ## Everything standing between [param low] and [param high] (world pixels, y up) that no enemy or hero is part of:
 ## props, the neighbor and what [Rescue] is about, the furthest first.
 func _draw_standing(low: float, high: float) -> void:
+	var top := high
+	for one: Townsfolk.Person in _near_folk:
+		var at := Townsfolk.on_map(_world, one.at)
+		if at.y < low or at.y >= top:
+			continue
+		_draw_neighbors(at.y, top)
+		_town_view.draw(self, one, at)
+		_draw_cover(at.x, at.y - 7.0, 12.0, 18.0)
+		_cover_with_fort(at.x, at.y - 7.0, 24.0, 28.0)
+		top = at.y
+	_draw_neighbors(low, top)
+
+
+func _draw_neighbors(low: float, high: float) -> void:
 	var person := _world.mission.person_at(_world)
 	var top := high
 	if person != Vector2.INF:
@@ -2362,6 +2394,12 @@ func _find_forts(origin: Vector2, s: float) -> void:
 	var map := _world.map
 	_in_fort = FortSite.around(_world) if _has_forts() and not is_outdoors() else null
 	_near_props.clear()
+	_near_folk.clear()
+	_town_view.refresh(_world)
+	for one: Townsfolk.Person in TownView.shown(_world):
+		var spot := Townsfolk.on_map(_world, one.at)
+		if Rect2(-origin / s, _size / s).grow(2.0 * T).has_point(Vector2(spot.x, -spot.y)) and _visible_at(spot.x, spot.y):
+			_near_folk.append(one)
 	var view := Rect2(-origin / s, _size / s)
 	for prop: Scenery.Prop in map.props:
 		var at := (prop.at - Vector2(map.origin)) * T
@@ -3658,6 +3696,7 @@ func _draw_ui() -> void:
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
 	_draw_bark(maxf(2.0, u - 1.0))
+	TownView.draw_sign(_hud, _world, _font, _world_origin, float(_scale), maxf(2.0, u - 1.0), _safe)
 	# The weapon in use, or "ATK" if it has no icon; beside a neighbor, a sign or a chest a picture of what it does there.
 	var near := _world.mission.near(_world)
 	if near != "":
@@ -3665,7 +3704,7 @@ func _draw_ui() -> void:
 			# The first thing to do with it that isn't a fight: rings go out from the button.
 			var wave := fmod(Time.get_ticks_msec() / 900.0, 1.0)
 			_hud.draw_arc(bpos, r + u * (1.0 + 11.0 * wave), 0.0, TAU, 48, Color(c_gold, 1.0 - wave), u * 2.0)
-		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near == "child" else near), null), 1.3, 1.0, u)
+		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk"] else near), null), 1.3, 1.0, u)
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -4689,6 +4728,8 @@ func _stage_land() -> void:
 		_stage_land_mountain()
 	elif pose.begins_with("land_animals"):
 		_stage_animals()
+	elif pose.begins_with("town="):
+		_stage_town()
 	elif pose.begins_with("land_fort"):
 		_stage_land_fort()
 	elif pose.begins_with("land_forest") and _smoke_frames == 60:
@@ -5200,6 +5241,59 @@ func _stage_land_dungeon() -> void:
 		if pose.ends_with("_surface"):
 			_map.show_level(MapView.SURFACE)
 	shot_ready = _smoke_frames > 480
+
+
+## Screenshots of a town, "town=<people>,<where>,<seed>": square, sign, all (from far off), south, talk, or a
+## role with a storey ("inn1").
+func _stage_town() -> void:
+	if _world.land == null:
+		return
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	tuning().animal_count = 0
+	_world.tips.on = false
+	var parts := pose.trim_prefix("town=").split(",")
+	var where := parts[1] if parts.size() > 1 else "square"
+	var store := _world.land.store
+	if _smoke_frames == 60:
+		var at := store.plan.tile_of(store.plan.start) + Vector2i(1, 1) * (int(parts[2]) if parts.size() > 2 else 0)
+		store.extra_towns = [[parts[0], at]]
+		warp_to(at + Vector2i(36, 30))
+	if _smoke_frames < 200 or _world.land.loading:
+		return
+	_world.clear_enemies()
+	var town := _world.map.towns[0]
+	if _smoke_frames == 200:
+		var to := Vector2(town.heart) + Vector2(0.5, -1.0)
+		var storey := 0
+		if where == "sign":
+			to = Vector2(town.signs[-1].at) + Vector2(0.5, -1.0)
+		elif where == "south":
+			to = Vector2(town.corner) + Vector2(36.0, 7.0)
+		elif where == "shop":
+			to = Vector2(town.signs[1].at) + Vector2(0.5, -1.0)
+		elif where != "square" and where != "all":
+			storey = int(where.right(1)) if where.right(1).is_valid_int() else 0
+			var role := where.trim_suffix("1").trim_suffix("_talk")
+			var house := town.houses.filter(func(h: HomeSite) -> bool: return h.role == role and h.plan.levels() > storey)[0] as HomeSite
+			to = Vector2(house.hearth_side()) + Vector2(0.5, 0.5)
+			if where.ends_with("_talk"):
+				to = Vector2(house.corner + house.plan.people[0].at) + Vector2(0.5, -1.5)
+			if storey > 0:
+				var f := house.plan.flights[0]
+				_place_hero(Vector2(house.corner + f.foot().position - _world.map.origin) + Vector2(1.0, 0.5))
+				_world.update(0.0)
+				_world.resume_storey(house, storey, (Vector2(house.corner + f.top().position - _world.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE)
+		if storey == 0:
+			_place_hero(to - Vector2(_world.map.origin))
+	if _smoke_frames == 230 and where.ends_with("_talk"):
+		_world.mission.start(_world)
+	if _smoke_frames > 240 and _talk.open:
+		_talk.hurry()
+	if _smoke_frames == 210 and where != "square":
+		_cinematic.stop()
+		_world.cues.clear()
+	shot_ready = _smoke_frames > 420 or (where == "square" and _smoke_frames > 270)
 
 
 ## Screenshots of a fort, "land_fort=<where>": front, yard, passage, or a kind of room
@@ -5725,6 +5819,9 @@ func _draw_drop_shadows() -> void:
 		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
+	for one: Townsfolk.Person in _near_folk:
+		var at := Townsfolk.on_map(_world, one.at)
+		_draw_drop_shadow(at.x, floorf(at.y - 7.0), 9.0 if one.is_child() else 12.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
 			continue

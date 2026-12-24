@@ -1,0 +1,142 @@
+{
+  "formatVersion": 1,
+  "notes": "Small bits of character for towns (TownTales): what they, their inn and their shops are called, what each is known for, and what people say about it. Every town picks its own and keeps them, by the world's seed. In braces: a list in words (one is picked at random), or something this town has settled on: town, shop (the name of the speaker's shop), owner (who runs it), inn, smith, food, cloth, hunt, herbs (the names of those shops), known (what the town is known for), what a fact makes up, and self (the speaker's name). names: for every people the patterns that fit it, under any for all of them. A shop's sign shows its name, the town's sign its name and the fact's sign line. known: by = whose trade it is (a role in towns.json, or folk); make = words the fact makes up for this town, worked out in order; sign = under the town's name, 34 letters at most; keeper = what the one whose trade it is says about it; folk = what others in the street say. races: only there. keepers, folk, guests, families, children: what they talk about besides. One line is one page: keep it under 150 letters. TONE: warm, dry and a little odd, never winking at the player. The storm around the land began two years ago; nobody knows what it is, and nobody has old legends about it. Add lines freely.",
+  "words": {
+    "beast": ["hog", "goat", "otter", "badger", "hare", "stag", "goose", "bear", "fox", "heron", "toad", "ram", "mole", "owl", "boar", "trout", "crow", "hen", "ox", "weasel", "snail", "moth"],
+    "brew_end": ["mead", "ale", "cider", "brew", "stout", "wine", "nog", "punch"],
+    "mood": ["sleepy", "merry", "crooked", "patient", "hungry", "wandering", "silent", "stubborn", "lucky", "dancing", "grumbling", "humble", "snoring", "winking", "thirsty", "bold", "limping", "polite", "restless", "moonlit", "forgetful", "proud"],
+    "color": ["red", "golden", "green", "silver", "blue", "white", "copper", "black", "amber", "grey"],
+    "house_thing": ["kettle", "lantern", "candle", "barrel", "boot", "ladle", "spoon", "mug", "pillow", "wheel", "bell", "key", "chair", "broom", "pipe", "hearth"],
+    "smith_thing": ["anvil", "hammer", "nail", "horseshoe", "tongs", "spark", "bellows", "rivet", "chisel", "buckle", "ember", "hinge"],
+    "food_thing": ["crust", "loaf", "oven", "crumb", "pie", "bun", "pickle", "onion", "turnip", "dumpling", "cheese", "ladle"],
+    "cloth_thing": ["thimble", "needle", "button", "stitch", "spool", "hem", "sleeve", "thread", "ribbon", "patch", "stocking"],
+    "herb_thing": ["root", "leaf", "petal", "mortar", "nettle", "moss", "thistle", "clover", "sprig", "fern", "poultice", "toadstool"],
+    "hunt_thing": ["antler", "arrow", "hide", "tusk", "snare", "track", "bow", "fang", "spear", "hoof"],
+    "fruit": ["apple", "pear", "plum", "quince", "bramble", "cherry", "elder", "medlar", "rowan", "sloe"],
+    "vegetable": ["turnip", "cabbage", "leek", "onion", "pumpkin", "parsnip", "beet", "radish"],
+    "dish_end": ["pie", "dumplings", "stew", "buns", "pudding", "fritters", "pickle", "broth"],
+    "herb": ["nettle", "sage", "thyme", "yarrow", "mint", "comfrey", "mallow", "sorrel", "tansy", "wormwood"],
+    "remedy_end": ["tea", "balm", "drops", "salve", "syrup", "smoke"],
+    "ail": ["snoring", "bad dreams", "hiccups", "sore feet", "stiff knees", "seasickness", "cold ears", "a heavy heart", "talking too much"],
+    "metal_thing": ["nails", "horseshoes", "kettles", "hinges", "bells", "axes", "fish hooks", "ladles", "buckles", "door knobs"],
+    "cloth_goods": ["socks", "hats", "mittens", "blankets", "scarves", "coats", "sails", "aprons"],
+    "contest": ["hog races", "goose races", "snail races", "turnip throwing", "log rolling", "pie eating", "wheel rolling", "staring contests", "whistling contests", "ladder climbing"],
+    "event_time": ["every spring", "at midsummer", "at harvest time", "every full moon", "in the first snow"],
+    "count": ["three", "four", "five", "seven", "nine", "eleven", "thirteen"]
+  },
+  "people": {
+    "human": {
+      "male": ["Edric", "Barnaby", "Hobb", "Cuthbert", "Jory", "Alden", "Piers", "Garrick", "Osbert", "Wat", "Rufus", "Humphrey", "Lambert", "Tobin", "Ned", "Corwin", "Giles", "Ansel"],
+      "female": ["Maud", "Tilda", "Agnes", "Rosamund", "Joan", "Ysolde", "Petra", "Hilda", "Marjory", "Nell", "Beatrix", "Cicely", "Winifred", "Gerta", "Ada", "Linnet", "Sybil", "Emmot"]
+    },
+    "elf": {
+      "male": ["Aelin", "Thessar", "Ilvan", "Corith", "Faelor", "Siluen", "Oryn", "Lethan", "Vaeril", "Miravel", "Taurin", "Elowas", "Caelith", "Rhosyn"],
+      "female": ["Nimue", "Saelwyn", "Ithiel", "Liriel", "Aranna", "Yavien", "Elira", "Meliss", "Thalia", "Orelle", "Sylvane", "Fenna", "Iriswyn", "Celeth"]
+    },
+    "orc": {
+      "male": ["Grub", "Morgash", "Urzul", "Brakk", "Drogan", "Thrum", "Skarn", "Gorrim", "Vark", "Hurgo", "Zogg", "Karnuk", "Bolg", "Rugash"],
+      "female": ["Shagra", "Urda", "Morzha", "Grisha", "Yazgu", "Brunna", "Kethra", "Orgha", "Zulba", "Hrega", "Druma", "Varga", "Snaga", "Magda"]
+    }
+  },
+  "towns": {
+    "human": {
+      "names": ["{front}{back}", "{front}{back}", "{front}{back}", "{side} {front}{back}", "{front}{back} {tail}"],
+      "front": ["Willow", "Ash", "Barley", "Stone", "Mill", "King", "Oxen", "Fern", "Clover", "Thorn", "Hart", "Apple", "Bram", "Marl", "Wheat", "Elder", "Copper", "Raven", "Honey", "Crow"],
+      "back": ["ford", "wick", "ham", "stead", "bridge", "ton", "field", "well", "gate", "bury", "cross", "market", "worth", "ley", "hollow"],
+      "side": ["Upper", "Lower", "Little", "Great", "Old"], "tail": ["Green", "Hill", "Common", "Row"]
+    },
+    "elf": {
+      "names": ["{front}{back}", "{front}{back}", "{front}{back}", "{front} {tail}"],
+      "front": ["Sil", "Lor", "Ael", "Myr", "Thal", "Eryn", "Cael", "Nim", "Fael", "Ith", "Vael", "Syl", "Ela", "Ori"],
+      "back": ["anor", "loth", "wen", "dell", "riel", "thir", "ivar", "maren", "uil", "ande", "enor", "ithil"],
+      "tail": ["Glade", "Hollow", "Bower", "Boughs", "Rest"]
+    },
+    "orc": {
+      "names": ["{front}{back}", "{front}{back}", "{front}{back}", "{front} {tail}"],
+      "front": ["Gor", "Krag", "Mog", "Thok", "Urz", "Brak", "Drum", "Skul", "Varg", "Rok", "Hurg", "Zug", "Nar", "Grum"],
+      "back": ["nak", "gar", "dush", "maw", "tusk", "hold", "rok", "gash", "bark", "mok", "fang", "zar"],
+      "tail": ["Camp", "Fires", "Pit", "Den"]
+    }
+  },
+  "shops": {
+    "inn": {
+      "any": ["The {mood} {beast}", "The {color} {beast}", "The {beast} and {house_thing}", "The {mood} {house_thing}", "{owner}'s Rest", "The {count} {house_thing}s"],
+      "human": ["The {beast}'s Head", "The {house_thing} and Crown", "The King's {house_thing}"],
+      "elf": ["The {color} Bough", "Under the {fruit} Tree", "The {beast} and Star"],
+      "orc": ["The {beast} Pit", "The Broken {house_thing}", "{owner}'s Big Fire"]
+    },
+    "smith": {
+      "any": ["The {mood} {smith_thing}", "{owner}'s Forge", "The {color} {smith_thing}", "{smith_thing} and {smith_thing}", "The {count} {smith_thing}s"],
+      "human": ["{owner} and Kin, Smiths", "The Honest {smith_thing}"],
+      "elf": ["The Singing {smith_thing}", "The Moon {smith_thing}"],
+      "orc": ["{owner} Hits Things", "The Loud {smith_thing}"]
+    },
+    "food": {
+      "any": ["The {mood} {food_thing}", "The {color} {food_thing}", "{owner}'s {food_thing}s", "The {beast} and {food_thing}", "{food_thing} and {food_thing}"],
+      "human": ["{owner}'s Bakery", "The {food_thing} on the Square"],
+      "elf": ["The {fruit} Basket", "The {fruit} and {food_thing}"],
+      "orc": ["{owner}'s Meat", "The Full {beast}"]
+    },
+    "cloth": {
+      "any": ["The {mood} {cloth_thing}", "The {color} {cloth_thing}", "{owner}'s {cloth_thing}s", "{cloth_thing} and {cloth_thing}", "The {beast}'s {cloth_thing}"],
+      "human": ["{owner}, Tailor", "The Sunday {cloth_thing}"],
+      "elf": ["The {color} Loom", "Moth and {cloth_thing}"]
+    },
+    "hunt": {
+      "any": ["The {mood} {hunt_thing}", "{owner}'s {hunt_thing}s", "The {color} {hunt_thing}", "{hunt_thing} and {hunt_thing}", "The {beast}'s Last {hunt_thing}", "{owner} Caught It"]
+    },
+    "herbs": {
+      "any": ["The {mood} {herb_thing}", "The {color} {herb_thing}", "{owner}'s {herb_thing}s", "{herb} and {herb_thing}", "The {beast}'s {herb_thing}"],
+      "human": ["{owner}'s Remedies", "The {herb} Jar"],
+      "elf": ["The Quiet {herb_thing}", "The {herb} Bower"],
+      "orc": ["{owner}'s Stinking Pots", "The Bitter {herb_thing}"]
+    }
+  },
+  "known": [
+    {"id": "drink", "by": "inn", "make": {"brew": "{beast}{brew_end}"}, "sign": ["Origin of {brew}", "Home of the first {brew}", "Where {brew} comes from"],
+      "keeper": ["{brew} is our signature drink. It was poured for the first time in this very room.", "Everybody asks what is in {brew}. I tell them: patience. And something else.", "Two mugs of {brew} and you sing. Three, and you sleep where you sang."],
+      "folk": ["You can't leave {town} without a mug of {brew}. {inn} pours it.", "They make {brew} in other towns too. We don't talk about those towns."]},
+    {"id": "dish", "by": "food", "make": {"base": "{fruit}|{vegetable}", "dish": "{base} {dish_end}"}, "sign": ["Famous for its {dish}", "The best {dish} in the land", "Home of {dish}"],
+      "keeper": ["People walk two days for our {dish}. Then they stand in line with everybody else.", "The {dish} is my grandmother's recipe. She never wrote down the last step.", "I sell other things too. Nobody has ever noticed."],
+      "folk": ["Smell that? {dish}, from {food}. It wakes the whole street.", "My aunt married into {town} for the {dish}. She says so herself."]},
+    {"id": "metal", "by": "smith", "make": {"ware": "{metal_thing}"}, "sign": ["Known for its {ware}", "{ware} that last", "Finest {ware} anywhere"],
+      "keeper": ["Our {ware} outlive the people who buy them. I consider that good work.", "Swords get the songs. {ware} get used. Think about that.", "Someone brought back a set of {ware} once. They had come to say thanks."],
+      "folk": ["If something in your house holds, it is probably {ware} from {town}.", "You hear {smith} before you see it. That's {ware} being made."]},
+    {"id": "cloth", "by": "cloth", "races": ["human", "elf"], "make": {"ware": "{cloth_goods}"}, "sign": ["Known for its {ware}", "The warmest {ware}", "Where good {ware} are made"],
+      "keeper": ["Every pair of hands in {town} has worked on our {ware}. Some of them well.", "You can tell our {ware} by the crooked stitch. We leave it in on purpose now.", "Before the storm, our {ware} went out by the shipload. Now everyone here has nine."],
+      "folk": ["Cold? {cloth} makes the {ware} this town is known for.", "I was given {ware} for every birthday of my life. I have no complaints."]},
+    {"id": "remedy", "by": "herbs", "make": {"cure": "{herb} {remedy_end}", "ail_now": "{ail}"}, "sign": ["Home of {cure}", "Known for its {cure}", "Where {cure} was first made"],
+      "keeper": ["{cure}, against {ail_now}. It works, or you stop caring. Either way.", "The first {cure} was an accident. So was the second. The third one I wrote down.", "Don't take the {cure} and the soup on the same day. That's all I will say."],
+      "folk": ["I had {ail_now} for years. One spoon of {cure} from {herbs}, and look at me.", "They say the {cure} here cures {ail_now}. It tastes like it should."]},
+    {"id": "hunt", "by": "hunt", "races": ["orc"], "make": {"prey": "{beast}", "size": "{count}"}, "sign": ["Where the great {prey} fell", "Hunters of the great {prey}"],
+      "keeper": ["The great {prey} was as long as {size} spears. I was there. I was very small.", "Everyone in {town} has a bone of the great {prey}. It had many bones.", "It ran for {size} days. It was a good {prey}. We drink to it every year."],
+      "folk": ["Ask at {hunt} about the great {prey}. Bring time.", "The great {prey} fell right there, where the square is. That's why it's flat."]},
+    {"id": "contest", "by": "folk", "make": {"game": "{contest}", "when": "{event_time}"}, "sign": ["Home of the {game}", "Known for its {game}"],
+      "keeper": [], "folk": ["The {game} are {when}. Half the town trains. The other half bets.", "I came second in the {game} once. We do not discuss who came first.", "Strangers may join the {game}. They rarely do it twice."]},
+    {"id": "bell", "by": "folk", "make": {"rings": "{count}"}, "sign": ["The town with {rings} bells", "Town of the {rings} bells"],
+      "keeper": [], "folk": ["We have {rings} bells, and nobody agrees on the time.", "When all {rings} bells ring at once, it's a wedding or a fire. Sometimes both."]},
+    {"id": "quiet", "by": "inn", "make": {"nights": "{count}"}, "sign": ["The best sleep in the land", "Where travelers sleep late"],
+      "keeper": ["Someone once slept here for {nights} nights in a row. We dusted them.", "It's the pillows. Don't ask what is in the pillows."],
+      "folk": ["Nobody in {town} gets up early. It's a matter of pride.", "You look tired. {inn} will fix that. They fix it for everybody."]},
+    {"id": "statue", "by": "folk", "make": {"hero_beast": "{beast}"}, "sign": ["Saved by a {hero_beast}", "Town of the brave {hero_beast}"],
+      "keeper": [], "folk": ["A {hero_beast} woke the whole town the night of the big fire. Nobody here eats {hero_beast} since.", "There was going to be a statue of the {hero_beast}. Nobody could make it hold still."]},
+    {"id": "garden", "by": "herbs", "races": ["elf"], "make": {"bloom": "{herb}"}, "sign": ["Where the {bloom} never fades", "Garden of the {bloom}"],
+      "keeper": ["The {bloom} blooms here in every season. I water it and don't ask questions.", "Cut one stem of {bloom} here and two come back. It's a lot of {bloom} by now."],
+      "folk": ["You can smell the {bloom} from the far side of the hill.", "My grandmother planted the first {bloom}. She talked to it every day. It listened."]},
+    {"id": "giant", "by": "food", "races": ["human"], "make": {"crop": "{vegetable}"}, "sign": ["Home of the giant {crop}", "Birthplace of the giant {crop}"],
+      "keeper": ["The giant {crop} fed us for a whole winter. We still can't look at one.", "It took nine people to pull the {crop} out. The hole is a pond now."],
+      "folk": ["They'll tell you the {crop} was as big as a cart. It was bigger.", "I've been trying to grow a giant {crop} for years. Mine are quite small."]}
+  ],
+  "keepers": {
+    "inn": ["Welcome to {shop}. Wipe your feet, mind the stairs, and sit wherever it doesn't wobble.", "I'm {self}. If it's quiet you want, sit by the wall. If it's news, sit by the bar.", "Guests come in by the road now. Two years ago half of them came by sea."],
+    "smith": ["{shop}. If it's bent, I straighten it. If it's straight, I can bend it.", "I'm {self}. Stand back a little. Sparks don't know you're a guest.", "Good iron came by ship. Since the storm I melt down whatever people bring me."],
+    "food": ["Welcome to {shop}. Everything is fresh. The things that aren't are cheese.", "I'm {self}. I get up before the birds. The birds have complained.", "You look like you've been living on berries. Come back when you're hungry."],
+    "cloth": ["{shop}, good day. Turn around. Yes. That coat has seen things.", "I'm {self}. I can make anything out of wool, except more wool.", "Someone asked me to sew them a sail last month. I didn't ask what for."],
+    "hunt": ["{shop}. What you see here ran faster than most. Not faster than me.", "I'm {self}. Walk softly, stand downwind, and don't wear those boots.", "The animals have been restless since the storm. They hear something we don't."],
+    "herbs": ["Welcome to {shop}. Don't touch the blue one. Or the one beside it.", "I'm {self}. Most things get better with tea. The rest needs more tea.", "Some plants grow strangely these two years. I keep notes. I don't like my notes."]
+  },
+  "folk": ["Good day, stranger. You'll find {inn} at the head of the square.", "New here? Everything in {town} happens around the square. Mostly nothing happens.", "If you need something fixed, go to {smith}. If you need it broken, ask my brother.", "Mind the open country at night. We leave a light on for people who are late.", "I used to watch the ships come in. Now I watch the road.", "Nice boots. Have they come far?", "{food} has the best smell in town, and the longest line.", "My neighbor has been up on that roof for three days. I think they like it there.", "The one at {herbs} gave me something for my back. My back is fine. I can't feel my nose.", "Welcome to {town}. If anyone asks, I was working."],
+  "guests": ["I only wanted to stay one night. That was in autumn.", "I sell buttons. Or I did, when there was a ship to sell them from.", "The beds at {inn} are good. The snoring next door is excellent.", "I've slept in every inn there is on this side of the hills. This one has the fewest mice."],
+  "families": ["Oh! A visitor. Come in, come in. Don't look at the floor.", "You just walk into people's homes? No, stay. It's nice to have company.", "We've lived in {town} all our lives. We went to the next town once. It was fine.", "I'm {self}. Sit down if you find a chair without a child on it."],
+  "children": ["Are you a hero? You look like one. A dirty one.", "I can hold my breath until I fall over. Want to see?", "I'm going to be a sailor when the storm is gone.", "My tooth came out! I buried it. It's going to be a tooth tree.", "I'm not allowed to touch your sword. Can you touch it for me?"]
+}

@@ -26,12 +26,16 @@ static func _forts(map: DungeonMap) -> Array[FortSite]:
 	return map.forts if map.fort == null else ([map.fort] as Array[FortSite])
 
 
+static func _all(map: DungeonMap) -> Array[FortSite]:
+	return map.forts if not map.forts.is_empty() else _forts(map)
+
+
 ## Call every frame: keeps the pictures needed soon ready and forgets the others.
 func refresh(world: GameWorld) -> void:
 	if world.below != null or not world.map.windowed:
 		return
 	var map := world.map
-	var forts := _forts(map)
+	var forts := _all(map)
 	for site: FortSite in _pictures.keys():
 		if not forts.has(site) and site != _painting:
 			_pictures.erase(site)
@@ -41,7 +45,9 @@ func refresh(world: GameWorld) -> void:
 		_finish()
 	for site: FortSite in forts:
 		var ready: Dictionary = _pictures.get_or_add(site, {})
-		var wanted: Array[int] = [OUTSIDE, map.storey, map.storey + 1, map.storey - 1]
+		var wanted: Array[int] = [OUTSIDE]
+		if map.fort == null or map.fort == site:
+			wanted.append_array([map.storey, map.storey + 1, map.storey - 1])
 		for storey: int in ready.keys():
 			if not wanted.has(storey):
 				ready.erase(storey)
@@ -96,13 +102,19 @@ static func _place(site: FortSite, map: DungeonMap, p: FortPainter.Picture) -> V
 	return Vector2(at.x * T + p.left, -at.y * T - p.ground + map.storey * FortPainter.STOREY)
 
 
-## Draws the forts within [param view] (local px): the one the hero is [param inside] cut open.
+## The px of land and air [param site] takes up in the picture (local px).
+static func _bounds(site: FortSite, map: DungeonMap) -> Rect2:
+	var at := site.corner - map.origin
+	var tall := site.plan.levels() * FortPainter.STOREY if site.plan.face == "" else (site.plan.face_hides + 1) * T
+	var deep := map.storey * FortPainter.STOREY + (tall if site.plan.face == "" else 0)
+	return Rect2(at.x * T, -(at.y + site.plan.size.y) * T - tall, site.plan.size.x * T, site.plan.size.y * T + tall + deep).grow(0.0 if site.plan.face == "" else 4.0 * T)
+
+
+## Draws the forts within [param view] (local px): the one the hero is [param inside] cut open. From an upper storey the
+## others are seen below.
 func draw(on: CanvasItem, map: DungeonMap, inside: FortSite, view: Rect2) -> void:
-	for site: FortSite in _forts(map):
-		var at := site.corner - map.origin
-		var tall := site.plan.levels() * FortPainter.STOREY
-		var area := Rect2(at.x * T, -(at.y + site.plan.size.y) * T - tall, site.plan.size.x * T, site.plan.size.y * T + tall * 2.0).grow(10.0 * T)
-		if not area.intersects(view):
+	for site: FortSite in _all(map):
+		if not _bounds(site, map).grow(10.0 * T).intersects(view):
 			continue
 		var p := _picture(site, map.storey if site == inside else OUTSIDE)
 		on.draw_texture(p.texture, _place(site, map, p))
@@ -158,9 +170,7 @@ func hides(map: DungeonMap, body: Rect2, row: int) -> bool:
 
 
 func _near(site: FortSite, map: DungeonMap, body: Rect2) -> FortPainter.Picture:
-	var at := site.corner - map.origin
-	var tall := site.plan.levels() * FortPainter.STOREY
-	if not Rect2(at.x * T, -(at.y + site.plan.size.y) * T - tall, site.plan.size.x * T, site.plan.size.y * T + tall * 2.0).intersects(body):
+	if not _bounds(site, map).intersects(body):
 		return null
 	return _picture(site, OUTSIDE)
 

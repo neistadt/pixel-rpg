@@ -113,10 +113,20 @@ func child_at(w: GameWorld) -> Vector2:
 	return child.on_map(w) if _home(w) != null and child.at != Vector2.ZERO else Vector2.INF
 
 
-## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest" or "" for nobody.
+## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest", "folk" (of a town,
+## see [Townsfolk]) or "" for nobody.
 func near(w: GameWorld) -> String:
+	if talk != null or lesson or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
+		return ""
+	var what := _near_home(w)
+	if what == "" and w.townsfolk.near(w) != null:
+		what = "folk"
+	return what if what != "" and not _is_danger(w) else ""
+
+
+func _near_home(w: GameWorld) -> String:
 	var home := _home(w)
-	if home == null or talk != null or lesson or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
+	if home == null:
 		return ""
 	var at := Vector2(w.player.x, w.player.y)
 	var what := "person" if at.distance_to(_spot(w, home.person)) < TALK_REACH else "sign" if at.distance_to(_spot(w, home.post)) < READ_REACH else ""
@@ -126,7 +136,7 @@ func near(w: GameWorld) -> String:
 		what = "child"
 	if rescue.can_open_chest(w):
 		what = "chest"
-	return what if what != "" and not _is_danger(w) else ""
+	return what
 
 
 ## The neighbor has something new to say.
@@ -177,6 +187,11 @@ func start(w: GameWorld) -> bool:
 		return false
 	if who == "person":
 		meet(w)
+		return true
+	if who == "folk":
+		var one := w.townsfolk.near(w)
+		face(w, Townsfolk.on_map(w, one.at))
+		quest.talk = w.townsfolk.speak(w, one)
 		return true
 	face(w, child_at(w) if who == "child" else _spot(w, rescue.chest if who == "chest" else w.map.home.post))
 	if who == "sign":

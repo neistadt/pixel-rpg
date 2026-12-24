@@ -35,6 +35,13 @@ var _cove_known: bool = false
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
 var homes: HomeDef = null
+## What towns are made of, and what is told in them. Null: there are none.
+var towns: TownDef = null
+var tales: TownTales = null
+## Lower left tile -> [TownSite].
+var _towns: Dictionary[Vector2i, TownSite] = {}
+## Towns besides those in the plan: [people, lower left tile] (tests and pictures).
+var extra_towns: Array[Array] = []
 var _home: Homestead = null
 var _home_known: bool = false
 ## Nobody ever walked in this world before.
@@ -172,6 +179,20 @@ func start_home() -> Homestead:
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home
+
+
+## The towns that reach into [param area] (tiles).
+func towns_in(area: Rect2i) -> Array[TownSite]:
+	var out: Array[TownSite] = []
+	if towns == null or tales == null:
+		return out
+	for one: Array in extra_towns:
+		var at: Vector2i = one[1]
+		if Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
+			if not _towns.has(at):
+				_towns[at] = TownSite.build(towns, tales, str(one[0]), at, plan.world_seed)
+			out.append(_towns[at])
+	return out
 
 
 ## There are dungeons like [param defs] in this world.

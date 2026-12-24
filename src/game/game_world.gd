@@ -151,6 +151,8 @@ var ashore: WashedAshore = WashedAshore.new()
 var tips: Tips = Tips.new()
 ## Who the hero can talk to, and what they are after ([Mission]).
 var mission: Mission = Mission.new()
+## The people of the town around the hero.
+var townsfolk: Townsfolk = Townsfolk.new()
 ## All quests, and the one that is tracked.
 var quests: QuestLog = QuestLog.new([mission.quest])
 var arrows_equipped: bool = true
@@ -776,6 +778,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	mud.crossed = false
 	tips.restart(false)
 	mission.reset()
+	townsfolk.reset()
 	quests.reset()
 	land = stream
 	land.go_to(tile)
@@ -1306,6 +1309,7 @@ func update(dt: float) -> void:
 	Drops.update(self, dt)
 	ashore.update(self)
 	mission.update(self, dt)
+	townsfolk.update(self, dt)
 	quests.update(self)
 	leveling.update(self, dt)
 	stats.apply(self)
@@ -2098,6 +2102,12 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) ->
 			continue
 		# The road to the first neighbor is an easy walk.
 		if _tuning.quiet_road and map.home != null and map.home.is_quiet(Vector2i(idx % map.width, idx / map.width) + map.origin):
+			quiet = true
+		# A town is no place for them, and those outside keep their distance.
+		var here := Vector2i(idx % map.width, idx / map.width) + map.origin
+		if map.towns.any(func(t: TownSite) -> bool: return t.is_inside(here)):
+			continue
+		if map.towns.any(func(t: TownSite) -> bool: return t.is_quiet(here)):
 			quiet = true
 		# The first beach is for who belongs there.
 		if map.cove != null and map.cove.is_inside(Vector2i(idx % map.width, idx / map.width) + map.origin):

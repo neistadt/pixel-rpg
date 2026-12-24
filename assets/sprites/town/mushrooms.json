@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "name": "mushrooms",
+  "width": 26,
+  "height": 24,
+  "palette": {
+    "a": "#1D3A4A",
+    "b": "#B5F0E4",
+    "c": "#63B8C4",
+    "d": "#3E7FA0",
+    "e": "#FFFFFF",
+    "f": "#E8FFF8",
+    "g": "#E9E4F2"
+  },
+  "pixels": [
+    ".............aabbbccaa....",
+    "............abbbbcccdda...",
+    "...........abbbbccccddda..",
+    "..........abbbbcecccdddda.",
+    ".....aaaaaabbbcccccfdddda.",
+    "...aabbcccbbbcccccccddddda",
+    "..abbbccccdbccccccccdddda.",
+    ".abbbcecccdddaaagggaaaaa..",
+    ".abbcccccfddda.aggga......",
+    "abbcccccccddddaaggga......",
+    ".accccccccddda.aggga......",
+    "..aaaagggaaaa..aggga......",
+    ".....aggga.....aggga.a....",
+    ".....aggga.....agggaabaaa.",
+    ".....aggga.....aggbbeccdda",
+    ".....aggga.....aggbbcccfda",
+    ".....aggga.....agbbccccddd",
+    ".....aggga.....aggcccccdda",
+    ".....aggga.....agggagggaa.",
+    ".....aggga.....agggaggga..",
+    ".....aggga.....agggaggga..",
+    ".....aggga.....agggaggga..",
+    "......aaa.......aaa.aaa...",
+    ".........................."
+  ]
+}

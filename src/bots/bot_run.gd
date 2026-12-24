@@ -175,6 +175,8 @@ func _wash_ashore() -> void:
 	stream.in_step = true
 	stream.store.scenery = rules.scenery
 	stream.store.homes = rules.homes
+	stream.store.towns = rules.towns
+	stream.store.tales = rules.tales
 	stream.store.home_kind = Homestead.kind_for(str(world.look["race"]), world.tuning().home_fits_race)
 	world.mission.book = rules.mission
 	stream.store.tree_amount = world.tuning().tree_amount

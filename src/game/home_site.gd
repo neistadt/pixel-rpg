@@ -2,14 +2,13 @@ class_name HomeSite
 extends FortSite
 ## A house people live in (David, Dec 23: "with proper space for basic furniture, just like the fort"). It is
 ## built like a fort, so what you see from outside is exactly what fits inside, but drawn by hand
-## ([HomeDef]) and one storey high. You walk in through its door.
+## ([HomeDef]) and one or two storeys high. You walk in through its door.
 
-
-## How far north of it its picture reaches (tiles).
-const HIDDEN := 8
 
 ## What it is ([member HomeDef.kinds]): "farm", "den"...
 var kind: String = ""
+## In a town: "inn", what is sold there ("smith", "food"...), or "home".
+var role: String = ""
 
 
 static func build(layout: HomeDef.Layout, at: Vector2i) -> HomeSite:
@@ -33,8 +32,8 @@ func stamp(window: DungeonMap) -> void:
 
 
 ## Its roof is no place to go.
-func raise(_window: DungeonMap) -> Array[DungeonMap]:
-	return []
+func raise(window: DungeonMap) -> Array[DungeonMap]:
+	return super.raise(window) if plan.levels() > 1 else ([] as Array[DungeonMap])
 
 
 ## The two cells of its door, and the way in front of it, that have to stay free (tiles of the world).
@@ -53,7 +52,7 @@ func far_end() -> Vector2i:
 
 ## The land its roof (or crown) hides: whatever grew there would stick out of it.
 func behind() -> Rect2i:
-	return Rect2i(corner + Vector2i(-1, plan.size.y), Vector2i(plan.size.x + 2, HIDDEN))
+	return Rect2i(corner + Vector2i(-1, plan.size.y), Vector2i(plan.size.x + 2, plan.face_hides))
 
 
 ## A free cell in the middle of its rooms (tiles of the world).
