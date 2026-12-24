@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "name": "drum",
+  "width": 18,
+  "height": 22,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#7A2430",
+    "c": "#A83A3C",
+    "d": "#CFC4A6",
+    "e": "#E3BD90"
+  },
+  "pixels": [
+    ".....aaaaaaaa.....",
+    "...aaddddddddaa...",
+    ".aaddeeeeeeeeddaa.",
+    "addeeeeeeeeeeeedda",
+    "adeeeeeeeeeeeeeeda",
+    "ddeeeeeeeeeeeeeedd",
+    "adeeeeeeeeeeeeeeda",
+    "addeeeeeeeeeeeedda",
+    "acdddeeeeeeeeddbda",
+    "accdcddddddddbbdba",
+    "acdcdcccdcdbbbdbda",
+    "adcccdcdcccdbdbbba",
+    "acccccdccccbdbbbba",
+    "adcccdcdcccdbdbbba",
+    "acdcdcccdcdbbbdbda",
+    "accdcccccdcbbbbdba",
+    "acdcdcccdcdbbbdbda",
+    "adcccdcdcccdbdbbba",
+    ".accccdccccbdbbba.",
+    "..accdcdcccdbdba..",
+    "...adcccdcdbbba...",
+    "....aaaaaaaaaa...."
+  ]
+}

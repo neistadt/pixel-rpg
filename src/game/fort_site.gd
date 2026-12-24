@@ -98,6 +98,11 @@ func stamp(window: DungeonMap) -> void:
 	var room := Rect2i(0, 0, window.width, window.height)
 	window.halls.append(Rect2i(at, plan.size).intersection(room))
 	window.stairs.append(stairs().moved(-window.origin))
+	_lay_out(window, at, room)
+
+
+## Its rooms and what is in them.
+func _lay_out(window: DungeonMap, at: Vector2i, room: Rect2i) -> void:
 	window.forts.append(self)
 	var stone := _low(window.terrain)
 	var open := plan.walkable(0)

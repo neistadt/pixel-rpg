@@ -1,0 +1,28 @@
+{
+  "formatVersion": 1,
+  "name": "stool",
+  "width": 14,
+  "height": 14,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#6E4732",
+    "c": "#B98650",
+    "d": "#D9B27A"
+  },
+  "pixels": [
+    "..............",
+    "aaaaaaaaaaaaaa",
+    "adddddddddddda",
+    "acccccccccccca",
+    "acccccccccccca",
+    "acccccccccccca",
+    "abbbbbbbbbbbba",
+    "aaaaaaaaaaaaaa",
+    "..bb......bb..",
+    "..bb......bb..",
+    "..bb......bb..",
+    "..bb......bb..",
+    "..bb......bb..",
+    "..bb......bb.."
+  ]
+}

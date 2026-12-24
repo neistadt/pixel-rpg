@@ -93,7 +93,7 @@ func _picture(site: FortSite, storey: int) -> FortPainter.Picture:
 ## Where [param p]'s upper left corner goes (local px, y down).
 static func _place(site: FortSite, map: DungeonMap, p: FortPainter.Picture) -> Vector2:
 	var at := site.corner - map.origin
-	return Vector2(at.x * T, -at.y * T - p.ground + map.storey * FortPainter.STOREY)
+	return Vector2(at.x * T + p.left, -at.y * T - p.ground + map.storey * FortPainter.STOREY)
 
 
 ## Draws the forts within [param view] (local px): the one the hero is [param inside] cut open.
@@ -197,7 +197,7 @@ static func add_beams(map: DungeonMap, site: FortSite, bytes: PackedByteArray, f
 		if w.level == map.storey:
 			_beam(map, bytes, fine, Vector2(at + w.at) + Vector2(0.5, 0.5), -Vector2(w.out), 0.14 if w.slit else 0.36, 5.0 if w.out.y != 0 else 5.5)
 	for o: FortPlan.Doorway in site.plan.openings:
-		if o.level == map.storey and site.plan.at(o.rect.position + Vector2i(0, -1), o.level) == FortPlan.OPEN:
+		if o.level == map.storey and site.plan.at(o.rect.position + Vector2i(0, -1), o.level) in [FortPlan.OPEN, FortPlan.VOID]:
 			_beam(map, bytes, fine, Vector2(at + o.rect.position) + Vector2(o.rect.size.x / 2.0, 0.5), Vector2(0.0, 1.0), 0.95, 5.0)
 
 

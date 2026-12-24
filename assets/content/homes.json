@@ -1,0 +1,219 @@
+{
+  "formatVersion": 1,
+  "notes": "The houses people live in. 'rows' is the ground plan, north first: # wall, W wall with a window, D door, . floor, space nothing. Things and torches: x and y of the lower left tile, y from the south. All plans of a home share the walls its 'face' (the picture from outside) shows. Furniture not in 'pieces' comes from fort.json.",
+  "pieces": [
+    {"id": "cupboard", "sprite": "sprites/home/cupboard.json", "size": [2, 1]},
+    {"id": "wardrobe", "sprite": "sprites/home/wardrobe.json", "size": [2, 1]},
+    {"id": "loom", "sprite": "sprites/home/loom.json", "size": [2, 1]},
+    {"id": "books", "sprite": "sprites/home/books.json", "size": [2, 1]},
+    {"id": "stool", "sprite": "sprites/home/stool.json", "size": [1, 1]},
+    {"id": "basket", "sprite": "sprites/home/basket.json", "size": [1, 1]},
+    {"id": "drum", "sprite": "sprites/home/drum.json", "size": [1, 1]},
+    {"id": "meat_rack", "sprite": "sprites/home/meat_rack.json", "size": [2, 1]},
+    {"id": "leaf_bed", "sprite": "sprites/home/leaf_bed.json", "size": [2, 3]},
+    {"id": "fur_bed", "sprite": "sprites/home/fur_bed.json", "size": [2, 3]},
+    {"id": "root_table", "sprite": "sprites/home/root_table.json", "size": [3, 2]},
+    {"id": "fire_pit", "sprite": "sprites/home/fire_pit.json", "size": [2, 2], "glow": 130, "fire": [18, 12]},
+    {"id": "herbs", "sprite": "sprites/home/herbs.json", "size": [2, 1], "hangs": true, "lift": 20},
+    {"id": "trophy", "sprite": "sprites/home/trophy.json", "size": [2, 1], "hangs": true, "lift": 18},
+    {"id": "rug_red", "sprite": "sprites/home/rug_red.json", "size": [4, 3], "hangs": true},
+    {"id": "rug_blue", "sprite": "sprites/home/rug_blue.json", "size": [4, 3], "hangs": true},
+    {"id": "hide_rug", "sprite": "sprites/home/hide_rug.json", "size": [4, 3], "hangs": true}
+  ],
+  "homes": {
+    "farm": {
+      "walls": "farm", "face": "sprites/home/farm.json", "faceLeft": -16,
+      "layouts": [
+        {
+          "rows": [
+            "#################",
+            "#################",
+            "#.........#.....#",
+            "#.........#.....#",
+            "W.........#.....W",
+            "#...............#",
+            "#...............#",
+            "W.........#.....W",
+            "#.........#.....#",
+            "###W#DD#W####W###"
+          ],
+          "things": [
+            ["cook_fire", 2, 7], ["cupboard", 7, 7], ["barrel", 9, 7], ["kitchen_table", 2, 4], ["stool", 1, 4], ["stool", 5, 4],
+            ["basket", 1, 3], ["sack", 1, 1], ["crate", 9, 1], ["bed_red", 11, 5], ["chest", 11, 4], ["wardrobe", 14, 7],
+            ["rug_red", 12, 2], ["loom", 7, 1]
+          ],
+          "torches": [[6, 8], [13, 8]]
+        },
+        {
+          "rows": [
+            "#################",
+            "#################",
+            "#.........#.....#",
+            "#.........#.....#",
+            "W.........#.....W",
+            "#...............#",
+            "#...............#",
+            "W.........#.....W",
+            "#.........#.....#",
+            "###W#DD#W####W###"
+          ],
+          "things": [
+            ["fireplace", 2, 7], ["loom", 7, 7], ["small_table", 2, 3], ["cupboard", 1, 1], ["rug_red", 6, 3], ["basket", 8, 5],
+            ["barrel", 9, 1], ["bed_blue", 11, 5], ["bed_green", 14, 5], ["chest", 13, 7], ["wardrobe", 11, 1], ["sack", 15, 1]
+          ],
+          "torches": [[6, 8], [13, 8]]
+        },
+        {
+          "rows": [
+            "#################",
+            "#################",
+            "#.........#.....#",
+            "#.........#.....#",
+            "W.........#.....W",
+            "#...............#",
+            "#...............#",
+            "W.........#.....W",
+            "#.........#.....#",
+            "###W#DD#W####W###"
+          ],
+          "things": [
+            ["cook_fire", 2, 7], ["cupboard", 8, 7], ["counter", 1, 4], ["kitchen_table", 6, 4], ["stool", 9, 4], ["workbench", 1, 1],
+            ["crate", 9, 1], ["sack", 8, 1], ["bed_green", 14, 5], ["wardrobe", 11, 7], ["basket", 13, 7], ["rug_red", 11, 2],
+            ["chest", 15, 4]
+          ],
+          "torches": [[7, 8], [13, 8]]
+        }
+      ]
+    },
+    "grove": {
+      "walls": "grove", "face": "sprites/home/grove.json", "faceLeft": -32,
+      "layouts": [
+        {
+          "rows": [
+            "   ##########   ",
+            " ############## ",
+            "###..........###",
+            "##............##",
+            "#..............#",
+            "W..............W",
+            "#..............#",
+            "#..............#",
+            "##............##",
+            " ###........### ",
+            "   #W##DD##W#   "
+          ],
+          "things": [
+            ["leaf_bed", 2, 5], ["chest", 3, 8], ["herbs", 6, 8], ["books", 9, 8], ["loom", 12, 7], ["root_table", 6, 5],
+            ["stool", 5, 5], ["stool", 9, 5], ["rug_blue", 9, 2], ["basket", 2, 2], ["cupboard", 13, 4]
+          ],
+          "torches": [[5, 9], [11, 9]]
+        },
+        {
+          "rows": [
+            "   ##########   ",
+            " ############## ",
+            "###..........###",
+            "##............##",
+            "#..............#",
+            "W..............W",
+            "#..............#",
+            "#..............#",
+            "##............##",
+            " ###........### ",
+            "   #W##DD##W#   "
+          ],
+          "things": [
+            ["leaf_bed", 12, 5], ["books", 3, 8], ["books", 5, 8], ["herbs", 7, 8], ["root_table", 2, 4], ["stool", 3, 3],
+            ["rug_blue", 6, 4], ["loom", 2, 7], ["chest", 12, 8], ["basket", 12, 3], ["barrel", 4, 1]
+          ],
+          "torches": [[8, 9], [11, 9]]
+        },
+        {
+          "rows": [
+            "   ##########   ",
+            " ############## ",
+            "###..........###",
+            "##............##",
+            "#..............#",
+            "W..............W",
+            "#..............#",
+            "#..............#",
+            "##............##",
+            " ###........### ",
+            "   #W##DD##W#   "
+          ],
+          "things": [
+            ["leaf_bed", 2, 5], ["leaf_bed", 12, 5], ["chest", 3, 8], ["chest", 12, 8], ["books", 7, 8], ["root_table", 6, 5],
+            ["stool", 5, 5], ["stool", 9, 5], ["rug_blue", 6, 2], ["cupboard", 1, 3], ["loom", 13, 3], ["basket", 10, 3]
+          ],
+          "torches": [[6, 9], [9, 9]]
+        }
+      ]
+    },
+    "camp": {
+      "walls": "camp", "face": "sprites/home/camp.json", "faceLeft": -16,
+      "layouts": [
+        {
+          "rows": [
+            "##################",
+            "##################",
+            "#...........#....#",
+            "#...........#....#",
+            "W...........#....W",
+            "#................#",
+            "#................#",
+            "W................W",
+            "#...........#....#",
+            "###W####DD####W###"
+          ],
+          "things": [
+            ["fire_pit", 6, 4], ["hide_rug", 2, 3], ["stool", 8, 5], ["stool", 5, 5], ["meat_rack", 1, 7], ["trophy", 4, 7],
+            ["rack_spears", 7, 7], ["drum", 11, 7], ["barrel", 1, 1], ["sack", 2, 1], ["crate", 11, 1], ["fur_bed", 13, 5],
+            ["fur_bed", 15, 5], ["hide_rug", 13, 2], ["chest", 16, 1]
+          ],
+          "torches": [[3, 8], [14, 8]]
+        },
+        {
+          "rows": [
+            "##################",
+            "##################",
+            "#...........#....#",
+            "#...........#....#",
+            "W...........#....W",
+            "#................#",
+            "#................#",
+            "W................W",
+            "#...........#....#",
+            "###W####DD####W###"
+          ],
+          "things": [
+            ["fire_pit", 6, 4], ["kitchen_table", 2, 4], ["stool", 1, 4], ["trophy", 6, 7], ["rack_mixed", 8, 7], ["meat_rack", 4, 7],
+            ["hide_rug", 8, 2], ["workbench", 1, 1], ["drum", 5, 1], ["drum", 11, 7], ["fur_bed", 15, 5], ["chest", 14, 7],
+            ["sack", 13, 7], ["basket", 13, 1]
+          ],
+          "torches": [[2, 8], [14, 8]]
+        },
+        {
+          "rows": [
+            "##################",
+            "##################",
+            "#...........#....#",
+            "#...........#....#",
+            "W...........#....W",
+            "#................#",
+            "#................#",
+            "W................W",
+            "#...........#....#",
+            "###W####DD####W###"
+          ],
+          "things": [
+            ["fire_pit", 6, 4], ["stool", 5, 4], ["stool", 8, 4], ["stool", 6, 6], ["trophy", 3, 7], ["trophy", 9, 7],
+            ["meat_rack", 1, 7], ["hide_rug", 1, 3], ["rack_spears", 1, 1], ["barrel", 11, 7], ["barrel", 11, 1], ["fur_bed", 13, 5],
+            ["chest", 16, 7], ["crate", 15, 7], ["hide_rug", 13, 2]
+          ],
+          "torches": [[6, 8], [14, 8]]
+        }
+      ]
+    }
+  }
+}
