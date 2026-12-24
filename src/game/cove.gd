@@ -29,6 +29,8 @@ const NO_LAND := 80.0
 ## What each tile of water right in front of the gap costs: there has to be room to fight for it (David, Dec 24).
 const WET_LANDING := 2.0
 const FORMAT := 1
+## So many rows of an open piece lead over to its middle at both ends.
+const ENDS := 3
 ## How thick the cliffs beside the way out stay where it runs along the sea.
 const CLIFFS := 5
 ## How strong the current is one tile out, as a part of the hero's running speed; twice that two
@@ -393,6 +395,12 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 		var middle := o.shifts[shift]
 		if p.open:
 			middle = floori((o.shifts[shift] + o.shifts[shift + 1]) / 2.0)
+			# A small one may lie beside what leads to it and on from it.
+			for at_end: int in 2:
+				var to := o.shifts[shift + at_end]
+				for u: int in ENDS:
+					for v: int in range(mini(to, middle), maxi(to, middle) + 2):
+						open[center + o.inland * (u0 + (length - 1 - u if at_end == 1 else u)) + side * v] = code
 			shift += 1
 		var left := middle - (p.width - 1) / 2
 		for u: int in length:
