@@ -200,11 +200,11 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 ## put on the map; or (-1, -1).
 func _errand(w: GameWorld) -> Vector2i:
 	var home := w.map.home
-	if home == null or w.mission.story.is_empty() or w.mission.stage == Mission.Stage.DONE:
+	if home == null or w.mission.story.is_empty() or w.mission.quest.is_over():
 		return Vector2i(-1, -1)
 	var origin := w.map.origin
 	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
-	if w.mission.goal() == "ruins":
+	if w.mission.goal(w) == "ruins":
 		var r := w.mission.rescue
 		var there := (home.arena() if r.step == Rescue.Step.GUARDED else r.chest + Vector2i(0, -1) if r.step == Rescue.Step.BEATEN else home.den.doorstep().position) - origin
 		return there if room.has_point(there) and not w.map.is_solid(there.x, there.y) else _toward(w, cell_of(Vector2(w.player.x, w.player.y)), there)

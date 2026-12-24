@@ -1,0 +1,249 @@
+class_name QuestDef
+extends RefCounted
+## A quest as data (assets/content/quests/, explained in docs/quests.md): stages with goals, and talks
+## as graphs. It holds no words, only their keys, and no behavior, only conditions and effects from two
+## fixed lists. [Quest] plays it, [QuestCheck] walks through all of it.
+
+const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "left"]
+const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "start"]
+const WORN: Array[String] = ["shield", "armor"]
+
+
+## A condition or an effect: what kind, and of what.
+class Term:
+	extends RefCounted
+	var kind: String = ""
+	var value: Variant = null
+	## Conditions only: it must not hold.
+	var negated: bool = false
+
+	func id() -> String:
+		return str(value)
+
+	## Conditions can name several, any of which will do.
+	func ids() -> Array[String]:
+		var out: Array[String] = []
+		out.assign(value if value is Array else [value])
+		return out
+
+
+## Where to go in a stage, until its conditions hold (none: until the stage is over).
+class Goal:
+	extends RefCounted
+	var at: String = ""
+	var until: Array[Term] = []
+
+
+class Stage:
+	extends RefCounted
+	## The first one not reached yet is the one to go for.
+	var goals: Array[Goal] = []
+	## The quest is over.
+	var final: bool = false
+
+
+## Where a talk begins: at the first entry whose conditions hold.
+class Entry:
+	extends RefCounted
+	var when: Array[Term] = []
+	var goto: String = ""
+	## Worth telling the player about ("!").
+	var news: bool = false
+
+
+class Line:
+	extends RefCounted
+	var key: String = ""
+	## One line of the list, another one each time, instead of all of them.
+	var next: bool = false
+
+
+class Choice:
+	extends RefCounted
+	## Its id in the log; the words are "hero_" and this.
+	var say: String = ""
+	var when: Array[Term] = []
+	var effects: Array[Term] = []
+	var goto: String = ""
+
+
+## What is said, and then either the hero's answers or the end of the talk with its effects.
+class TalkNode:
+	extends RefCounted
+	var lines: Array[Line] = []
+	var choices: Array[Choice] = []
+	var effects: Array[Term] = []
+
+
+class Talk:
+	extends RefCounted
+	var speaker: String = ""
+	var entries: Array[Entry] = []
+	var nodes: Dictionary[String, TalkNode] = {}
+
+
+var id: String = ""
+var start: String = ""
+var places: Array[String] = []
+var facts: Array[String] = []
+var stages: Dictionary[String, Stage] = {}
+var talks: Dictionary[String, Talk] = {}
+var _wrong: Array[String] = []
+
+
+## Null if anything in it is invalid (see PixelAssets.last_error).
+static func parse(json: String) -> QuestDef:
+	return from_dict(PixelAssets.parse_json(json))
+
+
+static func from_dict(d: Dictionary) -> QuestDef:
+	var q := QuestDef.new()
+	q._read(d)
+	if q._wrong.is_empty():
+		return q
+	PixelAssets.last_error = "Quest '%s': %s" % [q.id, "; ".join(q._wrong)]
+	return null
+
+
+## The keys of all words it needs.
+func words() -> Array[String]:
+	var out: Dictionary[String, bool] = {}
+	for t: Talk in talks.values():
+		for n: TalkNode in t.nodes.values():
+			for l: Line in n.lines:
+				out[l.key] = true
+			for c: Choice in n.choices:
+				out["hero_" + c.say] = true
+	return out.keys()
+
+
+func _read(d: Dictionary) -> void:
+	id = str(d.get("id", ""))
+	start = str(d.get("start", ""))
+	places.assign(d.get("places", []))
+	facts.assign(d.get("facts", []))
+	var all_stages: Dictionary = d.get("stages", {})
+	# Their names first: conditions and effects refer to them.
+	for key: String in all_stages:
+		stages[key] = Stage.new()
+	for key: String in all_stages:
+		var from: Dictionary = all_stages[key]
+		stages[key].final = bool(from.get("final", false))
+		for g: Dictionary in from.get("goals", []):
+			var goal := Goal.new()
+			goal.at = str(g.get("at", ""))
+			goal.until = _conditions(g.get("until", []), "stage " + key)
+			_need(places.has(goal.at), "stage %s: no place '%s'" % [key, goal.at])
+			stages[key].goals.append(goal)
+	_need(id != "", "no id")
+	_need(stages.has(start), "no stage '%s' to start in" % start)
+	_need(stages.values().any(func(s: Stage) -> bool: return s.final), "no final stage")
+	var all_talks: Dictionary = d.get("talks", {})
+	for key: String in all_talks:
+		talks[key] = _talk(all_talks[key], key)
+	for t: Talk in talks.values():
+		for n: TalkNode in t.nodes.values():
+			for e: Term in _effects_of(n):
+				_need(e.kind != "start" or talks.has(e.id()), "nothing is said after '%s'" % e.id())
+
+
+static func _effects_of(n: TalkNode) -> Array[Term]:
+	var out: Array[Term] = n.effects.duplicate()
+	for c: Choice in n.choices:
+		out.append_array(c.effects)
+	return out
+
+
+func _talk(d: Dictionary, where: String) -> Talk:
+	var t := Talk.new()
+	t.speaker = str(d.get("speaker", ""))
+	_need(t.speaker != "", where + ": no speaker")
+	var nodes: Dictionary = d.get("nodes", {})
+	for e: Dictionary in d.get("entries", []):
+		var entry := Entry.new()
+		entry.when = _conditions(e.get("when", []), where)
+		entry.goto = str(e.get("goto", ""))
+		entry.news = bool(e.get("news", false))
+		_need(nodes.has(entry.goto), "%s: no node '%s'" % [where, entry.goto])
+		t.entries.append(entry)
+	_need(not t.entries.is_empty() and t.entries[-1].when.is_empty(), where + ": the last entry must always fit")
+	for key: String in nodes:
+		t.nodes[key] = _node(nodes, key, where + "." + key)
+	return t
+
+
+func _node(nodes: Dictionary, key: String, where: String) -> TalkNode:
+	var d: Dictionary = nodes[key]
+	var n := TalkNode.new()
+	for l: Variant in d.get("lines", []):
+		var line := Line.new()
+		line.next = l is Dictionary
+		line.key = str((l as Dictionary).get("next", "")) if line.next else str(l)
+		_need(line.key != "", where + ": a line without a key")
+		n.lines.append(line)
+	_need(not n.lines.is_empty(), where + ": says nothing")
+	var choices: Variant = d.get("choices", [])
+	if choices is String:
+		# The same answers as another node.
+		choices = (nodes.get(choices, {}) as Dictionary).get("choices", [])
+		_need(choices is Array and not (choices as Array).is_empty(), where + ": no answers there to share")
+	for c: Dictionary in choices if choices is Array else []:
+		var choice := Choice.new()
+		choice.say = str(c.get("say", ""))
+		choice.when = _conditions(c.get("when", []), where)
+		choice.effects = _effects(c.get("do", []), where)
+		choice.goto = str(c.get("goto", ""))
+		_need(choice.say != "" and nodes.has(choice.goto), "%s: answer '%s' leads nowhere ('%s')" % [where, choice.say, choice.goto])
+		_need(not n.choices.any(func(o: Choice) -> bool: return o.say == choice.say), "%s: answer '%s' twice" % [where, choice.say])
+		n.choices.append(choice)
+	n.effects = _effects(d.get("do", []), where)
+	_need(n.choices.is_empty() or n.effects.is_empty(), where + ": effects belong to the answers, or to the end of a talk")
+	_need(n.choices.is_empty() or n.choices.any(func(c: Choice) -> bool: return c.when.is_empty()), where + ": no answer that always fits")
+	return n
+
+
+func _conditions(list: Array, where: String) -> Array[Term]:
+	var out: Array[Term] = []
+	for item: Dictionary in list:
+		var negated := item.has("not")
+		var t := _term(item["not"] if negated else item, CONDITIONS, where)
+		t.negated = negated
+		for one: String in t.ids():
+			match t.kind:
+				"stage":
+					_need(stages.has(one), "%s: no stage '%s'" % [where, one])
+				"fact":
+					_need(facts.has(one), "%s: no fact '%s'" % [where, one])
+				"wears":
+					_need(WORN.has(one), "%s: can't wear '%s'" % [where, one])
+		out.append(t)
+	return out
+
+
+func _effects(list: Array, where: String) -> Array[Term]:
+	var out: Array[Term] = []
+	for item: Dictionary in list:
+		var t := _term(item, EFFECTS, where)
+		match t.kind:
+			"stage":
+				_need(stages.has(t.id()), "%s: no stage '%s'" % [where, t.id()])
+			"fact":
+				_need(facts.has(t.id()), "%s: no fact '%s'" % [where, t.id()])
+			"mark":
+				_need(places.has(t.id()), "%s: no place '%s'" % [where, t.id()])
+		out.append(t)
+	return out
+
+
+func _term(d: Dictionary, kinds: Array[String], where: String) -> Term:
+	var t := Term.new()
+	if d.size() == 1:
+		t.kind = str(d.keys()[0])
+		t.value = d.values()[0]
+	_need(kinds.has(t.kind), "%s: %s isn't one of %s" % [where, JSON.stringify(d), ", ".join(kinds)])
+	return t
+
+
+func _need(ok: bool, wrong: String) -> void:
+	if not ok:
+		_wrong.append(wrong)

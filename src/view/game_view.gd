@@ -451,7 +451,7 @@ func _ready() -> void:
 	_world.tips.book = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
 	if _world.tips.book == null:
 		push_error("Bad tips: " + PixelAssets.last_error)
-	_world.mission.book = MissionBook.parse(PixelAssets.read_text("res://assets/content/first_mission.json"))
+	_world.mission.book = MissionBook.read()
 	if _world.mission.book == null:
 		push_error("Bad first mission: " + PixelAssets.last_error)
 	_world.stats.defs = StatDef.parse_all(_content("content/stats.json"))
@@ -2106,7 +2106,7 @@ func _draw_neighbor(at: Vector2) -> void:
 		r.size.x = -r.size.x
 	draw_texture_rect(tex, r, false)
 	var m := _world.mission
-	if m.has_news() and m.talk == null and m.bark_left <= 0.0:
+	if m.has_news(_world) and m.talk == null and m.bark_left <= 0.0:
 		var top := Vector2(roundf(at.x), feet - 29.0 - bob)
 		draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
 		draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
@@ -4645,7 +4645,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 	if what == "reunion":
 		r.step = Rescue.Step.HOME
 		if _smoke_frames == 24:
-			_world.mission.stage = Mission.Stage.SEARCH
+			_world.mission.quest.stage = "search"
 			_world.mission.start(_world)
 		if _talk.open:
 			_talk.hurry()
@@ -4721,8 +4721,8 @@ func _stage_home() -> void:
 					done += 1
 			while what != "hello" and m.talk != null and not m.talk.is_last():
 				m.next(_world)
-	if what in ["map", "mini", "again"] and m.stage == Mission.Stage.PRACTICE:
-		m.stage = Mission.Stage.SEARCH
+	if what in ["map", "mini", "again"]:
+		m.lesson = false
 	if what == "again" and _smoke_frames == 30:
 		m.start(_world)
 	if what == "map" and _smoke_frames == 34:

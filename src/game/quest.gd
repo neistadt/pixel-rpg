@@ -1,0 +1,272 @@
+class_name Quest
+extends RefCounted
+## One quest of a game: how far it is, and the talk going on in it, played by its [QuestDef]. It knows
+## nothing about who stands where; whoever does ([Mission]) opens the talks, tells it what happened
+## and does what it asks for in [member to_start]. Saved with the game.
+
+
+## What is being said, page by page, and what the hero can answer after the last one.
+class Talk:
+	extends RefCounted
+	## Whose words ([member QuestDef.Talk.speaker]).
+	var who: String = "person"
+	## Where in the [QuestDef] it is.
+	var id: String = ""
+	var node: String = ""
+	var pages: Array[String] = []
+	var page: int = 0
+	## Answers: their ids ([member QuestDef.Choice.say]) and their words.
+	var ids: Array[String] = []
+	var answers: Array[String] = []
+
+	func is_last() -> bool:
+		return page >= pages.size() - 1
+
+	func text() -> String:
+		return pages[page] if page < pages.size() else ""
+
+
+var def: QuestDef = null:
+	set(value):
+		def = value
+		_begin()
+## What is said in this game: key -> a line, or a list of them.
+var words: Dictionary = {}
+var stage: String = ""
+var facts: Array[String] = []
+## Places marked on the hero's map.
+var marked: Array[String] = []
+## How many lines of a list were told already.
+var told: Dictionary[String, int] = {}
+var talk: Talk = null
+## func(fact: String) -> bool: did this happen? For what somebody else keeps track of.
+var happened: Callable = Callable()
+## Something in code that an effect wants to begin ("" = nothing). When it is over, the talk of
+## the same name is opened.
+var to_start: String = ""
+
+
+func reset() -> void:
+	words = {}
+	stage = ""
+	facts.clear()
+	marked.clear()
+	told.clear()
+	talk = null
+	to_start = ""
+	_begin()
+
+
+func _begin() -> void:
+	if stage == "" and def != null:
+		stage = def.start
+
+
+func is_over() -> bool:
+	return def != null and def.stages.has(stage) and def.stages[stage].final
+
+
+func has_fact(id: String) -> bool:
+	return facts.has(id) or (happened.is_valid() and bool(happened.call(id)))
+
+
+func learn(w: GameWorld, id: String) -> void:
+	if not has_fact(id):
+		facts.append(id)
+		w.note("mission", id.replace("_", " "))
+
+
+func mark(w: GameWorld, place: String) -> void:
+	if not marked.has(place):
+		marked.append(place)
+		w.note("mission", "marked " + place)
+
+
+## The marked place to go to now ("" = none).
+func goal(w: GameWorld) -> String:
+	if def == null or not def.stages.has(stage):
+		return ""
+	for g: QuestDef.Goal in def.stages[stage].goals:
+		if g.until.is_empty() or not holds(w, g.until):
+			return g.at if marked.has(g.at) else ""
+	return ""
+
+
+## Do all of these hold?
+func holds(w: GameWorld, conditions: Array[QuestDef.Term]) -> bool:
+	return conditions.all(func(t: QuestDef.Term) -> bool:
+		return t.ids().any(func(id: String) -> bool: return _is_so(w, t.kind, id)) != t.negated)
+
+
+func _is_so(w: GameWorld, kind: String, id: String) -> bool:
+	match kind:
+		"stage":
+			return stage == id
+		"fact":
+			return has_fact(id)
+		"race":
+			return str(w.look.get("race", "human")) == id
+		"wears":
+			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.body != null)
+		"left":
+			return int(told.get(id, 0)) < _list(id).size()
+	return false
+
+
+# ------------------------------------------------------------------ words
+
+func _list(key: String) -> Array[String]:
+	var out: Array[String] = []
+	var said: Variant = words.get(key, [])
+	out.assign(said if said is Array else [said])
+	return out
+
+
+## The next line of a list, from the start again after the last one.
+func next_line(key: String) -> String:
+	var list := _list(key)
+	var n := int(told.get(key, 0))
+	told[key] = n + 1
+	return list[n % list.size()] if not list.is_empty() else ""
+
+
+# ------------------------------------------------------------------ talking
+
+## Where the talk [param id] would begin now, or null.
+func entry(w: GameWorld, id: String) -> QuestDef.Entry:
+	if def == null or not def.talks.has(id):
+		return null
+	for e: QuestDef.Entry in def.talks[id].entries:
+		if holds(w, e.when):
+			return e
+	return null
+
+
+func open(w: GameWorld, id: String) -> void:
+	var e := entry(w, id)
+	if e != null:
+		_say(w, id, e.goto)
+
+
+func _say(w: GameWorld, id: String, node_id: String) -> void:
+	var node := def.talks[id].nodes[node_id]
+	talk = Talk.new()
+	talk.id = id
+	talk.node = node_id
+	talk.who = def.talks[id].speaker
+	for l: QuestDef.Line in node.lines:
+		if l.next:
+			talk.pages.append(next_line(l.key))
+		else:
+			talk.pages.append_array(_list(l.key))
+	for c: QuestDef.Choice in node.choices:
+		if holds(w, c.when):
+			talk.ids.append(c.say)
+			talk.answers.append(str(words.get("hero_" + c.say, c.say)))
+	w.sound("talk")
+
+
+## The next page, or the end of the talk if there is nothing to answer.
+func next(w: GameWorld) -> void:
+	if talk == null:
+		return
+	if not talk.is_last():
+		talk.page += 1
+		w.sound("talk")
+	elif talk.ids.is_empty():
+		var node := def.talks[talk.id].nodes[talk.node]
+		talk = null
+		w.sound("talkEnd")
+		_run(w, node.effects)
+		# There is something to lose now.
+		w.save_wanted = true
+
+
+## The hero gives answer number [param index].
+func choose(w: GameWorld, index: int) -> void:
+	if talk == null or not talk.is_last() or index < 0 or index >= talk.ids.size():
+		return
+	for c: QuestDef.Choice in def.talks[talk.id].nodes[talk.node].choices:
+		if c.say == talk.ids[index]:
+			w.note("talk", c.say)
+			_run(w, c.effects)
+			_say(w, talk.id, c.goto)
+			return
+
+
+# ------------------------------------------------------------------ effects
+
+func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
+	for e: QuestDef.Term in effects:
+		match e.kind:
+			"stage":
+				if stage != e.id():
+					stage = e.id()
+					w.note("mission", "stage " + stage)
+			"fact":
+				learn(w, e.id())
+			"mark":
+				mark(w, e.id())
+			"give":
+				_give(w, e.id())
+			"heal":
+				w.player.hp = w.player.max_hp
+			"xp":
+				w.leveling.add(w, int(e.value))
+				w.note("mission", "xp", int(e.value))
+			"start":
+				to_start = e.id()
+
+
+## A shield or armor. Whoever found something on the way keeps that.
+func _give(w: GameWorld, id: String) -> void:
+	if w.gear == null:
+		return
+	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
+	if w.gear.shield_equipped() if is_shield else w.gear.body != null:
+		w.note("mission", "kept " + (w.gear.shield().id if is_shield else w.gear.body.id))
+		return
+	if not (w.gear.take_shield(id) if is_shield else w.gear.take_armor(id)):
+		push_error("Quest gives '%s', which isn't there" % id)
+		return
+	w.gear.give_to(w)
+	w.gear_changed = true
+	w.stats.apply(w)
+	w.sound("pickup")
+	w.note("mission", "shield " + (w.shield.id if w.shield_equipped else "none") if is_shield else "armor " + id)
+
+
+# ------------------------------------------------------------------ saving
+
+func to_dict() -> Dictionary:
+	return {"story": words, "stage": stage, "facts": facts, "marked": marked, "told": told}
+
+
+func apply_dict(d: Dictionary) -> void:
+	reset()
+	words = (d.get("story", {}) as Dictionary).duplicate(true)
+	stage = str(d.get("stage", ""))
+	facts.assign(d.get("facts", []))
+	marked.assign(d.get("marked", []))
+	told.assign(d.get("told", {}))
+	_begin()
+
+
+## The talk going on right now (recorded runs).
+func talk_to_data() -> Array:
+	return [talk.id, talk.node, talk.who, talk.pages, talk.page, talk.ids, talk.answers] if talk != null else []
+
+
+func talk_from_data(data: Array) -> void:
+	talk = null
+	# Runs from before quests were data had six entries; the next snapshot after that talk is fine again.
+	if data.size() != 7:
+		return
+	talk = Talk.new()
+	talk.id = str(data[0])
+	talk.node = str(data[1])
+	talk.who = str(data[2])
+	talk.pages.assign(data[3])
+	talk.page = int(data[4])
+	talk.ids.assign(data[5])
+	talk.answers.assign(data[6])

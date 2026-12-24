@@ -1,0 +1,61 @@
+{
+  "formatVersion": 1,
+  "notes": "The first mission as a graph (QuestDef; docs/quests.md explains every field). The words are in first_mission.json: MissionBook picks them for each game, and lines and answers here name them.",
+  "id": "first_mission",
+  "start": "new",
+  "places": ["home", "ruins"],
+  "facts": ["reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home"],
+  "stages": {
+    "new": {},
+    "asked": {},
+    "search": {"goals": [{"at": "ruins", "until": [{"fact": "pet_friend"}]}, {"at": "home"}]},
+    "done": {"final": true}
+  },
+  "talks": {
+    "person": {
+      "speaker": "person",
+      "entries": [
+        {"when": [{"stage": "done"}], "goto": "after"},
+        {"when": [{"fact": "pet_home"}], "goto": "reunion", "news": true},
+        {"when": [{"stage": "new"}], "goto": "hello", "news": true},
+        {"when": [{"stage": "asked"}], "goto": "asked_again", "news": true},
+        {"goto": "searching"}
+      ],
+      "nodes": {
+        "hello": {"lines": ["hello"], "choices": [{"say": "storm", "goto": "storm"}, {"say": "all_right", "goto": "fine"}]},
+        "fine": {"lines": ["fine"], "choices": [{"say": "storm", "goto": "storm"}]},
+        "storm": {"lines": ["storm"], "choices": [{"say": "what_happened", "do": [{"stage": "asked"}], "goto": "loss"}]},
+        "loss": {"lines": ["loss"], "choices": [{"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
+        "lore": {"lines": ["lore"], "choices": [{"say": "offer", "goto": "accepted"}, {"say": "not_now", "goto": "no"}]},
+        "no": {"lines": ["no"]},
+        "asked_again": {"lines": [{"next": "again"}], "choices": "loss"},
+        "accepted": {
+          "lines": ["thanks", "shield", "mark", "jumpy", "teach"],
+          "do": [{"give": "old_shield"}, {"mark": "ruins"}, {"stage": "search"}, {"start": "lesson"}]
+        },
+        "searching": {
+          "lines": [{"next": "again"}],
+          "choices": [{"say": "where", "goto": "where"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "goto": "practice"}, {"say": "bye", "goto": "bye"}]
+        },
+        "where": {"lines": ["where"], "choices": "searching"},
+        "more": {"lines": [{"next": "more"}], "choices": "searching"},
+        "practice": {"lines": ["teach"], "do": [{"start": "lesson"}]},
+        "bye": {"lines": ["bye"]},
+        "reunion": {"lines": ["reunion"], "choices": [{"say": "truth", "goto": "truth"}]},
+        "truth": {"lines": ["truth"], "do": [{"stage": "done"}, {"give": "old_shield"}, {"heal": true}, {"xp": 40}]},
+        "after": {"lines": [{"next": "after"}], "choices": [{"say": "practice", "goto": "practice"}, {"say": "bye", "goto": "farewell"}]},
+        "farewell": {"lines": [{"next": "farewell"}]}
+      }
+    },
+    "lesson": {
+      "speaker": "person",
+      "entries": [{"when": [{"stage": "done"}], "goto": "praise_again"}, {"goto": "praise"}],
+      "nodes": {
+        "praise": {"lines": ["praise", "promise", "bye"]},
+        "praise_again": {"lines": ["praise"]}
+      }
+    },
+    "sign": {"speaker": "sign", "entries": [{"goto": "sign"}], "nodes": {"sign": {"lines": ["sign"]}}},
+    "chest": {"speaker": "chest", "entries": [{"goto": "chest"}], "nodes": {"chest": {"lines": ["chest"]}}}
+  }
+}
