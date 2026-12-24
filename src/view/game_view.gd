@@ -4426,7 +4426,7 @@ func _stage_tip() -> void:
 
 
 ## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,
-## a piece of the way out ("cove=gate", "cove=crabs", "cove=mud"...), or "cove=ambush", "cove=closing": the crabs
+## a piece of the way out ("cove=gate", "cove=crabs", "cove=mud"...), "cove=reef" by the rocks in the sea, or "cove=ambush", "cove=closing": the crabs
 ## coming out of the sand and closing in.
 func _stage_cove() -> void:
 	tuning().opening_scene = false
@@ -4448,6 +4448,20 @@ func _stage_cove() -> void:
 			apply_equipment(true)
 			var middle := Vector2.ZERO
 			var n := 0
+			if what == "reef":
+				# By the first of its boulders.
+				for prop: Scenery.Prop in _world.map.props:
+					if prop.def.id.begins_with("reef_boulder"):
+						middle = prop.at + Vector2(0.5, 0.5)
+						break
+				var near := Vector2.INF
+				for i: int in cove.cells.size():
+					var at := Vector2(cove.corner + Vector2i(i % cove.size.x, i / cove.size.x)) + Vector2(0.5, 0.5)
+					var cell := Vector2i((at - off).floor())
+					if cove.cells[i] == Cove.BEACH and not _world.map.is_solid(cell.x, cell.y) and at.distance_to(middle) < near.distance_to(middle):
+						near = at
+				middle = near
+				n = 1
 			for y: int in cove.size.y:
 				for x: int in cove.size.x:
 					if cove.piece_at(cove.corner + Vector2i(x, y)) == what:
