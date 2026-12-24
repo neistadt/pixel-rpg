@@ -38,6 +38,9 @@ class Scene:
 	var size: Vector2i = Vector2i.ONE
 	## Where the hero is in it.
 	var hero: Vector2i = Vector2i.ZERO
+	## How far the view reaches from the hero while they wake up (tiles): along the screen's long side and its
+	## short one. The find and trees stay out of it, whichever way the phone is held.
+	var view: Vector2 = Vector2.ZERO
 	## The ground it should be on.
 	var ground: String = ""
 	var items: Array[Item] = []
@@ -80,6 +83,7 @@ static func parse(text: String) -> SceneryDef:
 		scene.size = Vector2i(_pair(from.get("size", [])))
 		scene.hero = Vector2i(_pair(from.get("hero", [])))
 		scene.ground = str(from.get("ground", ""))
+		scene.view = _pair(from.get("view", []))
 		var valid := scene.size.x > 0 and scene.size.y > 0
 		for entry: Dictionary in from.get("items", []):
 			var item := Item.new()
