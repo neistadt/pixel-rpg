@@ -368,6 +368,10 @@ truth; propose changes via PR, don't silently diverge.
     never settle what the storm really is.
   - The storm is new (David, Dec 24): it began about two years ago, in one night. No legends, rhymes or family stories
     about it; everybody remembers the time before.
+  - The ruins lie a trip away (David, Dec 24: "further away but in the same zone"; Claude picked the distance): about 180
+    tiles from the home in the home's zone, some 30 to 35 seconds on foot, with a way there on dry land. Home, road and ruins
+    stay free of attackers, the land between is ordinary easy land. Where a zone has no such place they are nearer.
+    Worlds already started keep theirs.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
     throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded tunic (10 defense; `armors.json`), and

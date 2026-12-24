@@ -13,9 +13,17 @@ const YARD := Vector2i(28, 20)
 const ROAD := 62.0
 const SHORTEST := 40
 const LONGEST := 130
-## How far the ruins should be from the home, and at least from the home and the road (tiles).
-const RUINS := 62.0
-const RUINS_LEAST := 38.0
+## How far the ruins should be from the home (David, Dec 24: further, in the same zone), and at least from the home and
+## the start of the road (tiles). Half a minute on foot, more around what is in the way.
+const RUINS := 180.0
+const RUINS_LEAST := 110.0
+## Where the zone has no room that far off: as far as this, near the home.
+const RUINS_NEAR := 62.0
+const RUINS_NEAREST := 38.0
+## So many places are tried, looking this far around each of them, and the way there may be this much longer than straight.
+const TRIES := 10
+const LOOKS := 34
+const DETOUR := 2.2
 ## The signpost stands about this far along the road.
 const SIGN_AT := 6
 ## Nothing fierce settles this close to the road, and to the middle of the home (tiles).
@@ -108,6 +116,7 @@ static func around(store: LandStore, from: Vector2i, cove: Cove) -> Homestead:
 	for reach: int in REACHES:
 		var home := _within(store, from, cove, reach)
 		if home != null:
+			home._move_ruins_away(store)
 			return home
 	return null
 
@@ -124,7 +133,7 @@ static func _within(store: LandStore, from: Vector2i, cove: Cove, reach: int) ->
 	_measure(walk)
 	var home := Homestead.new()
 	var yards := _yards(walk)
-	if not home._pick_yard(walk, yards) or not home._pick_ruins(walk, yards):
+	if not home._pick_yard(walk, yards) or not home._pick_near_ruins(walk, yards):
 		return null
 	home._lay_road(walk)
 	return home if home._place_post(walk) else null
@@ -245,19 +254,136 @@ func _pick_yard(walk: Walk, yards: Array[Vector2i]) -> bool:
 	return best < INF
 
 
-func _pick_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
+func _pick_near_ruins(walk: Walk, yards: Array[Vector2i]) -> bool:
 	var middle := Vector2.ONE * (walk.land.side / 2.0)
 	var home := Vector2(yard - walk.land.corner)
 	var best := INF
 	for at: Vector2i in yards:
 		var far := Vector2(at).distance_to(home)
-		if far < RUINS_LEAST or (Vector2(at) + Vector2(YARD) / 2.0).distance_to(middle) < RUINS_LEAST:
+		if far < RUINS_NEAREST or (Vector2(at) + Vector2(YARD) / 2.0).distance_to(middle) < RUINS_NEAREST:
 			continue
-		var cost := absf(far - RUINS)
+		var cost := absf(far - RUINS_NEAR)
 		if cost < best:
 			best = cost
 			ruins = at + walk.land.corner
 	return best < INF
+
+
+## Puts the ruins about as far off as [constant RUINS] in the zone of the home, if there is a place one can walk to.
+func _move_ruins_away(store: LandStore) -> void:
+	var tried: Array[Vector2i] = []
+	for middle: Vector2i in _far_places(store.plan):
+		if tried.any(func(t: Vector2i) -> bool: return Vector2(t).distance_to(middle) < LOOKS):
+			continue
+		tried.append(middle)
+		var at := _yard_near(store, middle, store.plan.zone_at(yard_area().get_center() / store.plan.cell_tiles))
+		if at != Vector2i.MAX and not way_on_foot(store, road[-1], at + YARD / 2, DETOUR).is_empty():
+			ruins = at
+			return
+		if tried.size() >= TRIES:
+			return
+
+
+## The middles of the plan's cells the ruins could be in, the best first: well inside the zone of the home, away from
+## the beach and from whatever else is planned there.
+func _far_places(plan: WorldPlan) -> Array[Vector2i]:
+	var home := yard_area().get_center()
+	var from := home / plan.cell_tiles
+	var id := plan.zone_at(from)
+	var most := ceili(RUINS * 1.4 / plan.cell_tiles)
+	var walkable := plan.walkable_cells()
+	var found: Array[Vector3i] = []
+	for y: int in range(from.y - most, from.y + most + 1):
+		for x: int in range(from.x - most, from.x + most + 1):
+			var cell := Vector2i(x, y)
+			var tile := plan.tile_of(cell)
+			var far := Vector2(tile).distance_to(home)
+			if far < RUINS_LEAST or far > RUINS * 1.4 or Vector2(tile).distance_to(road[0]) < RUINS_LEAST or not _is_inside(plan, walkable, cell, id):
+				continue
+			if plan.features.any(func(f: WorldPlan.Placed) -> bool: return Vector2(f.cell).distance_to(cell) * plan.cell_tiles < LOOKS * 2.0):
+				continue
+			found.append(Vector3i(roundi(absf(far - RUINS)), x, y))
+	found.sort()
+	var out: Array[Vector2i] = []
+	for f: Vector3i in found:
+		out.append(plan.tile_of(Vector2i(f.y, f.z)))
+	return out
+
+
+## Are [param cell] and those around it dry land of zone [param id]?
+static func _is_inside(plan: WorldPlan, walkable: PackedByteArray, cell: Vector2i, id: int) -> bool:
+	for d: Vector2i in Terrain.N8 + [Vector2i.ZERO]:
+		if plan.zone_at(cell + d) != id or walkable[plan.index(cell + d)] == 0:
+			return false
+	return true
+
+
+## The upper left tile of the level, dry room in zone [param id] nearest to [param middle], or MAX.
+static func _yard_near(store: LandStore, middle: Vector2i, id: int) -> Vector2i:
+	var walk := Walk.new()
+	walk.land = DungeonSite.Around.new(store, middle - Vector2i.ONE * LOOKS, LOOKS * 2 + 1)
+	var land := walk.land
+	var start := Vector2i(-1, -1)
+	for i: int in land.open.size():
+		var c := Vector2i(i % land.side, i / land.side)
+		if land.open[i] == 1 and land.water[i] == 0 and land.hard[i] == 0 and (start.x < 0 or c.distance_squared_to(Vector2i.ONE * LOOKS) < start.distance_squared_to(Vector2i.ONE * LOOKS)):
+			start = c
+	if start.x < 0:
+		return Vector2i.MAX
+	_find_ways(walk, start)
+	_measure(walk)
+	var best := Vector2i.MAX
+	var least := INF
+	for at: Vector2i in _yards(walk):
+		var corners: Array[Vector2i] = [at, at + YARD, at + Vector2i(YARD.x, 0), at + Vector2i(0, YARD.y)]
+		if corners.any(func(c: Vector2i) -> bool: return store.plan.zone_at((c + land.corner) / store.plan.cell_tiles) != id):
+			continue
+		var far := (Vector2(at) + Vector2(YARD) / 2.0).distance_to(Vector2.ONE * LOOKS)
+		if far < least:
+			least = far
+			best = at + land.corner
+	return best
+
+
+## The tiles from [param from] to [param to] on foot, not swimming; empty if there is no way at most
+## [param longer] times as long as straight. Looks only at the land along the way, since making land takes time.
+static func way_on_foot(store: LandStore, from: Vector2i, to: Vector2i, longer: float) -> Array[Vector2i]:
+	const S := LandChunk.SIZE
+	var straight := absi(to.x - from.x) + absi(to.y - from.y)
+	var most := int(straight * longer)
+	var steps: Dictionary[Vector2i, int] = {from: 0}
+	var came: Dictionary[Vector2i, Vector2i] = {}
+	var way: Array[Vector2i] = []
+	# One list per guessed length; a guess never gets shorter along the way.
+	var lists: Array[Array] = []
+	lists.resize(most + 3)
+	lists[straight].append(from)
+	for guess: int in range(straight, most + 1):
+		while not lists[guess].is_empty():
+			var c: Vector2i = lists[guess].pop_back()
+			var n := steps[c]
+			if c == to:
+				while c != from:
+					way.append(c)
+					c = came[c]
+				way.append(from)
+				way.reverse()
+				return way
+			if n + absi(to.x - c.x) + absi(to.y - c.y) != guess:
+				continue
+			for d: Vector2i in SIDES:
+				var next := c + d
+				var chunk := store.chunk(LandChunk.of_tile(next))
+				var i := posmod(next.y, S) * S + posmod(next.x, S)
+				var ground := store.terrain.grounds[chunk.ground[i]]
+				if chunk.solid[i] == 1 or ground.swim or ground.mire or steps.get(next, 1 << 30) <= n + 1:
+					continue
+				steps[next] = n + 1
+				came[next] = c
+				var total := n + 1 + absi(to.x - next.x) + absi(to.y - next.y)
+				if total <= most:
+					lists[total].append(next)
+	return way
 
 
 func _lay_road(walk: Walk) -> void:

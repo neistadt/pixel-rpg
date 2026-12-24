@@ -107,6 +107,9 @@ func test_a_road_leads_from_the_first_beach_to_a_home() -> void:
 		check(home.yard_area().grow(1).has_point(home.road[-1]), "ends at the yard")
 		check(home.post.distance_to(home.road[0]) < Homestead.SIGN_AT * 5.0, "the sign is near its start")
 		check(not home.yard_area().intersects(home.ruins_area()), "the ruins are somewhere else")
+		check(Vector2(home.ruins).distance_to(home.yard) >= Homestead.RUINS_LEAST - 30.0, "world %d: a trip away" % s)
+		eq(store.plan.zone_at(home.ruins_area().get_center() / store.plan.cell_tiles), store.plan.zone_at(home.yard_area().get_center() / store.plan.cell_tiles), "in the same zone")
+		check(not Homestead.way_on_foot(store, home.road[-1], home.arena(), 3.0).is_empty(), "world %d: one can walk to the ruins" % s)
 		check(home.is_quiet(home.road[10]) and home.is_quiet(home.person), "a quiet road")
 		# On foot all the way, past everything that stands about.
 		var there := LandWindow.build(store, Vector2i((home.person - Vector2i.ONE * LandWindow.CELLS / 2) / LandChunk.SIZE))
