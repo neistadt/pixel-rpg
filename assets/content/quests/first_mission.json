@@ -4,7 +4,7 @@
   "id": "first_mission",
   "start": "new",
   "places": ["home", "ruins"],
-  "facts": ["reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home"],
+  "facts": ["reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
@@ -17,12 +17,14 @@
       "entries": [
         {"when": [{"stage": "done"}], "goto": "after"},
         {"when": [{"fact": "pet_home"}], "goto": "reunion", "news": true},
+        {"when": [{"stage": "new"}, {"fact": "child_home"}], "goto": "hello_led", "news": true},
         {"when": [{"stage": "new"}], "goto": "hello", "news": true},
         {"when": [{"stage": "asked"}], "goto": "asked_again", "news": true},
         {"goto": "searching"}
       ],
       "nodes": {
         "hello": {"lines": ["hello"], "choices": [{"say": "storm", "goto": "storm"}, {"say": "all_right", "goto": "fine"}]},
+        "hello_led": {"lines": ["led", "hello"], "choices": "hello"},
         "fine": {"lines": ["fine"], "choices": [{"say": "storm", "goto": "storm"}]},
         "storm": {"lines": ["storm"], "choices": [{"say": "what_happened", "do": [{"stage": "asked"}], "goto": "loss"}]},
         "loss": {"lines": ["loss"], "choices": [{"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
@@ -55,6 +57,18 @@
         "praise_again": {"lines": ["praise"]}
       }
     },
+    "child": {
+      "speaker": "child",
+      "entries": [{"when": [{"fact": "pet_home"}], "goto": "together"}, {"when": [{"stage": "new"}], "goto": "plea"}, {"goto": "hopes"}],
+      "nodes": {
+        "plea": {"lines": ["child_hello", "child_plea"], "choices": [{"say": "lead", "goto": "follow"}, {"say": "tell", "goto": "tells"}]},
+        "tells": {"lines": ["child_tells"], "choices": [{"say": "lead", "goto": "follow"}]},
+        "follow": {"lines": ["child_follow"], "do": [{"start": "lead"}]},
+        "hopes": {"lines": [{"next": "child_hopes"}]},
+        "together": {"lines": [{"next": "child_together"}]}
+      }
+    },
+    "lead": {"speaker": "child", "entries": [{"goto": "arrived"}], "nodes": {"arrived": {"lines": ["child_arrives"], "do": [{"fact": "child_home"}]}}},
     "sign": {"speaker": "sign", "entries": [{"goto": "sign"}], "nodes": {"sign": {"lines": ["sign"]}}},
     "chest": {"speaker": "chest", "entries": [{"goto": "chest"}], "nodes": {"chest": {"lines": ["chest"]}}}
   }

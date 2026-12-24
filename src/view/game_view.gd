@@ -266,6 +266,8 @@ var _tip: TipView
 ## What is being said, and who the neighbor is (made when the hero first has one).
 var _talk: TalkView
 var _neighbor: HeroSprites = null
+var _child_look: ChildSprites = null
+var _child_for: String = ""
 ## How far up the picture has moved to keep both above the box (screen px).
 var _talk_lift: float = 0.0
 var _neighbor_for: String = ""
@@ -1098,7 +1100,7 @@ func _follow_talk(dt: float) -> void:
 	var m := _world.mission
 	if m.talk != null and not _talk.open:
 		_release_controls()
-	_talk.follow(_world, neighbor(), dt)
+	_talk.follow(_world, _face_of(m.talk.who) if m.talk != null else null, dt)
 	var lift := maxf(0.0, _safe.get_center().y - _talk.top * 0.74) if _talk.open and _talk.top < INF else 0.0
 	_talk_lift = lerpf(_talk_lift, lift, 1.0 - exp(-dt * 9.0)) if absf(_talk_lift - lift) > 0.5 else lift
 
@@ -1118,6 +1120,34 @@ func neighbor() -> HeroSprites:
 				look.parts[i] = "mouth_frown"
 		_neighbor = HeroSprites.new(look)
 	return _neighbor
+
+
+## The looks of their child, or null: after them, and glad once the pet is home.
+func _child() -> ChildSprites:
+	var story := _world.mission.story
+	var parent := neighbor()
+	if parent == null or not story.has("child"):
+		return null
+	var happy := _world.mission.rescue.step == Rescue.Step.HOME
+	var who := "%s,%s,%d,%s" % [_neighbor_for, story["child_sex"], story["child_look"], happy]
+	if who != _child_for:
+		_child_for = who
+		_child_look = ChildSprites.new(parent.look, str(story["race"]), str(story["child_sex"]), int(story["child_look"]), happy)
+	return _child_look
+
+
+## The head of who is speaking, for the box with the words; null for a sign.
+func _face_of(who: String) -> Texture2D:
+	var face := AtlasTexture.new()
+	if who == "child" and _child() != null:
+		face.atlas = _child().texture("down", 0)
+		face.region = Rect2(4, 5, 16, 16)
+	elif who == "person" and neighbor() != null:
+		face.atlas = neighbor().texture("down", 0)
+		face.region = Rect2(4, 0, 16, 16)
+	else:
+		return null
+	return face
 
 
 ## The hero's head, for the button of their menu.
@@ -2054,6 +2084,8 @@ func _draw_standing(low: float, high: float) -> void:
 	if person != Vector2.INF:
 		var cuts := _pet_look.feet(_world)
 		cuts.append(person.y)
+		var child := _world.mission.child_at(_world)
+		cuts.append(child.y)
 		cuts.sort()
 		cuts.reverse()
 		for y: float in cuts:
@@ -2062,6 +2094,8 @@ func _draw_standing(low: float, high: float) -> void:
 			_draw_props(y, top, false)
 			if person.y >= y and person.y < top:
 				_draw_neighbor(person)
+			if child.y >= y and child.y < top:
+				_draw_child(child)
 			var pet := _world.mission.rescue
 			_pet_look.wet = _wet_rows(pet)
 			_pet_look.draw(self, _world, y, top)
@@ -2107,17 +2141,42 @@ func _draw_neighbor(at: Vector2) -> void:
 	draw_texture_rect(tex, r, false)
 	var m := _world.mission
 	if m.has_news(_world) and m.talk == null and m.bark_left <= 0.0:
-		var top := Vector2(roundf(at.x), feet - 29.0 - bob)
-		draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
-		draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
-		draw_rect(Rect2(top + Vector2(-1.0, 2.0), Vector2(2.0, 2.0)), c_gold)
+		_draw_news(Vector2(roundf(at.x), feet - 29.0 - bob))
 
 
-## What the neighbor mutters, over their head.
+## The mark over the head of somebody with something to say.
+func _draw_news(top: Vector2) -> void:
+	draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
+	draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
+	draw_rect(Rect2(top + Vector2(-1.0, 2.0), Vector2(2.0, 2.0)), c_gold)
+
+
+## Their child: runs, and hops when it calls somebody.
+func _draw_child(at: Vector2) -> void:
+	var look := _child()
+	if look == null:
+		return
+	var m := _world.mission
+	var kid := m.child
+	var runs := kid.speed.length() > 8.0
+	var direction := PaperDoll.direction_for(kid.face)
+	var tex := look.texture(direction, 1 + int(kid.stride / 9.0) % 2 if runs else 0)
+	var feet := -at.y + 7.0
+	var calls := m.bark_left > 0.0 and m.barker == "child" and m.talk == null
+	var hop := roundf(absf(sin(_world.time * 11.0)) * 3.0) if calls and not runs else roundf(absf(sin(kid.stride / 9.0 * PI)) * 1.4) if runs else 0.0
+	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), feet - tex.get_height() - hop, tex.get_width(), tex.get_height())
+	if PaperDoll.faces_left(kid.face) and direction == "side":
+		r.size.x = -r.size.x
+	draw_texture_rect(tex, r, false)
+	if kid.step == MissionChild.Step.WAITING and m.talk == null and not calls:
+		_draw_news(Vector2(roundf(at.x), feet - 24.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
+
+
+## What the neighbor or their child calls out, over their head.
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
-	var at := m.person_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > Mission.HEAR_REACH * 1.2:
+	var at := m.barker_at(_world)
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
@@ -3476,7 +3535,11 @@ func _draw_ui() -> void:
 	# The weapon in use, or "ATK" if it has no icon; beside a neighbor, a sign or a chest a picture of what it does there.
 	var near := _world.mission.near(_world)
 	if near != "":
-		_draw_face(bpos, r, c_gold, _textures.get("do:" + near, null), 1.3, 1.0, u)
+		if near == "child" and _world.mission.child.step == MissionChild.Step.WAITING:
+			# The first thing to do with it that isn't a fight: rings go out from the button.
+			var wave := fmod(Time.get_ticks_msec() / 900.0, 1.0)
+			_hud.draw_arc(bpos, r + u * (1.0 + 11.0 * wave), 0.0, TAU, 48, Color(c_gold, 1.0 - wave), u * 2.0)
+		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near == "child" else near), null), 1.3, 1.0, u)
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -4561,6 +4624,59 @@ func _stage_tip() -> void:
 	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
 
 
+## "kid_hail" (it runs up), "kid_ask" (it waits to be spoken to), "kid_met", "kid_lead", "kid_call" (the hero strayed), "kid_play" (with the pet), "kid_home" (beside
+## the neighbor).
+func _pose_child(what: String, home: Homestead) -> void:
+	var m := _world.mission
+	var kid := m.child
+	var p := _world.player
+	if what in ["kid_play", "kid_home"]:
+		if _smoke_frames == 20:
+			m.quest.stage = "done" if what == "kid_play" else "search"
+			m.rescue.step = Rescue.Step.HOME if what == "kid_play" else Rescue.Step.GUARDED
+			if what == "kid_play":
+				p.x -= 74.0
+				p.y -= 10.0
+			_world.camera = Vector2(p.x, p.y)
+		shot_ready = _smoke_frames > 60 and (what == "kid_home" or kid._round >= 1 and (kid._rest > 0.9 if face_override == "up" else kid._round_time > 0.5 and kid._round_time < 1.2))
+		_frozen = shot_ready
+		return
+	if what == "kid_hail":
+		shot_ready = kid.at.distance_to(kid._point(0.0)) > 20.0
+		_frozen = shot_ready
+		return
+	if _smoke_frames < 20:
+		return
+	if kid.step == MissionChild.Step.WAITING and kid.is_asking(_world) and what == "kid_ask":
+		shot_ready = m.bark_left > 0.0 and m.bark_left < 3.0
+		_frozen = shot_ready
+		return
+	if kid.step == MissionChild.Step.WAITING and m.talk == null and kid.is_asking(_world):
+		m.start(_world)
+	if kid.step == MissionChild.Step.WAITING and m.talk != null:
+		if what == "kid_met":
+			_talk.hurry()
+			while not m.talk.is_last():
+				m.next(_world)
+			shot_ready = _smoke_frames > 70
+			return
+		while m.talk != null and what != "kid_ask":
+			if m.talk.is_last() and not m.talk.ids.is_empty():
+				m.choose(_world, 0)
+			else:
+				m.next(_world)
+	if kid.step == MissionChild.Step.LEADING and not _frozen:
+		var to := kid.on_map(_world) - Vector2(p.x, p.y)
+		if what == "kid_call" and kid._along > 60.0:
+			to = Vector2(60.0, -20.0)
+		if to.length() > 40.0 and not kid.is_calling:
+			p.x += to.normalized().x * 1.6
+			p.y += to.normalized().y * 1.6
+			p.aim = to.normalized()
+		shot_ready = kid._call_time > MissionChild.TURNS + 0.1 if what == "kid_call" else kid._along > 260.0
+		_frozen = shot_ready
+
+
 const RESCUE_POSES: Array[String] = ["warn", "charge", "dazed", "sniff", "friend", "follow"]
 
 
@@ -4669,7 +4785,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins";
-## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue].
+## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -4692,11 +4808,18 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" or what.begins_with("fall_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" or what.begins_with("fall_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
 	_world.tips.on = false
+	if what.begins_with("kid"):
+		_pose_child(what, home)
+		return
+	if m.child.step == MissionChild.Step.WAITING:
+		# Not what these are about.
+		m.child.reset()
+		m.child.step = MissionChild.Step.HOME
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
 	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("pet_") or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
@@ -5382,6 +5505,8 @@ func _draw_drop_shadows() -> void:
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
 		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
+		var child := _world.mission.child_at(_world)
+		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for e: Actors.Enemy in _world.enemies:

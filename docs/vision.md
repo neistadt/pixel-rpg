@@ -311,9 +311,15 @@ truth; propose changes via PR, don't silently diverge.
 - The first mission (David, Dec 23): the road, the neighbor, the shield, the ruins with a simple boss and a chest, the den
   behind it, and the pet that comes home with the hero.
   - Where the beach's way out opens into the land a road begins (`Homestead`, laid over the land like the cove), with a
-    signpost that can be read. It leads to the home of somebody of the hero's own race: a farm, an elf grove or an orc
+    signpost that can be read; it only says whose home it points to. It leads to the home of somebody of the hero's own race: a farm, an elf grove or an orc
     camp (Claude's suggestion; TUNE Worldgen "Home fits the race"). Animals that attack keep off the road (TUNE).
   - Near a person, sign or chest the ATK button shows a speech bubble, a book or an open chest (icons, not words: David, Dec 24). The world stands still during a talk (`Mission`, `TalkView`).
+  - The neighbor's small child waits at the signpost (David, Dec 24; `MissionChild`, drawn by `ChildSprites` from the
+    parent's looks). It runs up to the hero and asks to be heard, but only the action button starts the talk, so that everybody
+    learns about it; rings go out from the button. Whoever walks off hears "Over here!" and turns back by themselves. Then it leads
+    them home, waits when they fall behind, and calls them back the same way when they stray (TUNE Worldgen, 6 tiles; not in a fight).
+    If something is in the way it comes and gets them. At home the neighbor speaks right away.
+  - Nobody there lives alone: no line may sound childless (David, Dec 24). Once the pet is home the child runs about the yard with it.
   - The hero asks about the storm out at sea. The neighbor would love to explain but can't think of anything but their
     lost pet; the hero offers to look for it. They give the hero an old shield before the trip and teach blocking on the
     spot: three soft throws to face. Whoever walks off keeps the shield. A better shield stays on the arm.

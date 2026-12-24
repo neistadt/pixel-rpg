@@ -196,7 +196,7 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Outdoors: along the road once it has seen the sign, to whoever lives there, and to the mark they
+## Outdoors: after the child once it has seen the sign, to whoever lives there, and to the mark they
 ## put on the map; or (-1, -1).
 func _errand(w: GameWorld) -> Vector2i:
 	var home := w.map.home
@@ -211,6 +211,11 @@ func _errand(w: GameWorld) -> Vector2i:
 	_saw_sign = _saw_sign or w.chart.state_at(home.post.x - origin.x, home.post.y - origin.y) == WorldChart.SEEN
 	if not _saw_sign:
 		return Vector2i(-1, -1)
+	var kid := w.mission.child
+	if kid.step != MissionChild.Step.HOME:
+		# After the child.
+		var at := cell_of(w.mission.child_at(w))
+		return at if room.has_point(at) and not w.map.is_solid(at.x, at.y) else Vector2i(-1, -1)
 	var beside := home.person + Vector2i(0, -2) - origin
 	if room.has_point(beside):
 		return beside

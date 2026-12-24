@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. THE STORM IS NEW (David): it began about two years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that; other lines don't repeat the number. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
+  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), child (their child's name), kid (son or daughter), parent, Parent (mother or father, as the child says it), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. child: what their child says: hails when the hero is near or walks off, asks while it waits to be spoken to, hello, plea and tells at the signpost, follow, waits, calls, fetches and careful on the way, arrives and then led (the neighbor, to the child, before hello) at the home; barks and hopes while the pet is gone, plays and together once it is home. NOBODY LIVES ALONE: every neighbor has that child with them (David), so no line may sound childless. THE STORM IS NEW (David): it began about two years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that; other lines don't repeat the number. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
   "names": {
     "human": {"male": ["Odo", "Wilkin", "Tam", "Bram", "Corwin", "Piers", "Joss"], "female": ["Marta", "Hesper", "Greta", "Nell", "Ada", "Joan", "Tilda"]},
     "elf": {"male": ["Ilven", "Sorrel", "Lioren", "Fenn", "Yaril", "Silvan", "Caith"], "female": ["Thessa", "Aerin", "Maelis", "Oriel", "Wren", "Ysolde", "Nimue"]},
@@ -16,14 +16,107 @@
     "grove": ["{npc}'s grove. Walk softly.", "{npc}'s grove. Cut nothing. Burn nothing.", "{npc}'s grove. If the sea brought you, come in.", "{npc}'s grove. Rest here. Keep to the road after dark."],
     "camp": ["{npc}'s camp. Share the fire, share the watch.", "{npc}'s camp. Leave your blade low.", "{npc}'s camp. If the sea brought you, come in.", "{npc}'s camp. Keep to the road after dark."]
   },
-  "scribbles": [
-    "Below, in chalk: have you seen my {pet}?",
-    "Below, freshly cut into the wood: {pet} lost. Answers to {name}.",
-    "Below, in a shaking hand: if you find {name}, bring {him} home.",
-    "Below, names of ships. Most are crossed out. The last line reads: {name}.",
-    "Below, a row of notches. One for each ship that didn't come in.",
-    "Below, the paint has run in the rain. Only one word is left: {name}."
+  "child_names": {
+    "human": {"male": ["Tobin", "Perrin", "Will", "Hale"], "female": ["Elsie", "Maud", "Wynn", "Cora"]},
+    "elf": {"male": ["Neris", "Tavi", "Elan", "Lir"], "female": ["Liri", "Senna", "Ione", "Mirel"]},
+    "orc": {"male": ["Dorn", "Gar", "Bruk", "Tarn"], "female": ["Ruza", "Shae", "Mirga", "Vekka"]}
+  },
+  "led": [
+    "{child}! I told you to stay by the house. ...And who is this you've brought?",
+    "There you are, {child}. I was about to come after you. You're not alone.",
+    "{child}. Come here, behind me. ...No, it's all right. Let me see who it is.",
+    "You went all the way down to the signpost, {child}? With everything that's out there? ...We'll talk about it later.",
+    "{child}? I called, and you didn't answer. Don't ever do that to me again. ...You found somebody."
   ],
+  "child": {
+    "hello": [
+      "Wait! Please, wait! You're from the ship, aren't you?",
+      "You're alive! I saw you come up from the beach. Please, you have to help us!",
+      "Please don't go! I've waited here since it got light. Nobody ever comes.",
+      "You came through the storm. Then you're not afraid of anything. Please, help us!",
+      "Are you real? Nobody walks up from that beach. ...Please. I need somebody."
+    ],
+    "plea": [
+      "It's {name}. {He}'s gone, and {parent} hasn't slept since. You have to come with me!",
+      "Something happened to {name}. I can't do it alone, and {parent} won't let me try. Please come!",
+      "{Parent} says nobody will help us. I said I'd find somebody. Please. It's about {name}.",
+      "We have to hurry. {name} is still out there. {Parent} will tell you all of it. Please!"
+    ],
+    "tells": [
+      "{He}'s our {pet}. {Parent} knows where {he} is. But nobody dares to go in there.",
+      "{name} is my best friend. {He}'s a {pet}. {He} would come home if {he} could. I know it.",
+      "{He}'s our {pet}. {Parent} went out looking and came back white in the face. Please, there's no time."
+    ],
+    "follow": [
+      "This way! Stay close to me!",
+      "Come on! It's up the road. Stay with me!",
+      "Follow me. Please don't fall behind.",
+      "Quick! Our home isn't far!"
+    ],
+    "hails": [
+      "Over here!",
+      "Hey! Over here!",
+      "Please! Over here!",
+      "Don't go! Over here!"
+    ],
+    "asks": [
+      "Please, talk to me!",
+      "Please! Listen to me!",
+      "Can you hear me? Please!"
+    ],
+    "careful": [
+      "Look out!",
+      "Something's coming!",
+      "Watch out!"
+    ],
+    "calls": [
+      "Where are you going? It's this way!",
+      "No! Come back! Please!",
+      "Not that way! You have to help us!",
+      "Don't leave me here! Come back!",
+      "Stop! Please! You're going the wrong way!"
+    ],
+    "waits": [
+      "Hurry! Please!",
+      "Come on! It isn't far!",
+      "This way!",
+      "Please, don't stop now!"
+    ],
+    "fetches": [
+      "Here I am. Come, this way!",
+      "I've got you. Back to the road!",
+      "Don't get lost! Come with me!"
+    ],
+    "arrives": [
+      "{Parent}! {Parent}! I found somebody!",
+      "{Parent}, come quick! Somebody came up from the beach!",
+      "We're here. {Parent}! Look! I told you somebody would come!"
+    ],
+    "barks": [
+      "I put out fresh water for {him}.",
+      "Was that {him}? ...No.",
+      "{name}! Come home!",
+      "{He} doesn't like the dark."
+    ],
+    "hopes": [
+      "Did you find {him}? ...I'll keep watching the road.",
+      "{Parent} won't let me come with you. Please be careful in there.",
+      "{He} likes to be scratched behind the ears. When you find {him}, {he}'ll let you. After a while.",
+      "I can't sleep without {him} there. {Parent} can't, either."
+    ],
+    "plays": [
+      "Catch me, {name}!",
+      "Over here, {name}!",
+      "Good, {name}! Again!",
+      "You're so fast, {name}!"
+    ],
+    "together": [
+      "{He} remembered me! {He} remembered everything!",
+      "{name} sleeps beside my bed again. I hold on to {him} when the thunder comes.",
+      "When I'm grown I'll carry a shield, too. Then nobody has to be lost out there.",
+      "{Parent} smiled today. I saw it."
+    ]
+  },
   "pets": [
     {"id": "goat", "races": ["human", "orc"], "names": ["Clover", "Flint", "Sage", "Nettle"],
       "sprite": "sprites/animals/mountain_goat.json", "palette": {"2": "#C9A578", "3": "#E8CFA0", "4": "#8A6A4C"},
@@ -61,7 +154,7 @@
       "hello": ["You came up from the beach. Then your ship is gone. Say what you need.", "Stop there. Let me see your hands. All right. You're one of ours. Talk.", "Another one the storm let go. You're the first this year. What do you want?"],
       "fine": ["No. But you didn't come here to ask me that. What do you want to know?", "I've not slept. It doesn't matter. Say what you came to say."],
       "broken": ["There's more. But I can't stand here and talk about the sky. Not today.", "I know more than that. Ask me another day. My head is somewhere else."],
-      "loss_lead": ["It's no concern of yours. But you asked, so I'll say it once.", "I've told nobody. There's nobody left out here to tell."],
+      "loss_lead": ["It's no concern of yours. But you asked, so I'll say it once.", "I've told nobody else. Who would I tell, out here? {child} knows. That's hard enough."],
       "thanks": ["You nearly drowned, and you'd still go. I won't forget that.", "I've nothing to pay you with. You'd go anyway? Then I'm in your debt."],
       "praise": ["Good. Keep it up like that and you may live.", "That will do. Out there nobody warns you before they strike. Remember that."],
       "again": ["You're alone. Then {he}'s still out there.", "No sign of {him}? Say it straight. I can bear it."],
@@ -72,7 +165,7 @@
       "hello": ["Forgive me. I heard steps, and I hoped... It doesn't matter. Come, you're soaked through.", "You came out of the sea alive. My sister didn't. Sit down. Please.", "I saw the wreck from the hill. I thought nobody was left. I'm glad I was wrong."],
       "fine": ["No. But let me help you first. It's easier than sitting still. What do you need?", "It has been a hard week. Ask me what you came to ask."],
       "broken": ["There is more. I'm sorry. I keep listening for the door, and I lose the words.", "I've gone over it every night for two years. Now I can't think past how quiet it is here."],
-      "loss_lead": ["If I say it out loud, then it's true.", "You've lost a whole ship, and here I stand. But {he} is all I have left."],
+      "loss_lead": ["If I say it out loud, then it's true.", "You've lost a whole ship, and here I stand. But {he} is family. {child} asks for {him} every night."],
       "thanks": ["You would do that for a stranger? After what the sea did to you?", "Thank you. I had stopped hoping anyone would come up that road."],
       "praise": ["Yes. Just like that. Please, don't lower it while you're in there.", "Good. You're quicker than I was. I feel better letting you go."],
       "again": ["Is {he} with you? No. I can see it in your face.", "Every time I hear the road, I think it's {him}."],
@@ -83,13 +176,13 @@
       "hello": ["Who's there? Stay where you are! ...You're from the ship. You're alive.", "Quiet. Come away from the road, quickly. Did anything follow you up here?", "I saw your ship go down. I didn't dare go to the beach. I'm sorry."],
       "fine": ["No. Things move at night that didn't use to. Speak low. What do you want to know?", "I haven't slept since it happened. Ask, but be quick."],
       "broken": ["And there's worse than that. But not now. Not while {he}'s out there.", "Do you hear that? No. Nothing. I can't think. I can't think about the sea now."],
-      "loss_lead": ["I haven't dared to say it to anyone.", "I heard it happen. I didn't open the door. I have to live with that."],
+      "loss_lead": ["I haven't dared to say it out loud. Not in front of {child}.", "I heard it happen. I held {child} and didn't open the door. I have to live with that."],
       "thanks": ["You would go there? I've stood at the edge of it twice, and turned around twice.", "Then you're braver than I am. Let me at least send you with something."],
       "praise": ["Yes! Keep it between you and them. Always.", "Good. Good. I think you may truly come back."],
       "again": ["You're alive. And {name}? Did you see {him}?", "Did you get inside? Was {he} there?"],
       "no": ["No. You're right. Nobody should go there.", "I can't blame you. I didn't go, either."],
       "bye": ["Go quickly. Don't be out there when it's dark.", "If you hear something heavy moving, don't wait to see it."],
-      "barks": ["What was that?", "{name}? Is that you?", "I should go myself. I can't. I can't."]},
+      "barks": ["What was that?", "{name}? Is that you?", "I should go myself. But I can't leave {child} here alone."]},
     {"id": "proud",
       "hello": ["You stand. Good. Most who come out of that storm don't stand again.", "You're one of ours. Then you have a place at this fire, whatever else you have lost.", "I am {npc}. I've kept this place for thirty years. Since the storm came, the sea has sent me four of you alive."],
       "fine": ["I'll bear it. State what you need.", "It is my own burden. You have yours. Ask your question."],
@@ -100,18 +193,18 @@
       "again": ["You came back without {him}. Tell me what you saw.", "Not yet, then. I'll wait. I've learned how."],
       "no": ["You're honest. That's worth more than a promise you'd break.", "As you wish. I won't ask twice, but the need will still be here."],
       "bye": ["Go with honor, and come back alive. The second matters more.", "Stand your ground out there. I'll keep the fire."],
-      "barks": ["I have buried friends and stood straight. This is harder.", "{name} never once left my side.", "I'll not leave this place until {he}'s home."]},
+      "barks": ["I have buried friends and stood straight. This is harder.", "{name} never once left {child}'s side.", "I'll not leave this place until {he}'s home."]},
     {"id": "weary",
       "hello": ["Another ship, then. I heard it break in the night. Are there others? No. There never are.", "Sit, if you want. You have the look of someone who went under and came back.", "That first year I walked the beach after every wreck. I stopped. I'm sorry I wasn't there for yours."],
       "fine": ["I'm tired. The whole coast is tired. What do you want to know?", "Not for a long time. But ask. I'll tell you what I can."],
       "broken": ["I could tell you more. I've had two years to think about it. But tonight I only think of one thing.", "It's a long story, and I had the strength for it last week. Not now."],
-      "loss_lead": ["It'll seem small to you, after what you came through. It isn't small to me.", "These two years have taken nearly everything. I thought they had finished with me."],
-      "thanks": ["I didn't think there was anyone left who would. Thank you.", "You give me a reason to stay awake a little longer."],
+      "loss_lead": ["It'll seem small to you, after what you came through. It isn't small to me.", "These two years have taken nearly everything. I thought they had finished with us."],
+      "thanks": ["I didn't think there was anyone left who would. Thank you.", "I'll tell {child} there's hope. I haven't been able to say that in days."],
       "praise": ["That's it. I've seen strong men forget that, and I dug their graves.", "Good. Keep it that high. Always a little higher than you think."],
       "again": ["You're back. That's something. And {he}?", "Still nothing. Sit a moment before you go again."],
       "no": ["I expected as much. I don't hold it against you.", "No. Well. I'll light the lamp again tonight, and wait."],
       "bye": ["Go safely. I've seen enough people walk down that road.", "The lamp will be lit. Look for it."],
-      "barks": ["One more night. Then I'll go myself.", "{name} always came when I lit the lamp. Always.", "I keep setting out food for two."]},
+      "barks": ["I'd go myself. But who would stay with {child}?", "{name} always came when I lit the lamp. Always.", "{child} keeps setting out food for {him}."]},
     {"id": "calm",
       "hello": ["You're safe here. Breathe. The sea can't reach this far.", "I saw you on the road and put water on the fire. You came from the wreck.", "Few come through that storm. Fewer walk away. Sit down, and tell me what you need."],
       "fine": ["I'm holding together. It takes some effort today. What is on your mind?", "Is it so plain to see? Never mind. Ask me first."],
@@ -127,13 +220,13 @@
       "hello": ["If you're looking for a ship home, there isn't one. There hasn't been for two years.", "So it took your ship as well. It takes every one of them.", "Welcome ashore. You can stop looking back. Nobody leaves this land anymore."],
       "fine": ["Does anyone here look all right to you? Ask what you came to ask.", "I was, once. What do you want to know?"],
       "broken": ["And that's not half of it. But why should I care what it is? It won't bring {him} back.", "I've cursed that storm every day for two years. Today I don't even have the strength for that."],
-      "loss_lead": ["First the sea took my family. Now this.", "You want to hear it? Then hear it."],
+      "loss_lead": ["First the sea took half of my family. Now this.", "You want to hear it? Then hear it."],
       "thanks": ["Why would you? ...No. Don't tell me. Just mean it.", "I'd given up on people. Don't make me sorry that I'm trusting you."],
       "praise": ["Good. Nobody taught me that until it was too late.", "You learn fast. This land will ask it of you."],
       "again": ["Without {him}. I told myself not to hope.", "Well? Is it over, or is there still a chance?"],
       "no": ["No. Nobody ever does.", "Then we're done talking. Mind the road."],
       "bye": ["Go. And prove me wrong about how this ends.", "Don't die for my sake. I carry enough already."],
-      "barks": ["First the sea. Now this.", "{name} was the last one who stayed.", "Let it storm. What else can it take?"]},
+      "barks": ["First the sea. Now this.", "{child} asks me every hour. What do I say?", "Let it storm. What else can it take?"]},
     {"id": "steadfast",
       "hello": ["You made it to shore. Hold on to that. Whatever comes now, you've done the hardest part.", "I keep a fire here for whoever the sea gives back. Tonight that's you.", "You're one of ours, and you're alive. That's good news, and we get little of it."],
       "fine": ["I will be. We go on. That's what people do here. What do you need?", "Not today. But that's no reason not to help you. Ask."],
@@ -142,7 +235,7 @@
       "thanks": ["Together, then. That makes me believe in it again.", "I knew somebody would come. I didn't think they'd come out of the sea."],
       "praise": ["That's it! Whatever is in there, it has to get past that first.", "Good. You're ready. As ready as anyone ever is."],
       "again": ["Not yet? Then we keep looking.", "You're still standing. Good. So there's still hope for {him}."],
-      "no": ["Then I'll go on alone. But if you change your mind, I'll be glad of it.", "I understand. Get your strength back first."],
+      "no": ["Then I'll go on searching. But if you change your mind, I'll be glad of it.", "I understand. Get your strength back first."],
       "bye": ["Go. I'll search the hills on this side.", "Shield up, eyes open. Come home, both of you."],
       "barks": ["Hold on, {name}. Somebody's coming.", "I've searched the hills twice. I'll do it again.", "{He}'s alive. I'd know if {he} weren't."]}
   ],
@@ -204,7 +297,7 @@
     {"id": "sea_toll", "races": ["human"], "say": ["The sea always took its price. One ship in a hundred, maybe. Now it's every ship.", "It's a debt. Every catch, every crossing, we owe for. Now the sea has come to collect."],
       "more": ["You reached the shore. Forty others didn't. I don't say it to hurt you. I say it so you'll make it count.", "The harbor has a wall with the names of the lost. They've already started on the second wall."]},
     {"id": "closed_gate", "races": ["human"], "say": ["It's a gate, and it's shut. My brother was aboard the last ship that came through under a clear sky.", "It shut like a door, all in one night, and nobody has found the handle. No ship has carried word out since."],
-      "more": ["Every few months someone builds a boat and swears they'll get through. We light a fire for them. We let it burn out.", "I still have the key to my house on the other side of it. I only came here for a summer. I don't know why I keep it."]}
+      "more": ["Every few months someone builds a boat and swears they'll get through. We light a fire for them. We let it burn out.", "A friend of mine still has the key to a house on the other side of it. He only came for a summer. He won't throw it away."]}
   ],
   "seen": [
     "I'll tell you what I've seen myself. Birds turn back before they reach it. All of them, at the same place.",
@@ -222,10 +315,10 @@
   ],
   "losses": [
     "It's {name}, my {pet}. The thunder came down like the sky was breaking, and {he} ran into the dark. I couldn't hold {him}.",
-    "My {pet} is missing. {name}. {He} woke me the night the roof caught fire. I'd be dead without {him}.",
-    "{name} is gone. My {pet}. {He} has slept by my door every night since I found {him}. Three nights ago I woke, and {his} place was empty.",
-    "{name}, my {pet}. My daughter raised {him} by hand, before the sea took her. {He}'s all I have left of her.",
-    "It's {name}, my {pet}. Something came to the edge of the light, and {he} put {himself} between it and me. Then they were gone.",
+    "My {pet} is missing. {name}. {He} woke me the night the roof caught fire. We'd be dead without {him}.",
+    "{name} is gone. My {pet}. {He} has slept by {child}'s bed every night since we found {him}. Three nights ago I woke, and {his} place was empty.",
+    "{name}, my {pet}. {child} raised {him} by hand, that first winter after the storm came. They've never been apart since.",
+    "It's {name}, my {pet}. Something came to the edge of the light, and {he} put {himself} between it and {child}. Then they were gone.",
     "My {pet}, {name}, followed a light into the dark. I called until I had no voice. {He} has always come when I called.",
     "{name}, my {pet}, drove something off my land in the night. I heard the fight. I found blood, and no {name}.",
     "My {pet} is lost. {name}. I found {him} half dead on the beach, the only living thing left of another wreck.",
@@ -347,10 +440,10 @@
   ],
   "reunions": [
     "{name}. {name}! Come here. Oh, look at you. You're skin and bone. You're home now. You're home.",
-    "I heard {him} before I saw {him}. I thought I was dreaming it again. {name}. You came back to me.",
+    "I heard {him} before I saw {him}. I thought I was dreaming it again. {name}. You came back to us.",
     "No. Is it... {name}! Let me look at you. You're shaking. It's all right. It's over. I'm here.",
-    "I'd started to dig, you know. Under the tree. And now {he}'s standing here. {name}. My {name}.",
-    "{He}'s alive. You found {him} alive. Give me a moment. I didn't let myself believe it."
+    "I'd started to dig, you know. Under the tree. And now {he}'s standing here. {child}! Come and see who it is!",
+    "{He}'s alive. You found {him} alive. {child}, come out here. It's true. {He}'s home."
   ],
   "debts": [
     "You did what nobody here dared to do. I'll not forget it. Sit. I gave you my word about the storm.",
@@ -373,30 +466,32 @@
     "The land has changed since the storm came. Stones that move. Fields that die in one night. Nobody can tell me why."
   ],
   "afters": [
-    "{name} sleeps through the night again. So do I. My door is open to you, whenever you pass.",
+    "{name} sleeps through the night again. So does {child}, and so do I. My door is open to you, whenever you pass.",
     "You again. Good. {name} knew your step before I did.",
     "Take care out there. If you learn more about the storm, come and tell me. I'd like to know, before I die.",
-    "{He} still won't go near the road. But {he} eats, and {he} plays a little. That's your doing.",
+    "{He} still won't go near the road. But look at {him} with {child}. I had forgotten the sound of it. That's your doing.",
     "Wear that coat well. It's been through {ruins}, and so have you."
   ],
   "farewells": [
-    "Go well. {name} and I will be here.",
+    "Go well. The three of us will be here.",
     "Be careful out there. You have a door to knock on now.",
     "Then go. And come back to us, if you can.",
-    "The fire stays lit. For {name}, and for you.",
+    "The fire stays lit. For the two of them, and for you.",
     "Keep that shield up. I'd like to see you again."
   ],
   "glads": [
-    "There. Eat, {name}. Slowly.",
+    "Gently, {child}. {He}'s still tired.",
     "You're safe now. It's over.",
     "I kept your place by the fire.",
     "Did you hear that? No? Good. Neither did I.",
-    "Stay where I can see you, {name}."
+    "Stay where I can see you, both of you."
   ],
   "hero": {
+    "lead": ["Lead the way.", "I'm coming. Show me.", "Take me there."],
+    "tell": ["Who is {name}?", "Slow down. What happened?", "Tell me about {name}."],
     "storm": ["I came through a storm out at sea. What is it?", "That storm on the ocean. It wasn't a natural storm, was it?", "My ship broke apart in that storm. What is out there?", "Please. Help me understand the storm around this land.", "Red and purple lightning, out at sea. What did I sail into?"],
     "all_right": ["Are you all right?", "You look troubled.", "Is something wrong?", "You haven't slept."],
-    "what_happened": ["What happened?", "Something is wrong. Tell me.", "The storm can wait. What is it?", "Who did you lose?"],
+    "what_happened": ["What happened?", "Something is wrong. Tell me.", "The storm can wait. What is it?", "Tell me what happened."],
     "offer": ["I'll find {him}.", "Let me help. I'll bring {name} home.", "Stay here. I'll go.", "I'll bring {him} back to you."],
     "ruins": ["What is that place?", "Tell me about {ruins}.", "What's in there?", "How dangerous is it?"],
     "not_now": ["Not now.", "I can't, right now.", "Maybe later."],

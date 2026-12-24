@@ -91,13 +91,14 @@ add one when a quest needs it.
 ```mermaid
 stateDiagram-v2
   [*] --> new
+  new --> new : the child leads the hero home
   new --> asked : asks what happened
   asked --> search : offers to help / shield, mark, lesson
   search --> done : pet_home, hears the truth / XP, healed
   done --> [*]
 ```
 
-Its fight, its pet and the lesson are code (`Rescue`, `Mission`). `Mission` also says where the neighbor stands.
+Its fight, its pet, the lesson and the child who leads the hero home are code (`Rescue`, `Mission`, `MissionChild`). `Mission` also says where the neighbor stands.
 
 ## Not there yet
 

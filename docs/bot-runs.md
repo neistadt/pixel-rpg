@@ -49,7 +49,7 @@ the beach. They explore like someone with the minimap in the corner
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
 (`sights` in `bots.json`), and stroll on over ground they haven't walked on yet, there and in each new part of the land for a while (`curious` in `bots.json`,
-seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet. When they see the signpost they read it, follow the road, take on the first
+seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet. When they see the signpost they read it, speak to the child there and follow it home, take on the first
 mission, stay for the lesson, beat the guardian in the ruins, open its chest, let the pet run into their shield and bring it
 home (`BotGuide._errand`, `Bot._is_with_pet`), before anything else they might look for.
 
@@ -145,7 +145,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `boss met` | boss | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
 | `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, truth (what they know about the storm, at the end), bye | met: how many times by now |
-| `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home | xp: how much |
+| `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
+| `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
 | `pet` | bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |

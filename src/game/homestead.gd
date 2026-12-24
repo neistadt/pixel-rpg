@@ -41,6 +41,8 @@ var house: HomeSite = null
 var den: HomeSite = null
 ## Where the one who lives there stands, and all tiles of the road.
 var person: Vector2i = Vector2i.ZERO
+## From the end of the road to in front of them.
+var path: Array[Vector2i] = []
 var _arena: Vector2i = Vector2i.ZERO
 var _paved: Dictionary[Vector2i, bool] = {}
 var _patches: Dictionary[Vector2i, String] = {}
@@ -325,7 +327,9 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 	board.def = scenery.by_id("signpost")
 	board.at = Vector2(post)
 	props.append(board)
-	var all := road + _path_in_yard()
+	path = _path_in_yard()
+	path.reverse()
+	var all := road + path
 	for t: Vector2i in all:
 		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(0, 1), Vector2i.ONE]:
 			_paved[t + d] = true

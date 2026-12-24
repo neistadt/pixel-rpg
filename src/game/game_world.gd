@@ -315,7 +315,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
-	if swim.active or mission.talk != null or mission.start(self):
+	if swim.active or mission.talk != null or mission.child.is_calling or mission.start(self):
 		return
 	player.charge_time = 0.0
 	if weapon.ranged:
@@ -526,7 +526,7 @@ func is_dashing() -> bool:
 ## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
 func dash(dir: Vector2, strike: bool) -> bool:
 	var p := player
-	if swim.active or p.dash_cooldown > 0.0 or dir.length() < 0.01:
+	if swim.active or mission.child.is_calling or p.dash_cooldown > 0.0 or dir.length() < 0.01:
 		return false
 	var d := dir.normalized()
 	if strike and _tuning.auto_aim:
@@ -1327,7 +1327,12 @@ func _update_player(dt: float) -> void:
 		return
 	p.inv_mass = 1.0 / maxf(_tuning.player_mass, 0.1)
 	var desired := Vector2.ZERO
-	if has_move_target:
+	if mission.child.is_calling:
+		# Somebody calls the hero back.
+		desired = mission.child.pull(self) * _tuning.move_speed
+		p.aim = (mission.child.on_map(self) - Vector2(p.x, p.y)).normalized()
+		p.facing_left = p.aim.x < 0.0
+	elif has_move_target:
 		desired = Movement.desired_velocity(move_target - Vector2(p.x, p.y), _tuning)
 	if swim.active:
 		if swim.tire(self, dt):

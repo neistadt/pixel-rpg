@@ -457,21 +457,23 @@ func _follow(w: GameWorld, home: Homestead, hero: Vector2, dt: float) -> void:
 	_step_to(at, dt)
 
 
-## Beside whoever missed it.
+## With whoever missed it: it plays with their child.
 func _stay_home(w: GameWorld, home: Homestead, dt: float) -> void:
-	var there := Mission._spot(w, home.person + Vector2i(-1, -1)) + Vector2(-6.0, 4.0)
+	var there := w.mission.child.pet_goal(w, home)
 	var to := there - Vector2(x, y)
 	if to.length() > LOST or mood_time > 5.0 and mood == Mood.WITH_HERO:
 		_put(there)
 		to = Vector2.ZERO
 	if to.length() < 3.0:
+		faces_left = w.mission.child.on_map(w).x < x
 		if mood == Mood.WITH_HERO:
-			faces_left = false
 			_go(Mood.HAPPY)
 		vx = 0.0
 		vy = 0.0
 		return
-	_walk(w, to.normalized() * minf(150.0, to.length() / maxf(dt, 0.0001)), dt)
+	if mood == Mood.HAPPY:
+		_go(Mood.WITH_HERO)
+	_walk(w, to.normalized() * minf(MissionChild.PET_RUNS, to.length() / maxf(dt, 0.0001)), dt)
 	if absf(to.x) > 2.0:
 		faces_left = to.x < 0.0
 
