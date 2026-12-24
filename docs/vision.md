@@ -322,6 +322,8 @@ truth; propose changes via PR, don't silently diverge.
     (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
     ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must
     never settle what the storm really is.
+  - The storm is new (David, Dec 24): it began about two years ago, in one night. No legends, rhymes or family stories
+    about it; everybody remembers the time before.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
     throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (+2 hit points; `armors.json`, Body slot), and

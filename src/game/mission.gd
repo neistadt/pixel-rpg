@@ -96,13 +96,17 @@ func reset() -> void:
 
 ## The hero came to the land of [param w]: the first time somebody lives there and has a story.
 func settle(w: GameWorld) -> void:
-	if book == null or w.map.home == null or story.has("farewell"):
+	if book == null or w.map.home == null or int(story.get("lines", 0)) >= MissionBook.LINES:
 		return
 	var race := str(w.look.get("race", "human"))
 	var rolled := book.roll(race, w.map.home.kind, hash([w.world_seed(), int(w.look.get("seed", 0)), race, "first mission"]))
-	# A game from before the pet could be found keeps what was said.
-	rolled.merge(story, true)
-	story = rolled
+	# A game from before the words changed keeps its people and gets the new words.
+	if story.is_empty() or (story["npc"] == rolled["npc"] and story["pet"] == rolled["pet"] and story["name"] == rolled["name"]):
+		story = rolled
+	else:
+		rolled.merge(story, true)
+		rolled["lines"] = MissionBook.LINES
+		story = rolled
 
 
 # ------------------------------------------------------------------ where

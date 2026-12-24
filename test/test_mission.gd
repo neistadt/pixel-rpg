@@ -507,6 +507,7 @@ func test_nobody_looks_for_a_pet_that_is_home() -> void:
 	w.mission.rescue.step = Rescue.Step.HOME
 	# As in games from before there were goodbyes for this.
 	w.mission.story.erase("farewell")
+	w.mission.story["lines"] = 0
 	w.mission.settle(w)
 	var goodbyes: Array = w.mission.story["farewell"]
 	for i: int in 6:
@@ -548,3 +549,16 @@ func test_a_boss_of_stone_falls_into_its_rubble() -> void:
 		shown[p.rubble] = true
 	eq(shown.size(), 18, "all of the rubble is there: 6 x 3 blocks")
 	check(look.pieces.any(func(p: CrumbleLook.Piece) -> bool: return look.above(p, 0.5) > 0.0), "but not at once")
+
+
+func test_the_storm_is_two_years_old_and_older_games_hear_so_too() -> void:
+	for race: String in RACES:
+		for s: int in 60:
+			var told := " ".join(_shared().mission.roll(race, str(Homestead.KINDS[race]), hash([race, s]))["storm"] as Array)
+			check(told.to_lower().contains("two years"), told)
+	var w := _game(_store(911))
+	var now := w.mission.story.duplicate(true)
+	w.mission.story["storm"] = ["An old legend."]
+	w.mission.story["lines"] = 0
+	w.mission.settle(w)
+	eq(w.mission.story, now, "same people, new words")

@@ -3,6 +3,8 @@ extends RefCounted
 ## Everything that can be said in the first mission, as data (assets/content/first_mission.json,
 ## which explains itself). [method roll] picks the story of one game out of it.
 
+## Goes up when lines change so much that games already going should get the new ones too.
+const LINES := 2
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
 	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells"]
@@ -69,7 +71,7 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	var tell := func(from: Variant) -> String: return _said(str(from), says)
 	var some := func(from: Dictionary, key: String) -> String: return _said(str(_pick(rng, from[key])), says)
 	var hero: Dictionary = _data["hero"]
-	var story := {"race": race, "sex": sex, "look": rng.randi_range(1, 1 << 30),
+	var story := {"lines": LINES, "race": race, "sex": sex, "look": rng.randi_range(1, 1 << 30),
 		"npc": says["npc"], "place": says["place"], "pet": says["pet"], "name": says["name"], "ruins": ruin, "temper": temper["id"], "belief": belief["id"]}
 	for key: String in ["hello", "fine", "thanks", "praise", "no", "bye"]:
 		story[key] = some.call(temper, key)
