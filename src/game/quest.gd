@@ -164,6 +164,23 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 	return false
 
 
+## What happens by itself, without a talk.
+func update(w: GameWorld) -> void:
+	if def == null or words.is_empty() or talk != null or not def.stages.has(stage):
+		return
+	for o: QuestDef.Step in def.stages[stage].once:
+		if not holds(w, o.when):
+			continue
+		_run(w, o.effects)
+		w.save_wanted = true
+		for e: QuestDef.Term in o.effects:
+			if e.kind == "xp" and w.tuning().xp_numbers:
+				var gain := Actors.Gain.new(w.player.x, w.player.y + 26.0, "%s: +%d XP" % [title(), int(e.value)], Actors.Gain.Kind.XP)
+				gain.lasts = 2.8
+				w.gains.append(gain)
+		return
+
+
 # ------------------------------------------------------------------ words
 
 func _list(key: String) -> Array[String]:

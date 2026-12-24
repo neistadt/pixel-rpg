@@ -156,7 +156,7 @@ var townsfolk: Townsfolk = Townsfolk.new()
 ## The keys the hero has found.
 var keyring: Keyring = Keyring.new()
 ## All quests, and the one that is tracked.
-var quests: QuestLog = QuestLog.new([mission.quest])
+var quests: QuestLog = QuestLog.new([mission.quest, mission.trip])
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()

@@ -280,7 +280,9 @@ truth; propose changes via PR, don't silently diverge.
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
-  - The player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
+  - The first neighbor sends the hero there once their pet is home (quest `first_town`, see docs/quests.md; David, Dec 24): what they say is
+    different in every game, the town is marked on the map, and walking in completes it for a little XP.
+  - Otherwise the player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
     name once the hero has walked in (`WorldAtlas.towns`, stored with the world), and the
     gem beside it once its waypoint is awake (David, Dec 24: beside, not instead). The debug map shows the towns, and the
     preview has a view of who owns what.

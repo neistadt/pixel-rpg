@@ -208,6 +208,8 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 ## Outdoors: after the child once it has seen the sign, to whoever lives there, and to the mark they
 ## put on the map; or (-1, -1).
 func _errand(w: GameWorld) -> Vector2i:
+	if w.mission.trip.goal(w) == "town":
+		return _down_the_road(w)
 	var home := w.map.home
 	if home == null or w.mission.story.is_empty() or w.mission.quest.is_over():
 		return Vector2i(-1, -1)
@@ -236,6 +238,23 @@ func _errand(w: GameWorld) -> Vector2i:
 		if room.has_point(home.road[i] - origin):
 			return home.road[i] - origin
 	return _along(w, home.person + Vector2i(0, -2))
+
+
+## The farthest cell still on the map of the road to the first big town, or the nearest one if it strayed.
+func _down_the_road(w: GameWorld) -> Vector2i:
+	var plan := w.land.atlas.plan
+	var town := plan.first_town(plan.people)
+	var from := cell_of(Vector2(w.player.x, w.player.y)) + w.map.origin
+	var tiles: Array[Vector2i] = []
+	for i: int in plan.road_to(town):
+		tiles.append(plan.tile_of(plan.cell_at(i)))
+	tiles.append(plan.site_of(town).get_center())
+	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
+	for i: int in range(tiles.size() - 1, -1, -1):
+		if room.has_point(tiles[i] - w.map.origin):
+			return LandStream.standing_spot(w.map, tiles[i])
+	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
+	return _along(w, tiles[0])
 
 
 ## The farthest cell still on the map of the way to world tile [param to], or (-1, -1). A player sees the
