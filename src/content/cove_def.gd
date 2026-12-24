@@ -54,6 +54,8 @@ var wall: int = 5
 var sea: int = 0
 ## How far to one side of the middle the way out starts, where that fits (tiles).
 var gate: int = 0
+## Open beach in front of the way out: how far to both sides, and out from it (tiles).
+var landing: Vector2 = Vector2.ZERO
 ## Going inland.
 var way: Array[Piece] = []
 
@@ -80,6 +82,8 @@ static func parse(d: Dictionary) -> CoveDef:
 	c.beach = SceneryDef._pair(d.get("beach", []))
 	c.wall = int(d.get("wall", c.wall))
 	c.gate = int(d.get("gate", 0))
+	if d.has("landing"):
+		c.landing = SceneryDef._pair(d["landing"])
 	c.sea = int(d.get("sea", 0))
 	if d.has("reef"):
 		var from: Dictionary = d["reef"]
@@ -135,6 +139,7 @@ func smaller(part: float) -> CoveDef:
 	c.beach = beach
 	c.wall = wall
 	c.gate = gate
+	c.landing = landing
 	c.sea = sea
 	c.reef = reef
 	for p: Piece in way:

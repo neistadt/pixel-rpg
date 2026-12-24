@@ -315,12 +315,15 @@ truth; propose changes via PR, don't silently diverge.
   - On land rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
-    gets past, a sword makes it jump out and scuttle off. Behind it lies one wide valley (David, Dec 23: a row of
+    gets past, a sword makes it jump out and scuttle off. In front of the gap lies open dry beach, eleven tiles wide
+    ("landing"; David, Dec 24: it was too close to the water). Behind it lies one wide valley (David, Dec 23: a row of
     rooms between rocks felt too much like a gauntlet): trees, tall grass, rabbits, a pond, no set path. Its edges are
     cliffs behind thick woods and water. Crabs hide in a sandy hollow in the middle, come out all around whoever walks
     in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on; its banks
     wind and its rim is wide here and gone there (`wander`; David, Dec 23: not a rectangle).
     So only two things have to be passed, the stubborn crab and the mud.
+    The way out leads where there is land beyond it and the first home with its road has room (David, Dec 24: one
+    ended at the shore, with neither); if they have none there, it is laid in another direction.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.
   - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so

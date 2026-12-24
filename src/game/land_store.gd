@@ -37,6 +37,8 @@ var home_kind: String = "farm"
 var homes: HomeDef = null
 var _home: Homestead = null
 var _home_known: bool = false
+## Found along with the beach ([method _cove_with_home]), not arranged yet.
+var _new_home: Homestead = null
 ## Nobody ever walked in this world before.
 var _new_world: bool = true
 ## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
@@ -145,10 +147,30 @@ func start_cove() -> Cove:
 			_cove.join_gate()
 			_cove.open_sea(self)
 	elif _new_world and scenery != null and scenery.cove != null:
-		_cove = Cove.around(self, start_scene(), scenery.cove)
+		_cove = _cove_with_home()
 		if _cove != null and _folder != "":
 			_write(COVE_FILE, _cove.to_bytes())
 	return _cove
+
+
+## The beach whose way out leads to where the first home and its road have room (David, Dec 24: one ended on a
+## headland, with neither). Where no way does, the best one.
+func _cove_with_home() -> Cove:
+	var best: Cove = null
+	var but: Array[Vector2i] = []
+	while but.size() < 4:
+		var c := Cove.around(self, start_scene(), scenery.cove, but)
+		if c == null:
+			break
+		if best == null:
+			best = c
+		if homes == null:
+			break
+		_new_home = Homestead.around(self, c.exit, c)
+		if _new_home != null:
+			return c
+		but.append(c.inland)
+	return best
 
 
 ## The home of the hero's first neighbor with its road and the ruins, or null: worlds from before it
@@ -166,7 +188,7 @@ func start_home() -> Homestead:
 	# One from before houses had rooms needs another place.
 	if _home == null and (known or _new_world):
 		var cove := start_cove()
-		_home = Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
+		_home = _new_home if _new_home != null else Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
 		if _home != null and _folder != "":
 			_write(HOME_FILE, _home.to_bytes())
 	if _home != null:
