@@ -820,7 +820,7 @@ func _finish_plan() -> void:
 
 
 func _start_when_planned() -> void:
-	if not _starting:
+	if not _starting or pose.begins_with("loading"):
 		return
 	if _plan_task >= 0:
 		# Self-playing runs count frames, so they don't go on without it.
@@ -3980,6 +3980,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("worldgen"):
 		_stage_worldgen()
 		return
+	if pose.begins_with("loading"):
+		_stage_loading()
+		return
 	if pose.begins_with("land"):
 		_stage_land()
 		return
@@ -4695,6 +4698,16 @@ func _stage_worldgen() -> void:
 		shot_ready = true
 
 
+## Screenshots of what shows while a world is made ("loading_new") or comes back ("loading_old").
+func _stage_loading() -> void:
+	if _smoke_frames == 60:
+		_starting = true
+		_progress = WorldPlanner.Progress.new() if pose == "loading_new" else null
+		if _progress != null:
+			_progress.share = 0.8
+	shot_ready = _smoke_frames >= 60
+
+
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
 ## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
@@ -4726,6 +4739,13 @@ func _stage_land() -> void:
 			warp_to(plan.tile_of(forests[int(pose.get_slice("=", 1)) % forests.size()].center))
 	elif pose.begins_with("land_branches"):
 		_stage_branches()
+	elif pose.begins_with("land_road") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var plan := _world.land.store.plan
+		var town := plan.first_town(plan.people)
+		var road := plan.road_to(town)
+		var at := int(pose.get_slice("=", 1))
+		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
