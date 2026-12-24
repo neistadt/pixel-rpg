@@ -140,7 +140,7 @@ func test_another_quest_plays_without_any_code() -> void:
 	again.open(w, "elder")
 	again.next(w)
 	check(again.is_over() and again.stage == "paid", "paid")
-	eq(w.gear.worn("Shirt"), "padded_tunic")
+	check(w.gear.bag().has("padded_tunic"), "for the player to put on")
 	eq(w.leveling.total, before + 25, "experience")
 	var rows := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
 	for row: String in ["talk go", "mission marked den", "mission wolves gone", "mission stage paid", "mission armor padded_tunic", "mission xp"]:

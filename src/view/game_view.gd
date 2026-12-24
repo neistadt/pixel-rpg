@@ -266,6 +266,7 @@ var _hero_menu: HeroMenu
 var _inventory: InventoryView
 var _quests: QuestsView
 var _tip: TipView
+var _lesson: LessonView
 ## What is being said, and who the neighbor is (made when the hero first has one).
 var _talk: TalkView
 var _neighbor: HeroSprites = null
@@ -695,6 +696,14 @@ func _build_ui() -> void:
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
+	_lesson = LessonView.new(_font)
+	_lesson.play = play_sound
+	_lesson.area_of_thing = _area_of_thing
+	_lesson.tapped.connect(_on_lesson_tapped)
+	_lesson.closed.connect(_on_lesson_closed)
+	# Over all the others.
+	_lesson.z_index = 10
+	_ui_layer.add_child(_lesson)
 	_talk = TalkView.new(_font)
 	_ui_layer.add_child(_talk)
 	_log = EventLogView.new(ui_scale)
@@ -1011,6 +1020,9 @@ func close_map() -> bool:
 	if _preview != null and _preview.visible:
 		_preview.visible = false
 		return true
+	if _lesson.open:
+		_lesson.close()
+		return true
 	if _tip.open:
 		_tip.close()
 		return true
@@ -1045,6 +1057,9 @@ func _place_buttons() -> void:
 	_menu_button.visible = not screen_open and not covered
 	var shown := screen_open or (_menu_open and not covered)
 	_hero_button.visible = _menu_button.visible
+	# The lesson takes the taps itself.
+	for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if _lesson.open else Control.MOUSE_FILTER_STOP
 	_tune_button.visible = shown
 	_gear_button.visible = shown
 	_log.button.visible = _log.button.visible and shown
@@ -1136,12 +1151,62 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _inventory.open or _quests.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
 		return
-	show_tip(_world.tips.wanted)
+	if _world.tips.wanted == Tips.GEAR:
+		start_gear_lesson()
+	else:
+		show_tip(_world.tips.wanted)
+
+
+## Leads the player through the inventory with something from their bag.
+func start_gear_lesson() -> void:
+	var id := _equipment.to_try()
+	if id == "":
+		_world.tips.read(_world)
+		return
+	var item_name := str(_equipment.item(id).get("display_name"))
+	var lesson := GearLesson.parse(PixelAssets.read_text(GearLesson.PATH), id, item_name, _equipment.worn(_equipment.place_of(id)) == "", _equipment.item(id) is ArmorDef)
+	if lesson == null:
+		push_error("Bad lesson: " + PixelAssets.last_error)
+		_world.tips.read(_world)
+		return
+	_release_controls()
+	_lesson.start(lesson)
+
+
+## Where on the screen a thing of the lesson is.
+func _area_of_thing(at: String) -> Rect2:
+	match at:
+		"hero_button":
+			return _hero_button.get_global_rect() if _hero_button.visible else Rect2()
+		"inventory":
+			return _hero_menu.area_of(at) if _hero_menu.open else Rect2()
+		"item", "place":
+			return _inventory.area_of("item:" + _lesson.lesson.item) if _inventory.open else Rect2()
+	return _inventory.area_of(at) if _inventory.open else Rect2()
+
+
+func _on_lesson_tapped(at: String) -> void:
+	match at:
+		"hero_button":
+			open_hero_menu()
+		"inventory":
+			_hero_menu.close()
+			open_inventory()
+			_inventory.reveal(_lesson.lesson.item)
+		"item":
+			_inventory.look_at_item(_lesson.lesson.item)
+		_:
+			_inventory._choose(at)
+
+
+func _on_lesson_closed(finished: bool) -> void:
+	_world.tips.read(_world)
+	_world.note("tip", "gear learned" if finished else "gear skipped at " + _lesson.lesson.step().id)
 
 
 ## Shows what is being said. The hero's thumbs let go of the controls for it.
@@ -1256,6 +1321,7 @@ func _refresh_map() -> void:
 	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_quests.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
+	_lesson.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
 	# The log's lines go below the boss bar and the minimap; the whole log below its button.
@@ -1536,7 +1602,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_follow_talk(dt)
 	_keep_game(dt)
@@ -1785,6 +1851,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and (event as InputEventKey).keycode == KEY_M and event.is_pressed() and not event.is_echo():
 		if not close_map():
 			open_map()
+		return
+	if _lesson.open:
+		_lesson.handle(event)
 		return
 	if _tip.open:
 		_tip.handle(event)
@@ -3895,6 +3964,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("inventory"):
 		_stage_inventory()
 		return
+	if pose.begins_with("lesson"):
+		_stage_lesson()
+		return
 	if pose.begins_with("tip") or pose == "hero_menu":
 		_stage_tip()
 		return
@@ -4674,7 +4746,7 @@ func _stage_opening() -> void:
 
 
 ## Screenshots of the inventory: "inventory" with the tunic on, "inventory=off" without it,
-## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one,
+## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one, "compare" one held against what is worn,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
@@ -4699,15 +4771,38 @@ func _stage_inventory() -> void:
 			_equipment.wear(_world, "ragged_leggings", false)
 		if what in ["off", "bare"]:
 			_equipment.wear(_world, Rescue.TUNIC, false)
+		if what == "compare":
+			_equipment.wear(_world, "ragged_shirt", true)
 		open_inventory()
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
 			_inventory.look_at_item(Rescue.TUNIC if what == "look" else "bow")
+		elif what == "compare":
+			_inventory.look_at_item(Rescue.TUNIC)
+			_inventory._choose("compare")
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
 				_equipment.put_in(_world, "longsword", 15)
 			_inventory.stage(what)
 	shot_ready = _smoke_frames > 40
+
+
+## Screenshots of the lesson about the inventory: "lesson=3" at its fourth step, "lesson_bare=4" with no shirt on, "lesson_sword=5" about a sword.
+func _stage_lesson() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 3:
+		_equipment.apply_dict(Equipment.NOTHING)
+		_equipment.take("short_sword")
+		_equipment.take_shield(Mission.SHIELD)
+		if pose.begins_with("lesson_bare"):
+			_equipment.wear(_world, "ragged_shirt", false)
+		_equipment.found.append("longsword" if pose.begins_with("lesson_sword") else Rescue.TUNIC)
+		apply_equipment(true)
+		start_gear_lesson()
+	var past := _smoke_frames - 30
+	if past >= 0 and past % 30 == 0 and past / 30 < int(pose.get_slice("=", 1)):
+		_lesson._choose("thing" if _lesson.lesson.step().tap else "next")
+	shot_ready = past / 30 > int(pose.get_slice("=", 1))
 
 
 ## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;

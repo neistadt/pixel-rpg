@@ -220,9 +220,8 @@ static func _free_spot(w: GameWorld, home: Homestead, from: Vector2i) -> Vector2
 ## The chest is opened: something to wear, and the key.
 func open_chest(w: GameWorld) -> void:
 	step = Step.OPENED
-	if w.gear != null and w.gear.take_armor(TUNIC):
-		w.gear.give_to(w)
-		w.gear_changed = true
+	if w.gear != null:
+		w.gear.find(w, TUNIC)
 	w.sound("pickup")
 	w.note("mission", "chest " + (TUNIC if w.gear != null and w.gear.items().has(TUNIC) else "nothing"))
 	w.save_wanted = true

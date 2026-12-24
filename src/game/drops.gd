@@ -93,14 +93,13 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	return true
 
 
-## Takes a weapon in hand.
+## Takes a weapon in an empty hand, or puts it in the bag.
 static func _take_weapon(w: GameWorld, k: Actors.Pickup) -> bool:
-	if w.gear == null or not w.gear.take(k.def.weapon):
+	if w.gear == null or not w.gear.find(w, k.def.weapon):
 		return false
-	w.gear.give_to(w)
-	w.gear_changed = true
 	w.sound("pickup")
 	w.log_event("hero picks up the %s" % k.def.display_name)
 	w.note("pickup", k.def.id)
-	w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, k.def.display_name.to_upper(), Actors.Gain.Kind.ARROWS))
+	if w.gear.is_worn(k.def.weapon):
+		w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, k.def.display_name.to_upper(), Actors.Gain.Kind.ARROWS))
 	return true

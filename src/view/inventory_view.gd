@@ -16,6 +16,8 @@ const HERO_SCALE := 3.0
 const CARD_W := 178.0
 const PICTURE := 66.0
 const LINE := 11.0
+## The two pictures and names over a comparison.
+const COMPARED := 58.0
 ## Where the places are drawn around the hero, row by row; "" = the hero's room.
 const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", "", "", "Shirt"], ["Gloves", "", "", "", "Belt"],
 	["Leggings", "", "", "", "Boots"], ["Weapon", "Shield", "", "Bow", "Quiver"]]
@@ -27,9 +29,17 @@ var icon: Callable = Callable()
 ## The hero as they look now: func() -> Texture2D.
 var hero: Callable = Callable()
 
+var c_better := Color.html("#73d06a")
+var c_worse := Color.html("#ef6a5a")
+
 var _world: GameWorld
 ## The item looked at closely ("" = none).
 var _look: String = ""
+## Held against what is worn in its place.
+var _comparing: bool = false
+## Where the lines about it are.
+var _details_area: Rect2 = Rect2()
+var _compare_area: Rect2 = Rect2()
 var _touch := BagTouch.new()
 ## The item under the finger, picked up or not yet.
 var _held: String = ""
@@ -64,9 +74,34 @@ func back() -> void:
 		close()
 
 
-## Opens the closer look at an item.
+## Opens the closer look at an item, or closes it ("").
 func look_at_item(id: String) -> void:
 	_look = id
+	_comparing = false
+
+
+## Scrolls the bag to an item.
+func reveal(id: String) -> void:
+	var pocket := _world.gear.pocketed().find(id)
+	if pocket >= 0:
+		_scroll = clampf(_scroll, pocket / BAG_ROWS - _columns() + 1.0, float(pocket / BAG_ROWS))
+		_scroll_to = _scroll
+
+
+## Where something is on the screen: a button, the lines of the closer look ("details"), or an item ("item:" and its id).
+func area_of(id: String) -> Rect2:
+	if id == "compare":
+		return _compare_area if _look != "" else Rect2()
+	if id == "details":
+		return _details_area if _look != "" else Rect2()
+	if id.begins_with("item:"):
+		var item := id.trim_prefix("item:")
+		if _look != "":
+			return Rect2()
+		if _world.gear.is_worn(item):
+			return _place_rects.get(_world.gear.place_of(item), Rect2())
+		return _pocket_rects.get(_world.gear.pocketed().find(item), Rect2())
+	return super.area_of(id)
 
 
 func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
@@ -137,7 +172,7 @@ func _handle_items(event: InputEvent) -> void:
 	var start_x := _touch.start.x
 	match _touch.release(touch.index, touch.position, touch.canceled):
 		BagTouch.Doing.PRESSING:
-			_look = _held
+			look_at_item(_held)
 		BagTouch.Doing.CARRYING:
 			_drop(_held, touch.position)
 		BagTouch.Doing.SCROLLING:
@@ -182,6 +217,7 @@ func _wear(id: String, on: bool) -> void:
 		play.call("pickup" if on else "empty")
 
 
+## What a button does.
 func _choose(id: String) -> void:
 	match id:
 		"done":
@@ -189,6 +225,10 @@ func _choose(id: String) -> void:
 		"wear":
 			_wear(_look, not _world.gear.is_worn(_look))
 			_look = ""
+		"compare":
+			_comparing = not _comparing
+			if _comparing:
+				_world.note("gear", "compare " + _look)
 		"next", "before":
 			var all := in_order()
 			_look = all[posmod(all.find(_look) + (1 if id == "next" else -1), all.size())]
@@ -328,16 +368,41 @@ func _draw_look() -> void:
 	# Only the card's own buttons work under it.
 	_rects.clear()
 	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.75))
-	var rows := gear.details(_look)
-	var size := Vector2(CARD_W, 26.0 + maxf(PICTURE, rows.size() * LINE) + BUTTON + 14.0) * u
+	var against := gear.compare(_look)
+	var comparing := _comparing and not against.is_empty()
+	var rows := against if comparing else gear.details(_look)
+	var size := Vector2(CARD_W, 26.0 + (COMPARED + rows.size() * LINE if comparing else maxf(PICTURE, rows.size() * LINE)) + (BUTTON + 5.0) * 2.0 + 9.0) * u
 	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
 	draw_rect(card, c_muted)
 	draw_rect(card.grow(-u), c_back)
 	var at := card.position + Vector2(8.0, 8.0) * u
 	var w := card.size.x - 16.0 * u
-	_text(str(def.get("display_name")), at + Vector2(0.0, 3.0) * u, u, c_gold)
+	_text("Compare" if comparing else str(def.get("display_name")), at + Vector2(0.0, 3.0) * u, u, c_gold)
 	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
-	var picture := Rect2(at + Vector2(0.0, 18.0) * u, Vector2.ONE * PICTURE * u)
+	if comparing:
+		_draw_comparison(rows, at + Vector2(0.0, 18.0) * u, w)
+	else:
+		_draw_details(rows, at + Vector2(0.0, 18.0) * u, w)
+	var y := card.end.y - (BUTTON + 7.0) * u
+	var several := in_order().size() > 1
+	var arrow := 28.0 * u
+	_button("before", "<", Rect2(at.x, y, arrow, BUTTON * u), several, c_box)
+	_button("next", ">", Rect2(at.x + w - arrow, y, arrow, BUTTON * u), several, c_box)
+	var on := gear.is_worn(_look)
+	var middle := Rect2(at.x + arrow + 6.0 * u, y, w - 2.0 * (arrow + 6.0 * u), BUTTON * u)
+	_button("wear", "UNEQUIP" if on else "EQUIP", middle, true, c_box if on else c_gold)
+	middle.position.y -= (BUTTON + 5.0) * u
+	_button("compare", "DETAILS" if comparing else "COMPARE", middle, not against.is_empty(), c_box)
+	# Pointed at even while there is nothing to compare it with.
+	_compare_area = middle
+	_rects["card"] = card
+	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+
+
+## The zoomed picture and the lines about the item.
+func _draw_details(rows: Array[Array], at: Vector2, w: float) -> void:
+	var u := _unit
+	var picture := Rect2(at, Vector2.ONE * PICTURE * u)
 	draw_rect(picture, c_outline)
 	draw_rect(picture.grow(-u), c_box)
 	_picture(_look, picture.grow(-4.0 * u))
@@ -348,15 +413,33 @@ func _draw_look() -> void:
 		var value := str(row[1])
 		_text(value, Vector2(at.x + w - PixelText.width(_font, value) * u, y), u, c_white)
 		y += LINE * u
-	y = card.end.y - (BUTTON + 7.0) * u
-	var several := in_order().size() > 1
-	var arrow := 28.0 * u
-	_button("before", "<", Rect2(at.x, y, arrow, BUTTON * u), several, c_box)
-	_button("next", ">", Rect2(at.x + w - arrow, y, arrow, BUTTON * u), several, c_box)
-	var on := gear.is_worn(_look)
-	_button("wear", "UNEQUIP" if on else "EQUIP", Rect2(at.x + arrow + 6.0 * u, y, w - 2.0 * (arrow + 6.0 * u), BUTTON * u), true, c_box if on else c_gold)
-	_rects["card"] = card
-	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+	_details_area = Rect2(x, picture.position.y, at.x + w - x, y - picture.position.y).grow(u)
+
+
+## What is worn on the left, the item on the right, line by line; green is better, red is worse.
+func _draw_comparison(rows: Array[Array], at: Vector2, w: float) -> void:
+	var u := _unit
+	var side := 34.0 * u
+	var ids: Array[String] = [_world.gear.worn(_world.gear.place_of(_look)), _look]
+	for i: int in 2:
+		var middle := at.x + w * (0.25 + 0.5 * i)
+		var box := Rect2(Vector2(roundf(middle - side / 2.0), at.y), Vector2(side, side))
+		draw_rect(box, c_gold if i == 1 else c_outline)
+		draw_rect(box.grow(-u), c_box)
+		_picture(ids[i], box.grow(-2.0 * u))
+		_centered("On now" if i == 0 else "This one", at.y + side + 2.0 * u, u, c_muted, middle)
+		var id_name := str(_world.gear.item(ids[i]).get("display_name"))
+		var s := _small_scale()
+		_centered(id_name, at.y + side + 12.0 * u, s, c_gold if i == 1 else c_white, middle)
+	var y := at.y + COMPARED * u
+	for row: Array in rows:
+		_centered(str(row[0]), y, u, c_muted, at.x + w / 2.0)
+		_text(str(row[1]), Vector2(at.x, y), u, c_white)
+		var value := str(row[2])
+		var better := int(row[3])
+		_text(value, Vector2(at.x + w - PixelText.width(_font, value) * u, y), u, c_better if better > 0 else c_worse if better < 0 else c_white)
+		y += LINE * u
+	_details_area = Rect2(at, Vector2(w, y - at.y)).grow(u)
 
 
 ## A square with an item in it ("" = empty). [param seen]: how solid it is. [param chosen]: an item carried could go here.

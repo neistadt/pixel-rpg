@@ -496,3 +496,103 @@ func test_games_from_before_the_pockets() -> void:
 	d["pockets"] = ["nothing_like_it", "longsword", "longsword"]
 	b.apply_dict(d)
 	eq(b.pocketed(), ["short_sword", "longsword", "flame_sword"] as Array[String], "nonsense is left out")
+
+
+func test_a_find_goes_on_only_if_it_replaces_nothing() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	var w := _hero_with(e)
+	check(e.find(w, "short_sword") and w.weapon.id == "short_sword", "into the empty hand")
+	check(e.find(w, "old_shield") and w.has_shield(), "on the empty arm")
+	check(e.find(w, "longsword") and w.weapon.id == "short_sword" and e.bag() == (["longsword"] as Array[String]), "better or not: in the bag")
+	eq(w.gains.size(), 1, "says so")
+	check(e.find(w, "padded_tunic") and e.worn("Shirt") == "ragged_shirt", "even instead of rags")
+	check(not e.find(w, "nothing_like_it"), "no such thing")
+	e = _empty()
+	w = _hero_with(e)
+	check(e.find(w, "padded_tunic") and e.worn("Shirt") == "padded_tunic", "nothing on")
+	near(w.defense(), 10.0, 0.001, "and at once of use")
+
+
+func test_the_first_armor_waits_in_the_bag_for_its_lesson() -> void:
+	var e := _empty()
+	var w := _hero_with(e)
+	w.tips.book = TipDef.parse(asset("content/tips.json"))
+	w.tips.restart(true)
+	e.find(w, "short_sword")
+	w.tips.update(w)
+	eq(w.tips.wanted, "", "a sword needs none")
+	e.find(w, "padded_tunic")
+	eq([e.worn("Weapon"), e.worn("Shirt")], ["short_sword", ""], "waits, though they wear nothing")
+	w.time += 10.0
+	w.tips.update(w)
+	eq(w.tips.wanted, Tips.GEAR, "the lesson")
+	w.tips.read(w)
+	w.time += 10.0
+	w.tips.update(w)
+	check(w.tips.wanted != Tips.GEAR and not w.tips.waits_for_gear(), "once")
+
+
+func test_comparing_with_what_is_worn() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	e.found.append_array(["padded_tunic", "short_sword"] as Array[String])
+	eq(e.compare("padded_tunic"), [["Defense", "+0", "+10", 1], ["Weight", "0.2 kg", "2.0 kg", -1]] as Array[Array], "better, but heavier")
+	eq(e.compare("short_sword"), [] as Array[Array], "nothing in hand")
+	eq(e.compare("ragged_shirt"), [] as Array[Array], "not with itself")
+	e.take("flame_sword")
+	var rows := e.compare("short_sword")
+	check(rows.any(func(r: Array) -> bool: return r == ["Element", "Fire", "-", 0]), "what only one has")
+
+
+func test_the_lesson_fits_what_is_worn() -> void:
+	var text := asset("content/gear_lesson.json")
+	var ids: Array[Array] = [[], []]
+	var sword := GearLesson.parse(text, "longsword", "Longsword", false, false)
+	check(sword.steps.size() == 8 and not sword.steps[3].say.contains("Defense"), "about a sword")
+	for bare: int in 2:
+		var l := GearLesson.parse(text, "padded_tunic", "Padded tunic", bare == 1, true)
+		check(l != null and l.step().say.contains("padded tunic"), "names it")
+		while l.step() != null:
+			check(not l.step().say.contains("{"), l.step().say)
+			ids[bare].append(l.step().id)
+			l.go_on()
+	eq(ids[0], ["menu", "inventory", "pick", "stats", "compare", "compared", "equip", "done"])
+	eq(ids[1], ["menu", "inventory", "pick", "stats", "nothing_to_compare", "equip", "done"], "only told about it")
+
+
+func test_the_words_of_the_lesson_stay_beside_the_thing() -> void:
+	var safe := Rect2(0, 0, 1000, 600)
+	var size := Vector2(400, 200)
+	for thing: Rect2 in [Rect2(10, 10, 50, 50), Rect2(900, 500, 50, 50), Rect2(100, 250, 100, 300), Rect2(500, 20, 300, 560)] as Array[Rect2]:
+		var box := Rect2(LessonView.box_beside(thing, size, safe), size)
+		check(safe.encloses(box) and not box.intersects(thing), str(thing))
+
+
+func test_the_lesson_comes_with_the_first_thing_to_swap() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	var w := _hero_with(e)
+	w.tips.book = TipDef.parse(asset("content/tips.json"))
+	w.tips.restart(true)
+	e.find(w, "short_sword")
+	e.wear(w, "ragged_shirt", false)
+	e.wear(w, "short_sword", false)
+	eq(e.to_try(), "", "their own things, and rags, are nothing to swap")
+	e.wear(w, "short_sword", true)
+	e.find(w, "longsword")
+	eq(e.to_try(), "longsword", "a second sword, long before any quest")
+	var def := EnemyDef.parse_all(asset("content/enemies.json"))[0]
+	var foe := Actors.Enemy.new(def, w.player.x + 30.0, w.player.y)
+	w.enemies.append(foe)
+	w.tips.on = false
+	w.update(0.01)
+	w.tips.on = true
+	w.time += 10.0
+	w.tips.update(w)
+	check(w.tips.wanted != Tips.GEAR, "not in a fight")
+	w.enemies.clear()
+	w.tips.wanted = ""
+	w.time += 10.0
+	w.tips.update(w)
+	eq(w.tips.wanted, Tips.GEAR, "then")
