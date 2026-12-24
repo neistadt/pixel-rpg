@@ -13,6 +13,10 @@ const OUT_OF_VIEW := 280.0
 const NEAR := 3
 ## How far from the middle a pack buries itself (px).
 const RING := 80.0
+## How far around its spot one on the way to the ruins looks for room (tiles), and one of its kind
+## with its home this close (px) already has that spot.
+const ROOM := 6
+const SAME_SPOT := 160.0
 
 ## The map the share of animal zones was worked out for.
 var _map: DungeonMap = null
@@ -87,6 +91,47 @@ static func pick(w: GameWorld, cell: Vector2i) -> EnemyDef:
 		if roll < 0.0:
 			return def
 	return null
+
+
+## Puts slow animals out along the way to the ruins of the first mission, outside [param known]
+## cells: a heart or two before the guardian, for whoever needs one.
+static func line_the_way(w: GameWorld, z: int, known: Rect2i) -> void:
+	if w.map.home == null:
+		return
+	var kinds: Array[EnemyDef] = []
+	for def: EnemyDef in w.enemy_defs():
+		if def.wild != null and def.wild.lives != null and def.wild.lives.on_the_way:
+			kinds.append(def)
+	if kinds.is_empty():
+		return
+	var spots := w.map.home.along_the_way()
+	for i: int in spots.size():
+		var def := kinds[i % kinds.size()]
+		var at := _room_near(w, spots[i] - w.map.origin, def.radius)
+		var there := Vector2(at) * GridPhysics.TILE + Vector2.ONE * GridPhysics.TILE * 0.5
+		if at.x < 0 or known.has_point(at) or w.fallen.cleared(at + w.map.origin) or there.distance_to(Vector2(w.player.x, w.player.y)) < OUT_OF_VIEW:
+			continue
+		if w.enemies.any(func(e: Actors.Enemy) -> bool: return e.def == def and e.home.distance_to(there) < SAME_SPOT):
+			continue
+		var e := Actors.Enemy.new(def, there.x, there.y)
+		w.enemies.append(e)
+		settle(w, e)
+		e.lives_in = [w.place_key(), z]
+
+
+## The cell nearest [param cell] where something [param radius] px wide can stand on dry land, or (-1, -1).
+static func _room_near(w: GameWorld, cell: Vector2i, radius: float) -> Vector2i:
+	for r: int in ROOM:
+		for dy: int in range(-r, r + 1):
+			for dx: int in range(-r, r + 1):
+				var at := cell + Vector2i(dx, dy)
+				if maxi(absi(dx), absi(dy)) != r or at.x < 0 or at.y < 0 or at.x >= w.map.width or at.y >= w.map.height:
+					continue
+				var g := w.map.ground_at(at.x, at.y)
+				var middle := (Vector2(at) + Vector2.ONE * 0.5) * GridPhysics.TILE
+				if g != null and g.walkable and not g.wade and not g.mire and not GridPhysics.overlaps(w.map, middle.x, middle.y, radius, radius):
+					return at
+	return Vector2i(-1, -1)
 
 
 static func _enough(w: GameWorld, def: EnemyDef) -> bool:

@@ -644,6 +644,11 @@ truth; propose changes via PR, don't silently diverge.
   `attacks`, inside it, and after 0.7 s they go for you. Backing out of that range stops them, even as they
   get ready to charge. One you hit fights on for 5 s after the last blow. TUNE Enemies: off = as before.
   Hunters (wolf, bear, snake, mountain lion, hawk) still attack whoever they notice.
+- Slow ones that never run (David, Dec 24: "we need some slower less frequent enemies that are easy to hit on the
+  way to the boss and also to get health"): giant snail, old toad (one hop, then a long rest), tortoise (safe in its shell
+  after a hit until it looks out) and hedgehog (rolls up when you are close; bumping into it then stings). They drop a heart
+  at least half the time. A few live all over the easy zones, and one waits every 24 tiles on the way from the
+  first neighbor to the ruins (`Homestead.along_the_way`).
 - Four-legged animals walk and gallop as real ones do, each foot landing on its own (David, Dec 22:
   "not two front legs at a time"): 8 pictures a stride, played by the ground covered.
 - Unlike monsters, calm or fleeing animals don't hurt to touch, and auto-aim prefers attackers.
