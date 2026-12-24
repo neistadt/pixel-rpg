@@ -218,11 +218,14 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   are in the dungeon (`BackgroundMaker`), with the ground around its door baked ahead.
   Generation itself is still one whole map; per-chunk generation is the next step.
 - First mission, part one (Dec 24): road, signpost, neighbor, talk, shield, lesson and the mark on the map (vision "The
-  first mission"). Next part: the ruins (now only broken stones), boss, chest, den and pet. Claude's suggestions David hasn't
+  first mission"). Claude's suggestions David hasn't
   weighed in on: the home fits the race, no fierce animals on the road, a neighbor who speaks first (TUNE, off).
   Pictures: `scripts/screenshot.sh out.png 2400x1080 --pose=home=yard --seed=1 --hero=male,human,7`.
   Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
   `home=door`); worlds whose home had no rooms get a new place for it.
+- First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`,
+  `chest`, `chest_read`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`. Bots play it to the end.
+  Works in worlds from before that have a home. Not weighed in on by David: what the chest holds, the reward at home.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (built), the dungeon inside the same world with eye
   adaptation at doorways (built: one world map with zones, see vision "Outdoors"), then enemy

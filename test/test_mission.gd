@@ -45,7 +45,7 @@ func _game(store: LandStore, race: String = "human", off: Vector2i = Vector2i(0,
 	w.look = {"sex": "female", "race": race, "seed": 5}
 	w.mission.book = _shared().mission
 	w.play_log.on = true
-	var gear := Equipment.new(_shared().weapons, _shared().shields, _shared().arrows)
+	var gear := Equipment.new(_shared().weapons, _shared().shields, _shared().arrows, _shared().armors)
 	gear.apply_dict(Equipment.NOTHING)
 	gear.take("short_sword")
 	gear.give_to(w)
@@ -277,7 +277,7 @@ func test_the_shield_comes_with_a_lesson() -> void:
 	check(w.has_shield() and w.gear_changed, "on the arm")
 	eq(w.mission.stage, Mission.Stage.PRACTICE)
 	var marks := w.mission.marks(w)
-	eq(marks["ruins"], w.map.home.ruins_area().get_center(), "marked on the map")
+	eq(marks["ruins"], w.map.home.arena(), "marked on the map")
 	# Looking away: they are told off, and nothing is hurt.
 	w.player.aim = Vector2.UP
 	_run(w, 3.0)
@@ -364,3 +364,137 @@ func test_nothing_fierce_settles_on_the_road() -> void:
 			# Its pack may stand a little nearer than the first of them.
 			var tile := Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE)) + w.map.origin
 			check(not w.map.home.yard_area().has_point(tile), e.def.id + " at the neighbor's")
+
+
+# ------------------------------------------------------------------ the ruins
+
+## Beside the ruins' guardian, with nothing said yet.
+func _in_ruins(armed: bool) -> GameWorld:
+	var store := _store(911)
+	var w := _game(store, "human", store.start_home().arena() + Vector2i(0, -4) - store.start_home().person)
+	if armed:
+		w.gear.take_shield(Mission.SHIELD)
+		w.gear.give_to(w)
+	return w
+
+
+func _place(w: GameWorld, tile: Vector2i) -> void:
+	var at := Mission._spot(w, tile)
+	w.player.x = at.x
+	w.player.y = at.y
+	w.player.vx = 0.0
+	w.player.vy = 0.0
+
+
+func _guardian(w: GameWorld) -> Actors.Enemy:
+	for e: Actors.Enemy in w.enemies:
+		if e.def.id == Rescue.GUARDIAN:
+			return e
+	return null
+
+
+## The guardian is beaten, the chest opened and the den unlocked.
+func _unlock(w: GameWorld) -> void:
+	var home := w.map.home
+	_run(w, 0.1)
+	_guardian(w).hp = 0
+	_run(w, 12.0)
+	var r := w.mission.rescue
+	eq(r.step, Rescue.Step.BEATEN, "beaten")
+	check(home.ruins_area().has_point(r.chest) and not home.den.holds(r.chest), "the chest stands in the open")
+	_place(w, r.chest + Vector2i(0, -1))
+	eq(w.mission.near(w), "chest")
+	_tap(w)
+	check(w.mission.talk != null and w.mission.talk.who == "chest", "what is in it")
+	_read(w)
+	eq(r.step, Rescue.Step.OPENED)
+	check(w.gear.body != null and not w.gear.rags, "something to wear")
+	eq(w.player.max_hp, 7, "a coat is worth two hits")
+	var door := home.den.doorstep().position + Vector2i(0, 2) - w.map.origin
+	check(w.map.is_solid(door.x, door.y), "still shut")
+	_place(w, home.den.doorstep().position + Vector2i(0, 1))
+	_run(w, 0.1)
+	check(not w.map.is_solid(door.x, door.y), "the key fits")
+
+
+func test_a_guardian_waits_in_the_ruins_and_leaves_a_chest() -> void:
+	var w := _in_ruins(true)
+	_run(w, 0.1)
+	var e := _guardian(w)
+	check(e != null and e.guarding, "it stands there")
+	check(w.cues.has("boss:" + Rescue.GUARDIAN), "and is introduced")
+	_unlock(w)
+	_run(w, 1.0)
+	check(_guardian(w) == null, "it stays beaten")
+
+
+func test_the_pet_bounces_off_the_shield_and_makes_a_friend() -> void:
+	var w := _in_ruins(true)
+	_unlock(w)
+	var r := w.mission.rescue
+	var home := w.map.home
+	_place(w, home.den.corner + Vector2i(5, 3))
+	var moods: Dictionary = {}
+	var hp := w.player.hp
+	for _i: int in roundi(25.0 / DT):
+		w.player.aim = (Vector2(r.x, r.y) - Vector2(w.player.x, w.player.y)).normalized()
+		w.update(DT)
+		moods[r.mood] = true
+	for mood: Rescue.Mood in [Rescue.Mood.WARNING, Rescue.Mood.CHARGING, Rescue.Mood.DAZED, Rescue.Mood.CLOSER, Rescue.Mood.SNIFFING, Rescue.Mood.HAPPY, Rescue.Mood.WITH_HERO]:
+		check(moods.has(mood), "it goes through " + str(Rescue.Mood.find_key(mood)))
+	eq(w.player.hp, hp, "nobody is hurt")
+	check(r.is_friend(), "friends")
+	# Out of the den and off, with the pet behind.
+	for tile: Vector2i in [home.den.doorstep().position + Vector2i(0, 2), home.den.doorstep().position, home.arena()]:
+		w.has_move_target = true
+		w.move_target = Mission._spot(w, tile)
+		_run(w, 2.5)
+	var far := Vector2(r.x - w.player.x, r.y - w.player.y).length()
+	check(far > 10.0 and far < 60.0, "it follows (%d px)" % far)
+	check(not w.map.is_solid(floori(r.x / GridPhysics.TILE), floori(r.y / GridPhysics.TILE)), "not through walls")
+	# Saved on the way: it is with the hero again.
+	var again := Mission.new()
+	again.apply_dict(w.mission.to_dict())
+	check(again.rescue.is_friend() and not again.rescue.is_here(), "comes back beside them")
+
+
+func test_without_a_shield_the_pet_tires_out() -> void:
+	var w := _in_ruins(false)
+	_unlock(w)
+	var r := w.mission.rescue
+	var hp := w.player.hp
+	for _i: int in roundi(45.0 / DT):
+		if w.player.stagger <= 0.0 and r.mood == Rescue.Mood.WARNING:
+			_place(w, w.map.home.den.corner + Vector2i(5, 3))
+		elif r.mood == Rescue.Mood.HIDING:
+			_place(w, w.map.home.den.corner + Vector2i(5, 3))
+		w.update(DT)
+	check(r.is_friend(), "friends all the same")
+	eq(r._runs, Rescue.TRIES, "after running them over a few times")
+	eq(w.player.hp, hp, "nobody is hurt")
+
+
+func test_with_the_pet_home_the_neighbor_tells_everything() -> void:
+	var store := _store(911)
+	var w := _game(store)
+	var m := w.mission
+	m.stage = Mission.Stage.SEARCH
+	m.marked.assign(["home", "ruins"])
+	eq(m.goal(), "ruins")
+	m.rescue.apply_dict({"step": Rescue.Step.FRIEND, "chest": [0, 0]})
+	eq(m.goal(), "home", "now back with it")
+	_run(w, 3.0)
+	eq(m.rescue.step, Rescue.Step.HOME, "it knows the way from here")
+	check(m.has_news(), "somebody is glad")
+	var before := w.leveling.total
+	_tap(w)
+	_answer(w, "truth")
+	_read(w)
+	eq(m.stage, Mission.Stage.DONE, "done")
+	check(w.leveling.total > before, "it was worth it")
+	check(w.shield_equipped, "whoever came without a shield gets one now")
+	_tap(w)
+	_answer(w, "practice")
+	_read(w)
+	eq(m.stage, Mission.Stage.PRACTICE, "another lesson")
+	eq(int(m.to_dict()["stage"]), Mission.Stage.DONE, "it stays done")

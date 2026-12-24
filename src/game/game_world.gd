@@ -858,6 +858,7 @@ func _move_window(next: DungeonMap) -> void:
 	swim.shift(by)
 	woods.shift(by)
 	respawn.shift(by)
+	mission.rescue.shift(by)
 	for list: Array in [enemies, slashes, waves, arrows, shots, blasts, chunks, claws, deaths, pickups, gains, corpses]:
 		for thing: Object in list:
 			thing.set("x", float(thing.get("x")) + by.x)
@@ -2855,6 +2856,7 @@ func _minion_cap(e: Actors.Enemy) -> int:
 ## A boss fell. The one a dungeon is built around stays beaten (test ones from TUNE don't count).
 func _boss_beaten(e: Actors.Enemy) -> void:
 	chart.boss_beaten(e)
+	mission.rescue.beaten(self, e)
 	leveling.reward(self, e)
 	if below != null and e.guarding:
 		beaten[below.cell] = [Vector2(e.x, e.y), e.facing_left]

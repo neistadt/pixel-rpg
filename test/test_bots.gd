@@ -67,7 +67,7 @@ func _same_end(a: GameWorld, b: GameWorld, what: String) -> void:
 
 
 func _gear() -> Equipment:
-	return Equipment.new(_shared().weapons, _shared().shields, _shared().arrows)
+	return Equipment.new(_shared().weapons, _shared().shields, _shared().arrows, _shared().armors)
 
 
 func test_bots_and_plan_data() -> void:
@@ -372,13 +372,14 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 func test_a_bot_does_the_first_mission() -> void:
 	var o := _order(BotRun.JOURNEY, [], 1)
 	o.style = "sword"
-	o.limit = 180.0
+	o.limit = 400.0
 	var run := BotRun.new(o, _shared(), FOLDER)
-	while not run.done() and not run.world.mission.reached():
+	while not run.done() and run.world.mission.stage != Mission.Stage.DONE:
 		run.advance()
 	run.clean_up()
 	var did := run.world.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
-	for what: String in ["talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins"]:
+	for what: String in ["talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins",
+			"mission guardian beaten", "mission chest padded_coat", "mission den open", "pet friend", "mission done"]:
 		check(did.has(what), what)
 
 

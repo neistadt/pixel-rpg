@@ -313,6 +313,7 @@
         "chance": 0.6,
         "rolls": 6
       }
-    }
+    },
+    {"id": "stone_guardian", "name": "The Guardian", "boss": true, "sprite": "sprites/stone_guardian.json", "corpse": "sprites/stone_guardian_corpse.json", "palette": {}, "hp": 14, "xp": 40, "speed": 17, "behavior": "chase", "immovable": true, "radius": 15, "scale": 1, "weight": 0, "fist": {"reach": 26, "windup": 0.95, "swingTime": 0.32, "cooldown": 1.7, "damage": 1, "knockback": 230, "size": 10, "phase": "any"}, "drops": {"chance": 0.6, "rolls": 3}}
   ]
 }

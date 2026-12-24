@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
+  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters and glads from then on. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
   "names": {
     "human": {"male": ["Odo", "Wilkin", "Tam", "Bram", "Corwin", "Piers", "Joss"], "female": ["Marta", "Hesper", "Greta", "Nell", "Ada", "Joan", "Tilda"]},
     "elf": {"male": ["Ilven", "Sorrel", "Lioren", "Fenn", "Yaril", "Silvan", "Caith"], "female": ["Thessa", "Aerin", "Maelis", "Oriel", "Wren", "Ysolde", "Nimue"]},
@@ -25,16 +25,36 @@
     "Below, the paint has run in the rain. Only one word is left: {name}."
   ],
   "pets": [
-    {"id": "goat", "races": ["human", "orc"], "names": ["Clover", "Flint", "Sage", "Nettle"]},
-    {"id": "ram", "races": ["human", "orc"], "names": ["Bracken", "Stone", "Alder", "Rook"]},
-    {"id": "hound", "races": ["human", "orc"], "names": ["Ash", "Soot", "Thistle", "Warden"]},
-    {"id": "badger", "races": ["elf", "human"], "names": ["Stripe", "Bramble", "Burrow", "Slate"]},
-    {"id": "young stag", "races": ["elf"], "names": ["Dapple", "Rowan", "Hush", "Linden"]},
-    {"id": "fox", "races": ["elf", "human"], "names": ["Ember", "Russet", "Vesper", "Tansy"]},
-    {"id": "bear cub", "races": ["orc", "elf"], "names": ["Moss", "Umber", "Birch", "Dusk"]},
-    {"id": "boar", "races": ["orc"], "names": ["Tusker", "Iron", "Gorse", "Thunder"]},
-    {"id": "wolf pup", "races": ["orc", "elf"], "names": ["Frost", "Echo", "Grey", "Ridge"]},
-    {"id": "lynx", "races": ["orc", "elf"], "names": ["Whisper", "Shadow", "Tuft", "Winter"]}
+    {"id": "goat", "races": ["human", "orc"], "names": ["Clover", "Flint", "Sage", "Nettle"],
+      "sprite": "sprites/animals/mountain_goat.json", "palette": {"2": "#C9A578", "3": "#E8CFA0", "4": "#8A6A4C"},
+      "sounds": {"warn": "goatStamp", "charge": "goatButt", "yelp": "goatBleat", "happy": "goatBleat"}},
+    {"id": "ram", "races": ["human", "orc"], "names": ["Bracken", "Stone", "Alder", "Rook"],
+      "sprite": "sprites/animals/mountain_goat.json", "palette": {"2": "#B9B4A6", "3": "#DDD8C6", "4": "#6F6A66", "5": "#A8743F"},
+      "sounds": {"warn": "goatStamp", "charge": "goatButt", "yelp": "goatBleat", "happy": "goatBleat"}},
+    {"id": "hound", "races": ["human", "orc"], "names": ["Ash", "Soot", "Thistle", "Warden"],
+      "sprite": "sprites/animals/wolf.json", "palette": {"2": "#A5703F", "3": "#CF9C5E", "4": "#6B4329", "5": "#F1DDB8", "6": "#3A241E"},
+      "sounds": {"warn": "wolfSnarl", "charge": "wolfSnarl", "yelp": "wolfYelp", "happy": "wolfYelp"}},
+    {"id": "badger", "races": ["elf", "human"], "names": ["Stripe", "Bramble", "Burrow", "Slate"],
+      "sprite": "sprites/animals/badger.json", "palette": {"2": "#9A8F86", "3": "#CDC3B4", "4": "#4A3A3A"},
+      "sounds": {"warn": "badgerGrowl", "charge": "badgerSnarl", "yelp": "badgerSnarl", "happy": "badgerGrowl"}},
+    {"id": "young stag", "races": ["elf"], "names": ["Dapple", "Rowan", "Hush", "Linden"],
+      "sprite": "sprites/animals/deer.json", "palette": {"2": "#C98F62", "3": "#EBC08E", "4": "#8A5A44", "5": "#FFF3DC"},
+      "sounds": {"warn": "deerSnort", "charge": "deerSnort", "yelp": "deerBleat", "happy": "deerBleat"}},
+    {"id": "fox", "races": ["elf", "human"], "names": ["Ember", "Russet", "Vesper", "Tansy"],
+      "sprite": "sprites/animals/wolf.json", "palette": {"2": "#D9692E", "3": "#F29A4E", "4": "#7A3426", "5": "#FFF0DC", "6": "#3A241E"},
+      "sounds": {"warn": "wolfWhine", "charge": "wolfSnarl", "yelp": "wolfYelp", "happy": "wolfWhine"}},
+    {"id": "bear cub", "races": ["orc", "elf"], "names": ["Moss", "Umber", "Birch", "Dusk"],
+      "sprite": "sprites/animals/badger.json", "palette": {"2": "#7A4E33", "3": "#A8744A", "4": "#4A2E28", "5": "#C79A6B"},
+      "sounds": {"warn": "bearHuff", "charge": "bearHuff", "yelp": "bearHuff", "happy": "bearHuff"}},
+    {"id": "boar", "races": ["orc"], "names": ["Tusker", "Iron", "Gorse", "Thunder"],
+      "sprite": "sprites/animals/wild_boar.json", "palette": {"2": "#8A4E34", "3": "#B87850", "4": "#56302A", "5": "#3A2226"},
+      "sounds": {"warn": "boarSnort", "charge": "boarCharge", "yelp": "boarSqueal", "happy": "boarGrunt"}},
+    {"id": "wolf pup", "races": ["orc", "elf"], "names": ["Frost", "Echo", "Grey", "Ridge"],
+      "sprite": "sprites/animals/wolf.json", "palette": {"2": "#A9B0BE", "3": "#DDE2EA", "4": "#767C8E", "5": "#FFFFFF", "6": "#8FB8F2"},
+      "sounds": {"warn": "wolfSnarl", "charge": "wolfSnarl", "yelp": "wolfYelp", "happy": "wolfYelp"}},
+    {"id": "lynx", "races": ["orc", "elf"], "names": ["Whisper", "Shadow", "Tuft", "Winter"],
+      "sprite": "sprites/animals/mountain_lion.json", "palette": {"2": "#9C958A", "3": "#CFC8BA", "4": "#645E5C", "5": "#FFFFFF"},
+      "sounds": {"warn": "lionGrowl", "charge": "lionYowl", "yelp": "lionYowl", "happy": "lionYowl"}}
   ],
   "tempers": [
     {"id": "gruff",
@@ -311,6 +331,61 @@
     "Look at your map. The cross is {ruins}. {name} is there. I'm sure of it.",
     "The cross on your map. {ruins}. Go while there's light."
   ],
+  "chests": [
+    "Under the dust: a padded coat, folded with care. Somebody meant to come back for it.",
+    "A heavy lid. Inside lies a padded coat, dry and whole, as if it had been waiting.",
+    "The hinges scream. A padded coat, and a name sewn into the collar, too worn to read.",
+    "A traveler's chest. The coat in it is thick and warm. Whoever packed it never got to wear it.",
+    "Old iron, older wood. Inside: a padded coat, stitched for somebody who expected blows."
+  ],
+  "keys": [
+    "Beneath it, a long iron key. From behind the barred door comes a sound. Something is breathing in there.",
+    "A key hangs from the button. It looks like the lock on that barred door. Something scrapes behind it.",
+    "And a key, cold as the stones. There's only one door left here to open.",
+    "A key falls out of the sleeve. Behind the barred door, something small is crying.",
+    "At the bottom lies the key to the barred door. You hear claws on the floor in there. Then nothing."
+  ],
+  "reunions": [
+    "{name}. {name}! Come here. Oh, look at you. You're skin and bone. You're home now. You're home.",
+    "I heard {him} before I saw {him}. I thought I was dreaming it again. {name}. You came back to me.",
+    "No. Is it... {name}! Let me look at you. You're shaking. It's all right. It's over. I'm here.",
+    "I'd started to dig, you know. Under the tree. And now {he}'s standing here. {name}. My {name}.",
+    "{He}'s alive. You found {him} alive. Give me a moment. I didn't let myself believe it."
+  ],
+  "debts": [
+    "You did what nobody here dared to do. I'll not forget it. Sit. I gave you my word about the storm.",
+    "People come through here and make promises. You kept yours. Now I'll keep mine.",
+    "I had nothing left to give you, and you went anyway. Ask me what you came to ask. I'll hold nothing back.",
+    "{He} trusts you. That's enough for me. You wanted to know about the storm. Then listen.",
+    "You went into {ruins} for somebody you'd never met. I owe you everything I know, and I'll tell you now."
+  ],
+  "truths": [
+    "That's all of it, and I can't prove a word. Others will tell you something else, and they'll be just as sure.",
+    "That is what I know. It isn't an answer. Go and ask the others who live in this land. Somebody saw more than I did.",
+    "I wish it were more. I've told you what I believe. Out there you'll meet people who believe otherwise. Hear them too.",
+    "Now you know as much as I do. It's not enough. But nobody has ever put all the pieces side by side. Maybe you will.",
+    "That's everything. We've stopped asking, here. You haven't. Don't let them talk you out of it."
+  ],
+  "changes": [
+    "And it isn't only the sea. Wells go bitter. Animals walk in circles. Nobody here can say why.",
+    "Listen: the storm isn't all of it. Things have gone wrong on land, too. That stone thing in {ruins} never used to move.",
+    "And lately it's worse. Lights over the hills. Birds that fall silent all at once. We bar our doors now.",
+    "The land has changed since the storm grew. Stones that move. Fields that die in one night. Nobody can tell me why."
+  ],
+  "afters": [
+    "{name} sleeps through the night again. So do I. My door is open to you, whenever you pass.",
+    "You again. Good. {name} knew your step before I did.",
+    "Take care out there. If you learn more about the storm, come and tell me. I'd like to know, before I die.",
+    "{He} still won't go near the road. But {he} eats, and {he} plays a little. That's your doing.",
+    "Wear that coat well. It's been through {ruins}, and so have you."
+  ],
+  "glads": [
+    "There. Eat, {name}. Slowly.",
+    "You're safe now. It's over.",
+    "I kept your place by the fire.",
+    "Did you hear that? No? Good. Neither did I.",
+    "Stay where I can see you, {name}."
+  ],
   "hero": {
     "storm": ["I came through a storm out at sea. What is it?", "That storm on the ocean. It wasn't a natural storm, was it?", "My ship broke apart in that storm. What is out there?", "Please. Help me understand the storm around this land.", "Red and purple lightning, out at sea. What did I sail into?"],
     "all_right": ["Are you all right?", "You look troubled.", "Is something wrong?", "You haven't slept."],
@@ -321,6 +396,7 @@
     "more": ["Tell me more about the storm.", "What else do you know about the storm?", "You had more to say about the storm."],
     "where": ["Where do I go again?", "Show me the way again.", "Where was that?"],
     "practice": ["Let me practice blocking.", "Show me the shield again.", "One more lesson."],
+    "truth": ["Now tell me about the storm.", "You promised me the truth about that storm.", "Then help me understand. What is that storm?", "What do you know?"],
     "bye": ["I'm on my way.", "I have to go.", "I'll be back."]
   }
 }

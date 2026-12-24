@@ -13,7 +13,7 @@ func _shared() -> RunRules:
 
 
 func _gear(bare: bool) -> Equipment:
-	var gear := Equipment.new(_shared().weapons, _shared().shields, _shared().arrows)
+	var gear := Equipment.new(_shared().weapons, _shared().shields, _shared().arrows, _shared().armors)
 	gear.apply_dict(Equipment.NOTHING)
 	if not bare:
 		gear.take("short_sword")

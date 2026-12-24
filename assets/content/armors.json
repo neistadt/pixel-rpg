@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "notes": "What the hero can wear. slot: where (only Body so far). hp: hit points it adds. weight: kg, which tires swimmers.",
+  "armors": [
+    {"id": "padded_coat", "name": "Padded coat", "slot": "Body", "hp": 2, "weight": 2.0}
+  ]
+}

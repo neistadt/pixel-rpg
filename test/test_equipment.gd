@@ -3,7 +3,7 @@ extends TestCase
 
 
 func _equipment() -> Equipment:
-	return Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")))
+	return Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")), ArmorDef.parse_all(asset("content/armors.json")))
 
 
 func test_shield_data_parses() -> void:
@@ -222,3 +222,18 @@ func test_a_new_game_starts_in_torn_clothes() -> void:
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
 	check(b.rags, "saved, sword or not")
+
+
+func test_a_coat_is_worn_weighs_and_is_saved() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	var bare := e.weight()
+	check(not e.take_armor("nothing_like_it") and e.rags, "no such armor")
+	check(e.take_armor("padded_coat") and not e.rags, "worn instead of the torn clothes")
+	eq(e.slot_item("Body"), "Padded coat (+2 HP)", "slot")
+	near(e.weight() - bare, 2.0, 0.001, "weighs")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+	eq(b.body.id, "padded_coat", "saved")
+	b.apply_dict(Equipment.NOTHING)
+	check(b.body == null, "a new game starts without it")

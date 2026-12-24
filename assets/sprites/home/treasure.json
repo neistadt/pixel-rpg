@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "name": "treasure",
+  "width": 28,
+  "height": 24,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#4A2E22",
+    "c": "#6E4732",
+    "d": "#93643F",
+    "e": "#B58A3C",
+    "f": "#B98650",
+    "g": "#EBC968"
+  },
+  "pixels": [
+    "....aaaaaaaaaaaaaaaaaaaa....",
+    "..aageeddddddddddddddgeeaa..",
+    ".affgeeffffffffffffffgeeffa.",
+    ".addgeeddddddddddddddgeedda.",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "acccgeeccccaaaaaaccccgeeccca",
+    "acccgeeccccaggggaccccgeeccca",
+    "aaaaaaaaaaaaeeeeaaaaaaaaaaaa",
+    "afffgeeffffaeaaeaffffgeefffa",
+    "adddgeeddddaeaaeaddddgeeddda",
+    "adddgeeddddaeeeeaddddgeeddda",
+    "adddgeeddddaaaaaaddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "abbbgeebbbbbbbbbbbbbbgeebbba",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "adddgeeddddddddddddddgeeddda",
+    "acccgeeccccccccccccccgeeccca",
+    "acccgeeccccccccccccccgeeccca",
+    ".aaaaaaaaaaaaaaaaaaaaaaaaaa."
+  ]
+}

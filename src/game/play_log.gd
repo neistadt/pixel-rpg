@@ -54,12 +54,12 @@ func add(w: GameWorld, kind: String, what: String, amount: float) -> void:
 	rows.append(r)
 
 
-## Where the hero is, in words: "outdoors", "fort", "home", "dungeon", "dungeon B2".
+## Where the hero is, in words: "outdoors", "fort", "home", "den", "dungeon", "dungeon B2".
 static func place_of(w: GameWorld) -> String:
 	if w.map.fort != null:
 		return "fort"
 	if w._in_fort is HomeSite:
-		return "home"
+		return "den" if (w._in_fort as HomeSite).kind == "den" else "home"
 	var z := w.hero_zone()
 	if z == DungeonMap.ZONE_OUTDOORS:
 		return "outdoors"
