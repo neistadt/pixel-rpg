@@ -344,6 +344,7 @@ func _tab_worldgen() -> void:
 	_slider("Saved worlds to keep (now %d). 0 = all; else a new game deletes the ones played longest ago, for good" % LandStore.worlds().size(), 0.0, 10.0, 1.0, "worlds_kept")
 	_col.add_child(_button("Show the world preview", func() -> void: _game.open_world_preview()))
 	_toggle("Debug map (also a button on the full map): shows all zones, tap to go there", "warp_map")
+	_toggle("Map can show whose land is whose (off = only once the hero has been told)", "owners_on_map")
 	_slider("World size (tiles per side; 450 tiles = 1 minute's walk)", 1024.0, 8192.0, 256.0, "world_tiles")
 	_slider("Typical zone size (tiles across)", 160.0, 1200.0, 40.0, "zone_tiles")
 	_slider("Smallest zone (share of the typical area)", 0.1, 1.0, 0.05, "zone_smallest")

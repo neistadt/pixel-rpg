@@ -108,6 +108,11 @@ func site_of(town: Placed) -> Rect2i:
 	return Rect2i(tile_of(town.cell) - town.site / 2, town.site)
 
 
+## Does any people own land here? Not in worlds from before that.
+func has_owners() -> bool:
+	return zones.any(func(z: Zone) -> bool: return z.people != "")
+
+
 ## The town a hero of [param race] comes to first (the one with the road), or null.
 func first_town(race: String) -> Placed:
 	for f: Placed in features:

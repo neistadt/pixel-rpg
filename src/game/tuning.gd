@@ -102,6 +102,8 @@ var eye_adapt_time: float = 1.6
 ## the screen's short side.
 ## Testing: the larger world's map shows everything, and a tap on it goes there.
 var warp_map: bool = true
+## Testing: the map can show whose land is whose though nobody has told the hero.
+var owners_on_map: bool = false
 var minimap: bool = true
 var minimap_size: float = 0.24
 ## Tiles across the minimap, and across the screen's short side on the full world map (both
