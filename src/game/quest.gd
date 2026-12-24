@@ -107,7 +107,7 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 		"race":
 			return str(w.look.get("race", "human")) == id
 		"wears":
-			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else not w.gear.clothes.is_empty())
+			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.is_armored())
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 	return false

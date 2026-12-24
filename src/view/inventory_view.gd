@@ -206,9 +206,9 @@ func in_order() -> Array[String]:
 	return out.filter(func(id: String) -> bool: return id != "")
 
 
-## Screenshots: a finger that drags the coat, or scrolls the bag.
+## Screenshots: a finger that drags the tunic, or scrolls the bag.
 func stage(what: String) -> void:
-	var from: Vector2 = (_place_rects["Coat"] as Rect2).get_center() if what == "drag" else (_pocket_rects[8] as Rect2).get_center()
+	var from: Vector2 = (_place_rects["Shirt"] as Rect2).get_center() if what == "drag" else (_pocket_rects[8] as Rect2).get_center()
 	var to: Vector2 = (_pocket_rects[3] as Rect2).get_center() if what == "drag" else from - Vector2(PITCH * 2.0 * _unit, 0.0)
 	var press := InputEventScreenTouch.new()
 	press.position = from

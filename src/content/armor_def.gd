@@ -12,6 +12,8 @@ var icon_path: String = ""
 var defense: int = 0
 ## Kilograms: the more the hero carries, the faster swimming tires them.
 var weight: float = 0.0
+## Sex -> the part of characters/parts.json it is worn as.
+var looks: Dictionary = {}
 
 
 ## Returns all armor, or an empty array if any entry is invalid (see PixelAssets.last_error).
@@ -26,6 +28,7 @@ static func parse_all(text: String) -> Array[ArmorDef]:
 		a.icon_path = str(item.get("icon", ""))
 		a.defense = int(item.get("defense", 0))
 		a.weight = float(item.get("weight", 0.0))
+		a.looks = item.get("looks", {})
 		if a.id == "" or a.icon_path == "" or not Equipment.ARMOR_SLOTS.has(a.slot) or a.defense < 0 or a.weight < 0.0:
 			PixelAssets.last_error = "Armor '%s' is invalid" % a.id
 			return []

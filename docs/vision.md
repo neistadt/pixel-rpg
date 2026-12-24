@@ -165,13 +165,16 @@ truth; propose changes via PR, don't silently diverge.
 - Defense (David, Dec 24): armor never adds health, it adds to the hero's defense, and every enemy's `attack` strength
   (`enemies.json`, `animals.json`) is held against it, so that strong enemies overpower armor to nothing and better armor has to be found.
   An attack as strong as the defense loses 25% of its harm, one half as strong 75% (the most), one twice as strong or more nothing
-  (`GameWorld.softened`; the curve and the numbers are Claude's). The padded coat has 10: a slime (8) loses 37%, a brute (16) 6%,
+  (`GameWorld.softened`; the curve and the numbers are Claude's). The padded tunic has 10: a slime (8) loses 37%, a brute (16) 6%,
   the Stone Slime boss (25) and a bear (22) nothing.
 - Hits are whole points, so what armor takes away adds up from hit to hit (`GameWorld._spared`): at 25% every fourth hit of 1 does
   nothing, shown as "ARMOR" over the hero. Blasts ignore armor (Claude's call). TUNE Weapons: armor strength.
-- Armor has eight places (David, Dec 24): helmet, amulet, coat, shirt, gloves, belt, leggings, boots (`slot` in `armors.json`). Only the
-  coat exists so far.
-- Claude's calls: the bag weighs as much as wearing it (swimming); without a coat or shirt the hero is back in their torn clothes.
+- Armor has eight places (David, Dec 24): helmet, amulet, coat, shirt, gloves, belt, leggings, boots (`slot` in `armors.json`). So far there are a
+  ragged shirt, ragged leggings and the padded tunic (a shirt).
+- Claude's calls: the bag weighs as much as wearing it (swimming).
+- Rags (David, Dec 24): the ragged shirt and leggings every hero starts in are items, only for their looks (0 defense), to be sold one day.
+  With nothing on, men wear white underwear and women white underwear and a tank top. The hero looks like what they wear, piece by
+  piece (`looks` in `armors.json`, `PaperDoll.dressed`); they stay barefoot until there are boots. For quests rags don't count as armor.
 
 ## Swimming and weight (Dec 22, David)
 
@@ -296,8 +299,7 @@ truth; propose changes via PR, don't silently diverge.
   upright ("view" of the shipwreck in `scenery.json`). The sword lies just outside, in sight once the view moves back.
 - The beginning teaches by playing (David, Dec 23), in three steps, all built: the bare start,
   the tips and deep mud.
-  - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
-    to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
+  - The hero wakes in torn clothes, barefoot (items, see "Inventory"), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
   - No rock walls stand out in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the
     farther out, carries you back until you have been through the deep mud once; after that the sea is open, also for
@@ -357,8 +359,8 @@ truth; propose changes via PR, don't silently diverge.
     about it; everybody remembers the time before.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
-    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (10 defense; `armors.json`), and
-    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and defense are Claude's choice.
+    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded tunic (10 defense; `armors.json`), and
+    the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.

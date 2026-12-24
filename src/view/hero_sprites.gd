@@ -33,8 +33,8 @@ static func creation() -> PaperDoll.Creation:
 
 
 ## The look a sex, race and seed roll to. Falls back to the first sex and race.
-## [param rags]: in torn clothes.
-static func roll(sex: String, race: String, seed_value: int, rags: bool = false) -> PaperDoll.Look:
+## [param worn]: the parts they wear by slot ([method Equipment.looks]); null = the whole clothes they were rolled with.
+static func roll(sex: String, race: String, seed_value: int, worn: Variant = null) -> PaperDoll.Look:
 	var c := creation()
 	if c == null:
 		push_error("Bad creation data: " + PaperDoll.last_error)
@@ -42,7 +42,7 @@ static func roll(sex: String, race: String, seed_value: int, rags: bool = false)
 	var s: String = sex if c.sexes.has(sex) else str(c.sexes.keys()[0])
 	var r: String = race if c.races.has(race) else str(c.races.keys()[0])
 	var rolled := PaperDoll.roll(c, s, r, seed_value)
-	return PaperDoll.ragged(c, rolled) if rags and rolled != null else rolled
+	return PaperDoll.dressed(c, rolled, s, worn) if worn is Dictionary and rolled != null else rolled
 
 
 func _init(hero_look: PaperDoll.Look) -> void:
@@ -77,8 +77,8 @@ func _init(hero_look: PaperDoll.Look) -> void:
 				_textures[key + ":-" + arm_name] = PixelAssets.make_texture(rest)
 				_white[key + ":-" + arm_name] = PixelAssets.make_texture(rest, {}, true)
 			palette = sprite.palette
-			if sprite.palette.has("p"):
-				sleeve = sprite.palette["p"]
+			if sprite.palette.has(look.arms):
+				sleeve = sprite.palette[look.arms]
 			if sprite.palette.has("o"):
 				outline = sprite.palette["o"]
 	arms = part_set.arms

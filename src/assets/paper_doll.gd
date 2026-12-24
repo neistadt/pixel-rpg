@@ -46,6 +46,10 @@ class Look:
 	var parts: PackedStringArray = PackedStringArray()
 	## Group -> chosen option.
 	var ramps: Dictionary = {}
+	## What the legs, the feet and the arms are drawn with where they are drawn on their own (letters of the ramps).
+	var legs: String = "q"
+	var feet: String = "l"
+	var arms: String = "p"
 
 
 static func parse_parts(text: String) -> PartSet:
@@ -120,8 +124,8 @@ class Creation:
 	var races: Dictionary = {}
 	## Ramp group -> option ids rolled for every character (e.g. cloth).
 	var ramp_pools: Dictionary = {}
-	## Part id -> the one in its place in torn clothes ("" = none).
-	var rags: Dictionary = {}
+	## Sex -> the part under everything that can be put on or taken off.
+	var bare: Dictionary = {}
 
 
 class Choice:
@@ -143,7 +147,7 @@ static func parse_creation(text: String) -> Creation:
 	creation.races = _parse_choices(d.get("races", {}))
 	var pools: Dictionary = d.get("pools", {})
 	creation.ramp_pools = _string_lists(pools.get("ramps", {}))
-	creation.rags = d.get("rags", {})
+	creation.bare = d.get("bare", {})
 	if creation.layers.is_empty() or creation.sexes.is_empty() or creation.races.is_empty():
 		last_error = "Creation needs layers, sexes and races"
 		return null
@@ -201,16 +205,30 @@ static func roll(creation: Creation, sex: String, race: String, seed_value: int)
 	return look
 
 
-## The same look in torn clothes.
-static func ragged(creation: Creation, look: Look) -> Look:
+## The same look with [param worn] on instead of the clothes it was rolled with: parts by the slot they are worn in,
+## over what is under everything.
+static func dressed(creation: Creation, look: Look, sex: String, worn: Dictionary) -> Look:
 	var out := Look.new()
-	out.id = look.id + "_rags"
-	out.label = look.label
 	out.ramps = look.ramps.duplicate()
+	out.label = look.label
+	var clothes: PackedStringArray = [str(creation.bare.get(sex, ""))]
+	for slot: String in ["Leggings", "Boots", "Shirt", "Coat", "Belt", "Gloves", "Amulet"]:
+		clothes.append(str(worn.get(slot, "")))
+	out.id = "%s_%s" % [look.id, "_".join(clothes)]
+	var pools: Dictionary = (creation.sexes[sex] as Choice).pools
+	var took_off := PackedStringArray()
+	for slot: String in ["boots", "tunic"]:
+		took_off.append_array(pools.get(slot, PackedStringArray()))
 	for part: String in look.parts:
-		var worn := str(creation.rags.get(part, part))
-		if worn != "":
-			out.parts.append(worn)
+		if not took_off.has(part):
+			out.parts.append(part)
+		if pools.get("body", PackedStringArray()).has(part):
+			for id: String in clothes:
+				if id != "":
+					out.parts.append(id)
+	out.legs = "l" if str(worn.get("Leggings", "")) != "" else "a"
+	out.feet = "l" if str(worn.get("Boots", "")) != "" else "a"
+	out.arms = "p" if str(worn.get("Shirt", "")) + str(worn.get("Coat", "")) != "" else "a"
 	return out
 
 

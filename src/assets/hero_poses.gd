@@ -91,12 +91,12 @@ static func compose(part_set: PaperDoll.PartSet, ramps: PaperDoll.Ramps, look: P
 					var left_out := step.clear.any(func(r: Rect2i) -> bool: return r.has_point(Vector2i(x, y)))
 					row += "." if left_out else frame.pixels[y][x]
 				piece.append(row)
-		elif not look.parts.has("boots"):
-			# Barefoot: the boots' color is skin.
-			var bare := PackedStringArray()
+		else:
+			# Drawn in boots and the leggings of the usual clothes.
+			var worn_rows := PackedStringArray()
 			for row: String in piece:
-				bare.append(row.replace("l", "a"))
-			piece = bare
+				worn_rows.append(row.replace("l", look.feet).replace("q", look.legs))
+			piece = worn_rows
 		piece = turned(piece, step.turn)
 		for y: int in piece.size():
 			var ty := step.to.y + y
