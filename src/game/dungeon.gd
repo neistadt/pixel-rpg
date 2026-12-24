@@ -117,6 +117,8 @@ var props: Array[Scenery.Prop] = []
 var cove: Cove = null
 ## The home of the hero's first neighbor, wherever it is in this world.
 var home: Homestead = null
+## The waypoints on it or beside it.
+var waypoints: Array[WaypointSites.Site] = []
 ## The towns that reach into it.
 var towns: Array[TownSite] = []
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in

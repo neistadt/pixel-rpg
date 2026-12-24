@@ -30,6 +30,16 @@
   "pickup": {"wave": "square", "freq": 880, "duty": 0.5, "sustain": 0.1, "decay": 0.1, "volume": 0.22, "step": 1.5, "stepAt": 0.06},
   "shoot": {"wave": "triangle", "freq": 700, "freqEnd": 1400, "sustain": 0.02, "decay": 0.06, "volume": 0.3, "noise": 0.3},
   "empty": {"wave": "square", "freq": 180, "duty": 0.3, "sustain": 0.03, "decay": 0.04, "volume": 0.2},
+  "waypoint": {"layers": [
+    {"wave": "triangle", "freq": 196, "freqEnd": 392, "sustain": 0.7, "decay": 0.9, "volume": 0.2, "vibrato": 0.02, "vibratoRate": 6},
+    {"wave": "triangle", "freq": 587, "sustain": 0.5, "decay": 1.1, "volume": 0.16, "step": 1.5, "stepAt": 0.35},
+    {"wave": "triangle", "freq": 1175, "sustain": 0.2, "decay": 1.2, "volume": 0.07, "vibrato": 0.03, "vibratoRate": 9}]},
+  "travel": {"layers": [
+    {"wave": "triangle", "freq": 220, "freqEnd": 880, "sustain": 0.8, "decay": 0.7, "volume": 0.2, "vibrato": 0.03, "vibratoRate": 8},
+    {"wave": "noise", "freq": 500, "freqEnd": 3200, "sustain": 0.8, "decay": 0.6, "volume": 0.09}]},
+  "arrive": {"layers": [
+    {"wave": "triangle", "freq": 880, "freqEnd": 294, "sustain": 0.4, "decay": 0.7, "volume": 0.18, "vibrato": 0.03, "vibratoRate": 8},
+    {"wave": "noise", "freq": 2600, "freqEnd": 400, "sustain": 0.3, "decay": 0.5, "volume": 0.07}]},
   "levelUp": {"layers": [
     {"wave": "square", "freq": 523, "duty": 0.4, "sustain": 0.26, "decay": 0.4, "volume": 0.16, "step": 1.5, "stepAt": 0.13},
     {"wave": "triangle", "freq": 659, "sustain": 0.26, "decay": 0.55, "volume": 0.24, "step": 1.6, "stepAt": 0.26},
