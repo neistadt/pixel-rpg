@@ -392,6 +392,44 @@ func _land_map(plan: WorldPlan, px: float) -> LandMap:
 	return map
 
 
+func test_the_map_can_show_whose_land_is_whose() -> void:
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.world_tiles = 2048
+	var plan := WorldPlanner.plan(WorldDef.parse(asset("content/world.json")), o, 42, "elf")
+	var atlas := WorldAtlas.new(plan)
+	var free := -1
+	for z: WorldPlan.Zone in plan.zones:
+		if z.people == "" and free < 0:
+			free = plan.zones.find(z)
+	var spots: Array[int] = []
+	for id: int in [plan.start_zone(), free]:
+		for i: int in atlas.spots.size():
+			if plan.zone_at(atlas.tile_of(i) / plan.cell_tiles) == id:
+				atlas.spots[i] = 1
+				atlas.news.append(i)
+				atlas._know(i)
+				spots.append(i)
+				break
+	var map := LandMap.new(PixelAssets.parse_font(asset("ui/font5x7.json")), [Color.DARK_GREEN])
+	map.open(atlas, Vector2.ZERO)
+	var before := map._image.get_data()
+	map.show_owners(true)
+	eq(map._owners_seen, {"elf": true, "": true} as Dictionary[String, bool], "only those whose land was seen")
+	var colors: Array[Color] = []
+	for i: int in spots:
+		colors.append(map._image.get_pixel(i % atlas.size, atlas.size - 1 - i / atlas.size))
+	check(colors[0] != colors[1], "told apart")
+	eq(map._image.get_pixel(0, 0).a, 0.0, "nothing of what is unknown")
+	map.show_owners(false)
+	check(map._image.get_data() == before, "and back")
+	check(not atlas.knows_owners, "a stranger doesn't know")
+	atlas.knows_owners = true
+	var again := WorldAtlas.new(plan)
+	again.restore(WorldAtlas.pack(atlas.snapshot()))
+	check(again.knows_owners, "once told, the hero remembers")
+	map.free()
+
+
 func test_a_tap_on_the_debug_map_offers_every_place_there() -> void:
 	var plan := _plan(42)
 	var map := _land_map(plan, 2.0)
