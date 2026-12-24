@@ -118,11 +118,15 @@ func test_enemies_live_on_its_ground_floor() -> void:
 	var site := _all(store)[0]
 	var g := _game(store, site)
 	var inside := 0
+	var settled := 0
 	for e: Actors.Enemy in g.enemies:
 		var tile := Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE)) + g.map.origin
-		inside += 1 if site.is_inside(tile) else 0
+		if site.is_inside(tile):
+			inside += 1
+			# The others of a pack aren't counted.
+			settled += 0 if e.lives_in.is_empty() else 1
 	check(inside > 0, "enemies inside")
-	eq(g._count_enemies().get(DungeonMap.ZONE_DUNGEON, 0), inside, "all in the mountain")
+	eq(g._count_enemies().get(DungeonMap.ZONE_DUNGEON, 0), settled, "all in the mountain")
 	check(g.enemies.size() > inside, "and outside")
 
 

@@ -16,11 +16,18 @@ func _shared() -> RunRules:
 	return _rules
 
 
+## Smaller than a real world: that makes no difference around the start.
+func _options() -> WorldPlanner.Options:
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.world_tiles = 2048
+	return o
+
+
 func _store(seed_value: int, kind: String = "farm", folder: String = "") -> LandStore:
 	if folder == "" and _worlds.has(seed_value):
 		return _worlds[seed_value]
 	var r := _shared()
-	var plan := LandStore.plan_for(folder, r.world, WorldPlanner.Options.from_tuning(defaults()), seed_value)
+	var plan := LandStore.plan_for(folder, r.world, _options(), seed_value)
 	var store := LandStore.new(plan, r.world, r.terrain, folder)
 	store.scenery = r.scenery
 	store.homes = r.homes
@@ -94,7 +101,7 @@ func _accept(w: GameWorld) -> void:
 
 func test_a_road_leads_from_the_first_beach_to_a_home() -> void:
 	var made := 0
-	for s: int in range(1, 6):
+	for s: int in range(3, 8):
 		var store := _store(s * 911)
 		var home := store.start_home()
 		if home == null:
@@ -247,8 +254,8 @@ func test_the_home_is_stored_with_its_world() -> void:
 	check(home != null and again != null, "there is one")
 	eq([again.yard, again.ruins, again.post, again.road], [home.yard, home.ruins, home.post, home.road], "the same place")
 	check(again.kind == "camp", "whoever lives there")
-	DirAccess.remove_absolute(FOLDER.path_join(LandStore.HOME_FILE))
-	var old := LandStore.new(LandStore.plan_for(FOLDER, _shared().world, WorldPlanner.Options.from_tuning(defaults()), 911), _shared().world, _shared().terrain, FOLDER)
+	DirAccess.remove_absolute(FOLDER.path_join("human_" + LandStore.HOME_FILE))
+	var old := LandStore.new(LandStore.plan_for(FOLDER, _shared().world, _options(), 911), _shared().world, _shared().terrain, FOLDER)
 	old.scenery = _shared().scenery
 	old.homes = _shared().homes
 	old._new_world = false

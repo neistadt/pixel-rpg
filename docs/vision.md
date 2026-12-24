@@ -268,8 +268,22 @@ truth; propose changes via PR, don't silently diverge.
   dungeon start isn't saved. OTHER on the title looks through older games.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
   played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
-- Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
-  typical zone takes about a minute.
+- Size (David, Dec 24: twice as wide): about 10 minutes to walk across, 4096 tiles, some 70 to 80 zones; TUNE
+  Worldgen "World size". A typical zone takes about a minute. Fast travel comes with the waypoints, only between them.
+- Whose land it is (David, Dec 24; `PeoplePlanner`, `peoples` in `world.json`): humans, elves and orcs each own one
+  connected land of about a sixth of the zones; about half of all zones belong to nobody. TUNE Worldgen sets the share
+  for new worlds, 0 = none. Zone names there come from the race's own words.
+  - Each land has 4 to 5 towns and one capital, far from the coast where the hero wakes up. A town is a place in the
+    plan (`town`, `capital`, with its own name): 72x64 tiles of level, dry, bare ground (`WorldPlan.site_of`).
+  - The hero washes ashore at the edge of their own race's land. Every race has its start in every world
+    (`WorldPlan.origins`), so REPLAY with another race begins on another beach of the same world. The land is the same
+    for all; difficulty counts from each start.
+  - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
+    neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
+  - The player's map says nothing about any of this until it is discovered; the debug map shows the towns, and the
+    preview has a view of who owns what.
+  - Worlds from before keep their size and have no territories.
+- While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
 - Rivers (David, Dec 22: the first ones looked unnatural): a few rounds of running water carve
   the heights first, so streams gather down valleys into rivers that bend and widen toward the
@@ -280,7 +294,7 @@ truth; propose changes via PR, don't silently diverge.
   local languages; biomes.
 - Difficulty rises with the walk from the start, but for the odd dangerous pocket. To be
   adjusted once heroes and monsters have levels.
-- Features (dungeons now; villages, towers, castles, ruins, mines later) are data: density per
+- Features (dungeons, forts and the places of towns now; towers, castles, ruins, mines later) are data: density per
   zone, lands they may be in, ground they like. `required` lists what every world must have and
   how far from the start; missions will rely on it. One dungeon is always near the start.
 - Crossing between zones: open by default. Mountains are shut off from every other land by a

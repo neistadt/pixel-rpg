@@ -170,7 +170,7 @@ func _place_foes() -> void:
 ## A new game in the larger world, like [method GameView.walk_world] starts one.
 func _wash_ashore() -> void:
 	clean_up()
-	var plan := LandStore.plan_for(_folder, rules.world, WorldPlanner.Options.from_tuning(world.tuning()), order.seed_value)
+	var plan := LandStore.plan_for(_folder, rules.world, WorldPlanner.Options.from_tuning(world.tuning()), order.seed_value, str(world.look["race"]))
 	var stream := LandStream.new(LandStore.new(plan, rules.world, rules.terrain, _folder))
 	stream.in_step = true
 	stream.store.scenery = rules.scenery
