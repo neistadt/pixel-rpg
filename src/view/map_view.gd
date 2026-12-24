@@ -157,7 +157,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
 	_moments = moments
-	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "town", "capital"]:
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "town", "capital", "waypoint"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])
@@ -235,6 +235,7 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	down_button.position = Vector2(safe.get_center().x + gap, y)
 	land.marks.clear()
 	land.marks.assign(_marks())
+	land.waypoints.assign(world.waypoints.awake.values())
 	if land.visible:
 		land.refresh(screen, safe, unit, tuning.warp_map, _land_tile(), y - unit * 2.0 if up_button.visible else safe.end.y)
 	_level_bar.queue_redraw()
@@ -912,6 +913,9 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 			draw_texture_rect_region(sheet.texture, shown, Rect2((shown.position - corner) / px, shown.size / px))
 	if level == SURFACE:
 		_draw_entrances(view, at, px, icon_px)
+		if _world.map.windowed:
+			for tile: Vector2i in _world.waypoints.awake.values():
+				_draw_icon("waypoint", _to_screen(Vector2(tile - _world.map.origin) + Vector2(0.5, 0.5), view, at, px), icon_px, view)
 		if _world.map.windowed and not open:
 			_draw_marks(view, at, px, icon_px)
 	else:

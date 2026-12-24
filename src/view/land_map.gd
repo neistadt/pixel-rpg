@@ -40,6 +40,8 @@ var px: float = 0.0
 ## Marks on the map: [icon, tile, name, is it where to go], and the icons by id.
 var marks: Array[Array] = []
 var mark_icons: Dictionary = {}
+## The waypoints the hero woke (tiles).
+var waypoints: Array[Vector2i] = []
 var _font: PixelAssets.PixelFont
 ## Ground index -> its color on the map.
 var _colors: Array[Color] = []
@@ -89,6 +91,18 @@ func _init(font: PixelAssets.PixelFont, colors: Array[Color], entrance: Texture2
 
 ## Shows what [param atlas] knows with the hero ([param tile]) in the middle.
 func open(atlas: WorldAtlas, tile: Vector2) -> void:
+	picture(atlas)
+	if atlas.visited.size() != _outlined:
+		_outlines = outlines(atlas.plan, atlas.visited)
+		_outlined = atlas.visited.size()
+	_seen_lines = seen_part(_outlines, atlas)
+	_hero = tile
+	center = tile
+	visible = true
+
+
+## The land seen so far, one pixel per spot of [param atlas] and north up ([method pixel_of]).
+func picture(atlas: WorldAtlas) -> Texture2D:
 	if atlas != _atlas:
 		_atlas = atlas
 		_image = Image.create_empty(atlas.size, atlas.size, false, Image.FORMAT_RGBA8)
@@ -108,13 +122,13 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_paint(atlas.news[k])
 	_painted = atlas.news.size()
 	_texture.update(_image)
-	if atlas.visited.size() != _outlined:
-		_outlines = outlines(atlas.plan, atlas.visited)
-		_outlined = atlas.visited.size()
-	_seen_lines = seen_part(_outlines, atlas)
-	_hero = tile
-	center = tile
-	visible = true
+	return _texture
+
+
+## Where a tile of the world is on [method picture].
+static func pixel_of(atlas: WorldAtlas, tile: Vector2) -> Vector2:
+	var spot := tile / WorldAtlas.SPOT + Vector2.ONE * WorldAtlas.MARGIN
+	return Vector2(spot.x, atlas.size - spot.y)
 
 
 ## Colors the land seen by whose it is, or back to how it looks.
@@ -357,6 +371,9 @@ func _draw() -> void:
 	for found: Array in _atlas.entrances.values():
 		for at: Vector2i in found:
 			_icon(_entrance, at)
+	for at: Vector2i in waypoints:
+		if _town_at(at) == null:
+			_icon(mark_icons.get("waypoint", null), at)
 	_named.clear()
 	for m: Array in marks:
 		_draw_mark(m)
@@ -427,10 +444,23 @@ func _name(plan: WorldPlan, id: int, color: Color) -> void:
 		_text(words[k], (at + Vector2(-wide / 2.0, (k - words.size() / 2.0) * 9.0 * _unit)).round(), _unit, color)
 
 
-## A town the hero has been in: its icon, and its name below unless another one is there.
+## The town around [param tile] if the hero has been in it, else null.
+func _town_at(tile: Vector2i) -> WorldPlan.Placed:
+	for f: WorldPlan.Placed in _atlas.plan.features:
+		if _atlas.towns.has(f.cell) and _atlas.plan.site_of(f).has_point(tile):
+			return f
+	return null
+
+
+## A town the hero has been in: its icon, with the gem beside it once its waypoint is awake, and its name
+## below unless another one is there.
 func _draw_town(f: WorldPlan.Placed) -> void:
 	var tile := _atlas.plan.tile_of(f.cell)
-	_icon(mark_icons.get(f.feature, null), tile)
+	var icon: Texture2D = mark_icons.get(f.feature, null)
+	_icon(icon, tile)
+	var gem: Texture2D = mark_icons.get("waypoint", null)
+	if icon != null and gem != null and waypoints.any(func(at: Vector2i) -> bool: return _town_at(at) == f):
+		_icon(gem, tile, (icon.get_width() + gem.get_width()) / 2.0 + 1.0)
 	var wide := PixelText.width(_font, f.name) * _unit
 	var room := Rect2(_to_screen(Vector2(tile)) + Vector2(-wide / 2.0, 7.0 * _unit), Vector2(wide, 9.0 * _unit))
 	if _named.any(func(other: Rect2) -> bool: return other.intersects(room)):
@@ -451,11 +481,12 @@ func _draw_mark(m: Array) -> void:
 	_text(str(m[2]), room.position.round(), _unit, MapView.BORDER)
 
 
-func _icon(icon: Texture2D, tile: Vector2i) -> void:
+## [param aside]: so many of its pixels to the right.
+func _icon(icon: Texture2D, tile: Vector2i, aside: float = 0.0) -> void:
 	if icon == null:
 		return
 	var size := icon.get_size() * _unit
-	draw_texture_rect(icon, Rect2((_to_screen(Vector2(tile)) - size / 2.0).round(), size), false)
+	draw_texture_rect(icon, Rect2((_to_screen(Vector2(tile)) + Vector2(aside * _unit, 0.0) - size / 2.0).round(), size), false)
 
 
 func _marker(at: Vector2, color: Color) -> void:

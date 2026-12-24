@@ -281,7 +281,8 @@ truth; propose changes via PR, don't silently diverge.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
   - The player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
-    name once the hero has walked in (`WorldAtlas.towns`, stored with the world). The debug map shows the towns, and the
+    name once the hero has walked in (`WorldAtlas.towns`, stored with the world), and the
+    gem beside it once its waypoint is awake (David, Dec 24: beside, not instead). The debug map shows the towns, and the
     preview has a view of who owns what.
   - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
@@ -403,7 +404,7 @@ truth; propose changes via PR, don't silently diverge.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
     hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
     screen's edge if the gate is out of sight.
-  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach:
+  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach, as long as no waypoint is awake:
     the neighbor found them and brought them back, and says so in other words each time, or with the pet, that it stayed beside them (David, Dec 24:
     "a unique case"). They stay by the bed until the hero is on their way (`Recovery`). In a dungeon you still wake by its stairs.
   - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
@@ -472,6 +473,18 @@ truth; propose changes via PR, don't silently diverge.
   arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
   through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
+- Waypoints (`WaypointSites`, `Waypoints`, `WaypointLook`, `TravelView`; David, Dec 24): an old stone with a gem, one in the
+  middle of every town's square and one in every other zone. It sleeps until the hero comes close, then it stays awake for
+  good. At one that is awake the action button shows a gem and opens the list of all the others awake, nearest first,
+  with a map; the hero dissolves into light and comes together there. Fast travel is only between waypoints. The world
+  stands still meanwhile, and the light swells and fades slowly, never a flash. Neither map nor list tells of one that
+  still sleeps. After dying in the open the hero comes to at the nearest one awake, before there is any at the beach
+  or, during the first errand, in the neighbor's bed (David, Dec 24).
+  Their places follow from the plan and the land, so worlds planned before have them too; the first ruins have theirs
+  within 30 tiles or so. TUNE World: wake at waypoints, list opens by itself (off).
+- Finding things gives XP once (`Discoveries`; David, Dec 24): a new zone, dungeon, fort or town, more where it is more
+  dangerous. The amounts are data (`world.json`: `discovery`, `xp` of a feature), TUNE scales them. The zone the hero
+  starts in gives none, nor does what an older saved game had seen already.
 - Steps left: more missions (the first has begun, see above) and closed zones. The easy zones hold animals (see "Animals"); monsters
   picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
