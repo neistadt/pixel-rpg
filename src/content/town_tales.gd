@@ -134,6 +134,14 @@ func lands(people: String) -> Array[String]:
 	return out
 
 
+## What [param food] is called in the town of [param s]: its own word if it is known for one.
+func food_name(s: Story, food: FoodDef) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([s.name, food.id])
+	var word := s.words.get(food.word, "") as String
+	return word if word != "" else _fill(food.name, {}, rng)
+
+
 static func _shuffled(count: int, rng: RandomNumberGenerator) -> Array[int]:
 	var out: Array[int] = []
 	for i: int in count:

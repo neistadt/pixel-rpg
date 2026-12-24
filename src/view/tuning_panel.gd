@@ -185,6 +185,7 @@ func _tab_stamina() -> void:
 	_slider("Swimming cost per second, extra per kg of gear", 0.0, 3.0, 0.1, "swim_drain_per_kg")
 	_slider("Covered in mud: speed", 0.2, 1.0, 0.05, "mud_slow")
 	_slider("Covered in mud: seconds until it is off", 2.0, 60.0, 1.0, "mud_lasts")
+	_slider("Swaying after too much to drink (0 = none)", 0.0, 2.0, 0.1, "drunk_sway")
 
 
 func _tab_dash() -> void:

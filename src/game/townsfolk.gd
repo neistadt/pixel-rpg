@@ -234,6 +234,20 @@ func speak(w: GameWorld, p: Person) -> Quest.Talk:
 		talk.pages.append_array(w.land.store.tales.lands(p.race))
 		w.land.atlas.knows_owners = true
 		w.note("lands", p.race)
+	_hand_out(w, p, talk)
 	w.note("folk", p.role if p.role != "" else p.who, p.said)
 	w.sound("talk")
 	return talk
+
+
+## Shopkeepers give the hero something to eat or drink, as long as there is no gold to pay with.
+func _hand_out(w: GameWorld, p: Person, talk: Quest.Talk) -> void:
+	for food: FoodDef in w.land.store.foods:
+		if p.role == "" or not food.by.has(p.role):
+			continue
+		var called := w.land.store.tales.food_name(_town.story, food)
+		if not w.provisions.has_room_for(food, called):
+			continue
+		var line := food.give[p.said % food.give.size()].replace("{food}", called)
+		talk.pages.append(line.left(1).to_upper() + line.substr(1))
+		w.provisions.add(w, food, called)

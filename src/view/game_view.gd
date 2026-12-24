@@ -90,6 +90,8 @@ var _cam_base: Vector2 = Vector2.ZERO
 var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
 var _pickup_defs: Array[PickupDef] = []
+## How long the panel of things to eat stays open (ms).
+const FOOD_OPEN_MS := 6000
 ## The SWAP animation: seconds since the last swap, and the button icons from before it.
 const SWAP_ANIM_TIME := 0.35
 var _swap_anim: float = SWAP_ANIM_TIME
@@ -151,6 +153,11 @@ var _forts: FortLook = null
 var _homes: HomeDef = null
 var _towns: TownDef = null
 var _tales: TownTales = null
+var _foods: Array[FoodDef] = []
+## The panel of things to eat beside the food button is open until then (ms).
+var _food_open_until: int = 0
+## The food button makes way for SWAP, from 0 to 1.
+var _food_up: float = 0.0
 var _town_view: TownView = TownView.new()
 var _pet_look: PetLook = PetLook.new()
 var _arm_look: ArmLook = ArmLook.new()
@@ -438,7 +445,10 @@ func _ready() -> void:
 		else:
 			_towns = TownDef.parse(PixelAssets.read_text("res://assets/content/towns.json"), _scenery, _homes, _terrain)
 			_tales = TownTales.parse(PixelAssets.read_text("res://assets/content/town_tales.json"))
-			if _towns == null or _tales == null:
+			_foods = FoodDef.parse_all(PixelAssets.read_text("res://assets/content/foods.json"))
+			for food: FoodDef in _foods:
+				_load_texture("food:" + food.id, "res://assets/" + food.sprite_path, {})
+			if _towns == null or _tales == null or _foods.is_empty():
 				push_error("Bad towns: " + PixelAssets.last_error)
 		for id: String in _homes.pieces if _homes != null else {}:
 			_load_texture("prop:" + id, "res://assets/" + (_homes.pieces[id] as FortDef.Piece).sprite_path, {})
@@ -546,6 +556,80 @@ func swap_sets() -> void:
 	_world.log_event("hero swaps to the %s" % _weapon.display_name)
 	if _settings.haptics:
 		Input.vibrate_handheld(15)
+
+
+## A touch on the food button eats if there is only one kind; otherwise it opens a panel to pick from.
+## False if the touch is somewhere else.
+func _touch_food(at: Vector2) -> bool:
+	var held := _world.provisions.held
+	if held.is_empty():
+		return false
+	var is_open := _is_food_open()
+	if is_open and _layout.food_panel(held.size(), _layout.food_scale(_unit())).has_point(at):
+		for i: int in held.size():
+			if _layout.food_row(i, held.size(), _layout.food_scale(_unit())).has_point(at) and _world.provisions.can_eat(_world):
+				_food_open_until = 0
+				_world.provisions.eat(_world, held[i])
+				break
+		return true
+	if _layout.hits_button(at) or not _layout.hits_food(at):
+		return false
+	if is_open:
+		_food_open_until = 0
+	elif held.size() > 1:
+		_food_open_until = Time.get_ticks_msec() + FOOD_OPEN_MS
+	else:
+		_world.provisions.eat(_world, held[0])
+	return true
+
+
+func _is_food_open() -> bool:
+	return _world.provisions.held.size() > 1 and Time.get_ticks_msec() < _food_open_until
+
+
+## The food button above SWAP, once there is something to eat, and the panel it opens.
+func _draw_food_button(u: float) -> void:
+	var held := _world.provisions.held
+	if held.is_empty():
+		return
+	var r := float(_layout.swap_radius)
+	_layout.place_food(_food_up)
+	var at := Vector2(_layout.swap_x, _layout.food_y)
+	var fill := c_muted if _world.provisions.can_eat(_world) else c_shadow_dim
+	_draw_face(at, r, c_gold if _is_food_open() else fill, _textures.get("food:" + held[0].def.id, null), 1.3, 1.0, u)
+	_draw_count(at, r, _world.provisions.portions(), u)
+	if _is_food_open():
+		_draw_food_panel(_layout.food_scale(_unit()))
+
+
+## What the hero carries to eat, a row each: picture, name, what it does and how many.
+func _draw_food_panel(s: float) -> void:
+	var held := _world.provisions.held
+	var panel := _layout.food_panel(held.size(), s)
+	_hud.draw_rect(panel.grow(2.0 * s), c_outline)
+	_hud.draw_rect(panel.grow(s), c_gold)
+	_hud.draw_rect(panel, _talk.c_paper)
+	var seen := Color(1.0, 1.0, 1.0, 1.0 if _world.provisions.can_eat(_world) else 0.5)
+	for i: int in held.size():
+		var row := _layout.food_row(i, held.size(), s)
+		if i > 0:
+			_hud.draw_rect(Rect2(row.position, Vector2(row.size.x, s)), c_outline)
+		var tex: Texture2D = _textures.get("food:" + held[i].def.id, null)
+		if tex != null:
+			var size := tex.get_size() * s * 1.5
+			_hud.draw_texture_rect(tex, Rect2((row.position + Vector2(12.0, 12.0) * s - size / 2.0).round(), size), false, seen)
+		PixelText.draw(_hud, _font, held[i].name.to_upper(), row.position + Vector2(26.0, 4.0) * s, s, c_white * seen)
+		PixelText.draw(_hud, _font, held[i].def.effect().to_upper(), row.position + Vector2(26.0, 13.0) * s, s, c_gold * seen)
+		var many := "x%d" % held[i].count
+		PixelText.draw(_hud, _font, many, row.position + Vector2(row.size.x / s - PixelText.width(_font, many) - 3.0, 4.0) * s, s, c_white * seen)
+
+
+func _draw_count(at: Vector2, r: float, many: int, u: float) -> void:
+	if many < 2:
+		return
+	var spot := (at + Vector2(r * 0.45, r * 0.35)).round()
+	PixelText.draw(_hud, _font, str(many), spot + Vector2(u, u), u, c_outline)
+	PixelText.draw(_hud, _font, str(many), spot, u, c_white)
 
 
 ## Hands the equipped sword and shield to the game. Tweaks show up at once, since the world
@@ -871,6 +955,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	stream.store.homes = _homes
 	stream.store.towns = _towns
 	stream.store.tales = _tales
+	stream.store.foods = _foods
 	stream.store.home_kind = Homestead.kind_for(str(_world.look.get("race", "human")), tuning().home_fits_race)
 	stream.store.tree_amount = tuning().tree_amount
 	stream.store.branch_amount = tuning().branch_amount
@@ -1638,6 +1723,7 @@ func is_outdoors() -> bool:
 func _process(delta: float) -> void:
 	var dt := minf(delta, 0.05)
 	_swap_anim = minf(SWAP_ANIM_TIME, _swap_anim + dt)
+	_food_up = move_toward(_food_up, 1.0 if _equipment.can_swap() else 0.0, dt * 3.0)
 	_start_when_planned()
 	_update_opening(dt)
 	_scale = _pixel_scale()
@@ -1843,7 +1929,7 @@ func _update_trail(dt: float) -> void:
 
 ## Camera position that puts the hero at the screen center, raised by the camera-offset tuning.
 func _update_camera_base() -> void:
-	_cam_base = Vector2(_world.camera.x, _world.camera.y - tuning().camera_offset * _size.y / _scale)
+	_cam_base = Vector2(_world.camera.x, _world.camera.y - tuning().camera_offset * _size.y / _scale) + _world.provisions.sway(tuning().drunk_sway)
 
 
 func _update_move_target() -> void:
@@ -1933,6 +2019,8 @@ func _input(event: InputEvent) -> void:
 			if _map_index < 0 and _map.mini_rect.has_point(touch.position):
 				_map_index = touch.index
 				return
+			if _touch_food(touch.position):
+				return
 			if _equipment.can_swap() and _layout.hits_swap(touch.position) and not _layout.hits_button(touch.position):
 				swap_sets()
 				return
@@ -1985,6 +2073,8 @@ func _input(event: InputEvent) -> void:
 			_dash(_world.player.aim, false)
 		elif key.pressed and key.keycode == KEY_Q:
 			swap_sets()
+		elif key.pressed and key.keycode == KEY_E and not _world.provisions.held.is_empty():
+			_world.provisions.eat(_world, _world.provisions.held[0])
 
 
 func _steer_down(index: int, at: Vector2) -> void:
@@ -3789,6 +3879,7 @@ func _draw_ui() -> void:
 	var swap_fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
 	if _swap_anim < SWAP_ANIM_TIME:
 		_draw_swap_anim(bpos, r, fill, spos, sr, swap_fill, u)
+		_draw_food_button(u)
 		_draw_vitals(u)
 		_draw_boss_bar(u)
 		return
@@ -3814,6 +3905,7 @@ func _draw_ui() -> void:
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
+	_draw_food_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
 	if replay != null:
@@ -5449,7 +5541,7 @@ func _stage_land_dungeon() -> void:
 
 
 ## Screenshots of a town, "land_town=<people>,<where>": square, sign, shop, south, or a
-## role with a storey ("inn1") or with whoever is there talking ("inn_talk").
+## role with a storey ("inn1") or with whoever is there talking ("inn_talk"). A third word "food" or "drunk": what the hero carries.
 func _stage_town() -> void:
 	if _world.land == null:
 		return
@@ -5489,6 +5581,19 @@ func _stage_town() -> void:
 				_world.resume_storey(house, storey, (Vector2(house.corner + f.top().position - _world.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE)
 		if storey == 0:
 			_place_hero(to - Vector2(_world.map.origin))
+	if _smoke_frames == 220 and parts.size() > 2:
+		# "food": something of everything, in its panel ("pouch": closed, "swap": closed, with a bow as well); "drunk": after three drinks.
+		for food: FoodDef in _foods:
+			_world.provisions.add(_world, food, _tales.food_name(town.story, food))
+		_world.gains.clear()
+		if parts[2] == "swap":
+			for i: int in _equipment.weapons.size():
+				if _equipment.weapons[i].ranged:
+					_equipment.ranged_index = i
+			_equipment.melee_index = 0
+			apply_equipment(true)
+		_food_open_until = Time.get_ticks_msec() + (0 if parts[2] in ["pouch", "swap"] else 60000)
+		_world.provisions.tipsy = 3.0 if parts[2] == "drunk" else 0.0
 	if _smoke_frames == 230 and where.ends_with("_talk"):
 		_world.mission.start(_world)
 	if _smoke_frames > 240 and _talk.open:
