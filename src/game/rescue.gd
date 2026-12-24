@@ -14,6 +14,7 @@ const FACTS: Dictionary[String, Step] = {"guardian_beaten": Step.BEATEN, "chest_
 
 const GUARDIAN := "stone_guardian"
 const TUNIC := "padded_tunic"
+const KEY := "den_key"
 ## How near the hero has to be (px): to open the chest, the door with the key, and to scare the pet.
 const CHEST_REACH := 26.0
 const DOOR_REACH := 30.0
@@ -157,6 +158,8 @@ func update(w: GameWorld, home: Homestead, dt: float) -> void:
 	if _map != w.map:
 		_map = w.map
 		_shut_den(w, home, is_locked())
+		if step >= Step.OPENED:
+			w.keyring.make_up(KEY, _key_words(w), not is_locked())
 	mood_time += dt
 	_throw_chest(w, dt)
 	if step == Step.GUARDED:
@@ -262,9 +265,14 @@ func open_chest(w: GameWorld) -> void:
 	step = Step.OPENED
 	if w.gear != null:
 		w.gear.find(w, TUNIC)
+	w.keyring.find(w, KEY, _key_words(w))
 	w.sound("pickup")
 	w.note("mission", "chest " + (TUNIC if w.gear != null and w.gear.items().has(TUNIC) else "nothing"))
 	w.save_wanted = true
+
+
+func _key_words(w: GameWorld) -> Dictionary:
+	return {"ruins": str(w.mission.story.get("ruins", "the ruins"))}
 
 
 func _try_key(w: GameWorld, home: Homestead) -> void:
@@ -275,6 +283,7 @@ func _try_key(w: GameWorld, home: Homestead) -> void:
 	_shut_den(w, home, false)
 	w.sound("door")
 	w.shake = maxf(w.shake, 2.0)
+	w.keyring.use(w, KEY)
 	w.note("mission", "den open")
 	w.save_wanted = true
 

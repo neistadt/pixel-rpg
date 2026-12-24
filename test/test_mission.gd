@@ -487,6 +487,11 @@ func _unlock(w: GameWorld) -> void:
 	w.gear.wear(w, Rescue.TUNIC, true)
 	eq(w.player.max_hp, 5, "armor is no health")
 	near(w.defense(), 10.0, 0.001, "but defense")
+	check(w.keyring.has(Rescue.KEY) and not w.keyring.keys[0].used, "the key is on the ring")
+	w.keyring.keys.clear()
+	r._map = null
+	w.update(0.01)
+	check(w.keyring.has(Rescue.KEY), "also in a game from before there was one")
 	var door := home.den.doorstep().position + Vector2i(0, 2) - w.map.origin
 	check(w.map.is_solid(door.x, door.y), "still shut")
 	_place(w, home.den.doorstep().position + Vector2i(0, 1))

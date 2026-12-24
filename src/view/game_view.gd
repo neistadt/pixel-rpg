@@ -692,6 +692,8 @@ func _build_ui() -> void:
 	_inventory = InventoryView.new(_font)
 	_inventory.play = play_sound
 	_inventory.icon = item_icon
+	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
+	_inventory.key_icon = _key_icon
 	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_ui_layer.add_child(_inventory)
 	_hero_menu.quests_wanted.connect(open_quests)
@@ -1134,6 +1136,14 @@ func item_icon(id: String) -> Texture2D:
 		elif def is ArmorDef:
 			_load_texture(key, "res://assets/" + (def as ArmorDef).icon_path, _hero.palette)
 	return _textures.get(key, null)
+
+
+## The picture of a key, or of the ring for null.
+func _key_icon(def: KeyDef) -> Texture2D:
+	var path := def.icon_path if def != null else "sprites/keyring_icon.json"
+	if not _textures.has(path):
+		_load_texture(path, "res://assets/" + path, {})
+	return _textures.get(path, null)
 
 
 ## Pauses the game for the tip [param id].
@@ -4807,6 +4817,7 @@ func _stage_opening() -> void:
 
 ## Screenshots of the inventory: "inventory" with the tunic on, "inventory=off" without it,
 ## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one, "compare" one held against what is worn,
+## "keys" the keyring with the key to the den, "ring" the screen with it, "keys_none" and "keys_many" without and with more,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
@@ -4831,12 +4842,17 @@ func _stage_inventory() -> void:
 			_equipment.wear(_world, "ragged_leggings", false)
 		if what in ["off", "bare"]:
 			_equipment.wear(_world, Rescue.TUNIC, false)
+		if what in ["keys", "ring", "keys_many"]:
+			for i: int in 5 if what == "keys_many" else 1:
+				_world.keyring._add(Rescue.KEY, {"ruins": ["the Leaning Pillars", "Old Tollgate", "the Broken Hall"][i % 3]}, i % 2 == 1)
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
 		open_inventory()
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
 			_inventory.look_at_item(Rescue.TUNIC if what == "look" else "bow")
+		elif what.begins_with("keys"):
+			_inventory._choose("keys")
 		elif what == "compare":
 			_inventory.look_at_item(Rescue.TUNIC)
 			_inventory._choose("compare")
@@ -4969,6 +4985,8 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 			var there := _world.map.pots.keys()
 			there.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_to(home.arena()) < Vector2(b).distance_to(home.arena()))
 			p.hp = 1
+			r.step = Rescue.Step.UNLOCKED
+			_world.enemies.clear()
 			for tile: Vector2i in [there[0], there[1]]:
 				_world.pots.smash(_world, tile)
 			var at := Mission._spot(_world, there[0])
@@ -5065,7 +5083,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
-## "yard_news" when it can be turned in;
+## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
 ## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
@@ -5080,9 +5098,10 @@ func _stage_home() -> void:
 	_cinematic.stop()
 	var what := pose.get_slice("=", 1)
 	var back := what.ends_with("_back")
+	var near := what.ends_with("_near")
 	var over := what.ends_with("_done")
 	var news := what.ends_with("_news")
-	what = what.trim_suffix("_back").trim_suffix("_done").trim_suffix("_news")
+	what = what.trim_suffix("_back").trim_suffix("_near").trim_suffix("_done").trim_suffix("_news")
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	if home == null:
@@ -5134,6 +5153,8 @@ func _stage_home() -> void:
 	if back and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.FRIEND
 		_place_hero(Vector2(home.arena() + Vector2i(0, -4) - _world.map.origin))
+	if near and _smoke_frames == 24:
+		_place_hero(Vector2(home.arena() + Vector2i(9, -12) - _world.map.origin))
 	if news and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.HOME
 		m.quest.stage = "search"

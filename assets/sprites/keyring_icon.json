@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "name": "keyring_icon",
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "o": "#1A1C2C",
+    "y": "#E8C04A",
+    "l": "#D8D8E0",
+    "m": "#94A3B5",
+    "s": "#566C86"
+  },
+  "pixels": [
+    "....oooooo......",
+    "...oyyyyyyo.....",
+    "..oyyooooyyo....",
+    "..oyo....oyo....",
+    "..oyo....oyo....",
+    "..oyyooooyyo....",
+    "...oyyyyyyo.....",
+    "...omoooomo.....",
+    "..olmso.olmo....",
+    "..olmso.olso....",
+    "...oms...omso...",
+    "...omso..omsso..",
+    "...omsso.omo....",
+    "...omo...omsso..",
+    "...omsso..oo....",
+    "....oo.........."
+  ]
+}
