@@ -197,17 +197,14 @@ static func _tries_text(t: float) -> String:
 
 
 func _add_bots(out: Array[String]) -> void:
-	out.append_array(["| Bot | Group won | Group cost | Boss tries | Journeys that beat a boss | Min per level |", "|---|---|---|---|---|---|"])
+	out.append_array(["| Bot | Group won | Group cost | Boss tries |", "|---|---|---|---|"])
 	for skill: String in ["clumsy", "average", "skilled"]:
 		for style: String in ["sword", "bow", "mix"]:
 			var who := {"skill": skill, "style": style}
-			if pick(who).is_empty():
+			if pick(who.merged({"kind": BotRun.GROUP})).is_empty() and pick(who.merged({"kind": BotRun.BOSS})).is_empty():
 				continue
-			var journeys := pick(who.merged({"kind": BotRun.JOURNEY}))
-			out.append("| %s %s | %s | %s | %s | %s | %s |" % [skill, style, _percent(_share(pick(who.merged({"kind": BotRun.GROUP})), "won")),
-				_percent(cost(who.merged({"kind": BotRun.GROUP}))), _num(tries(who.merged({"kind": BotRun.BOSS}))),
-				"-" if journeys.is_empty() else "%d of %d" % [roundi(_share(journeys, "boss beaten") * journeys.size()), journeys.size()],
-				_num(minutes_per_level(who.merged({"kind": BotRun.JOURNEY})))])
+			out.append("| %s %s | %s | %s | %s |" % [skill, style, _percent(_share(pick(who.merged({"kind": BotRun.GROUP})), "won")),
+				_percent(cost(who.merged({"kind": BotRun.GROUP}))), _num(tries(who.merged({"kind": BotRun.BOSS})))])
 	out.append("")
 
 
@@ -241,6 +238,19 @@ func _add_journeys(out: Array[String]) -> void:
 	out.append("Journeys (wander, find a dungeon, beat its boss; %d runs): %d found a dungeon (after %s min, median), %d beat a boss, one death every %s min." %
 		[all.size(), found.size(), _num(median(found)), roundi(_share(all, "boss beaten") * all.size()), _num(minutes / deaths if deaths > 0 else INF)])
 	_add_tracks(out, all)
+	out.append_array(["", "| Journeys | Found a dungeon | Beat a boss | Deaths each | Min per level |", "|---|---|---|---|---|"])
+	for skill: String in ["clumsy", "average", "skilled"]:
+		var who := {"kind": BotRun.JOURNEY, "skill": skill}
+		var some := pick(who)
+		if some.is_empty():
+			continue
+		var by_found := some.filter(func(r: Dictionary) -> bool: return float(r["dungeon_at"]) >= 0.0)
+		var died := 0
+		for r: Dictionary in some:
+			died += int(r["deaths"])
+		out.append("| %s | %d of %d | %d of %d | %s | %s |" % [skill, by_found.size(), some.size(), roundi(_share(some, "boss beaten") * some.size()), some.size(),
+			_num(float(died) / some.size()), _num(minutes_per_level(who))])
+	out.append("")
 	_add_leveling(out, all)
 	_add_learning(out, all)
 	var killers: Dictionary = {}

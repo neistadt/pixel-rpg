@@ -26,7 +26,8 @@ the data behind it when something needs explaining.
 ## What is played
 
 Nine kinds of bot: clumsy, average or skilled, with a sword, a bow, or both
-(`assets/content/bots.json`). Each plays:
+(`assets/content/bots.json`). Each plays the fights; journeys all start with nothing on the beach, so they only
+differ in skill and use the sword that is found there:
 
 | Kind | What | Ends after at most |
 |---|---|---|
@@ -42,8 +43,8 @@ tries, a level about every 10 minutes early on.
 The bots play like people as far as we can tell, which is for David to judge from the replays:
 they act on what was on the screen a moment ago, move two thumbs at a limited speed, misjudge
 distances, miss tells and drift off now and then. On a journey nobody tells them where a dungeon
-is: they only know what the hero has seen. Sword bots start with nothing, like a new player, and take the sword from
-the beach; bow bots keep their gear, since there is no bow to find yet. They explore like someone with the minimap in the corner
+is: they only know what the hero has seen. They start with nothing, like a new player, and take the sword from
+the beach. They explore like someone with the minimap in the corner
 (`BotScout`; David, Dec 23): they go and look at creatures and forts that are new to them, follow a shore or river
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
@@ -54,7 +55,7 @@ They learn (`BotLearning`; David, Dec 23). A new game starts with someone who ca
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
 `bots.json`. Nobody tells them about the rest: they find out by accident (holding ATK too long, tapping in a
 panic), by seeing it work (a shot that lands though it was aimed elsewhere, a blow the shield stops) or by
-trying a button when it is quiet, or because a tip of the tutorial shows them (`tip`; David, Dec 23: some are tapped away unread, `skipsTips` in `bots.json`: clumsy bots half of them, average ones a quarter, skilled ones hardly any), and then use it more and more. A bow bot therefore starts with its
+trying a button when it is quiet, or because a tip of the tutorial shows them (`tip`; David, Dec 23: some are tapped away unread, `skipsTips` in `bots.json`: clumsy bots half of them, average ones a quarter, skilled ones hardly any), and then use it more and more. In a fight, a bow bot therefore starts with its
 sword. How fast each kind learns is `learns`. Fights that start at a level get the practice journeys have by then
 (`learning` in `bots.json`; at level 1 it is their first minute of fighting). The summary says which features they found out about and after how long:
 **what few of them find, players may never find either**. They don't learn a certain boss by heart: the tenth
