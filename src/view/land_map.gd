@@ -363,7 +363,7 @@ func _draw() -> void:
 		draw_multiline(lines, MapView.BORDER, maxf(1.0, _unit * 0.5))
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
-			if not _atlas.entrances.has(f.cell):
+			if not _atlas.entrances.has(f.cell) and not _atlas.towns.has(f.cell):
 				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.TOWN if f.name != "" else WorldPreview.FEATURE)
 	for p: Vector2i in plan.passes:
 		if _warp or _atlas.has_seen(plan.pass_tile(p)):
@@ -372,10 +372,14 @@ func _draw() -> void:
 		for at: Vector2i in found:
 			_icon(_entrance, at)
 	for at: Vector2i in waypoints:
-		_icon(mark_icons.get("waypoint", null), at)
+		if _town_at(at) == null:
+			_icon(mark_icons.get("waypoint", null), at)
 	_named.clear()
 	for m: Array in marks:
 		_draw_mark(m)
+	for f: WorldPlan.Placed in plan.features:
+		if _atlas.towns.has(f.cell):
+			_draw_town(f)
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
 			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
@@ -440,6 +444,31 @@ func _name(plan: WorldPlan, id: int, color: Color) -> void:
 		_text(words[k], (at + Vector2(-wide / 2.0, (k - words.size() / 2.0) * 9.0 * _unit)).round(), _unit, color)
 
 
+## The town around [param tile] if the hero has been in it, else null.
+func _town_at(tile: Vector2i) -> WorldPlan.Placed:
+	for f: WorldPlan.Placed in _atlas.plan.features:
+		if _atlas.towns.has(f.cell) and _atlas.plan.site_of(f).has_point(tile):
+			return f
+	return null
+
+
+## A town the hero has been in: its icon, with the gem beside it once its waypoint is awake, and its name
+## below unless another one is there.
+func _draw_town(f: WorldPlan.Placed) -> void:
+	var tile := _atlas.plan.tile_of(f.cell)
+	var icon: Texture2D = mark_icons.get(f.feature, null)
+	_icon(icon, tile)
+	var gem: Texture2D = mark_icons.get("waypoint", null)
+	if icon != null and gem != null and waypoints.any(func(at: Vector2i) -> bool: return _town_at(at) == f):
+		_icon(gem, tile, (icon.get_width() + gem.get_width()) / 2.0 + 1.0)
+	var wide := PixelText.width(_font, f.name) * _unit
+	var room := Rect2(_to_screen(Vector2(tile)) + Vector2(-wide / 2.0, 7.0 * _unit), Vector2(wide, 9.0 * _unit))
+	if _named.any(func(other: Rect2) -> bool: return other.intersects(room)):
+		return
+	_named.append(room)
+	_text(f.name, room.position.round(), _unit, WorldPreview.TEXT)
+
+
 func _draw_mark(m: Array) -> void:
 	var at := _to_screen(Vector2(m[1] as Vector2i))
 	if bool(m[3]):
@@ -452,11 +481,12 @@ func _draw_mark(m: Array) -> void:
 	_text(str(m[2]), room.position.round(), _unit, MapView.BORDER)
 
 
-func _icon(icon: Texture2D, tile: Vector2i) -> void:
+## [param aside]: so many of its pixels to the right.
+func _icon(icon: Texture2D, tile: Vector2i, aside: float = 0.0) -> void:
 	if icon == null:
 		return
 	var size := icon.get_size() * _unit
-	draw_texture_rect(icon, Rect2((_to_screen(Vector2(tile)) - size / 2.0).round(), size), false)
+	draw_texture_rect(icon, Rect2((_to_screen(Vector2(tile)) + Vector2(aside * _unit, 0.0) - size / 2.0).round(), size), false)
 
 
 func _marker(at: Vector2, color: Color) -> void:
