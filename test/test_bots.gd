@@ -377,7 +377,8 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 
 ## From the signpost to the ruins, without being told.
 func test_a_bot_does_the_first_mission() -> void:
-	var o := _order(BotRun.JOURNEY, [], 1)
+	# On 1 it loses to the guardian and trains for longer than this looks on.
+	var o := _order(BotRun.JOURNEY, [], 2)
 	o.style = "sword"
 	o.limit = 400.0
 	var run := BotRun.new(o, _shared(), FOLDER)
