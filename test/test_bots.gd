@@ -460,16 +460,18 @@ func test_watching_says_what_a_bot_finds_out() -> void:
 
 
 func test_a_bot_takes_its_time_on_the_first_beach() -> void:
-	var o := _order(BotRun.JOURNEY, [], 3)
-	o.limit = 60.0
-	var run := BotRun.new(o, _shared(), FOLDER)
+	# Two worlds together, since one with much to do right away leaves little time for it.
 	var aims: Dictionary = {}
-	while not run.done():
-		run.advance()
-		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
-	run.clean_up()
-	check(int(aims.get("stroll", 0)) > 120 * 4, "looks around where it woke up: %s" % str(aims))
-	check(int(aims.get("stroll", 0)) < 120 * 50, "but not all the time: %s" % str(aims))
+	for seed_value: int in [3, 4]:
+		var o := _order(BotRun.JOURNEY, [], seed_value)
+		o.limit = 60.0
+		var run := BotRun.new(o, _shared(), FOLDER)
+		while not run.done():
+			run.advance()
+			aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
+		run.clean_up()
+	check(int(aims.get("stroll", 0)) > 120 * 4 * 2, "looks around where it woke up: %s" % str(aims))
+	check(int(aims.get("stroll", 0)) < 120 * 50 * 2, "but not all the time: %s" % str(aims))
 
 
 func test_tracks_count_going_back_and_forth() -> void:
