@@ -468,10 +468,13 @@ func test_tracks_count_going_back_and_forth() -> void:
 
 func test_bots_dont_pace_over_the_same_patch() -> void:
 	var strolled := Vector2i.ZERO
-	for seed_value: int in [1, 3]:
+	# With an errand to run there is no time to stroll.
+	var rules := RunRules.new()
+	rules.mission = null
+	for seed_value: int in [1, 3, 5]:
 		var o := _order(BotRun.JOURNEY, [], seed_value)
 		o.limit = 60.0
-		var run := BotRun.new(o, _shared(), FOLDER)
+		var run := BotRun.new(o, rules, FOLDER)
 		while not run.done():
 			run.advance()
 		run.clean_up()

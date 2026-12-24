@@ -62,6 +62,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	if cove != null:
 		cove.stamp(map, trees)
 		map.cove = cove
+		if store.scenery != null and store.scenery.cove != null and store.scenery.cove.reef != null:
+			props.append_array(Reef.of(cove, store.scenery, map))
 	var home := store.start_home()
 	if home != null:
 		home.stamp(map, trees)
@@ -78,7 +80,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)
 		clear.append(site.clearing())
-	clear.append(Rect2i(scene.hero, Vector2i.ONE))
+	clear.append_array(scene.treeless())
 	if scene.loot != "":
 		# The sword is there to be seen: no tree on it or in front of it.
 		clear.append(Rect2i(Vector2i(scene.loot_at.floor()) - Vector2i(2, 3), Vector2i(5, 6)))

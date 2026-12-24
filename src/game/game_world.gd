@@ -761,6 +761,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	stats.apply(self)
 	_resuming = null
 	ashore.reset()
+	mud.crossed = false
 	tips.restart(false)
 	mission.reset()
 	land = stream

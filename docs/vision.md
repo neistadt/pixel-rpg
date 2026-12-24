@@ -269,14 +269,18 @@ truth; propose changes via PR, don't silently diverge.
   in the sand; they get up while the zone's name comes and wipes away; then the view moves back.
   A tap skips to standing. Enemies wait (`GameWorld.staged`). TUNE Juice: on/off, play it again.
   Only this camera move uses scales between whole numbers.
+  Nothing draws the eye meanwhile (David, Dec 24): no trees, cliffs or sword in what the camera shows, sideways or
+  upright ("view" of the shipwreck in `scenery.json`). The sword lies just outside, in sight once the view moves back.
 - The beginning teaches by playing (David, Dec 23), in three steps, all built: the bare start,
   the tips and deep mud.
   - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
     to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
-  - No rocks stand in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the farther
-    out, carries you back until you have been through the deep mud once. So nobody swims around the crab. Nothing shows
-    the current but the hero drifting. Where the way out runs along the sea it keeps its cliffs.
+  - No rock walls stand out in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the
+    farther out, carries you back until you have been through the deep mud once; after that the sea is open, also for
+    who wakes up here again after a death (David, Dec 24: fine once the tutorial is done). Where the cliffs run into the
+    water, half-sunken boulders, low rocks and pebbles (`Reef`, "reef" in `scenery.json`) go on through the shallows and
+    thin out in the deep, to show there is no way past. Where the way out runs along the sea it keeps its cliffs.
   - On land rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody

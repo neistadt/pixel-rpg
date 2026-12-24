@@ -29,7 +29,7 @@ const CLIFFS := 5
 ## tiles out and so on. Nobody swims or wades against three times this.
 const CURRENT := 0.3
 ## With less and less open country, where there is no room for all of it.
-const PARTS: Array[float] = [1.0, 0.85, 0.7]
+const PARTS: Array[float] = [1.0, 0.85, 0.7, 0.55, 0.4]
 ## Part of the tiles something grows on in coves stored before each piece had its own.
 const GROWN := 0.09
 ## How far from whoever waits nothing grows (tiles).
@@ -243,6 +243,16 @@ func current(at_px: Vector2) -> Vector2:
 	return (to * GridPhysics.TILE - at_px).normalized() * CURRENT * _out[i]
 
 
+## How many tiles out in the current [param tile] is (0 = not in it).
+func steps_out(tile: Vector2i) -> int:
+	if at(tile) != SEA:
+		return 0
+	if _back.is_empty():
+		_chart_current()
+	var c := tile - corner
+	return _out[c.y * size.x + c.x]
+
+
 func _chart_current() -> void:
 	_back.resize(cells.size())
 	_back.fill(-1)
@@ -308,6 +318,11 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 				open[center + o.inland * u + side * v] = BEACH
 	for t: Vector2i in scene.kept:
 		open[t - land.corner] = BEACH
+	# All that is seen while the hero wakes up is beach.
+	for v: Rect2 in scene.views:
+		for y: int in range(floori(v.position.y), ceili(v.end.y)):
+			for x: int in range(floori(v.position.x), ceili(v.end.x)):
+				open[Vector2i(x, y) - land.corner] = BEACH
 	# Out to sea it goes on, for a swim.
 	var wide := def.beach + Vector2.ONE * def.sea
 	var queue: Array[Vector2i] = []

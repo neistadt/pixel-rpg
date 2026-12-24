@@ -536,9 +536,9 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 		stream.home = plan.tile_of(plan.start)
 		var w := _game(stream, stream.home)
 		var name := "seed %d" % seed_value
-		eq(w.map.props.size(), scenery.scenes["shipwreck"].items.size() + 1, name + ": the wreck and the one who had the sword are there")
+		eq(_wreckage(w.map).size(), scenery.scenes["shipwreck"].items.size() + 1, name + ": the wreck and the one who had the sword are there")
 		var to_water := 99
-		for p: Scenery.Prop in w.map.props:
+		for p: Scenery.Prop in _wreckage(w.map):
 			for c: Vector2i in p.cells() if p.def.id == "rowboat" else ([] as Array[Vector2i]):
 				for dy: int in range(-4, 5):
 					for dx: int in range(-4, 5):
@@ -562,7 +562,7 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 			for x: int in w.map.width:
 				solid.append(1 if w.map.is_solid(x, y) else 0)
 		var reached := Terrain._reach(solid, w.map.width, w.map.height, here)
-		for prop: Scenery.Prop in w.map.props:
+		for prop: Scenery.Prop in _wreckage(w.map):
 			for c: Vector2i in prop.cells():
 				var at := c - w.map.origin
 				check(w.map.is_solid(at.x, at.y), name + ": solid")
@@ -572,7 +572,7 @@ func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 					check(w.map.is_solid(n.x, n.y) or reached[n.y * w.map.width + n.x] == 1, name + ": open around it")
 		# The next window has it in the same place.
 		var other := LandWindow.build(store, w.map.origin / S + Vector2i(1, 0))
-		for prop: Scenery.Prop in other.props:
+		for prop: Scenery.Prop in _wreckage(other):
 			for c: Vector2i in prop.cells():
 				check(other.is_solid(c.x - other.origin.x, c.y - other.origin.y), name + ": the same from the next window")
 
@@ -587,3 +587,8 @@ func test_a_world_walked_in_keeps_its_plan() -> void:
 	eq(LandStore.plan_for(FOLDER, _world, other, 7).start, plan.start, "played before: as stored")
 	eq(LandStore.plan_for("", _world, other, 7).world_seed, 7, "never played: planned now")
 	_clear_folder()
+
+
+## The things of the wreck on [param map], without the rocks in the sea.
+func _wreckage(map: DungeonMap) -> Array[Scenery.Prop]:
+	return map.props.filter(func(p: Scenery.Prop) -> bool: return not p.def.id.begins_with("reef"))

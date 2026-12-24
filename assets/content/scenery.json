@@ -1,5 +1,5 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
+  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
   "props": [
     {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
@@ -34,10 +34,16 @@
     {"id": "crate", "sprite": "sprites/fort/crate.json", "blocks": ["#"]},
     {"id": "sack", "sprite": "sprites/fort/sack.json", "blocks": ["#"]},
     {"id": "camp_fire", "sprite": "sprites/home/camp_fire.json", "blocks": ["#"]},
-    {"id": "spears", "sprite": "sprites/fort/rack_spears.json", "blocks": ["##"]}
+    {"id": "spears", "sprite": "sprites/fort/rack_spears.json", "blocks": ["##"]},
+    {"id": "reef_boulder_a", "sprite": "sprites/scenery/reef_boulder_a.json", "blocks": ["#"]},
+    {"id": "reef_boulder_b", "sprite": "sprites/scenery/reef_boulder_b.json", "blocks": ["#"]},
+    {"id": "reef_rocks_a", "sprite": "sprites/scenery/reef_rocks_a.json"},
+    {"id": "reef_rocks_b", "sprite": "sprites/scenery/reef_rocks_b.json"},
+    {"id": "reef_pebbles_a", "sprite": "sprites/scenery/reef_pebbles_a.json"},
+    {"id": "reef_pebbles_b", "sprite": "sprites/scenery/reef_pebbles_b.json"}
   ],
   "scenes": {
-    "shipwreck": {"size": [11, 7], "hero": [4, 1], "ground": "sand", "items": [
+    "shipwreck": {"size": [11, 7], "hero": [4, 1], "view": [9, 4], "ground": "sand", "items": [
       {"prop": "rowboat", "at": [3, 3]},
       {"prop": "barrel", "at": [8, 4]},
       {"prop": "planks", "at": [0.5, 2.3]},
@@ -72,8 +78,8 @@
     ], "patches": [{"ground": "pebbles", "at": [11, 8], "reach": [9.5, 6.5]}, {"ground": "dirt", "at": [10, 5], "reach": [4, 3]}]}
   },
   "cove": {
-    "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). wander: how far the edge where a piece begins winds to and fro. An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
-    "beach": [19, 11], "sea": 9, "wall": 5, "gate": 14,
+    "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. reef: half-sunken rocks where the cliffs run into the sea (boulders block the way, rocks and pebbles don't), in thick = this part of the shallow tiles the current covers, and fewer and fewer up to reach tiles into deep water. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). wander: how far the edge where a piece begins winds to and fro. An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
+    "beach": [19, 11], "reef": {"boulders": ["reef_boulder_a", "reef_boulder_b"], "rocks": ["reef_rocks_a", "reef_rocks_b"], "pebbles": ["reef_pebbles_a", "reef_pebbles_b"], "reach": 3, "thick": 0.6}, "sea": 9, "wall": 5, "gate": 14,
     "way": [
       {"id": "gate", "length": 4, "width": 1, "ground": "sand", "foes": [{"enemy": "stubborn_crab", "at": [2, 0]}]},
       {"id": "valley", "length": 32, "width": 34, "open": true, "ground": "grass,short_grass,grass,grass", "trees": "oak,birch,bush,berry_bush,bush", "grown": 0.05,

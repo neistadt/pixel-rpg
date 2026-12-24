@@ -49,6 +49,9 @@ class Scene:
 	var size: Vector2i = Vector2i.ONE
 	## Where the hero is in it.
 	var hero: Vector2i = Vector2i.ZERO
+	## How far the view reaches from the hero while they wake up (tiles): along the screen's long side and its
+	## short one. The find and trees stay out of it, whichever way the phone is held.
+	var view: Vector2 = Vector2.ZERO
 	## The ground it should be on.
 	var ground: String = ""
 	var items: Array[Item] = []
@@ -99,6 +102,7 @@ static func parse(text: String) -> SceneryDef:
 		scene.size = Vector2i(_pair(from.get("size", [])))
 		scene.hero = Vector2i(_pair(from.get("hero", [])))
 		scene.ground = str(from.get("ground", ""))
+		scene.view = _pair(from.get("view", []))
 		var valid := scene.size.x > 0 and scene.size.y > 0
 		for entry: Dictionary in from.get("items", []):
 			var item := Item.new()
@@ -131,7 +135,19 @@ static func parse(text: String) -> SceneryDef:
 		if s.cove == null:
 			PixelAssets.last_error = "The cove is invalid"
 			return null
+		var reef := s.cove.reef
+		for id: String in reef.boulders + reef.rocks + reef.pebbles if reef != null else PackedStringArray():
+			if s.prop(id) == null:
+				PixelAssets.last_error = "The cove's reef has no prop '%s'" % id
+				return null
 	return s
+
+
+func prop(id: String) -> PropDef:
+	for p: PropDef in props:
+		if p.id == id:
+			return p
+	return null
 
 
 static func _pair(from: Array) -> Vector2:
