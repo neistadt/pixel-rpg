@@ -4,12 +4,14 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 3
+const LINES := 4
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
 	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led"]
 ## What the neighbor's child says.
 const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
+## What the list of quests says.
+const LOG: Array[String] = ["title", "goal_find", "goal_home", "goal_tell", "outcome"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
 const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
 const HERO_TO_CHILD: Array[String] = ["lead", "tell"]
@@ -50,6 +52,9 @@ static func parse(json: String) -> MissionBook:
 	for key: String in ["tempers", "beliefs", "pets", "names", "child_names", "signs", "toss", "places"]:
 		if not d.has(key):
 			missing.append(key)
+	for key: String in LOG:
+		if not (d.get("log", {}) as Dictionary).has(key):
+			missing.append("log." + key)
 	if not missing.is_empty():
 		PixelAssets.last_error = "First mission without " + ", ".join(missing)
 		return null
@@ -141,6 +146,8 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	for key: String in HERO_TO_CHILD:
 		story["hero_" + key] = _said(str(_pick(young, hero[key])), says)
 	story["farewell"] = _shuffled(rng, _data["farewells"]).map(tell)
+	for key: String in LOG:
+		story[key] = _said(str(_data["log"][key]), says)
 	return story
 
 

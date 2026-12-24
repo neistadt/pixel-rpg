@@ -1,10 +1,11 @@
 class_name HeroMenu
 extends MenuScreen
 ## The player's own menu, behind the button with their face by the minimap (David, Dec 23): what
-## there is to manage. The inventory, points and the tutorial for now; missions come here too.
+## there is to manage: points, inventory, quests and the tutorial.
 
 signal points_wanted
 signal inventory_wanted
+signal quests_wanted
 ## Watch the tip of a move again.
 signal tip_wanted(id: String)
 
@@ -29,6 +30,9 @@ func _choose(id: String) -> void:
 	elif id == "inventory":
 		close()
 		inventory_wanted.emit()
+	elif id == "quests":
+		close()
+		quests_wanted.emit()
 	elif id == "tutorial":
 		# Switched on again it starts over.
 		_world.tips.switch(not _world.tips.on)
@@ -67,7 +71,7 @@ func _draw() -> void:
 	y += row
 	var half := floorf((w - 5.0 * u) / 2.0)
 	_button("inventory", "Inventory", Rect2(left, y, half, BUTTON * u), true, c_box)
-	_button("tutorial", "Tutorial: " + ("on" if _world.tips.on else "off"), Rect2(left + w - half, y, half, BUTTON * u), true, c_box)
+	_button("quests", "Quests", Rect2(left + w - half, y, half, BUTTON * u), true, c_box)
 	y += row
 	if not moves.is_empty():
 		_centered("Watch a move again", y + 1.0 * u, u, c_muted)
@@ -78,5 +82,5 @@ func _draw() -> void:
 			var at := Vector2(left + i % IN_ROW * (each + gap), y + i / IN_ROW * row)
 			_button("tip:" + moves[i].id, moves[i].menu, Rect2(at.x, at.y, each, BUTTON * u), true, c_box)
 		y += row * rows
-	var done := 60.0 * u
-	_button("done", "DONE", Rect2(roundf(_safe.get_center().x - done / 2.0), y, done, BUTTON * u), true, c_gold)
+	_button("tutorial", "Tutorial: " + ("on" if _world.tips.on else "off"), Rect2(left, y, half, BUTTON * u), true, c_box)
+	_button("done", "DONE", Rect2(left + w - half, y, half, BUTTON * u), true, c_gold)

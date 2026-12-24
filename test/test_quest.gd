@@ -4,10 +4,10 @@ extends TestCase
 ## A small one with everything the first mission doesn't use: two ways to end, one for orcs only, a fact
 ## that is told, and armor.
 const WOLVES := {
-	"id": "wolves", "start": "open", "places": ["den", "village"], "facts": ["wolves_gone", "lied"],
+	"id": "wolves", "title": "title", "start": "open", "places": ["den", "village"], "facts": ["wolves_gone", "lied"],
 	"stages": {
-		"open": {"goals": [{"at": "den", "until": [{"fact": "wolves_gone"}]}, {"at": "village"}]},
-		"paid": {"final": true}, "sent_away": {"final": true}},
+		"open": {"goals": [{"at": "den", "text": "hunt", "until": [{"fact": "wolves_gone"}]}, {"at": "village", "text": "back", "mark": "turn_in"}]},
+		"paid": {"final": true, "text": "peace"}, "sent_away": {"final": true, "text": "shame"}},
 	"talks": {"elder": {"speaker": "elder",
 		"entries": [
 			{"when": [{"stage": ["paid", "sent_away"]}], "goto": "over"},
@@ -48,8 +48,13 @@ func _game(race: String) -> GameWorld:
 func _quest() -> Quest:
 	var q := Quest.new()
 	q.def = QuestDef.from_dict(_wolves())
-	q.words = {"ask": ["Wolves.", "Many."], "good": ["One.", "Two."], "leave": "Out.", "thanks": "Thanks.", "over": "Yes?", "hero_go": "I'll go.", "hero_lie": "They're gone."}
+	q.find = _find
+	q.words = {"title": "Wolves", "hunt": "Hunt them.", "back": "Go back.", "peace": "Peace.", "shame": "Shame.", "ask": ["Wolves.", "Many."], "good": ["One.", "Two."], "leave": "Out.", "thanks": "Thanks.", "over": "Yes?", "hero_go": "I'll go.", "hero_lie": "They're gone."}
 	return q
+
+
+static func _find(_w: GameWorld, id: String) -> Quest.Site:
+	return Quest.Site.new(Vector2i(5, 6) if id == "den" else Vector2i(7, 8), id)
 
 
 func _rejected(change: Callable, why: String) -> void:
@@ -83,6 +88,9 @@ func test_mistakes_in_a_quest_are_found() -> void:
 	check(QuestDef.from_dict(_wolves()) != null, PixelAssets.last_error)
 	_rejected(func(d: Dictionary) -> void: d["start"] = "nowhere", "no stage 'nowhere' to start in")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"][2]["goto"] = "gone", "no node 'gone'")
+	_rejected(func(d: Dictionary) -> void: d["stages"]["open"]["goals"][0]["mark"] = "star", "no mark 'star'")
+	_rejected(func(d: Dictionary) -> void: d["stages"]["open"]["goals"][0].erase("text"), "a goal without a text")
+	_rejected(func(d: Dictionary) -> void: d["stages"]["paid"].erase("text"), "says how it ended")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"].pop_back(), "the last entry must always fit")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["ask"]["choices"].pop_front(), "no answer that always fits")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["thanks"]["do"].append({"dance": true}), "isn't one of")
@@ -183,3 +191,45 @@ func test_what_is_in_the_bag_is_not_given_again() -> void:
 	q._give(w, "old_shield")
 	check(w.gear.clothes.is_empty() and not w.gear.shield_equipped(), "left in the bag")
 	check(not w.gear.items().has("old_shield"), "no second shield")
+
+
+func test_one_of_several_quests_is_tracked() -> void:
+	var w := _game("human")
+	var first := _quest()
+	var second := _quest()
+	var d := _wolves()
+	d["id"] = "bears"
+	second.def = QuestDef.from_dict(d)
+	# Not taken on yet.
+	var later := second.words
+	second.words = {}
+	var quests := QuestLog.new([first, second])
+	quests.update(w)
+	eq(quests.tracked, "wolves", "the first one by itself")
+	eq(quests.known(), [first] as Array[Quest])
+	check(quests.mark(w) == null, "nobody said where")
+	first.mark(w, "den")
+	first.mark(w, "village")
+	eq([quests.mark(w).kind, quests.mark(w).place.tile], ["spot", Vector2i(5, 6)], "somewhere to go")
+	first.learn(w, "wolves_gone")
+	eq([quests.mark(w).kind, quests.mark(w).place.tile], ["turn_in", Vector2i(7, 8)], "and back again")
+	second.words = later
+	quests.update(w)
+	eq(quests.tracked, "wolves", "a new one doesn't take over")
+	quests.track(w, "")
+	quests.update(w)
+	check(quests.tracked == "" and quests.mark(w) == null, "none, if the player wants it so")
+	var again := QuestLog.new([first, second])
+	again.apply_dict(quests.to_dict())
+	again.update(w)
+	eq(again.tracked, "", "also after closing the game")
+	quests.track(w, "wolves")
+	first.stage = "paid"
+	quests.update(w)
+	eq(quests.tracked, "bears", "the next one when it is over")
+	eq(quests.known(), [second, first] as Array[Quest], "what is over comes last")
+	eq(first.outcome(), "Peace.")
+	second.stage = "paid"
+	quests.update(w)
+	eq(quests.tracked, "", "nothing left to do")
+	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "quest" and r.what == "tracks bears"), "logged")

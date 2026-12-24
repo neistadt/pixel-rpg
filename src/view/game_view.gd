@@ -47,6 +47,7 @@ var c_outline := Color.html("#1a1c2c")
 var c_muted := Color.html("#566c86")
 var c_gold := Color.html("#ffcd75")
 var c_mark_yellow := Color.html("#ffdf3d")
+var c_turn_in := Color.html("#5fe36b")
 var c_mark_red := Color.html("#ff3b3b")
 var c_shadow := Color.html("#b13e53")
 var c_shadow_dim := Color.html("#5d275d")
@@ -263,6 +264,7 @@ var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
 var _hero_menu: HeroMenu
 var _inventory: InventoryView
+var _quests: QuestsView
 var _tip: TipView
 ## What is being said, and who the neighbor is (made when the hero first has one).
 var _talk: TalkView
@@ -684,6 +686,11 @@ func _build_ui() -> void:
 	_inventory.icon = item_icon
 	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_ui_layer.add_child(_inventory)
+	_hero_menu.quests_wanted.connect(open_quests)
+	_quests = QuestsView.new(_font)
+	_quests.play = play_sound
+	_quests.icon = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
+	_ui_layer.add_child(_quests)
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
@@ -1012,6 +1019,9 @@ func close_map() -> bool:
 	if _inventory.open:
 		_inventory.close()
 		return true
+	if _quests.open:
+		_quests.close()
+		return true
 	if _hero_menu.open:
 		_hero_menu.close()
 		return true
@@ -1024,7 +1034,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _tip.open or _talk.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1082,6 +1092,12 @@ func open_inventory() -> void:
 	_inventory.show_for(_world)
 
 
+## The hero's quests, to look at and to track one.
+func open_quests() -> void:
+	_release_controls()
+	_quests.show_for(_world)
+
+
 ## The picture of an item the hero can have (see [method Equipment.items]).
 func item_icon(id: String) -> Texture2D:
 	var key := "item:" + id
@@ -1119,7 +1135,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _inventory.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _inventory.open or _quests.open or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1237,6 +1253,7 @@ func _refresh_map() -> void:
 	_stats.refresh(_size, Rect2(_safe), _unit())
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_inventory.refresh(_size, Rect2(_safe), _unit())
+	_quests.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
@@ -1518,7 +1535,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_follow_talk(dt)
 	_keep_game(dt)
@@ -1782,6 +1799,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if _inventory.open:
 		_inventory.handle(event)
+		return
+	if _quests.open:
+		_quests.handle(event)
 		return
 	if _map.open:
 		_map.handle(event)
@@ -2177,14 +2197,14 @@ func _draw_neighbor(at: Vector2) -> void:
 	draw_texture_rect(tex, r, false)
 	var m := _world.mission
 	if m.has_news(_world) and m.talk == null and m.bark_left <= 0.0:
-		_draw_news(Vector2(roundf(at.x), feet - 29.0 - bob))
+		_draw_news(Vector2(roundf(at.x), feet - 29.0 - bob), c_turn_in if m.can_turn_in(_world) else c_gold)
 
 
-## The mark over the head of somebody with something to say.
-func _draw_news(top: Vector2) -> void:
+## The mark over the head of somebody with something to say; green when a quest can be turned in there.
+func _draw_news(top: Vector2, color: Color = c_gold) -> void:
 	draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
-	draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
-	draw_rect(Rect2(top + Vector2(-1.0, 2.0), Vector2(2.0, 2.0)), c_gold)
+	draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), color)
+	draw_rect(Rect2(top + Vector2(-1.0, 2.0), Vector2(2.0, 2.0)), color)
 
 
 ## Their child: runs, and hops when it calls somebody.
@@ -4853,7 +4873,9 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 
 
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
-## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins";
+## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
+## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
+## "yard_news" when it can be turned in;
 ## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
@@ -4867,6 +4889,10 @@ func _stage_home() -> void:
 		return
 	_cinematic.stop()
 	var what := pose.get_slice("=", 1)
+	var back := what.ends_with("_back")
+	var over := what.ends_with("_done")
+	var news := what.ends_with("_news")
+	what = what.trim_suffix("_back").trim_suffix("_done").trim_suffix("_news")
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	if home == null:
@@ -4895,7 +4921,7 @@ func _stage_home() -> void:
 		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
-		if what in ["lesson", "map", "mini", "again"]:
+		if what in ["lesson", "map", "mini", "again", "quests"]:
 			for k: int in 40:
 				if m.talk == null:
 					break
@@ -4913,8 +4939,20 @@ func _stage_home() -> void:
 					done += 1
 			while what != "hello" and m.talk != null and not m.talk.is_last():
 				m.next(_world)
-	if what in ["map", "mini", "again"]:
+	if what in ["map", "mini", "again", "quests"]:
 		m.lesson = false
+	if back and _smoke_frames == 24:
+		m.rescue.step = Rescue.Step.FRIEND
+		_place_hero(Vector2(home.arena() + Vector2i(0, -4) - _world.map.origin))
+	if news and _smoke_frames == 24:
+		m.rescue.step = Rescue.Step.HOME
+		m.quest.stage = "search"
+		m.quest.marked.assign(["home", "ruins"])
+	if over and _smoke_frames == 24:
+		m.rescue.step = Rescue.Step.HOME
+		m.quest.stage = "done"
+	if what == "quests" and _smoke_frames == 40:
+		open_quests()
 	if what == "again" and _smoke_frames == 30:
 		m.start(_world)
 	if what == "map" and _smoke_frames == 34:
@@ -4942,7 +4980,10 @@ func _stage_home() -> void:
 		shot_ready = shot_ready or m.blocked > 0 and not _world.shots.is_empty() and _world.shots[0].range_left < 62.0
 		_frozen = shot_ready
 		return
-	shot_ready = _smoke_frames > 70
+	if news:
+		# Nobody talks over the picture.
+		m.bark_left = 0.0
+	shot_ready = _smoke_frames > (150 if news else 70)
 
 
 ## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,

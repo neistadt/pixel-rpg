@@ -324,7 +324,7 @@ truth; propose changes via PR, don't silently diverge.
     spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
   - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
   - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
-    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and a list of missions come here. MENU keeps the testing tools.
+    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and the list of quests open from here. MENU keeps the testing tools.
 - The first mission (David, Dec 23): the road, the neighbor, the shield, the ruins with a simple boss and a chest, the den
   behind it, and the pet that comes home with the hero.
   - Where the beach's way out opens into the land a road begins (`Homestead`, laid over the land like the cove), with a
@@ -341,6 +341,11 @@ truth; propose changes via PR, don't silently diverge.
     lost pet; the hero offers to look for it. They give the hero an old shield before the trip and teach blocking on the
     spot: three soft throws to face. Whoever walks off keeps the shield. A better shield stays on the arm.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
+  - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
+    maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that
+    person's head). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
+    a quest to give get a yellow "?". Claude's suggestions: a new quest is tracked by itself if no other is, the
+    player can track none, and the neighbor's home keeps its house on the map.
   - Missions are data (David, Dec 24: later they are to be generated): stages, goals and talks as graphs, with fixed lists of
     conditions and effects, checked so that none can get stuck. See `docs/quests.md`.
   - Every new game tells it differently (David: "a lot of variety"): written pieces picked by the world's seed

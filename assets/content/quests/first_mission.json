@@ -2,14 +2,19 @@
   "formatVersion": 1,
   "notes": "The first mission as a graph (QuestDef; docs/quests.md explains every field). The words are in first_mission.json: MissionBook picks them for each game, and lines and answers here name them.",
   "id": "first_mission",
+  "title": "title",
   "start": "new",
   "places": ["home", "ruins"],
   "facts": ["reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
-    "search": {"goals": [{"at": "ruins", "until": [{"fact": "pet_friend"}]}, {"at": "home"}]},
-    "done": {"final": true}
+    "search": {"goals": [
+      {"at": "ruins", "text": "goal_find", "until": [{"fact": "pet_friend"}]},
+      {"at": "home", "text": "goal_home", "mark": "turn_in", "until": [{"fact": "pet_home"}]},
+      {"at": "home", "text": "goal_tell", "mark": "turn_in"}
+    ]},
+    "done": {"final": true, "text": "outcome"}
   },
   "talks": {
     "person": {

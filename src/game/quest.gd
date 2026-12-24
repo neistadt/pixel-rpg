@@ -26,6 +26,17 @@ class Talk:
 		return pages[page] if page < pages.size() else ""
 
 
+## A place of the quest: where it is (tile of the world) and what it is called on the map.
+class Site:
+	extends RefCounted
+	var tile: Vector2i = Vector2i.ZERO
+	var name: String = ""
+
+	func _init(where: Vector2i, what: String) -> void:
+		tile = where
+		name = what
+
+
 var def: QuestDef = null:
 	set(value):
 		def = value
@@ -41,6 +52,8 @@ var told: Dictionary[String, int] = {}
 var talk: Talk = null
 ## func(fact: String) -> bool: did this happen? For what somebody else keeps track of.
 var happened: Callable = Callable()
+## func(w: GameWorld, id: String) -> Site: where that place is; null = not in this land.
+var find: Callable = Callable()
 ## Something in code that an effect wants to begin ("" = nothing). When it is over, the talk of
 ## the same name is opened.
 var to_start: String = ""
@@ -66,6 +79,32 @@ func is_over() -> bool:
 	return def != null and def.stages.has(stage) and def.stages[stage].final
 
 
+## The hero took it on: it is in the list of quests, from the first stage with something to do.
+func is_known() -> bool:
+	return def != null and def.stages.has(stage) and words.has(def.title) and (is_over() or not goals().is_empty())
+
+
+func goals() -> Array[QuestDef.Goal]:
+	return def.stages[stage].goals
+
+
+func title() -> String:
+	return line(def.title)
+
+
+## How it ended.
+func outcome() -> String:
+	return line(def.stages[stage].text)
+
+
+func line(key: String) -> String:
+	return str(words.get(key, ""))
+
+
+func place(w: GameWorld, id: String) -> Site:
+	return find.call(w, id) if find.is_valid() else null
+
+
 func has_fact(id: String) -> bool:
 	return facts.has(id) or (happened.is_valid() and bool(happened.call(id)))
 
@@ -82,14 +121,20 @@ func mark(w: GameWorld, place: String) -> void:
 		w.note("mission", "marked " + place)
 
 
+## What to do now, or null.
+func aim(w: GameWorld) -> QuestDef.Goal:
+	if def == null or not def.stages.has(stage):
+		return null
+	for g: QuestDef.Goal in goals():
+		if g.until.is_empty() or not holds(w, g.until):
+			return g
+	return null
+
+
 ## The marked place to go to now ("" = none).
 func goal(w: GameWorld) -> String:
-	if def == null or not def.stages.has(stage):
-		return ""
-	for g: QuestDef.Goal in def.stages[stage].goals:
-		if g.until.is_empty() or not holds(w, g.until):
-			return g.at if marked.has(g.at) else ""
-	return ""
+	var g := aim(w)
+	return g.at if g != null and marked.has(g.at) else ""
 
 
 ## Do all of these hold?

@@ -6,6 +6,9 @@ extends RefCounted
 
 const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "left"]
 const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "start"]
+## What a goal looks like on the map: a cross at a place to go to, a green "!" where it can be turned
+## in. Whoever has a quest to give is to get a yellow "?" (David, Dec 24), once there are more of them.
+const MARKS: Array[String] = ["spot", "turn_in"]
 const WORN: Array[String] = ["shield", "armor"]
 
 
@@ -32,14 +35,18 @@ class Goal:
 	extends RefCounted
 	var at: String = ""
 	var until: Array[Term] = []
+	## What to do, for the list of quests (word key).
+	var text: String = ""
+	var mark: String = "spot"
 
 
 class Stage:
 	extends RefCounted
 	## The first one not reached yet is the one to go for.
 	var goals: Array[Goal] = []
-	## The quest is over.
+	## The quest is over, and how it ended (word key).
 	var final: bool = false
+	var text: String = ""
 
 
 ## Where a talk begins: at the first entry whose conditions hold.
@@ -83,6 +90,8 @@ class Talk:
 
 
 var id: String = ""
+## Its name in the list of quests (word key).
+var title: String = ""
 var start: String = ""
 var places: Array[String] = []
 var facts: Array[String] = []
@@ -107,7 +116,12 @@ static func from_dict(d: Dictionary) -> QuestDef:
 
 ## The keys of all words it needs.
 func words() -> Array[String]:
-	var out: Dictionary[String, bool] = {}
+	var out: Dictionary[String, bool] = {title: true}
+	for s: Stage in stages.values():
+		if s.final:
+			out[s.text] = true
+		for g: Goal in s.goals:
+			out[g.text] = true
 	for t: Talk in talks.values():
 		for n: TalkNode in t.nodes.values():
 			for l: Line in n.lines:
@@ -119,6 +133,7 @@ func words() -> Array[String]:
 
 func _read(d: Dictionary) -> void:
 	id = str(d.get("id", ""))
+	title = str(d.get("title", ""))
 	start = str(d.get("start", ""))
 	places.assign(d.get("places", []))
 	facts.assign(d.get("facts", []))
@@ -129,13 +144,20 @@ func _read(d: Dictionary) -> void:
 	for key: String in all_stages:
 		var from: Dictionary = all_stages[key]
 		stages[key].final = bool(from.get("final", false))
+		stages[key].text = str(from.get("text", ""))
+		_need(stages[key].final == (stages[key].text != ""), "stage %s: a final stage, and only that, says how it ended" % key)
 		for g: Dictionary in from.get("goals", []):
 			var goal := Goal.new()
 			goal.at = str(g.get("at", ""))
 			goal.until = _conditions(g.get("until", []), "stage " + key)
+			goal.text = str(g.get("text", ""))
+			goal.mark = str(g.get("mark", "spot"))
+			_need(goal.text != "", "stage %s: a goal without a text" % key)
+			_need(MARKS.has(goal.mark), "stage %s: no mark '%s'" % [key, goal.mark])
 			_need(places.has(goal.at), "stage %s: no place '%s'" % [key, goal.at])
 			stages[key].goals.append(goal)
 	_need(id != "", "no id")
+	_need(title != "", "no title")
 	_need(stages.has(start), "no stage '%s' to start in" % start)
 	_need(stages.values().any(func(s: Stage) -> bool: return s.final), "no final stage")
 	var all_talks: Dictionary = d.get("talks", {})

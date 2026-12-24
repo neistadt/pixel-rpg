@@ -10,26 +10,35 @@ Quests are meant to be generated later (David, Dec 24), so everything here can b
 - `QuestCheck` (`src/content/quest_check.gd`) walks every way through it, with things happening in any order, and
   says where it can get stuck and what nobody ever gets to hear. A test runs it on every file; a generator
   should throw away what it finds fault with.
+- `QuestLog` (`src/game/quest_log.gd`, `GameWorld.quests`) holds all quests of a game and which one is tracked.
 
 ```mermaid
 classDiagram
+  QuestLog "1" --> "*" Quest : quests
   Quest "1" --> "*" Stage : stages
   Quest "1" --> "*" Talk : talks
   Stage "1" --> "*" Goal : goals
   Talk "1" --> "*" Entry : entries
   Talk "1" --> "*" Node : nodes
   Node "1" --> "*" Choice : choices
+  class QuestLog {
+    tracked quest id
+  }
   class Quest {
     id
+    title word key
     start stage
     places[]
     facts[]
   }
   class Stage {
     final bool
+    text word key, how it ended
   }
   class Goal {
     at place
+    text word key
+    mark spot or turn_in
     until Condition[]
   }
   class Talk {
@@ -56,6 +65,10 @@ classDiagram
 
 - **Stages**: the quest is in one at a time. Its first goal that isn't reached yet is the place to go to, once that
   place is marked on the map. `final` stages end the quest; there can be several.
+- **The list of quests** (`QuestsView`, from the hero's menu) shows a quest from the first stage that has goals: its `title`, the
+  `text` of each goal reached so far and of the next one, and in the end the `text` of its final stage.
+- **Tracked** is one quest at a time; the map shows where that one goes on. A new quest is tracked by itself if no other
+  is, and when the tracked one is over the next one is. The player can also track none.
 - **Facts**: what happened, in any order and at any time, also before the quest was even offered. Game code reports
   them (`Quest.learn`, or `Quest.happened` for what is kept elsewhere, like `Rescue.FACTS`), and so can an effect.
 - **Talks** begin at the first entry whose conditions hold; the last one has none, so somebody always has something to say.
@@ -83,6 +96,13 @@ classDiagram
 | `{"heal": true}`, `{"xp": 40}` | |
 | `{"start": id}` | something in code, like the blocking lesson; when it is over the talk of that name opens |
 
+| Mark of a goal (`QuestDef.MARKS`) | on the map |
+|---|---|
+| `spot` (if none is given) | a red X: a place to go to |
+| `turn_in` | a green "!": it can be turned in there. Whoever takes it has one over their head too, once they have something to say |
+
+Yellow "?" for people with a quest to give comes with the first of them (David, Dec 24).
+
 A new kind goes in both lists in `QuestDef`, in `Quest`, and in `QuestCheck` if it changes where one can go. Only
 add one when a quest needs it.
 
@@ -102,6 +122,7 @@ Its fight, its pet, the lesson and the child who leads the hero home are code (`
 
 ## Not there yet
 
-- Several quests at once: the game has one (`GameWorld.mission`). A second one needs a list, and its own people and places in the land.
-- A quest log, texts for goals, standing with the races.
+- A second quest. The list, the map and saved games can hold several; it needs its own people and places in the land, like
+  `Mission` for the first one.
+- Quest givers with a yellow "?", standing with the races.
 - The generator. A generated quest must be saved whole with its game, like generated land.

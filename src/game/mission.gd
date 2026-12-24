@@ -61,6 +61,7 @@ var _spoke: bool = false
 
 func _init() -> void:
 	quest.happened = rescue.has_happened
+	quest.find = find
 
 
 func reset() -> void:
@@ -134,6 +135,12 @@ func has_news(w: GameWorld) -> bool:
 	return e != null and e.news
 
 
+## What they have to say ends the errand: the hero can turn it in.
+func can_turn_in(w: GameWorld) -> bool:
+	var g := quest.aim(w)
+	return has_news(w) and g != null and g.mark == "turn_in"
+
+
 static func _is_danger(w: GameWorld) -> bool:
 	for e: Actors.Enemy in w.enemies:
 		if Vector2(e.x - w.player.x, e.y - w.player.y).length() < DANGER and not Wildlife.harmless(e) and not Wildlife.is_hidden(e):
@@ -141,23 +148,24 @@ static func _is_danger(w: GameWorld) -> bool:
 	return false
 
 
-## The places marked on the hero's map: id -> tile in the world.
-func marks(w: GameWorld) -> Dictionary[String, Vector2i]:
-	var out: Dictionary[String, Vector2i] = {}
+## The places of its quest: the neighbor's home and the ruins.
+func find(w: GameWorld, id: String) -> Quest.Site:
 	var home := w.land.store.start_home() if w.land != null and not story.is_empty() else null
-	if home != null:
-		for id: String in quest.marked:
-			out[id] = home.person if id == "home" else home.arena()
-	return out
+	if home == null:
+		return null
+	if id == "home":
+		return Quest.Site.new(home.person, "%s's %s" % [story["npc"], story["place"]])
+	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
+
+
+## The neighbor's home, once the hero knows them: it stays on the map whatever they are after. Or null.
+func known_home(w: GameWorld) -> Quest.Site:
+	return find(w, "home") if quest.marked.has("home") else null
 
 
 ## The mark to go to now ("" = none).
 func goal(w: GameWorld) -> String:
 	return quest.goal(w) if not lesson else ""
-
-
-func label(mark: String) -> String:
-	return "%s's %s" % [story["npc"], story["place"]] if mark == "home" else str(story["ruins"]).trim_prefix("the ")
 
 
 # ------------------------------------------------------------------ talking
