@@ -164,6 +164,8 @@ truth; propose changes via PR, don't silently diverge.
 - Nothing is put on for the player (David, Dec 24: what is better won't be obvious once items get richer), unless it replaces nothing: the
   sword goes in the empty hand, the shield on the empty arm (`Equipment.find`). Rags count as something. Everything else waits in the bag.
 - COMPARE in the popup (David, Dec 24): what is worn there next to the item, line by line, better in green, worse in red (`Equipment.compare`).
+- Keyring (David, Dec 24; `Keyring`, `keys.json`): keys don't lie in the bag. KEYS in the inventory lists every key by name, where it was
+  found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be
   swapped with what is worn, whatever it is and whether or not the first quest was played (David, Dec 24: tutorials are tied to actions, not to
   story beats), with the tutorial on and no enemy near, the real screens are darkened but for the thing to tap: the menu, the inventory, the item, what it does, comparing, equipping. Without a shirt on, the
@@ -373,7 +375,7 @@ truth; propose changes via PR, don't silently diverge.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
     maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that
-    person's head). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
+    person's head). While that place is off the minimap, an arrow in the color of its mark points there from the edge (David, Dec 24). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
     a quest to give get a yellow "?". Claude's suggestions: a new quest is tracked by itself if no other is, the
     player can track none, and the neighbor's home keeps its house on the map.
   - Missions are data (David, Dec 24: later they are to be generated): stages, goals and talks as graphs, with fixed lists of

@@ -153,6 +153,8 @@ var tips: Tips = Tips.new()
 var mission: Mission = Mission.new()
 ## The people of the town around the hero.
 var townsfolk: Townsfolk = Townsfolk.new()
+## The keys the hero has found.
+var keyring: Keyring = Keyring.new()
 ## All quests, and the one that is tracked.
 var quests: QuestLog = QuestLog.new([mission.quest])
 var arrows_equipped: bool = true
@@ -615,7 +617,7 @@ func dungeon_here() -> DungeonSite:
 ## What the hero knows of the floors of [param site], or null if they weren't there since the
 ## game started.
 func chart_of(site: DungeonSite) -> WorldChart:
-	if site == below:
+	if site == below or (below == null and site == map.fort):
 		return chart
 	return (_places[site] as Place).chart if _places.has(site) else null
 
@@ -780,6 +782,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	mission.reset()
 	townsfolk.reset()
 	quests.reset()
+	keyring.keys.clear()
 	land = stream
 	land.go_to(tile)
 
@@ -793,6 +796,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	tips.apply_dict(game.tips)
 	mission.apply_dict(game.mission)
 	quests.apply_dict(game.quests)
+	keyring.apply_data(game.keys)
 	_resuming = game
 
 

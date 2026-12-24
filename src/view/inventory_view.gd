@@ -18,6 +18,8 @@ const PICTURE := 66.0
 const LINE := 11.0
 ## The two pictures and names over a comparison.
 const COMPARED := 58.0
+## Keys on one page of the keyring, upright; sideways there is room for one less.
+const KEYS_SHOWN := 3
 ## Where the places are drawn around the hero, row by row; "" = the hero's room.
 const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", "", "", "Shirt"], ["Gloves", "", "", "", "Belt"],
 	["Leggings", "", "", "", "Boots"], ["Weapon", "Shield", "", "Bow", "Quiver"]]
@@ -32,7 +34,14 @@ var hero: Callable = Callable()
 var c_better := Color.html("#73d06a")
 var c_worse := Color.html("#ef6a5a")
 
+## What the keys are, and their pictures: func(def: KeyDef) -> Texture2D (null = the ring).
+var key_defs: Array[KeyDef] = []
+var key_icon: Callable = Callable()
+
 var _world: GameWorld
+## The keyring is open, at which page.
+var _keys_open: bool = false
+var _keys_page: int = 0
 ## The item looked at closely ("" = none).
 var _look: String = ""
 ## Held against what is worn in its place.
@@ -58,6 +67,7 @@ var _bag_area: Rect2 = Rect2()
 func show_for(world: GameWorld) -> void:
 	_world = world
 	_look = ""
+	_keys_open = false
 	_held = ""
 	_touch.stop()
 	_scroll = 0.0
@@ -70,6 +80,8 @@ func show_for(world: GameWorld) -> void:
 func back() -> void:
 	if _look != "":
 		_look = ""
+	elif _keys_open:
+		_keys_open = false
 	else:
 		close()
 
@@ -146,7 +158,7 @@ static func columns_of(pockets: Array[String], shown: int) -> int:
 # ------------------------------------------------------------------ touch
 
 func handle(event: InputEvent) -> void:
-	if _look == "":
+	if _look == "" and not _keys_open:
 		_handle_items(event)
 	super.handle(event)
 
@@ -234,6 +246,13 @@ func _choose(id: String) -> void:
 			_look = all[posmod(all.find(_look) + (1 if id == "next" else -1), all.size())]
 		"close", "outside":
 			_look = ""
+			_keys_open = false
+		"keys":
+			_keys_open = true
+			_keys_page = 0
+			_world.note("key", "looked")
+		"keys_on":
+			_keys_page = (_keys_page + 1) % _key_pages()
 
 
 ## Every item as the arrows go through them: what is worn, then the bag.
@@ -289,6 +308,11 @@ func _draw() -> void:
 	# The bag first: what scrolls out of it goes under the rest.
 	_draw_bag(bag_at, bag.x)
 	_draw_worn(places, worn_at)
+	# In the gap under the hero, or beside the title.
+	var ring := Vector2(roundf(middle - TILE * u / 2.0), worn_at.y + (UPRIGHT.size() - 1) * PLACE_H * u)
+	if wide:
+		ring = Vector2(bag_at.x + bag.x - TILE * u, bag_at.y - 34.0 * u)
+	_draw_ring(Rect2(ring.floor(), Vector2.ONE * TILE * u))
 	var done := 50.0 * u
 	var foot_y := bag_at.y + bag.y
 	_small_text("Tap: closer look", Vector2(bag_at.x, foot_y + 3.0 * u), c_dim)
@@ -297,7 +321,9 @@ func _draw() -> void:
 	if _touch.doing == BagTouch.Doing.CARRYING:
 		# A little above the finger, to be seen.
 		_picture(_held, Rect2(_touch.at - Vector2(TILE, TILE * 1.5) * u, Vector2.ONE * TILE * 2.0 * u))
-	if _look != "":
+	if _keys_open:
+		_draw_keys()
+	elif _look != "":
 		_draw_look()
 
 
@@ -320,6 +346,96 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 			_tile(id, r, 1.0, place == goes)
 			var s := _small_scale()
 			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_muted if id != "" else c_dim)
+
+
+## The keyring: how many keys hang on it.
+func _draw_ring(r: Rect2) -> void:
+	var u := _unit
+	var many := _world.keyring.keys.size()
+	draw_rect(r, c_outline)
+	draw_rect(r.grow(-u), c_box if many > 0 else c_box.lerp(c_back, 0.65))
+	var tex: Texture2D = key_icon.call(null)
+	if tex != null:
+		var size := tex.get_size() * u
+		draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false, Color(1.0, 1.0, 1.0, 1.0 if many > 0 else 0.3))
+	var s := _small_scale()
+	if many > 1:
+		var count := str(many)
+		_small_text(count, Vector2(r.end.x - PixelText.width(_font, count) * s - 2.0 * u, r.end.y - 7.0 * s - 2.0 * u), c_white)
+	_small_text("Keys", Vector2(roundf(r.get_center().x - PixelText.width(_font, "Keys") * s / 2.0), r.end.y + u), c_muted if many > 0 else c_dim)
+	_rects["keys"] = r.grow(2.0 * u)
+
+
+func _keys_shown() -> int:
+	return KEYS_SHOWN - int(_screen.x > _screen.y)
+
+
+func _key_pages() -> int:
+	return maxi(1, ceili(float(_world.keyring.keys.size()) / _keys_shown()))
+
+
+## The keyring opened: every key by name, where it is from and what it opens.
+func _draw_keys() -> void:
+	var u := _unit
+	_rects.clear()
+	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.75))
+	var w := (CARD_W - 16.0) * u
+	var text_x := (TILE + 6.0) * u
+	var chars := int((w - text_x) / u / (_font.width + 1))
+	# The phone may have been turned.
+	_keys_page = mini(_keys_page, _key_pages() - 1)
+	var shown := _world.keyring.keys.slice(_keys_page * _keys_shown(), (_keys_page + 1) * _keys_shown())
+	# The lines of each key: [text, color].
+	var blocks: Array[Array] = []
+	var tall := 0.0
+	for held: Keyring.Held in shown:
+		var def := _key_def(held.id)
+		if def == null:
+			continue
+		var lines: Array[Array] = [[def.display_name, c_gold]]
+		for line: String in PixelText.wrap("From: " + def.from.format(held.words), chars):
+			lines.append([line, c_muted])
+		var opens := def.opens.format(held.words) if def.opens != "" else "Nobody knows yet"
+		for line: String in PixelText.wrap(("Opened: " if held.used else "Opens: ") + opens, chars):
+			lines.append([line, c_dim if held.used else c_white])
+		blocks.append([def, lines, held.used])
+		tall += maxf(TILE, lines.size() * 10.0) + 7.0
+	if blocks.is_empty():
+		tall = 24.0
+	var pages := _key_pages()
+	var size := Vector2(CARD_W, 28.0 + tall + (BUTTON + 6.0 if pages > 1 else 2.0)) * u
+	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
+	draw_rect(card, c_muted)
+	draw_rect(card.grow(-u), c_back)
+	var at := card.position + Vector2(8.0, 8.0) * u
+	_text("Keyring", at + Vector2(0.0, 3.0) * u, u, c_gold)
+	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
+	var y := at.y + 19.0 * u
+	if blocks.is_empty():
+		_text("No keys yet.", Vector2(at.x, y + 3.0 * u), u, c_muted)
+	for block: Array in blocks:
+		var r := Rect2(Vector2(at.x, y), Vector2.ONE * TILE * u)
+		draw_rect(r, c_outline)
+		draw_rect(r.grow(-u), c_box)
+		var tex: Texture2D = key_icon.call(block[0])
+		if tex != null:
+			var icon_size := tex.get_size() * u
+			draw_texture_rect(tex, Rect2((r.get_center() - icon_size / 2.0).floor(), icon_size), false, Color(1.0, 1.0, 1.0, 0.5 if bool(block[2]) else 1.0))
+		var lines: Array[Array] = block[1]
+		for i: int in lines.size():
+			_text(str(lines[i][0]), Vector2(at.x + text_x, y + i * 10.0 * u), u, lines[i][1])
+		y += (maxf(TILE, lines.size() * 10.0) + 7.0) * u
+	if pages > 1:
+		_button("keys_on", "%d/%d >" % [_keys_page + 1, pages], Rect2(card.end.x - 58.0 * u, card.end.y - (BUTTON + 6.0) * u, 50.0 * u, BUTTON * u), true, c_box)
+	_rects["card"] = card
+	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+
+
+func _key_def(id: String) -> KeyDef:
+	for k: KeyDef in key_defs:
+		if k.id == id:
+			return k
+	return null
 
 
 func _draw_bag(at: Vector2, w: float) -> void:

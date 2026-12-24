@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "name": "key_icon",
+  "width": 16,
+  "height": 15,
+  "palette": {
+    "o": "#1A1C2C",
+    "l": "#D8D8E0",
+    "m": "#94A3B5",
+    "s": "#566C86"
+  },
+  "pixels": [
+    ".........ooooo..",
+    "........ollmmso.",
+    ".......olmooomso",
+    ".......olo...oso",
+    ".......omo...oso",
+    ".......omsooomso",
+    "......olmmmsmso.",
+    ".....olmsoooooo.",
+    "....olmso.......",
+    "...olmso........",
+    ".oolmso.........",
+    "olmmso..........",
+    "omosmo..........",
+    ".oosmo..........",
+    "...oo..........."
+  ]
+}
