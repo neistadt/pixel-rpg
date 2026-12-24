@@ -402,7 +402,7 @@ truth; propose changes via PR, don't silently diverge.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
     hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
     screen's edge if the gate is out of sight.
-  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach:
+  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach, as long as no waypoint is awake:
     the neighbor found them and brought them back, and says so in other words each time, or with the pet, that it stayed beside them (David, Dec 24:
     "a unique case"). They stay by the bed until the hero is on their way (`Recovery`). In a dungeon you still wake by its stairs.
   - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
@@ -476,8 +476,8 @@ truth; propose changes via PR, don't silently diverge.
   good. At one that is awake the action button shows a gem and opens the list of all the others awake, nearest first,
   with a map; the hero dissolves into light and comes together there. Fast travel is only between waypoints. The world
   stands still meanwhile, and the light swells and fades slowly, never a flash. Neither map nor list tells of one that
-  still sleeps. After dying in the open the hero comes to at the nearest one awake, at the beach before there is any
-  (during the first errand: in the neighbor's bed, see the first mission).
+  still sleeps. After dying in the open the hero comes to at the nearest one awake, before there is any at the beach
+  or, during the first errand, in the neighbor's bed (David, Dec 24).
   Their places follow from the plan and the land, so worlds planned before have them too; the first ruins have theirs
   within 30 tiles or so. TUNE World: wake at waypoints, list opens by itself (off).
 - Finding things gives XP once (`Discoveries`; David, Dec 24): a new zone, dungeon, fort or town, more where it is more

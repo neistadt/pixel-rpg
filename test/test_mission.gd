@@ -914,8 +914,6 @@ func test_the_neighbor_brings_a_fallen_hero_home() -> void:
 		w.mission.quest.stage = "search"
 		w.mission.quest.mark(w, "home")
 		_place(w, store.start_home().person + Vector2i(0, -6))
-		# Even with an awake waypoint right here.
-		w.waypoints.awake["zone:0"] = store.start_home().person + Vector2i(0, -6)
 		_die(w)
 		var home := w.map.home
 		var m := w.mission
@@ -947,6 +945,18 @@ func test_the_neighbor_brings_a_fallen_hero_home() -> void:
 		check(not m.recovery.nursing, "then goes back to the yard")
 		eq(m.person_at(w), Mission._spot(w, w.map.home.person), "to their usual place")
 		check(w.map.is_solid(home.person.x - w.map.origin.x, home.person.y - w.map.origin.y), "where nobody walks through them")
+
+
+func test_an_awake_waypoint_goes_before_the_neighbor() -> void:
+	var store := _store(911)
+	var w := _game(store)
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "home")
+	w.waypoints.awake["zone:0"] = store.start_home().person + Vector2i(0, 12)
+	_die(w)
+	check(not w.mission.recovery.in_bed, "not in bed")
+	eq(w.waypoints.step, Waypoints.Step.ARRIVING, "at the waypoint")
+	check(_logged(w, "woke waypoint"), "logged")
 
 
 func test_only_a_hero_on_the_errand_is_brought_home() -> void:
