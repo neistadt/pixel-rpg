@@ -10,6 +10,8 @@ const DIM := Color(0.55, 0.55, 0.62)
 const NEAR := 7.0
 ## On the debug map zone names show from this much closer than all of it at once.
 const NAMES_FROM := 1.5
+## How much of a color is whose land it is.
+const OWNED := 0.7
 ## The map reaches at least this far around a mark (tiles).
 const MARK_ROOM := 24.0
 ## No dungeon there (see [method entrance_near]).
@@ -50,6 +52,10 @@ var _atlas: WorldAtlas = null
 var _image: Image = null
 var _texture: ImageTexture = null
 var _painted: int = 0
+## Shows whose land the seen part is, instead of how it looks ([method show_owners]).
+var owners: bool = false
+## The peoples ("" = nobody) whose land was seen.
+var _owners_seen: Dictionary[String, bool] = {}
 ## The whole plan, made the first time the debug map is shown.
 var _plan_texture: ImageTexture = null
 ## The part of [member _outlines] the hero has seen.
@@ -91,11 +97,14 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_outlined = -1
 		_seen_count.clear()
 		_seen_sum.clear()
-		for i: int in atlas.spots.size():
-			if atlas.spots[i] != 0:
-				_paint(i)
+		_owners_seen.clear()
+		# Only where something is known: a large world has a million spots.
+		for i: int in _seen_spots():
+			_count(i)
+			_paint(i)
 		_painted = atlas.news.size()
 	for k: int in range(_painted, atlas.news.size()):
+		_count(atlas.news[k])
 		_paint(atlas.news[k])
 	_painted = atlas.news.size()
 	_texture.update(_image)
@@ -106,6 +115,27 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 	_hero = tile
 	center = tile
 	visible = true
+
+
+## Colors the land seen by whose it is, or back to how it looks.
+func show_owners(on: bool) -> void:
+	if on == owners:
+		return
+	owners = on
+	if _atlas != null:
+		for i: int in _seen_spots():
+			_paint(i)
+		_texture.update(_image)
+
+
+func _seen_spots() -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var first := _atlas.known.position / WorldAtlas.SPOT + Vector2i.ONE * WorldAtlas.MARGIN
+	for y: int in range(first.y, first.y + _atlas.known.size.y / WorldAtlas.SPOT):
+		for i: int in range(y * _atlas.size + first.x, y * _atlas.size + first.x + _atlas.known.size.x / WorldAtlas.SPOT):
+			if _atlas.spots[i] != 0:
+				out.append(i)
+	return out
 
 
 ## [param bottom]: how far down the screen is free of buttons.
@@ -119,7 +149,7 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	_warp = warp
 	_hero = tile
 	if _warp and _plan_texture == null:
-		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, false))
+		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, WorldPreview.LAND))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
 	for m: Array in marks:
 		_shown = _shown.merge(Rect2(Vector2(m[1] as Vector2i), Vector2.ONE).grow(MARK_ROOM))
@@ -198,7 +228,8 @@ func entrance_near(point: Vector2) -> Vector2i:
 
 func _feature_name(f: WorldPlan.Placed) -> String:
 	var def := _world_def().feature(f.feature)
-	return def.name if def != null else f.feature
+	var kind := def.name if def != null else f.feature
+	return kind if f.name == "" else "%s, %s" % [f.name, kind.to_lower()]
 
 
 func _world_def() -> WorldDef:
@@ -266,15 +297,32 @@ func _clamped(at: Vector2) -> Vector2:
 	return MapView.clamp_center(at, _shown, _screen / _px(), MapView.edge_room(_safe, _unit) / _px())
 
 
+func _zone_of(i: int) -> int:
+	return _atlas.plan.zone_at(Vector2i((Vector2(_atlas.tile_of(i)) / _atlas.plan.cell_tiles).floor()))
+
+
+func _count(i: int) -> void:
+	var zone := _zone_of(i)
+	_seen_count[zone] = int(_seen_count.get(zone, 0)) + 1
+	_seen_sum[zone] = (_seen_sum.get(zone, Vector2.ZERO) as Vector2) + Vector2(_atlas.tile_of(i))
+	if zone != WorldPlan.NO_ZONE:
+		_owners_seen[_atlas.plan.zones[zone].people] = true
+
+
+func _owner_color(id: String) -> Color:
+	var who := _world_def().people(id)
+	return who.color if who != null else WorldPreview.FREE
+
+
 func _paint(i: int) -> void:
 	var spot := _atlas.spots[i]
 	var g := WorldAtlas.ground_of(spot)
 	var c := MapView.WOODS if g == WorldAtlas.WOODS else _colors[g] if g < _colors.size() else DIM
 	c = Color(c * (0.9 + MapView.LEVEL * 0.7 * WorldAtlas.level_of(spot)), 1.0).clamp()
-	var tile := _atlas.tile_of(i)
-	var zone := _atlas.plan.zone_at(Vector2i((Vector2(tile) / _atlas.plan.cell_tiles).floor()))
-	_seen_count[zone] = int(_seen_count.get(zone, 0)) + 1
-	_seen_sum[zone] = (_seen_sum.get(zone, Vector2.ZERO) as Vector2) + Vector2(tile)
+	if owners:
+		var zone := _zone_of(i)
+		if zone != WorldPlan.NO_ZONE:
+			c = c.lerp(_owner_color(_atlas.plan.zones[zone].people), OWNED)
 	_image.set_pixel(i % _atlas.size, _atlas.size - 1 - i / _atlas.size, c)
 
 
@@ -302,7 +350,7 @@ func _draw() -> void:
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
 			if not _atlas.entrances.has(f.cell):
-				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
+				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.TOWN if f.name != "" else WorldPreview.FEATURE)
 	for p: Vector2i in plan.passes:
 		if _warp or _atlas.has_seen(plan.pass_tile(p)):
 			_icon(_pass, plan.pass_tile(p))
@@ -320,8 +368,22 @@ func _draw() -> void:
 	draw_arc(hero, _unit * (4.0 + 8.0 * beat), 0.0, TAU, 32, Color(MapView.BORDER, 1.0 - beat), _unit)
 	_marker(hero, WorldPreview.TEXT)
 	_text("MAP", _safe.position + Vector2(_unit, _unit) * 3.0, _unit * 2.0, MapView.BORDER)
+	if owners:
+		_draw_owners()
 	if _warp:
 		_text("TAP A PLACE TO GO THERE", Vector2(_safe.position.x + _unit * 3.0, _bottom - _unit * 12.0), _unit, WorldPreview.TEXT)
+
+
+## Which color is whose, for the lands seen so far.
+func _draw_owners() -> void:
+	var at := _safe.position + Vector2(3.0, 24.0) * _unit
+	for id: String in _world_def().peoples.map(func(p: WorldDef.People) -> String: return p.id) + [""]:
+		if not _owners_seen.has(id):
+			continue
+		_marker(at + Vector2(3.0, 3.5) * _unit, _owner_color(id))
+		var who := _world_def().people(id)
+		_text(who.name.to_upper() if who != null else "NOBODY'S", at + Vector2(10.0, 0.0) * _unit, _unit, WorldPreview.TEXT)
+		at.y += 11.0 * _unit
 
 
 ## Zone names come in when zoomed in far enough that they don't cover the map.

@@ -334,7 +334,23 @@ func test_changed_land_gets_a_new_version() -> void:
 	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
-	eq([LandMaker.VERSION, sum], [5, 2006644125], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [5, 1448661572], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+
+
+## A world planned before there were territories (seed 42, 384 tiles).
+func test_worlds_from_before_stay_as_they_were() -> void:
+	_load()
+	var plan := WorldPlan.from_bytes(FileAccess.get_file_as_bytes("res://test/data/old_world.bin"), _world)
+	check(plan != null and plan.origins.is_empty() and plan.roads.is_empty(), "nobody owns land")
+	var start := plan.start
+	plan.begin("elf")
+	eq([plan.start, plan.people], [start, ""], "one start for everybody")
+	var maker := LandMaker.new(plan, _world, _terrain)
+	var sum := 0
+	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
+		var c := maker.make(at)
+		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
+	eq([LandMaker.VERSION, sum], [5, 2006644125], "New land in old worlds is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:
@@ -374,6 +390,44 @@ func _land_map(plan: WorldPlan, px: float) -> LandMap:
 	map.px = px
 	map.center = Vector2(200, 180)
 	return map
+
+
+func test_the_map_can_show_whose_land_is_whose() -> void:
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.world_tiles = 2048
+	var plan := WorldPlanner.plan(WorldDef.parse(asset("content/world.json")), o, 42, "elf")
+	var atlas := WorldAtlas.new(plan)
+	var free := -1
+	for z: WorldPlan.Zone in plan.zones:
+		if z.people == "" and free < 0:
+			free = plan.zones.find(z)
+	var spots: Array[int] = []
+	for id: int in [plan.start_zone(), free]:
+		for i: int in atlas.spots.size():
+			if plan.zone_at(atlas.tile_of(i) / plan.cell_tiles) == id:
+				atlas.spots[i] = 1
+				atlas.news.append(i)
+				atlas._know(i)
+				spots.append(i)
+				break
+	var map := LandMap.new(PixelAssets.parse_font(asset("ui/font5x7.json")), [Color.DARK_GREEN])
+	map.open(atlas, Vector2.ZERO)
+	var before := map._image.get_data()
+	map.show_owners(true)
+	eq(map._owners_seen, {"elf": true, "": true} as Dictionary[String, bool], "only those whose land was seen")
+	var colors: Array[Color] = []
+	for i: int in spots:
+		colors.append(map._image.get_pixel(i % atlas.size, atlas.size - 1 - i / atlas.size))
+	check(colors[0] != colors[1], "told apart")
+	eq(map._image.get_pixel(0, 0).a, 0.0, "nothing of what is unknown")
+	map.show_owners(false)
+	check(map._image.get_data() == before, "and back")
+	check(not atlas.knows_owners, "a stranger doesn't know")
+	atlas.knows_owners = true
+	var again := WorldAtlas.new(plan)
+	again.restore(WorldAtlas.pack(atlas.snapshot()))
+	check(again.knows_owners, "once told, the hero remembers")
+	map.free()
 
 
 func test_a_tap_on_the_debug_map_offers_every_place_there() -> void:

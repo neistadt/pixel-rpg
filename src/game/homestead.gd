@@ -41,6 +41,8 @@ var ruins: Vector2i = Vector2i.ZERO
 ## (tiles of the world).
 var road: Array[Vector2i] = []
 var post: Vector2i = Vector2i.ZERO
+## Where the road to the first big town doesn't pass here by itself: the way from [member road] to it.
+var branch: Array[Vector2i] = []
 ## See [method arrange].
 var kind: String = ""
 var props: Array[Scenery.Prop] = []
@@ -73,7 +75,7 @@ func reserves(area: Rect2i) -> bool:
 	if area.intersects(yard_area().grow(3)) or area.intersects(ruins_area().grow(3)):
 		return true
 	var wide := area.grow(3)
-	return road.any(func(t: Vector2i) -> bool: return wide.has_point(t))
+	return (road + branch).any(func(t: Vector2i) -> bool: return wide.has_point(t))
 
 
 ## The middle of the open ground in the ruins, in front of the den.
@@ -136,6 +138,7 @@ static func _within(store: LandStore, from: Vector2i, cove: Cove, reach: int) ->
 	if not home._pick_yard(walk, yards) or not home._pick_near_ruins(walk, yards):
 		return null
 	home._lay_road(walk)
+	home._lay_branch(walk, store.plan, cove)
 	return home if home._place_post(walk) else null
 
 
@@ -401,6 +404,33 @@ func _lay_road(walk: Walk) -> void:
 			break
 
 
+## Joins the road to the first big town, at its nearest point outside the cove.
+func _lay_branch(walk: Walk, plan: WorldPlan, cove: Cove) -> void:
+	var land := walk.land
+	var great := plan.road_to(plan.first_town(plan.people))
+	var best := -1
+	for k: int in great.size() - 1:
+		var from := plan.tile_of(plan.cell_at(great[k]))
+		var to := plan.tile_of(plan.cell_at(great[k + 1]))
+		for t: Vector2i in Geometry2D.bresenham_line(from, to):
+			var c := t - land.corner
+			if c.x < 0 or c.y < 0 or c.x >= land.side or c.y >= land.side or (cove != null and cove.area().grow(4).has_point(t)):
+				continue
+			var i := c.y * land.side + c.x
+			if walk.steps[i] >= 0 and (best < 0 or walk.steps[i] < walk.steps[best]):
+				best = i
+	var there: Dictionary[Vector2i, bool] = {}
+	for t: Vector2i in road:
+		there[t] = true
+	while best >= 0:
+		var tile := Vector2i(best % land.side, best / land.side) + land.corner
+		if there.has(tile):
+			break
+		if not yard_area().has_point(tile):
+			branch.append(tile)
+		best = walk.came[best]
+
+
 ## The signpost stands beside the road where there is room to walk all around it.
 func _place_post(walk: Walk) -> bool:
 	var land := walk.land
@@ -421,7 +451,7 @@ func _place_post(walk: Walk) -> bool:
 
 ## On the road itself (two tiles wide) or right where it goes on.
 func _is_beside_road(tile: Vector2i) -> bool:
-	for t: Vector2i in road:
+	for t: Vector2i in road + branch:
 		if Rect2i(t, Vector2i(2, 2)).has_point(tile):
 			return true
 	return false
@@ -455,7 +485,7 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 	props.append(board)
 	path = _path_in_yard()
 	path.reverse()
-	var all := road + path
+	var all := road + branch + path
 	for t: Vector2i in all:
 		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i(0, 1), Vector2i.ONE]:
 			_paved[t + d] = true
@@ -547,7 +577,11 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, yard, ruins, PackedVector2Array(road.map(func(t: Vector2i) -> Vector2: return Vector2(t))), post])
+	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch)])
+
+
+static func _packed(tiles: Array[Vector2i]) -> PackedVector2Array:
+	return PackedVector2Array(tiles.map(func(t: Vector2i) -> Vector2: return Vector2(t)))
 
 
 ## Null if [param bytes] isn't one.
@@ -562,4 +596,8 @@ static func from_bytes(bytes: PackedByteArray) -> Homestead:
 	for t: Vector2 in d[3] as PackedVector2Array:
 		h.road.append(Vector2i(t))
 	h.post = d[4]
+	# Homes from before there were towns have none.
+	if d.size() > 5:
+		for t: Vector2 in d[5] as PackedVector2Array:
+			h.branch.append(Vector2i(t))
 	return h if not h.road.is_empty() else null

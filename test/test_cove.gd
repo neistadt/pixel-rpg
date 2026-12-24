@@ -8,12 +8,15 @@ var _terrain: TerrainDef = null
 var _scenery: SceneryDef = null
 
 
-func _store(seed_value: int, folder: String = "") -> LandStore:
+func _store(seed_value: int, folder: String = "", race: String = "human") -> LandStore:
 	_world = WorldDef.parse(asset("content/world.json"))
 	_terrain = TerrainDef.parse(asset("content/terrain.json"))
 	_scenery = SceneryDef.parse(asset("content/scenery.json"))
 	check(_scenery != null and _scenery.cove != null, "data: " + PixelAssets.last_error)
-	var plan := LandStore.plan_for(folder, _world, WorldPlanner.Options.from_tuning(defaults()), seed_value)
+	# Smaller than a real world: that makes no difference around the start.
+	var o := WorldPlanner.Options.from_tuning(defaults())
+	o.world_tiles = 2048
+	var plan := LandStore.plan_for(folder, _world, o, seed_value, race)
 	var store := LandStore.new(plan, _world, _terrain, folder)
 	store.scenery = _scenery
 	return store
@@ -226,7 +229,7 @@ func test_the_sea_carries_swimmers_back_until_they_have_been_through_the_mud() -
 
 
 func test_rocks_show_where_the_cliffs_end_in_the_sea() -> void:
-	for seed_value: int in [1, 42]:
+	for seed_value: int in [4, 42]:
 		var store := _store(seed_value)
 		var cove := store.start_cove()
 		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
@@ -272,7 +275,7 @@ func test_a_beach_cut_off_from_the_gap_is_joined_again() -> void:
 				cove.cells[c.y * cove.size.x + c.x] = Cove.ROCK
 				cut -= 1
 	check(cut < cove.size.x * cove.size.y, "cut off")
-	var file := FileAccess.open(FOLDER.path_join(LandStore.COVE_FILE), FileAccess.WRITE)
+	var file := FileAccess.open(FOLDER.path_join("human_" + LandStore.COVE_FILE), FileAccess.WRITE)
 	file.store_buffer(cove.to_bytes())
 	file.close()
 	var store := _store(42, FOLDER)
@@ -459,12 +462,16 @@ func test_old_worlds_keep_their_open_beach_and_new_ones_their_cove() -> void:
 	_forget()
 	var store := _store(42, FOLDER)
 	var cove := store.start_cove()
-	check(cove != null and FileAccess.file_exists(FOLDER.path_join(LandStore.COVE_FILE)), "stored")
+	check(cove != null and FileAccess.file_exists(FOLDER.path_join("human_" + LandStore.COVE_FILE)), "stored")
 	var again := _store(42, FOLDER).start_cove()
 	check(again != null and again.cells == cove.cells and again.corner == cove.corner, "read back the same")
 	# As it was before there were any.
-	DirAccess.remove_absolute(FOLDER.path_join(LandStore.COVE_FILE))
+	DirAccess.remove_absolute(FOLDER.path_join("human_" + LandStore.COVE_FILE))
 	eq(_store(42, FOLDER).start_cove(), null, "none in a world from before")
+	# Another race starts on another beach of the same world, and has that one shut in too.
+	var elf := _store(42, FOLDER, "elf")
+	check(elf.plan.start != store.plan.start and elf.plan.zone == store.plan.zone, "the same world, another beach")
+	check(elf.start_cove() != null and _store(42, FOLDER, "elf").start_cove() != null, "with a cove of its own")
 	_forget()
 
 

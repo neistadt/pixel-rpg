@@ -141,6 +141,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `key` | found, used and which key (`keys.json`); looked: the keyring was opened | |
 | `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; on, off = the player switched it | |
 | `tip_skipped` | tip that was tapped away without looking at it (a bot's choice; a player's within 1.5 s) | |
+| `owner` | whose land it is (human, elf, orc, nobody), with each `zone` | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |
 | `pot` | heart (what was in it), empty | hit points the hero had |

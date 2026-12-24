@@ -123,6 +123,8 @@ var up_button: Button
 var debug_button: Button
 var debug_changed: Callable = Callable()
 var _menu: WarpMenu
+## Switches the larger world's map to whose land is whose, once the hero knows.
+var lands_button: Button
 var down_button: Button
 ## Names the zones and floors.
 var _moments: Cinematic
@@ -172,6 +174,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	add_child(_level_bar)
 	close_button = _button("CLOSE", ui_scale, close)
 	debug_button = _button("DEBUG MAP: OFF", ui_scale, _toggle_debug)
+	lands_button = _button("LANDS", ui_scale, func() -> void: land.show_owners(not land.owners))
 	up_button = _button("LEVEL UP", ui_scale, func() -> void: show_level(level - 1))
 	down_button = _button("LEVEL DOWN", ui_scale, func() -> void: show_level(level + 1))
 	_menu = WarpMenu.new(ui_scale)
@@ -207,6 +210,13 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	debug_button.text = "DEBUG MAP: ON" if tuning.warp_map else "DEBUG MAP: OFF"
 	debug_button.reset_size()
 	debug_button.position = Vector2(safe.end.x - debug_button.size.x, close_button.position.y + close_button.size.y + unit * 3.0)
+	var told := world.land != null and (world.land.atlas.knows_owners or tuning.owners_on_map) and world.land.atlas.plan.has_owners()
+	if not told:
+		land.show_owners(false)
+	lands_button.visible = debug_button.visible and told
+	lands_button.text = "LANDS: ON" if land.owners else "LANDS: OFF"
+	lands_button.reset_size()
+	lands_button.position = Vector2(safe.end.x - lands_button.size.x, debug_button.position.y + debug_button.size.y + unit * 3.0)
 	# The larger world went away under the open map, or came.
 	if open and _opened_on_land != _on_land():
 		close()
@@ -424,6 +434,7 @@ func close() -> void:
 	land.visible = false
 	up_button.visible = false
 	debug_button.visible = false
+	lands_button.visible = false
 	_menu.visible = false
 	down_button.visible = false
 	_fingers.clear()
@@ -442,7 +453,7 @@ func handle(event: InputEvent) -> void:
 		if touch.pressed:
 			_fingers[touch.index] = touch.position
 			var tap := _fingers.size() == 1
-			for b: Button in [close_button, debug_button, up_button, down_button]:
+			for b: Button in [close_button, debug_button, lands_button, up_button, down_button]:
 				tap = tap and not (b.visible and b.get_rect().has_point(touch.position))
 			_tap_from = touch.position if tap else Vector2.INF
 		elif _fingers.erase(touch.index) and _fingers.is_empty():

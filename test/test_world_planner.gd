@@ -119,7 +119,7 @@ func test_zones_cover_the_land_in_one_piece_each() -> void:
 						seen[p.index(c + d)] = 1
 						open.append(p.index(c + d))
 		eq(pieces, p.zones.size(), "seed %d: pieces" % s)
-		check(p.zones.size() >= 12 and p.zones.size() <= 40, "seed %d: %d zones" % [s, p.zones.size()])
+		check(p.zones.size() >= 50 and p.zones.size() <= 100, "seed %d: %d zones" % [s, p.zones.size()])
 		for z: WorldPlan.Zone in p.zones:
 			check(z.cells >= floori(typical * o.smallest), "seed %d: %s is too small (%d)" % [s, z.name, z.cells])
 			check(z.cells <= ceili(typical * (o.largest + o.smallest)), "seed %d: %s is too big (%d)" % [s, z.name, z.cells])
@@ -184,9 +184,12 @@ func test_dungeons_match_their_density_with_one_near_the_start() -> void:
 	var o := WorldPlanner.Options.from_tuning(defaults())
 	o.density = {"dungeon": 0.0, "mountain_dungeon": 0.0, "fort": 0.0}
 	var bare := WorldPlanner.plan(_def(), o, 42)
-	eq(bare.features.size(), 1, "the one near the start is always there:")
-	var to_start := Vector2(bare.features[0].cell - bare.start).length()
-	check(to_start < bare.size * 0.35, "near the start (%.0f cells)" % to_start)
+	eq(_count(bare, "dungeon"), 3, "one near each start is always there:")
+	for from: WorldPlan.Origin in bare.origins.values():
+		var nearest := INF
+		for f: WorldPlan.Placed in bare.features:
+			nearest = minf(nearest, Vector2(f.cell - from.start).length() if f.feature == "dungeon" else INF)
+		check(nearest * bare.cell_tiles < 600.0, "near the start (%.0f cells)" % nearest)
 
 
 func _count(p: WorldPlan, id: String) -> int:

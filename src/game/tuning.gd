@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalsWarn", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "childLeash", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "territoryShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "childLeash", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -102,6 +102,8 @@ var eye_adapt_time: float = 1.6
 ## the screen's short side.
 ## Testing: the larger world's map shows everything, and a tap on it goes there.
 var warp_map: bool = true
+## Testing: the map can show whose land is whose though nobody has told the hero.
+var owners_on_map: bool = false
 var minimap: bool = true
 var minimap_size: float = 0.24
 ## Tiles across the minimap, and across the screen's short side on the full world map (both
@@ -114,8 +116,8 @@ var dungeon_difficulty: int = 3
 var dungeon_floors: int = 0
 ## At most this many stairs down from each floor.
 var stairs_per_floor: int = 3
-## The planned larger world ([WorldPlanner]): tiles per side (2048 = about 4.5 minutes' walk).
-var world_tiles: int = 2048
+## The planned larger world ([WorldPlanner]): tiles per side (4096 = about 9 minutes' walk).
+var world_tiles: int = 4096
 ## A typical zone is this many tiles across; the smallest and largest are shares of its area.
 var zone_tiles: int = 400
 var zone_smallest: float = 0.35
@@ -132,6 +134,8 @@ var mountain_dungeon_density: float = WorldPlanner.MOUNTAIN_DUNGEONS
 var fort_density: float = WorldPlanner.FORTS
 ## Share of the zones that are forest.
 var forest_share: float = WorldPlanner.FORESTS
+## Share of all zones each race owns (0 = nobody owns land, and everybody starts anywhere on the coast).
+var territory_share: float = WorldPlanner.TERRITORIES
 ## How many trees new land gets, in forests and everywhere else (1 = normal).
 var tree_amount: float = 1.0
 ## Trunks stop arrows and shots (off = they fly past).

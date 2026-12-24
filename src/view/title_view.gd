@@ -350,6 +350,7 @@ func _choose(key: String) -> void:
 			_settings.same_world = key == "replay"
 			if _settings.same_world:
 				_settings.world_seed = _shown_seed()
+				_settings.world_folder = "" if _games.is_empty() else _games[_game].folder
 			_settings.save()
 			new_game_requested.emit()
 		"copy":

@@ -34,7 +34,9 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 	if not r.land.is_empty():
 		var folder := FOLDER.path_join("watched")
 		r.unpack_land(folder)
-		var store := LandStore.new(LandStore.stored_plan(folder, rules.world), rules.world, rules.terrain, folder)
+		var plan := LandStore.stored_plan(folder, rules.world)
+		plan.begin(str(r.look["race"]))
+		var store := LandStore.new(plan, rules.world, rules.terrain, folder)
 		store.scenery = rules.scenery
 		store.homes = rules.homes
 		store.home_kind = Homestead.kind_for(str(r.look["race"]), w.tuning().home_fits_race)

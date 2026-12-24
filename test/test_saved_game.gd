@@ -138,7 +138,9 @@ func test_goes_on_in_a_dungeon_with_its_boss_beaten() -> void:
 	g.update(0.01)
 	_go_down(g, site)
 	# A test boss from TUNE is not the dungeon's.
-	g.spawn_near_player(g.boss_def()).hp = 0
+	var other := Actors.Enemy.new(g.boss_def(), g.player.x, g.player.y)
+	other.hp = 0
+	g.enemies.append(other)
 	g.update(0.01)
 	check(g.beaten.is_empty(), "only its own boss counts")
 	g.boss_fall = null

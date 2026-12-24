@@ -222,6 +222,8 @@ var _planned: WorldPlan = null
 var _world_def: WorldDef = null
 ## A new game is on its way to the beach: nothing to see yet.
 var _starting: bool = false
+## How far the plan of a new world has come; null when it is an old world being read back.
+var _progress: WorldPlanner.Progress = null
 ## The saved game to go on with (CONTINUE on the title), or null for a new one.
 var resume: SavedGame = null
 ## A recorded run to watch instead of playing (see [RunPlayer]), else null. It brings its own
@@ -237,6 +239,8 @@ var demo: TipPlayer = null
 var art_from: GameView = null
 var _replay_bar: ReplayBar = null
 ## Where the land of the run that is watched is unpacked.
+## About how many chunks of land are made before a new game starts, for its progress bar.
+const FIRST_CHUNKS := 85
 const REPLAY_FOLDER := "user://replay/world"
 ## Back to the list of runs.
 signal replay_closed
@@ -507,6 +511,7 @@ func _walk_recorded_land() -> void:
 	if plan == null:
 		push_error("The recorded run has no land")
 		return
+	plan.begin(str(replay.look.get("race", "")))
 	walk_world(plan, _world_def, REPLAY_FOLDER, plan.tile_of(plan.start))
 	_world.land.punctual = true
 
@@ -775,7 +780,7 @@ func open_world_preview() -> void:
 		_preview = WorldPreview.new(_font, tuning(), button_scale())
 		_preview.walk = walk_world
 		_ui_layer.add_child(_preview)
-	_preview.open(world_seed(), Rect2(_safe), _unit())
+	_preview.open(world_seed(), Rect2(_safe), _unit(), str(_world.look.get("race", "human")))
 
 
 func _starts_on_beach() -> bool:
@@ -806,8 +811,14 @@ func _plan_world(seed_value: int) -> void:
 	var options := WorldPlanner.Options.from_tuning(tuning())
 	# A live bot's world is never stored.
 	var folder := resume.folder if resume != null else "" if live_bot != null else LandStore.folder_for(seed_value, options)
+	# REPLAY means that very world, whatever sizes new ones get by now.
+	if resume == null and live_bot == null and _settings.same_world and LandStore.seed_of(_settings.world_folder) == seed_value and FileAccess.file_exists(_settings.world_folder.path_join(LandStore.PLAN_FILE)):
+		folder = _settings.world_folder
 	_plan_folder = folder
-	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value), true, "plan world")
+	_progress = null if folder != "" and FileAccess.file_exists(folder.path_join(LandStore.PLAN_FILE)) else WorldPlanner.Progress.new()
+	var progress := _progress
+	var race := str(_world.look.get("race", "human"))
+	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value, race, progress), true, "plan world")
 
 
 func _finish_plan() -> void:
@@ -817,7 +828,7 @@ func _finish_plan() -> void:
 
 
 func _start_when_planned() -> void:
-	if not _starting:
+	if not _starting or pose.begins_with("loading"):
 		return
 	if _plan_task >= 0:
 		# Self-playing runs count frames, so they don't go on without it.
@@ -3695,13 +3706,27 @@ func _draw_debug_overlay() -> void:
 		draw_arc(Vector2(e.x, -e.y), e.radius, 0.0, TAU, 16, c_muted, -1.0)
 
 
+## How far a new world has come: about half of the time goes into its plan, the rest into the land
+## around the start.
+func _draw_progress(middle: Vector2, u: float) -> void:
+	var share := _progress.share * 0.5
+	if _world.land != null:
+		share += 0.5 * minf(1.0, float(_world.land.store.made) / FIRST_CHUNKS)
+	var bar := Rect2((middle - Vector2(60.0, 0.0) * u).round(), Vector2(120.0, 7.0) * u)
+	_hud.draw_rect(bar, c_gold)
+	_hud.draw_rect(bar.grow(-u), Color.BLACK)
+	_hud.draw_rect(Rect2(bar.position + Vector2.ONE * 2.0 * u, Vector2(floorf(116.0 * clampf(share, 0.0, 1.0)), 3.0) * u), c_gold)
+
+
 func _draw_ui() -> void:
 	var u := _unit()
 	if _starting or (_world.land != null and _world.land.loading):
 		# The opening fades in from black.
 		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
-		var text := "MAKING THE WORLD..." if _starting else "FINDING THE WAY..."
+		var text := "FINDING THE WAY..." if not _starting else "RETURNING TO YOUR WORLD..." if _progress == null else "MAKING A NEW WORLD..."
 		PixelText.draw(_hud, _font, text, (_size / 2.0 - Vector2(PixelText.width(_font, text) * u / 2.0, 0.0)).round(), u, c_gold)
+		if _starting and _progress != null:
+			_draw_progress(_size / 2.0 + Vector2(0.0, 16.0 * u), u)
 		return
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
@@ -4024,6 +4049,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("worldgen"):
 		_stage_worldgen()
+		return
+	if pose.begins_with("loading"):
+		_stage_loading()
 		return
 	if pose.begins_with("land"):
 		_stage_land()
@@ -4728,21 +4756,31 @@ func _stage_map() -> void:
 
 
 ## Screenshots of the world preview (TUNE Worldgen) with the start zone picked: "worldgen" by
-## land, "worldgen_danger" by difficulty.
+## land, "worldgen_danger" by difficulty, "worldgen_owners" by whose it is.
 func _stage_worldgen() -> void:
 	if _smoke_frames == 60:
 		_panel.visible = true
 		open_world_preview()
 		_preview.finish()
-		_preview.show_danger(pose == "worldgen_danger")
+		_preview.show_view(WorldPreview.DANGER if pose == "worldgen_danger" else WorldPreview.OWNERS if pose == "worldgen_owners" else WorldPreview.LAND)
 		_preview.pick(_preview.plan.start_zone())
 	elif _smoke_frames == 70:
 		shot_ready = true
 
 
+## Screenshots of what shows while a world is made ("loading_new") or comes back ("loading_old").
+func _stage_loading() -> void:
+	if _smoke_frames == 60:
+		_starting = true
+		_progress = WorldPlanner.Progress.new() if pose == "loading_new" else null
+		if _progress != null:
+			_progress.share = 0.8
+	shot_ready = _smoke_frames >= 60
+
+
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
 ## middle of zone 3, "land_pass=2" in the third mountain pass, "land_forest=1" in the second forest, "land_map" its map,
-## "land_map_zoom" closer, "land_map_ask" after a tap on a zone with a dungeon.
+## "land_map_zoom" closer, "land_map_owners" whose land is whose, "land_map_ask" after a tap on a zone with a dungeon.
 func _stage_land() -> void:
 	if _smoke_frames == 30:
 		tuning().opening_scene = false
@@ -4771,6 +4809,13 @@ func _stage_land() -> void:
 			warp_to(plan.tile_of(forests[int(pose.get_slice("=", 1)) % forests.size()].center))
 	elif pose.begins_with("land_branches"):
 		_stage_branches()
+	elif pose.begins_with("land_road") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var plan := _world.land.store.plan
+		var town := plan.first_town(plan.people)
+		var road := plan.road_to(town)
+		var at := int(pose.get_slice("=", 1))
+		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -4783,6 +4828,12 @@ func _stage_land() -> void:
 			_refresh_map()
 			_map.zoom_at(_size / 2.0, 3.0)
 			_map.tap_tile(_world.land.store.plan.tile_of(_world.land.store.plan.features[0].cell) + Vector2i(40, 30))
+		elif pose == "land_map_owners":
+			tuning().warp_map = false
+			tuning().owners_on_map = true
+			_explore(640)
+			open_map()
+			_map.land.show_owners(true)
 		elif pose == "land_map_zoom":
 			# Pinched out to three times as large around the hero.
 			open_map()
@@ -4795,6 +4846,24 @@ func _stage_land() -> void:
 	# The land itself without the zone's name across it.
 	elif _smoke_frames > (105 if pose.begins_with("land_map") else 400) and not _world.land.loading:
 		shot_ready = true
+
+
+## As if the hero had been everywhere this near the start (tiles).
+func _explore(near: int) -> void:
+	var store := _world.land.store
+	var atlas := _world.land.atlas
+	var middle := store.plan.tile_of(store.plan.start)
+	for i: int in atlas.spots.size():
+		var tile := atlas.tile_of(i)
+		if atlas.spots[i] != 0 or Vector2(tile).distance_to(middle) > near or store.plan.zone_at(tile / store.plan.cell_tiles) == WorldPlan.NO_ZONE:
+			continue
+		var c := store.chunk(LandChunk.of_tile(tile))
+		var k := posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)
+		atlas.spots[i] = 1 + mini(WorldAtlas.WOODS - 1, c.ground[k]) * 8 + mini(7, c.tiers[k])
+		atlas.news.append(i)
+		atlas._know(i)
+		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true
+	atlas.visited.erase(WorldPlan.NO_ZONE)
 
 
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,
