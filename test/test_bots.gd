@@ -280,7 +280,7 @@ func _stored_worlds() -> PackedStringArray:
 
 func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	var rules := _shared()
-	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots.style("mix"), rules.bots.view, 5, rules.bots.pace)
+	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots, 5)
 	var gear := _gear()
 	var w := GameWorld.new(BotRun.arena_map(), rules.tuning.duplicate_tuning(), rules.enemies, bot.run.world_seed)
 	w.pickup_defs = rules.pickups
@@ -308,6 +308,8 @@ func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	w.save_land()
 	stream.finish()
 	eq(_stored_worlds(), worlds, "no new world is kept")
+	eq(bot.run.gear, Equipment.NOTHING, "starts with nothing, like everybody")
+	eq(RunCard.texts({"kind": RunCard.LIVE, "skill": "clumsy"}, false), ["clumsy", "misses a lot"], "its card")
 
 
 func test_a_scout_wants_what_is_dark_and_new() -> void:
