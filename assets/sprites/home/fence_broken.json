@@ -1,0 +1,31 @@
+{
+  "formatVersion": 1,
+  "name": "fence_broken",
+  "width": 34,
+  "height": 17,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#93643F",
+    "c": "#B98650",
+    "d": "#D9B27A"
+  },
+  "pixels": [
+    "..aaaaa....................aaaaa..",
+    "..adbba....................adbba..",
+    "..adbba....................adbba..",
+    "..adbba....................adbba..",
+    "aaadbbaaaaa..............aaadbbaaa",
+    "acadbbacccd..............ccadbbaca",
+    "abadbbabbbb..............dbadbbaba",
+    "aaadbbaaaaa..............aaadbbaaa",
+    "..adbba.......d.d..........adbba..",
+    "..adbba......aaaaa.........adbba..",
+    "aaadbbaaaaa..abbba......aaaadbbaaa",
+    "acadbbacccd..abbba....aacccadbbaca",
+    "abadbbabbbb..abbba.aaacccdbadbbaba",
+    "aaadbbaaaaa..abbbaacccccaaaadbbaaa",
+    "..adbba......abbbcccccaa...adbba..",
+    "..adbba......abbbccaaa.....adbba..",
+    "..aaaaa......aaaaaa........aaaaa.."
+  ]
+}

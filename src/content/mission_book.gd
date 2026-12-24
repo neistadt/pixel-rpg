@@ -1,0 +1,129 @@
+class_name MissionBook
+extends RefCounted
+## Everything that can be said in the first mission, as data (assets/content/first_mission.json,
+## which explains itself). [method roll] picks the story of one game out of it.
+
+## Lists of lines everybody shares, and those every temper has of its own.
+const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where"]
+const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
+const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye"]
+
+var _data: Dictionary = {}
+
+
+## Null if anything is missing (see PixelAssets.last_error).
+static func parse(json: String) -> MissionBook:
+	var d: Dictionary = PixelAssets.parse_json(json)
+	var missing: Array[String] = []
+	for key: String in SHARED:
+		if _lines(d, key).is_empty():
+			missing.append(key)
+	for key: String in HERO:
+		if _lines(d.get("hero", {}) as Dictionary, key).is_empty():
+			missing.append("hero." + key)
+	for temper: Dictionary in d.get("tempers", []):
+		for key: String in OWN:
+			if _lines(temper, key).is_empty():
+				missing.append("%s.%s" % [temper.get("id", "?"), key])
+	for belief: Dictionary in d.get("beliefs", []):
+		if _lines(belief, "say").is_empty() or _lines(belief, "more").is_empty():
+			missing.append("belief " + str(belief.get("id", "?")))
+	for key: String in ["tempers", "beliefs", "pets", "names", "signs", "toss", "places"]:
+		if not d.has(key):
+			missing.append(key)
+	if not missing.is_empty():
+		PixelAssets.last_error = "First mission without " + ", ".join(missing)
+		return null
+	var book := MissionBook.new()
+	book._data = d
+	return book
+
+
+static func _lines(d: Dictionary, key: String) -> Array:
+	var list: Variant = d.get(key, [])
+	return list if list is Array else []
+
+
+## The story of one game, ready to be said: key -> a line, or a list of them. The same
+## [param seed_value] always gives the same one. [param race]: the hero's and the neighbor's;
+## [param kind]: what they live in ([member Homestead.kind]).
+func roll(race: String, kind: String, seed_value: int) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var temper: Dictionary = _pick(rng, _data["tempers"])
+	var belief: Dictionary = _pick(rng, _for(race, _data["beliefs"]))
+	var pet: Dictionary = _pick(rng, _for(race, _data["pets"]))
+	# The pet.
+	var male := rng.randf() < 0.5
+	var sex := "male" if rng.randf() < 0.5 else "female"
+	var names: Dictionary = _data["names"]
+	var ruin := str(_pick(rng, _data["ruins"]))
+	var says := {
+		"npc": str(_pick(rng, (names.get(race, names["human"]) as Dictionary)[sex])), "place": str((_data["places"] as Dictionary).get(kind, kind)),
+		"pet": str(pet["id"]), "name": str(_pick(rng, pet["names"])), "ruins": ruin,
+		"he": "he" if male else "she", "him": "him" if male else "her", "his": "his" if male else "her", "himself": "himself" if male else "herself",
+		"He": "He" if male else "She", "His": "His" if male else "Her",
+		"toss": str(_pick(rng, (_data["toss"] as Dictionary)[kind])),
+	}
+	var tell := func(from: Variant) -> String: return _said(str(from), says)
+	var some := func(from: Dictionary, key: String) -> String: return _said(str(_pick(rng, from[key])), says)
+	var hero: Dictionary = _data["hero"]
+	var story := {"race": race, "sex": sex, "look": rng.randi_range(1, 1 << 30),
+		"npc": says["npc"], "place": says["place"], "pet": says["pet"], "name": says["name"], "ruins": ruin, "temper": temper["id"], "belief": belief["id"]}
+	for key: String in ["hello", "fine", "thanks", "praise", "no", "bye"]:
+		story[key] = some.call(temper, key)
+	var sign_lines: Dictionary = {"signs": (_data["signs"] as Dictionary)[kind]}
+	story["sign"] = [some.call(sign_lines, "signs"), some.call(_data, "scribbles")]
+	story["storm"] = [some.call(belief, "say"), some.call(temper, "broken")]
+	if not bool(belief.get("bare", false)):
+		(story["storm"] as Array).push_front(some.call(_data, "sources"))
+	story["loss"] = [some.call(temper, "loss_lead"), some.call(_data, "losses"), some.call(_data, "trails")]
+	story["lore"] = some.call(_data, "lore")
+	story["shield"] = some.call(_data, "shields")
+	story["mark"] = some.call(_data, "marks")
+	story["promise"] = some.call(_data, "promises")
+	story["jumpy"] = some.call(_data, "jumpy_pet")
+	story["teach"] = some.call(_data, "teaches")
+	story["leaves"] = some.call(_data, "leaves")
+	story["where"] = some.call(_data, "where")
+	# Told one after the other, the next time they are asked.
+	var seen := _shuffled(rng, _data["seen"])
+	var more := _shuffled(rng, belief["more"])
+	story["more"] = [more[0], seen[0], more[1] if more.size() > 1 else seen[1], seen[2]].map(tell)
+	for key: String in ["again", "barks"]:
+		story[key] = _shuffled(rng, temper[key]).map(tell)
+	for key: String in ["missed", "blocked"]:
+		story[key] = _shuffled(rng, _data[key]).map(tell)
+	for key: String in HERO:
+		story["hero_" + key] = some.call(hero, key)
+	return story
+
+
+static func _said(line: String, says: Dictionary) -> String:
+	for key: String in says:
+		line = line.replace("{%s}" % key, str(says[key]))
+	# Some names bring their own article to the start of a sentence.
+	for start: String in ["the "]:
+		if line.begins_with(start):
+			line = line[0].to_upper() + line.substr(1)
+		for end: String in [". ", "! ", "? "]:
+			line = line.replace(end + start, end + "The ")
+	return line
+
+
+static func _for(race: String, list: Array) -> Array:
+	return list.filter(func(d: Dictionary) -> bool: return not d.has("races") or (d["races"] as Array).has(race))
+
+
+static func _pick(rng: RandomNumberGenerator, list: Array) -> Variant:
+	return list[rng.randi_range(0, list.size() - 1)]
+
+
+static func _shuffled(rng: RandomNumberGenerator, list: Array) -> Array:
+	var out := list.duplicate()
+	for i: int in range(out.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var kept: Variant = out[i]
+		out[i] = out[j]
+		out[j] = kept
+	return out

@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -145,6 +145,13 @@ var pass_tiles: int = 240
 var respawn_on_floor: bool = true
 ## When you die, a boss gets its health and shell back and its minions are gone.
 var boss_heals: bool = true
+## The first neighbor's home goes by their race: a human's farm, an elf's grove, an orc's camp (off =
+## a farm for everybody).
+var home_fits_race: bool = true
+## Nothing that attacks on sight settles along the road to them.
+var quiet_road: bool = true
+## They speak up when the hero comes near, without a tap.
+var talk_by_itself: bool = false
 ## Killed monsters stay dead until the hero is [member stay_dead_tiles] tiles away (see [Fallen];
 ## off = a new one appears somewhere near after 3 s).
 var stay_dead: bool = true

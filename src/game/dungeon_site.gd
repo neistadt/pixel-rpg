@@ -140,6 +140,8 @@ class Around:
 	var open: PackedByteArray = []
 	var water: PackedByteArray = []
 	var tier: PackedByteArray = []
+	## Deep water and deep mud.
+	var hard: PackedByteArray = []
 
 	func _init(store: LandStore, from: Vector2i, length: int) -> void:
 		const S := LandChunk.SIZE
@@ -148,6 +150,7 @@ class Around:
 		open.resize(side * side)
 		water.resize(side * side)
 		tier.resize(side * side)
+		hard.resize(side * side)
 		for y: int in side:
 			for x: int in side:
 				var t := corner + Vector2i(x, y)
@@ -158,6 +161,7 @@ class Around:
 				open[i] = 1 - c.solid[j]
 				water[i] = 1 if g.wade or g.swim else 0
 				tier[i] = c.tiers[j]
+				hard[i] = 1 if g.swim or g.mire else 0
 
 
 ## Finds the hill's place as near as possible to [param tile]: level dry land if there is
@@ -167,12 +171,15 @@ func find_place(store: LandStore, tile: Vector2i) -> bool:
 	var far := search()
 	var land := Around.new(store, tile - Vector2i.ONE * (far + AROUND) - size() / 2, far * 2 + AROUND * 2 + maxi(size().x, size().y))
 	var cove := store.start_cove()
+	var home := store.start_home()
 	var options: Array[Vector3i] = []
 	for dy: int in range(0, far * 2 + 1, 2):
 		for dx: int in range(0, far * 2 + 1, 2):
 			var at := Vector2i(AROUND + dx, AROUND + dy)
 			# Nor in front of the way off the first beach.
 			if cove != null and cove.area().grow(4).intersects(Rect2i(land.corner + at, size())):
+				continue
+			if home != null and home.reserves(Rect2i(land.corner + at, size())):
 				continue
 			var cost := _cost(land, at)
 			if cost >= 0:

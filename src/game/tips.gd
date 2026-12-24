@@ -106,6 +106,8 @@ func _is_time(w: GameWorld, t: TipDef) -> bool:
 			return w.weapon.unarmed and _foes(w, reach, true) > 0
 		"in_mud":
 			return w.swim.in_mud
+		"lesson":
+			return w.mission.stage == Mission.Stage.PRACTICE
 		"muddy":
 			# Once they have the breath for it.
 			return w.mud.coat > 0.3 and not w.weapon.unarmed and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7

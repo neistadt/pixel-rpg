@@ -144,6 +144,8 @@ var gear_changed: bool = false
 var ashore: WashedAshore = WashedAshore.new()
 ## The tutorial.
 var tips: Tips = Tips.new()
+## Who the hero can talk to, and what they are after ([Mission]).
+var mission: Mission = Mission.new()
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -313,7 +315,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
-	if swim.active:
+	if swim.active or mission.talk != null or mission.start(self):
 		return
 	player.charge_time = 0.0
 	if weapon.ranged:
@@ -761,6 +763,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	ashore.reset()
 	mud.crossed = false
 	tips.restart(false)
+	mission.reset()
 	land = stream
 	land.go_to(tile)
 
@@ -772,6 +775,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	fallen.apply_data(game.fallen)
 	ashore.beaten = game.ashore.duplicate()
 	tips.apply_dict(game.tips)
+	mission.apply_dict(game.mission)
 	_resuming = game
 
 
@@ -828,6 +832,7 @@ func _arrive(next: DungeonMap) -> void:
 	_zone = hero_zone()
 	land.atlas.forget_place()
 	ashore.settle(self)
+	mission.settle(self)
 	if _resuming != null:
 		var game := _resuming
 		_resuming = null
@@ -1220,7 +1225,7 @@ func shield_hit(what: String) -> void:
 
 
 func update(dt: float) -> void:
-	if paused or _follow_land():
+	if paused or _follow_land() or mission.talk != null:
 		return
 	var scale := time_scale()
 	slow_motion_left = maxf(0.0, slow_motion_left - dt)
@@ -1285,12 +1290,15 @@ func update(dt: float) -> void:
 	_update_chunks(dt)
 	Drops.update(self, dt)
 	ashore.update(self)
+	mission.update(self, dt)
 	leveling.update(self, dt)
 	stats.apply(self)
 	_update_boss_door()
 	_introduce_boss()
 	_update_waves(dt)
 	if staged:
+		return
+	if mission.talk != null:
 		return
 	tips.update(self)
 	_update_enemies(dt)
@@ -2061,17 +2069,21 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) ->
 	var least := Habitat.OUT_OF_VIEW if wild or hidden else MIN_SPAWN_DIST
 	for _attempt: int in 12 if wild else 60:
 		var idx: int = cells[_rng.randi_range(0, cells.size() - 1)]
+		var quiet := false
 		# The boss room is kept for the boss.
 		if map.in_boss_room(idx % map.width, idx / map.width) or map.stairwell_at(idx % map.width, idx / map.width).has_area():
 			continue
 		if known.has_point(Vector2i(idx % map.width, idx / map.width)):
 			continue
+		# The road to the first neighbor is an easy walk.
+		if _tuning.quiet_road and map.home != null and map.home.is_quiet(Vector2i(idx % map.width, idx / map.width) + map.origin):
+			quiet = true
 		# The first beach is for who belongs there.
 		if map.cove != null and map.cove.is_inside(Vector2i(idx % map.width, idx / map.width) + map.origin):
 			continue
 		if wild:
 			def = Habitat.pick(self, Vector2i(idx % map.width, idx / map.width))
-			if def == null:
+			if def == null or quiet and (def.wild == null or def.wild.temper == WildDef.Temper.FIERCE):
 				continue
 		var x := _cell_center(idx % map.width)
 		var y := _cell_center(idx / map.width)
@@ -2744,10 +2756,10 @@ func _update_shots(dt: float) -> void:
 			b.range_left -= step
 			b.x += b.dir.x * step
 			b.y += b.dir.y * step
-			if map.blocks_flight(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
+			if not b.harmless and map.blocks_flight(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
 				b.done = true
 				break
-			if _tuning.trees_stop_shots and map.tree_stops(b.x, b.y):
+			if not b.harmless and _tuning.trees_stop_shots and map.tree_stops(b.x, b.y):
 				if map.branches_at(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)):
 					woods.shrug_off(self, Vector2i(floori(b.x / GridPhysics.TILE), floori(b.y / GridPhysics.TILE)), "shot")
 				else:
@@ -2756,8 +2768,12 @@ func _update_shots(dt: float) -> void:
 				break
 			if Vector2(player.x - b.x, player.y - b.y).length() <= b.size + player.radius:
 				b.done = true
+				if b.harmless:
+					mission.caught(self, shield_blocks(-b.dir))
 				if shield_blocks(-b.dir):
 					shield_hit(b.source)
+				elif b.harmless:
+					sound("thud")
 				elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
 					_hurt_player(b.damage, b.source)
 			if b.range_left <= 0.0:

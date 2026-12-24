@@ -1,0 +1,38 @@
+{
+  "formatVersion": 1,
+  "name": "column_fallen",
+  "width": 48,
+  "height": 19,
+  "palette": {
+    "a": "#2E2C33",
+    "b": "#3C5A30",
+    "c": "#4A464C",
+    "d": "#5B7F3C",
+    "e": "#6E6A6C",
+    "f": "#84A84E",
+    "g": "#918C88",
+    "h": "#B5B0A6",
+    "i": "#D2CDBE"
+  },
+  "pixels": [
+    "................................................",
+    ".aaaaaaaaaaaaaaaa.................aaaaaaaaaaaaa.",
+    "aiiiiiiiihhhiiiifa...............aiihhhiiiiidbfa",
+    "ahhhhhhhhiiihhhida.aaaaaaaaaaaaaaaiiiiihhhhhffda",
+    "afggggggggggggddgaaiiiiiiiihhhdfiaggbbggggggggga",
+    "adhhhhhhhhhhhhddhaaiihhhhhhhhhdbiahhddhhhhhhhhha",
+    "ahhhhhhhhhhhhhfbhaaggggggggggggggahhbbhhhhhhhhha",
+    "aggeeeggggggggddgaahhhhhhhhhhhhhhaeedbeeeeeeegga",
+    "aggggggggggggggggaahhhhhbbghhhgggadfggggggggggga",
+    "aggggggggggggggggaaeeeeeddeeeeeeeafdggggggggggga",
+    "aeeeeeeeeeeeccceeaagggdbgggggggggaeeeedbeeeeddea",
+    "aeegggggggggeeeggaagggdfgggggggggaggggdbggeedfga",
+    "aedbeeeeeeeeeebbdaaeeeeeeeeeeeeeeaeeeedfeeeeffea",
+    "acffccccccccccddbaaeegggeeeeeegggaccccbfccccbdca",
+    "aeeeeedfbbdbffbfeaaeeedbfbeeeebdeafbeeddeeeebdda",
+    ".aaaaaaaaaaaaaaaa.acccfbfdccccbbcaaaaaaaaaaaaaa.",
+    "..................aeeeeedfeebbfbba..............",
+    "...................aaaaaaaaaaaaaa...............",
+    "................................................"
+  ]
+}

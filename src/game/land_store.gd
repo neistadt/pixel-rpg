@@ -14,6 +14,7 @@ const GROUP := 8
 const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
 const COVE_FILE := "cove.bin"
+const HOME_FILE := "home.bin"
 ## Added to the name of the file before the newest one, where that is kept.
 const OLD := ".old"
 ## Chunks this far from the hero (in chunks) leave the memory.
@@ -31,6 +32,10 @@ var _start_scene: Scenery.Placed = null
 ## The rock around the start ([method start_cove]), and whether it was looked for yet.
 var _cove: Cove = null
 var _cove_known: bool = false
+## The home at the end of the road from there ([method start_home]), and what it looks like.
+var home_kind: String = "farm"
+var _home: Homestead = null
+var _home_known: bool = false
 ## Nobody ever walked in this world before.
 var _new_world: bool = true
 ## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
@@ -143,6 +148,27 @@ func start_cove() -> Cove:
 		if _cove != null and _folder != "":
 			_write(COVE_FILE, _cove.to_bytes())
 	return _cove
+
+
+## The home of the hero's first neighbor with its road and the ruins, or null: worlds from before it
+## was built, and those with no room for it.
+func start_home() -> Homestead:
+	if _home_known:
+		return _home
+	_home_known = true
+	if scenery == null or not scenery.scenes.has("home_" + home_kind):
+		return null
+	var path := _folder.path_join(HOME_FILE)
+	if _folder != "" and FileAccess.file_exists(path):
+		_home = Homestead.from_bytes(FileAccess.get_file_as_bytes(path))
+	elif _new_world:
+		var cove := start_cove()
+		_home = Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
+		if _home != null and _folder != "":
+			_write(HOME_FILE, _home.to_bytes())
+	if _home != null:
+		_home.arrange(home_kind, scenery)
+	return _home
 
 
 ## There are dungeons like [param defs] in this world.

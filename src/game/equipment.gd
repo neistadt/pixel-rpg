@@ -119,6 +119,15 @@ func take(id: String) -> bool:
 	return false
 
 
+## Puts the shield [param id] on the arm. False if there is no such shield.
+func take_shield(id: String) -> bool:
+	for i: int in shields.size():
+		if shields[i].id == id:
+			shield_index = i
+			return true
+	return false
+
+
 ## Puts what is equipped in the hands of the hero of [param w], which drops any charge.
 func give_to(w: GameWorld) -> void:
 	w.gear = self

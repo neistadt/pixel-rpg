@@ -256,6 +256,12 @@ var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
 var _hero_menu: HeroMenu
 var _tip: TipView
+## What is being said, and who the neighbor is (made when the hero first has one).
+var _talk: TalkView
+var _neighbor: HeroSprites = null
+## How far up the picture has moved to keep both above the box (screen px).
+var _talk_lift: float = 0.0
+var _neighbor_for: String = ""
 var _points_rect: Rect2 = Rect2()
 var _points_index: int = -1
 var _gear_button: Button
@@ -431,6 +437,9 @@ func _ready() -> void:
 	_world.tips.book = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
 	if _world.tips.book == null:
 		push_error("Bad tips: " + PixelAssets.last_error)
+	_world.mission.book = MissionBook.parse(PixelAssets.read_text("res://assets/content/first_mission.json"))
+	if _world.mission.book == null:
+		push_error("Bad first mission: " + PixelAssets.last_error)
 	_world.stats.defs = StatDef.parse_all(_content("content/stats.json"))
 	if _world.stats.defs.is_empty():
 		push_error("Bad stats: " + PixelAssets.last_error)
@@ -655,6 +664,8 @@ func _build_ui() -> void:
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
+	_talk = TalkView.new(_font)
+	_ui_layer.add_child(_talk)
 	_log = EventLogView.new(ui_scale)
 	_ui_layer.add_child(_log)
 	_ui_layer.add_child(_log.button)
@@ -789,6 +800,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
+	stream.store.home_kind = Homestead.kind_for(str(_world.look.get("race", "human")), tuning().home_fits_race)
 	stream.store.tree_amount = tuning().tree_amount
 	stream.store.branch_amount = tuning().branch_amount
 	if not _dungeon_defs.is_empty():
@@ -893,7 +905,7 @@ func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
 	# The HUD says that the world is being made.
 	hidden = hidden or pose.begins_with("land_animals")
-	_hud.visible = _starting or not hidden
+	_hud.visible = _starting or not hidden and not _talk.open
 	_ui_layer.visible = not _starting and not hidden
 	if demo != null:
 		_hud.visible = false
@@ -985,7 +997,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _tip.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1066,6 +1078,33 @@ func _update_tips() -> void:
 	show_tip(_world.tips.wanted)
 
 
+## Shows what is being said. The hero's thumbs let go of the controls for it.
+func _follow_talk(dt: float) -> void:
+	var m := _world.mission
+	if m.talk != null and not _talk.open:
+		_release_controls()
+	_talk.follow(_world, neighbor(), dt)
+	var lift := maxf(0.0, _safe.get_center().y - _talk.top * 0.74) if _talk.open and _talk.top < INF else 0.0
+	_talk_lift = lerpf(_talk_lift, lift, 1.0 - exp(-dt * 9.0)) if absf(_talk_lift - lift) > 0.5 else lift
+
+
+## The looks of whoever lives at the end of the road, or null.
+func neighbor() -> HeroSprites:
+	var story := _world.mission.story
+	if story.is_empty():
+		return null
+	var who := "%s,%s,%d" % [story["sex"], story["race"], story["look"]]
+	if who != _neighbor_for:
+		_neighbor_for = who
+		var look := HeroSprites.roll(str(story["sex"]), str(story["race"]), int(story["look"]))
+		# Nobody who misses a friend smiles.
+		for i: int in look.parts.size():
+			if look.parts[i] in ["mouth_smile", "mouth_grin", "mouth_smirk"]:
+				look.parts[i] = "mouth_frown"
+		_neighbor = HeroSprites.new(look)
+	return _neighbor
+
+
 ## The hero's head, for the button of their menu.
 func _hero_face() -> Texture2D:
 	var face := AtlasTexture.new()
@@ -1121,6 +1160,7 @@ func _refresh_map() -> void:
 	_stats.refresh(_size, Rect2(_safe), _unit())
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
+	_talk.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
 	# The log's lines go below the boss bar and the minimap; the whole log below its button.
 	var strip := maxf(_boss_bar_y() + _unit() * 6.0, _map.mini_rect.end.y + _unit() * 3.0)
@@ -1150,7 +1190,7 @@ func _system_safe_area() -> Rect2i:
 
 ## Where the hero is drawn: the middle of the safe area, so the notch never hides it.
 func _view_center() -> Vector2:
-	return Vector2(_safe.get_center())
+	return Vector2(_safe.get_center()) - Vector2(0.0, _talk_lift)
 
 
 ## Whole-number pixel scale so every art pixel is the same size, closest to the tuned
@@ -1402,6 +1442,7 @@ func _process(delta: float) -> void:
 	_update_tips()
 	_world.paused = _map.open or _stats.open or _hero_menu.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
+	_follow_talk(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
 	_follow_window()
@@ -1651,6 +1692,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if _tip.open:
 		_tip.handle(event)
+		return
+	if _talk.open:
+		_talk.handle(event)
 		return
 	if _stats.open:
 		_stats.handle(event)
@@ -1990,6 +2034,9 @@ func _draw_trees(low: float) -> void:
 ## [param high] (world pixels, y up).
 func _draw_props(low: float, high: float, flat: bool) -> void:
 	const T := GridPhysics.TILE
+	var person := _world.mission.person_at(_world)
+	if not flat and person != Vector2.INF and person.y >= low and person.y < high:
+		_draw_neighbor(person)
 	for prop: Scenery.Prop in _near_props:
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
@@ -2004,6 +2051,48 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
 		if piece != null and piece.glow > 0.0:
 			_draw_fire(prop, piece)
+
+
+## They look at the hero once that one is near.
+func _draw_neighbor(at: Vector2) -> void:
+	var look := neighbor()
+	if look == null:
+		return
+	var to := Vector2(_world.player.x, _world.player.y) - at
+	var dir := to if to.length() < Mission.HEAR_REACH else Vector2(0.0, -1.0)
+	var tex := look.texture(PaperDoll.direction_for(dir), 0)
+	var feet := -at.y + 7.0
+	var bob := roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))
+	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), feet - tex.get_height(), tex.get_width(), tex.get_height())
+	if PaperDoll.faces_left(dir) and PaperDoll.direction_for(dir) == "side":
+		r = Rect2(r.end.x, r.position.y, -r.size.x, r.size.y)
+	draw_texture_rect(tex, r, false)
+	var m := _world.mission
+	if m.stage <= Mission.Stage.ASKED and m.talk == null and m.bark_left <= 0.0:
+		var top := Vector2(roundf(at.x), feet - 29.0 - bob)
+		draw_rect(Rect2(top + Vector2(-2.0, -6.0), Vector2(4.0, 11.0)), c_outline)
+		draw_rect(Rect2(top + Vector2(-1.0, -5.0), Vector2(2.0, 5.0)), c_gold)
+		draw_rect(Rect2(top + Vector2(-1.0, 2.0), Vector2(2.0, 2.0)), c_gold)
+
+
+## What the neighbor mutters, over their head.
+func _draw_bark(u: float) -> void:
+	var m := _world.mission
+	var at := m.person_at(_world)
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > Mission.HEAR_REACH * 1.2:
+		return
+	var lines := PixelText.wrap(m.bark, 26)
+	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
+	var top := _world_origin + Vector2(at.x, -at.y - 20.0) * float(_scale)
+	var wide := 0
+	for line: String in lines:
+		wide = maxi(wide, PixelText.width(_font, line))
+	var box := Rect2(top - Vector2(wide / 2.0 + 4.0, lines.size() * 9.0 + 6.0) * u, Vector2(wide + 8.0, lines.size() * 9.0 + 5.0) * u)
+	box.position.y = maxf(box.position.y, _safe.position.y + 4.0 * u)
+	_hud.draw_rect(box, Color(c_outline, 0.8 * fade))
+	for i: int in lines.size():
+		var x := top.x - PixelText.width(_font, lines[i]) * u / 2.0
+		PixelText.draw(_hud, _font, lines[i], Vector2(x, box.position.y + (3.0 + i * 9.0) * u).round(), u, Color(c_white, fade))
 
 
 ## A hearth's fire, or the flame of a candle.
@@ -3304,8 +3393,13 @@ func _draw_ui() -> void:
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
-	# The weapon in use, or "ATK" if it has no icon.
-	_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
+	_draw_bark(maxf(2.0, u - 1.0))
+	# The weapon in use, or "ATK" if it has no icon; beside a neighbor or a sign what it does there.
+	var near := _world.mission.near(_world)
+	if near != "":
+		_draw_face(bpos, r, c_gold, null, 1.3, 1.0, u, "TALK" if near == "person" else "READ")
+	else:
+		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
 	_draw_vitals(u)
 	_draw_boss_bar(u)
@@ -3598,6 +3692,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("tip") or pose == "hero_menu":
 		_stage_tip()
+		return
+	if pose.begins_with("home"):
+		_stage_home()
 		return
 	if pose.begins_with("cove"):
 		_stage_cove()
@@ -3949,6 +4046,15 @@ func _draw_fist(at: Vector2, size: float, white: bool) -> void:
 func _draw_shots() -> void:
 	for b: Actors.Shot in _world.shots:
 		var c := Vector2(floorf(b.x) + 0.5, -floorf(b.y) - 0.5)
+		if b.harmless:
+			# Thrown in a bow over its shadow.
+			var gone := b.speed * b.age / maxf(1.0, b.speed * b.age + b.range_left)
+			draw_rect(Rect2(c - Vector2(2.0, 0.0), Vector2(4.0, 1.0)), Color(c_outline, 0.4))
+			c.y -= roundf(4.0 + 26.0 * gone * (1.0 - gone))
+			draw_circle(c, 3.5, c_outline)
+			draw_circle(c, 2.5, Color.html("#c98a4b"))
+			draw_rect(Rect2(c + Vector2(-1.0, -2.0), Vector2.ONE), Color.html("#f1d6a0"))
+			continue
 		var wob := 0.5 * sin(b.age * 25.0)
 		draw_circle(c, b.size + 1.0, c_outline)
 		draw_circle(c, b.size + wob * 0.5, c_slime)
@@ -4109,7 +4215,7 @@ func _draw_swap_button(u: float) -> void:
 
 ## A round button: dark rim, [param fill], and an icon [param share] of its radius wide.
 ## [param squash] narrows it sideways (1 = round), for the flip animation.
-func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float, squash: float, u: float) -> void:
+func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float, squash: float, u: float, label: String = "ATK") -> void:
 	_hud.draw_set_transform(at, 0.0, Vector2(maxf(0.04, squash), 1.0))
 	_hud.draw_circle(Vector2.ZERO, r, Color(c_outline, 0.55))
 	_hud.draw_circle(Vector2.ZERO, r - u * 2.0, Color(fill, 0.7))
@@ -4118,11 +4224,10 @@ func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float
 		var size := Vector2(tex.get_width(), tex.get_height()) * k
 		_hud.draw_texture_rect(tex, Rect2((-size / 2.0).floor(), size), false)
 	else:
-		var label_scale := maxf(2.0, floorf(r / 10.0))
-		var label := "ATK"
+		var label_scale := maxf(2.0, floorf(r / (10.0 if label.length() < 4 else 13.0)))
 		PixelText.draw(_hud, _font, label,
 			Vector2(-PixelText.width(_font, label) * label_scale / 2.0, -_font.height * label_scale / 2.0),
-			label_scale, c_outline if _button_index >= 0 else c_white)
+			label_scale, c_outline if _button_index >= 0 or fill == c_gold else c_white)
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
@@ -4423,6 +4528,88 @@ func _stage_tip() -> void:
 			_world.tips.seen[id] = true
 		open_hero_menu()
 	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
+
+
+## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
+## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins".
+func _stage_home() -> void:
+	tuning().opening_scene = false
+	tuning().show_debug_overlay = false
+	tuning().animal_count = 0
+	tuning().enemy_count = 0
+	tuning().warp_map = false
+	_end_opening()
+	if _starting or _world.land.loading:
+		_smoke_frames = 2
+		return
+	_cinematic.stop()
+	var what := pose.get_slice("=", 1)
+	var m := _world.mission
+	var home := _world.land.store.start_home()
+	if home == null:
+		push_error("SCRIPT ERROR: no home in this world")
+		get_tree().quit()
+		return
+	if _smoke_pose_at < 0.0:
+		_smoke_pose_at = 0.0
+		_equipment.take("short_sword")
+		apply_equipment(true)
+		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.ruins_area().get_center() if what == "ruins" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		_smoke_frames = 2
+		warp_to(to)
+		return
+	_world.tips.on = false
+	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
+	if _smoke_frames == 20 and what != "yard" and what != "ruins" and what != "sign":
+		m.start(_world)
+		if what in ["lesson", "map", "mini", "again"]:
+			for k: int in 40:
+				if m.talk == null:
+					break
+				if m.talk.is_last() and not m.talk.ids.is_empty():
+					m.choose(_world, 0)
+				else:
+					m.next(_world)
+		elif what != "sign_read":
+			var done := 0
+			while m.talk != null and done < up_to:
+				if not m.talk.is_last():
+					m.next(_world)
+				else:
+					m.choose(_world, 0)
+					done += 1
+			while what != "hello" and m.talk != null and not m.talk.is_last():
+				m.next(_world)
+	if what in ["map", "mini", "again"] and m.stage == Mission.Stage.PRACTICE:
+		m.stage = Mission.Stage.SEARCH
+	if what == "again" and _smoke_frames == 30:
+		m.start(_world)
+	if what == "map" and _smoke_frames == 34:
+		# As if they had walked here.
+		var chart := _world.chart
+		for tile: Vector2i in home.road:
+			for k: int in 15 * 15:
+				var d := Vector2i(k % 15 - 7, k / 15 - 7)
+				var c := tile + d - _world.map.origin
+				var i := c.y * _world.map.width + c.x
+				if d.length() < 7.5 and Rect2i(0, 0, _world.map.width, _world.map.height).has_point(c) and chart.state[i] != WorldChart.SEEN:
+					chart.state[i] = WorldChart.SEEN
+					chart.found.append(i)
+	if what == "map" and _smoke_frames == 40:
+		open_map()
+	if _talk.open and _smoke_frames > 24:
+		_talk.hurry()
+	if what == "lesson":
+		# From the side, where the shield shows.
+		if _smoke_frames == 21:
+			_world.player.x += 40.0
+			_world.player.y = m.person_at(_world).y
+			_world.player.aim = Vector2.LEFT
+			_world.player.facing_left = true
+		shot_ready = shot_ready or m.blocked > 0 and not _world.shots.is_empty() and _world.shots[0].range_left < 62.0
+		_frozen = shot_ready
+		return
+	shot_ready = _smoke_frames > 70
 
 
 ## Screenshots of the first beach (with --seed): "cove=sword" by the sword, "cove=armed" just after taking it,
@@ -5048,6 +5235,9 @@ func _draw_drop_shadows() -> void:
 	var p := _world.player
 	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
+	var person := _world.mission.person_at(_world)
+	if person != Vector2.INF:
+		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
 	for e: Actors.Enemy in _world.enemies:
 		if e.airborne() or e.hopping() or Wildlife.is_hidden(e) or not _visible_at(e.x, e.y):
 			continue

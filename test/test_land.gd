@@ -526,6 +526,8 @@ func test_land_seen_just_before_the_window_moves_still_gets_on_the_map() -> void
 func test_the_hero_starts_on_a_beach_beside_the_wreck() -> void:
 	var scenery := SceneryDef.parse(asset("content/scenery.json"))
 	check(scenery != null, "scenery: " + PixelAssets.last_error)
+	# Only the wreck, without the neighbor's home.
+	scenery.scenes.erase("home_farm")
 	for seed_value: int in [42, 5, 7, 11]:
 		var plan := _plan(seed_value)
 		var store := LandStore.new(plan, _world, _terrain)

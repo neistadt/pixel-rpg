@@ -427,6 +427,8 @@ class Shot:
 	var age: float = 0.0
 	## Who shot it, for the event log.
 	var source: String = ""
+	## Thrown to practice with ([Mission]): it flies over everything and hurts nobody.
+	var harmless: bool = false
 
 	func _init(px: float, py: float, direction: Vector2, fly_speed: float, fly_range: float) -> void:
 		x = px

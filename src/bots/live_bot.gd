@@ -13,6 +13,7 @@ const STYLE := "sword"
 const DOING: Dictionary = {
 	"wander": "EXPLORING", "water": "FOLLOWING THE WATER", "look": "HAVING A LOOK", "entrance": "GOING INTO A DUNGEON", "explore": "EXPLORING THE DUNGEON", "stairs": "TAKING THE STAIRS",
 	"boss": "GOING TO THE BOSS", "leave": "LEAVING THE DUNGEON", "return": "GOING BACK TO THE DUNGEON", "grind": "GETTING STRONGER",
+	"mission": "ON A MISSION", "talk": "TALKING", "lesson": "LEARNING TO BLOCK",
 	"fight": "FIGHTING", "heal": "GETTING A HEART",
 }
 
