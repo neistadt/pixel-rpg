@@ -12,6 +12,16 @@ const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "p
 const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
 
 var _data: Dictionary = {}
+## How it goes on, and who answers what.
+var quest: QuestDef = null
+
+
+## The first mission: its words and its [QuestDef]. Null if anything is wrong with them.
+static func read() -> MissionBook:
+	var book := parse(PixelAssets.read_text("res://assets/content/first_mission.json"))
+	if book != null:
+		book.quest = QuestDef.parse(PixelAssets.read_text("res://assets/content/quests/first_mission.json"))
+	return book if book != null and book.quest != null else null
 
 
 ## Null if anything is missing (see PixelAssets.last_error).

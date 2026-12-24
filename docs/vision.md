@@ -318,6 +318,8 @@ truth; propose changes via PR, don't silently diverge.
     lost pet; the hero offers to look for it. They give the hero an old shield before the trip and teach blocking on the
     spot: three soft throws to face. Whoever walks off keeps the shield. A better shield stays on the arm.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
+  - Missions are data (David, Dec 24: later they are to be generated): stages, goals and talks as graphs, with fixed lists of
+    conditions and effects, checked so that none can get stuck. See `docs/quests.md`.
   - Every new game tells it differently (David: "a lot of variety"): written pieces picked by the world's seed
     (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
     ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must

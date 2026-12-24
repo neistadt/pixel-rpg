@@ -1,0 +1,172 @@
+extends TestCase
+## Quests as data: what a definition may say, the walk through all of it, and playing one.
+
+## A small one with everything the first mission doesn't use: two ways to end, one for orcs only, a fact
+## that is told, and armor.
+const WOLVES := {
+	"id": "wolves", "start": "open", "places": ["den", "village"], "facts": ["wolves_gone", "lied"],
+	"stages": {
+		"open": {"goals": [{"at": "den", "until": [{"fact": "wolves_gone"}]}, {"at": "village"}]},
+		"paid": {"final": true}, "sent_away": {"final": true}},
+	"talks": {"elder": {"speaker": "elder",
+		"entries": [
+			{"when": [{"stage": ["paid", "sent_away"]}], "goto": "over"},
+			{"when": [{"fact": "wolves_gone"}, {"not": {"fact": "lied"}}], "goto": "thanks", "news": true},
+			{"goto": "ask"}],
+		"nodes": {
+			"ask": {"lines": ["ask"], "choices": [
+				{"say": "go", "do": [{"mark": "den"}, {"mark": "village"}], "goto": "good"},
+				{"say": "lie", "when": [{"race": "orc"}, {"not": {"wears": "armor"}}], "do": [{"fact": "lied"}, {"stage": "sent_away"}], "goto": "leave"}]},
+			"good": {"lines": [{"next": "good"}]},
+			"leave": {"lines": ["leave"]},
+			"thanks": {"lines": ["thanks"], "do": [{"stage": "paid"}, {"give": "padded_coat"}, {"xp": 25}]},
+			"over": {"lines": ["over"]}}}}}
+
+static var _rules: RunRules = null
+
+
+func _wolves() -> Dictionary:
+	return WOLVES.duplicate(true)
+
+
+func _elder(d: Dictionary) -> Dictionary:
+	return d["talks"]["elder"]
+
+
+func _game(race: String) -> GameWorld:
+	if _rules == null:
+		_rules = RunRules.new()
+	var w := GameWorld.new(DungeonMap.generate(32, 32, 1), defaults(), _rules.enemies, 1)
+	w.look = {"sex": "male", "race": race, "seed": 1}
+	w.play_log.on = true
+	var gear := Equipment.new(_rules.weapons, _rules.shields, _rules.arrows, _rules.armors)
+	gear.apply_dict(Equipment.NOTHING)
+	gear.give_to(w)
+	return w
+
+
+func _quest() -> Quest:
+	var q := Quest.new()
+	q.def = QuestDef.from_dict(_wolves())
+	q.words = {"ask": ["Wolves.", "Many."], "good": ["One.", "Two."], "leave": "Out.", "thanks": "Thanks.", "over": "Yes?", "hero_go": "I'll go.", "hero_lie": "They're gone."}
+	return q
+
+
+func _rejected(change: Callable, why: String) -> void:
+	var d := _wolves()
+	change.call(d)
+	PixelAssets.last_error = ""
+	check(QuestDef.from_dict(d) == null, "rejected: " + why)
+	check(PixelAssets.last_error.contains(why), "%s: says '%s'" % [why, PixelAssets.last_error])
+
+
+func test_every_quest_can_be_finished() -> void:
+	for file: String in DirAccess.get_files_at("res://assets/content/quests"):
+		var def := QuestDef.parse(asset("content/quests/" + file))
+		check(def != null, file + ": " + PixelAssets.last_error)
+		if def != null:
+			eq(def.id, file.get_basename(), "named like its file")
+			eq(QuestCheck.problems(def), [] as Array[String], file)
+
+
+func test_the_first_mission_has_all_its_words() -> void:
+	var book := MissionBook.read()
+	for race: String in Homestead.KINDS:
+		var story := book.roll(race, str(Homestead.KINDS[race]), 7)
+		for key: String in book.quest.words():
+			check(story.has(key), "%s: no words for '%s'" % [race, key])
+	for fact: String in Rescue.FACTS:
+		check(book.quest.facts.has(fact), "knows the fact " + fact)
+
+
+func test_mistakes_in_a_quest_are_found() -> void:
+	check(QuestDef.from_dict(_wolves()) != null, PixelAssets.last_error)
+	_rejected(func(d: Dictionary) -> void: d["start"] = "nowhere", "no stage 'nowhere' to start in")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"][2]["goto"] = "gone", "no node 'gone'")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"].pop_back(), "the last entry must always fit")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["ask"]["choices"].pop_front(), "no answer that always fits")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["thanks"]["do"].append({"dance": true}), "isn't one of")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["thanks"]["do"].append({"mark": "moon"}), "no place 'moon'")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"][1]["when"] = [{"fact": "sheep_gone"}], "no fact 'sheep_gone'")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["good"]["do"] = [{"start": "race"}], "nothing is said after 'race'")
+
+
+func test_quests_that_get_stuck_are_found() -> void:
+	eq(QuestCheck.problems(QuestDef.from_dict(_wolves())), [] as Array[String], "this one is fine")
+	# The liar is no longer sent away, and nobody ever thanks them.
+	var d := _wolves()
+	_elder(d)["nodes"]["ask"]["choices"][1]["do"] = [{"fact": "lied"}]
+	var wrong := QuestCheck.problems(QuestDef.from_dict(d))
+	check(wrong.any(func(p: String) -> bool: return p.begins_with("stuck in stage open with lied")), str(wrong))
+	check(wrong.has("never gets to stage sent_away"), str(wrong))
+	# Something nobody can get to hear.
+	d = _wolves()
+	_elder(d)["nodes"]["secret"] = {"lines": ["over"]}
+	eq(QuestCheck.problems(QuestDef.from_dict(d)), ["nobody ever hears elder.secret"] as Array[String])
+
+
+func test_another_quest_plays_without_any_code() -> void:
+	var w := _game("human")
+	var q := _quest()
+	eq(q.stage, "open")
+	eq(q.goal(w), "", "nothing marked yet")
+	q.open(w, "elder")
+	eq(q.talk.pages, ["Wolves.", "Many."] as Array[String])
+	q.choose(w, 0)
+	check(q.talk.node == "ask", "no answer before the last page")
+	q.next(w)
+	eq(q.talk.ids, ["go"] as Array[String], "humans don't lie")
+	q.choose(w, 0)
+	eq(q.talk.text(), "One.")
+	q.next(w)
+	check(q.talk == null and w.save_wanted, "over, and saved")
+	eq(q.goal(w), "den")
+	q.learn(w, "wolves_gone")
+	eq(q.goal(w), "village", "back again")
+	check(q.entry(w, "elder").news, "somebody has something to say")
+	# Closed and opened again.
+	var again := _quest()
+	again.apply_dict(bytes_to_var(var_to_bytes(q.to_dict())))
+	eq([again.stage, again.facts, again.marked, again.told], [q.stage, q.facts, q.marked, q.told], "as it was")
+	var before := w.leveling.total
+	again.open(w, "elder")
+	again.next(w)
+	check(again.is_over() and again.stage == "paid", "paid")
+	eq(w.gear.body.id, "padded_coat")
+	eq(w.leveling.total, before + 25, "experience")
+	var rows := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
+	for row: String in ["talk go", "mission marked den", "mission wolves gone", "mission stage paid", "mission armor padded_coat", "mission xp"]:
+		check(rows.has(row), "logged: " + row)
+
+
+func test_an_answer_only_for_some() -> void:
+	var w := _game("orc")
+	var q := _quest()
+	q.open(w, "elder")
+	q.next(w)
+	eq(q.talk.ids, ["go", "lie"] as Array[String])
+	q.choose(w, 1)
+	q.next(w)
+	eq(q.stage, "sent_away", "another ending")
+	w.gear.take_armor("padded_coat")
+	q = _quest()
+	q.open(w, "elder")
+	eq(q.talk.ids, ["go"] as Array[String], "not in armor")
+
+
+func test_games_from_before_quests_were_data_go_on() -> void:
+	var stages: Array[String] = ["new", "asked", "search", "search", "done"]
+	for n: int in stages.size():
+		var m := Mission.new()
+		m.apply_dict({"story": {"more": ["a", "b"]}, "stage": n, "told": 2, "met": 3, "marked": ["home"], "found": true, "rescue": {"step": Rescue.Step.HOME, "chest": [4, 5]}})
+		eq(m.quest.stage, stages[n])
+		eq(m.quest.marked, ["home"] as Array[String])
+		eq(int(m.quest.told["more"]), 2, "told already")
+		check(m.quest.has_fact("reached_ruins") and m.quest.has_fact("pet_home"), "what happened")
+		check(not m.lesson, "no lesson")
+	# A recorded run from then, in the middle of the lesson and of a talk.
+	var old := {"story": {}, "stage": 2, "told": 0, "lesson": [1, 0, 0.5, 2], "bark": ["Hm.", 1.0, 2.0, 4, true], "talk": ["person", ["a"], 0, [], [], ""]}
+	var run := Mission.new()
+	run.apply_snapshot(old)
+	check(run.lesson and run.blocked == 1 and run.talk == null and run._spoke, "goes on")
+	near(run._throw_in, 0.5)

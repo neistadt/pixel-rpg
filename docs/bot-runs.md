@@ -144,8 +144,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
-| `talk` | met none, met asked, met practice, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, truth (what they know about the storm, at the end), bye | met: how many times by now |
-| `mission` | marked home, marked ruins (on the map); shield and which one the hero has on now ("none": both hands are full); search and the pet; reached ruins; guardian beaten; chest and what was in it; den open; pet home; done | |
+| `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, truth (what they know about the storm, at the end), bye | met: how many times by now |
+| `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home | xp: how much |
 | `pet` | bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |

@@ -219,7 +219,7 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	down_button.position = Vector2(safe.get_center().x + gap, y)
 	land.marks.clear()
 	for id: String in _marks():
-		land.marks.append([id, world.mission.marks(world)[id], world.mission.label(id), id == world.mission.goal()])
+		land.marks.append([id, world.mission.marks(world)[id], world.mission.label(id), id == world.mission.goal(world)])
 	if land.visible:
 		land.refresh(screen, safe, unit, tuning.warp_map, _land_tile(), y - unit * 2.0 if up_button.visible else safe.end.y)
 	_level_bar.queue_redraw()
@@ -275,7 +275,7 @@ func _marks() -> Dictionary[String, Vector2i]:
 
 ## The marks on the minimap; the one to go to waits at its edge while it is farther off.
 func _draw_marks(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
-	var goal := _world.mission.goal()
+	var goal := _world.mission.goal(_world)
 	var marks := _marks()
 	for id: String in marks:
 		var tex: Texture2D = _icons.get(id, null)

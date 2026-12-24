@@ -307,21 +307,26 @@ func _talk(w: GameWorld) -> void:
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)
-	if w.mission.stage >= Mission.Stage.SEARCH and n > 0:
+	if n > 0 and _is_searching(w):
 		# Heard it all.
 		_controls.stat = n - 1
 
 
+## Was it asked to look for the pet, now or earlier?
+static func _is_searching(w: GameWorld) -> bool:
+	return w.mission.quest.stage in ["search", "done"]
+
+
 ## Speaks to a neighbor with something to say, reads the sign, or stands there to block what is thrown.
 func _is_with_neighbor(w: GameWorld) -> bool:
-	if w.mission.stage == Mission.Stage.PRACTICE:
+	if w.mission.lesson:
 		var to := w.mission.person_at(w) - Vector2(w.player.x, w.player.y)
 		doing = "lesson"
 		_let_go(w)
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near == "" or near == "person" and not w.mission.has_news() or near == "sign" and _knows_sign:
+	if near == "" or near == "person" and not w.mission.has_news(w) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
@@ -333,7 +338,7 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 ## goes out again.
 func _is_with_pet(w: GameWorld) -> bool:
 	var home := w.map.home
-	if home == null or w.mission.story.is_empty() or w.mission.stage < Mission.Stage.SEARCH:
+	if home == null or w.mission.story.is_empty() or not _is_searching(w):
 		return false
 	var r := w.mission.rescue
 	var hero := Vector2(w.player.x, w.player.y)
