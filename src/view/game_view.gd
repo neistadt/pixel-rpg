@@ -147,6 +147,7 @@ var _terrain: TerrainDef = null
 var _dungeon_defs: Array[DungeonDef] = []
 ## How forts look, null without any. The fort the hero is inside of (not in its yard), or null.
 var _forts: FortLook = null
+var _homes: HomeDef = null
 var _in_fort: FortSite = null
 ## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
 var _land_open: float = 1.0
@@ -405,6 +406,11 @@ func _ready() -> void:
 		_forts = FortLook.new(forts)
 		for id: String in forts.pieces:
 			_load_texture("prop:" + id, "res://assets/" + (forts.pieces[id] as FortDef.Piece).sprite_path, {})
+		_homes = HomeDef.parse(PixelAssets.read_text("res://assets/content/homes.json"), forts)
+		if _homes == null:
+			push_error("Bad homes: " + PixelAssets.last_error)
+		for id: String in _homes.pieces if _homes != null else {}:
+			_load_texture("prop:" + id, "res://assets/" + (_homes.pieces[id] as FortDef.Piece).sprite_path, {})
 	_dungeon_defs = DungeonDef.with_fort(DungeonDef.parse_all(PixelAssets.read_text("res://assets/content/dungeons.json")), forts)
 	if _dungeon_defs.is_empty():
 		push_error("Bad dungeons: " + PixelAssets.last_error)
@@ -802,6 +808,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
+	stream.store.homes = _homes
 	stream.store.home_kind = Homestead.kind_for(str(_world.look.get("race", "human")), tuning().home_fits_race)
 	stream.store.tree_amount = tuning().tree_amount
 	stream.store.branch_amount = tuning().branch_amount
@@ -2091,9 +2098,10 @@ func _draw_bark(u: float) -> void:
 		wide = maxi(wide, PixelText.width(_font, line))
 	var box := Rect2(top - Vector2(wide / 2.0 + 4.0, lines.size() * 9.0 + 6.0) * u, Vector2(wide + 8.0, lines.size() * 9.0 + 5.0) * u)
 	box.position.y = maxf(box.position.y, _safe.position.y + 4.0 * u)
+	box.position.x = clampf(box.position.x, _safe.position.x + 4.0 * u, maxf(_safe.end.x - 4.0 * u - box.size.x, _safe.position.x + 4.0 * u))
 	_hud.draw_rect(box, Color(c_outline, 0.8 * fade))
 	for i: int in lines.size():
-		var x := top.x - PixelText.width(_font, lines[i]) * u / 2.0
+		var x := box.get_center().x - PixelText.width(_font, lines[i]) * u / 2.0
 		PixelText.draw(_hud, _font, lines[i], Vector2(x, box.position.y + (3.0 + i * 9.0) * u).round(), u, Color(c_white, fade))
 
 
@@ -2101,7 +2109,7 @@ func _draw_bark(u: float) -> void:
 func _draw_fire(prop: Scenery.Prop, piece: FortDef.Piece) -> void:
 	var at := _fire_at(prop, piece)
 	var phase := Torches.phase_of(Vector2i(prop.at))
-	if not piece.hangs:
+	if not piece.is_hearth():
 		var flick := Torches.flicker(_world.time, phase)
 		_pixel(at, c_white)
 		_pixel(at + Vector2(0.0, 1.0), c_gold if flick > 0.9 else c_orange)
@@ -4561,13 +4569,13 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.ruins_area().get_center() if what == "ruins" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.post + Vector2i(1, -1) if what.begins_with("sign") else home.ruins_area().get_center() if what == "ruins" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
 	_world.tips.on = false
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if _smoke_frames == 20 and what != "yard" and what != "ruins" and what != "sign":
+	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
 		if what in ["lesson", "map", "mini", "again"]:
 			for k: int in 40:
@@ -5334,7 +5342,7 @@ func _update_lights(origin: Vector2, s: float) -> void:
 			var at := _fire_at(prop, piece)
 			if _visible_at(at.x, at.y - (GridPhysics.TILE if piece.hangs else 0)):
 				var f := Torches.flicker(_world.time, Torches.phase_of(Vector2i(prop.at)))
-				_add_light(lights, at - Vector2(0.0, 10.0 if piece.hangs else 0.0), piece.glow * (0.92 + 0.08 * f), (Color(0.95, 0.58, 0.28) if piece.hangs else Color(0.75, 0.55, 0.3)) * f, origin, s)
+				_add_light(lights, at - Vector2(0.0, 10.0 if piece.hangs else 0.0), piece.glow * (0.92 + 0.08 * f), (Color(0.95, 0.58, 0.28) if piece.is_hearth() else Color(0.75, 0.55, 0.3)) * f, origin, s)
 	if t.hero_light and not is_outdoors():
 		_add_light(lights, Vector2(p.x, p.y), t.hero_light_radius, Color(0.55, 0.5, 0.42), origin, s)
 	if t.daylight_in and zoned:

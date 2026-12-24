@@ -21,6 +21,9 @@ const FLOORS: Array[String] = ["paving", "flagstone", "planks", "tiles", "cobble
 const TILES: Array[String] = ["paving", "flagstone", "planks", "tiles", "cobble", "timber", "wall", "wall_top",
 	"merlon", "crenel", "merlon_flat", "crenel_flat", "window", "window_lit", "slit", "door", "door_lit", "gate",
 	"stairs_north_up", "stairs_north_down", "stairs_west_up", "stairs_west_down", "stairs_south_up", "stairs_south_down"]
+## Homes have these of their own, and are about this high (px).
+const HOME_TILES: Array[String] = ["wall", "wall_top", "planks"]
+const HOME_HIGH := 84.0
 const FLIGHT_NAMES: Array[String] = ["north", "west", "south"]
 
 const C_LINE := Color("2a2433")
@@ -36,6 +39,8 @@ class Picture:
 	var image: Image
 	var texture: ImageTexture = null
 	var ground: int = 0
+	## Its left edge, in px from that of the fort.
+	var left: int = 0
 	## Per tile of the picture: the fort's row (+1) of the wall or roof painted there last, 0 if
 	## none. It hides who stands further north.
 	var cover: PackedByteArray = PackedByteArray()
@@ -91,7 +96,58 @@ static func _load(path: String) -> Image:
 
 ## The whole fort from outside.
 func outside(plan: FortPlan) -> Picture:
+	if plan.face != "":
+		return _portrait(plan)
 	return _paint(plan, plan.levels())
+
+
+## A home from outside: its picture, and its shadow on the land.
+func _portrait(plan: FortPlan) -> Picture:
+	var face: Image = _drawn("res://assets/" + plan.face)
+	_plan = plan
+	_limit = 1
+	_out = Picture.new()
+	_out.left = plan.face_left
+	# Whole tiles, so that they fit those of the land.
+	var margin := -plan.face_left / T
+	_out.ground = ceili(face.get_height() / float(T)) * T
+	_out.across = maxi(plan.size.x + margin + SHADE.x, ceili(face.get_width() / float(T)))
+	_out.image = Image.create_empty(_out.across * T, _out.ground + SHADE.y * T, false, Image.FORMAT_RGBA8)
+	_out.cover.resize(_out.across * (_out.ground / T + SHADE.y))
+	_highest = HOME_HIGH
+	_tops.resize(plan.size.x * plan.size.y)
+	for i: int in _tops.size():
+		_tops[i] = 0.0 if plan.cells[0][i] == FortPlan.VOID else _highest
+	for y: int in range(-SHADE.y, plan.size.y):
+		for x: int in range(-margin, _out.across - margin):
+			for dy: int in 2:
+				for dx: int in 2:
+					var half := Vector2i(x * 2 + dx, y * 2 + dy)
+					if _is_shaded(half, 0.0):
+						_out.image.blend_rect(_dark, Rect2i(0, 0, 8, 8), Vector2i((half.x + margin * 2) * 8, _base(y, 0) - (dy + 1) * 8))
+	var top := _out.ground - face.get_height()
+	_blend(face, 0, top)
+	# Whoever stands behind it is hidden by all of it.
+	for y: int in _out.ground / T:
+		for x: int in ceili(face.get_width() / float(T)):
+			if face.get_pixel(clampi(x * T + T / 2, 0, face.get_width() - 1), clampi(y * T + T / 2 - top, 0, face.get_height() - 1)).a > 0.0 and y * T + T / 2 >= top:
+				_out.cover[y * _out.across + x] = 1
+	return _out
+
+
+## Pictures of homes and the tiles of their walls, by path.
+var _images: Dictionary = {}
+
+
+func _drawn(path: String) -> Image:
+	if not _images.has(path):
+		_images[path] = _load(path)
+	return _images[path]
+
+
+## The tile [param name], as homes like this one have it.
+func _own_tile(name: String) -> Image:
+	return _drawn("res://assets/sprites/home/%s_%s.json" % [_plan.style, name]) if _plan.style != "" and name in HOME_TILES else _tiles[name]
 
 
 ## Storey [param level] with its walls cut open, above what is lower.
@@ -146,7 +202,7 @@ func _paint(plan: FortPlan, limit: int) -> Picture:
 				_door(item)
 			else:
 				_way_down(item)
-		if y == 0:
+		if y == 0 and plan.has_well:
 			var gate: Image = _tiles["gate"]
 			_blend(gate, (plan.gate + 1) * T - gate.get_width() / 2, _base(0, 0) - gate.get_height())
 	_shade_land()
@@ -242,7 +298,7 @@ func _wall(c: Vector2i, base: int, high: int) -> void:
 
 
 func _tile(name: String, c: Vector2i, base: int) -> void:
-	_out.image.blit_rect(_tiles[name], Rect2i(posmod(c.x, 4) * T, posmod(-c.y, 4) * T, T, T), Vector2i(c.x * T, base - T))
+	_out.image.blit_rect(_own_tile(name), Rect2i(posmod(c.x, 4) * T, posmod(-c.y, 4) * T, T, T), Vector2i(c.x * T, base - T))
 
 
 func _blend(image: Image, x: int, y: int) -> void:
@@ -375,7 +431,7 @@ func _shade_land() -> void:
 
 func _cut_open(level: int) -> void:
 	var walls: Array[Vector2i] = []
-	_steps = Stairwell.steps(_plan.well_flip)
+	_steps = Stairwell.steps(_plan.well_flip) if _plan.has_well else {}
 	for y: int in range(_plan.size.y - 1, -1, -1):
 		for x: int in _plan.size.x:
 			var c := Vector2i(x, y)
@@ -408,7 +464,7 @@ func _cut_open(level: int) -> void:
 	for w: FortPlan.Pane in _plan.windows:
 		if w.level == level:
 			_cut_window(w)
-	for at: Vector2i in _steps if level == 0 else {}:
+	for at: Vector2i in _steps if level == 0 and _plan.has_well else {}:
 		# The stairs to the basement are drawn as in any dungeon.
 		_rect((_plan.well.x + at.x) * T, _base(_plan.well.y + at.y, 0) - T, T, T, Color.TRANSPARENT)
 
@@ -459,8 +515,11 @@ func _cut_wall(c: Vector2i, level: int) -> void:
 				_:
 					_rect(x, base - 1, T, 1, C_LINE)
 		return
-	_out.image.blit_rect(_tiles["wall"], Rect2i(posmod(c.x, 4) * T, STOREY - T - face * T, T, T), Vector2i(x, base - T))
-	if face == 1 or _cut_kind(c + Vector2i(0, 1), level) != FortPlan.WALL:
+	_out.image.blit_rect(_own_tile("wall"), Rect2i(posmod(c.x, 4) * T, STOREY - T - face * T, T, T), Vector2i(x, base - T))
+	if _plan.style != "":
+		# Their top edge is in the tiles.
+		pass
+	elif face == 1 or _cut_kind(c + Vector2i(0, 1), level) != FortPlan.WALL:
 		_rect(x, base - T, T, 1, C_LIGHT)
 		_rect(x, base - T + 1, T, 1, C_DARK)
 	if face == 0:
@@ -484,6 +543,6 @@ func _cut_window(w: FortPlan.Pane) -> void:
 	_rect(x - half - 2, y - 8, half * 2 + 4, T, C_LIGHT.darkened(0.2))
 	_rect(x - half, y - 8, half * 2, T, C_PANE)
 	if not w.slit:
-		for bar: int in [-4, 0, 3]:
+		for bar: int in ([-4, 0, 3] if _plan.style == "" else [0]):
 			_rect(x + bar, y - 8, 1, T, C_BARS)
 		_rect(x - half, y, half * 2, 1, C_BARS)

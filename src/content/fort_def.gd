@@ -17,6 +17,10 @@ class Piece:
 	var glow: float = 0.0
 	var fire: Vector2 = Vector2.ZERO
 
+	## A fire to warm yourself at, not the flame of a candle.
+	func is_hearth() -> bool:
+		return glow >= 100.0
+
 
 ## [member piece] is put into a room between [member least] and [member most] times, if it fits.
 class Want:
@@ -59,21 +63,9 @@ static func parse(text: String) -> FortDef:
 		PixelAssets.last_error = "The sizes of forts are invalid"
 		return null
 	for item: Dictionary in d.get("pieces", []):
-		var p := Piece.new()
-		p.id = str(item.get("id", ""))
-		p.sprite_path = str(item.get("sprite", ""))
-		p.size = _pair(item.get("size", []))
-		p.place = str(item.get("place", "any"))
-		p.hangs = bool(item.get("hangs", false))
-		p.lift = int(item.get("lift", 0))
-		p.glow = float(item.get("glow", 0.0))
-		p.fire = Vector2(_pair(item.get("fire", [0, 0])))
-		if p.id == "" or p.sprite_path == "" or p.size.x < 1 or p.size.y < 1:
-			PixelAssets.last_error = "Fort piece '%s' is invalid" % p.id
+		var p := parse_piece(item)
+		if p == null:
 			return null
-		for y: int in p.size.y:
-			for x: int in p.size.x:
-				p.blocks.append(Vector2i(x, y))
 		f.pieces[p.id] = p
 	var named: Dictionary = d.get("rooms", {})
 	for kind: String in named:
@@ -97,6 +89,26 @@ static func parse(text: String) -> FortDef:
 			PixelAssets.last_error = "Forts have no '%s'" % kind
 			return null
 	return f
+
+
+## Null if [param item] is no valid piece.
+static func parse_piece(item: Dictionary) -> Piece:
+	var p := Piece.new()
+	p.id = str(item.get("id", ""))
+	p.sprite_path = str(item.get("sprite", ""))
+	p.size = _pair(item.get("size", []))
+	p.place = str(item.get("place", "any"))
+	p.hangs = bool(item.get("hangs", false))
+	p.lift = int(item.get("lift", 0))
+	p.glow = float(item.get("glow", 0.0))
+	p.fire = Vector2(_pair(item.get("fire", [0, 0])))
+	if p.id == "" or p.sprite_path == "" or p.size.x < 1 or p.size.y < 1:
+		PixelAssets.last_error = "Piece '%s' is invalid" % p.id
+		return null
+	for y: int in p.size.y:
+		for x: int in p.size.x:
+			p.blocks.append(Vector2i(x, y))
+	return p
 
 
 static func _pair(from: Array) -> Vector2i:

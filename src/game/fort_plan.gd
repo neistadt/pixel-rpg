@@ -83,6 +83,13 @@ var rooms: Array[Room] = []
 var well: Vector2i = Vector2i.ZERO
 var well_flip: bool = false
 var gate: int = 0
+## Stairs lead down from here.
+var has_well: bool = true
+## A home drawn by hand ([method from_rows]): what its walls are made of (tiles in assets/sprites/home),
+## and its picture from outside, whose left edge is [member face_left] px beside that of the first cell.
+var style: String = ""
+var face: String = ""
+var face_left: int = 0
 
 var _def: FortDef
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -101,6 +108,49 @@ static func make(def: FortDef, seed_value: int, flip: bool = false) -> FortPlan:
 		if p._build():
 			return p
 	return null
+
+
+## One storey drawn as text, the north first: "#" wall, "W" a wall with a window, "D" the door out, and floor:
+## "." planks, "," flagstones, ":" tiles, "|" the same as "." in a way through a wall.
+static func from_rows(rows: Array[String]) -> FortPlan:
+	var p := FortPlan.new()
+	p.has_well = false
+	p.size = Vector2i(rows[0].length(), rows.size())
+	p._levels(1)
+	for y: int in p.size.y:
+		var row := rows[p.size.y - 1 - y]
+		for x: int in p.size.x:
+			var c := Vector2i(x, y)
+			match row[x]:
+				"#":
+					p._lay(c, 0, WALL)
+				"W":
+					p._lay(c, 0, WALL)
+				"D":
+					p._lay(c, 0, DOOR, PLANKS)
+				".", "|":
+					p._lay(c, 0, ROOM, PLANKS)
+				",":
+					p._lay(c, 0, ROOM, FLAGSTONE)
+				":":
+					p._lay(c, 0, ROOM, TILES)
+	for y: int in p.size.y:
+		for x: int in p.size.x:
+			var c := Vector2i(x, y)
+			var sign := rows[p.size.y - 1 - y][x]
+			if sign == "W":
+				var pane := Pane.new()
+				pane.at = c
+				for d: Vector2i in Terrain.N4:
+					if p.at(c + d, 0) == VOID:
+						pane.out = d
+				p.windows.append(pane)
+			elif sign == "D" and p.at(c + Vector2i(-1, 0), 0) != DOOR:
+				var way := Doorway.new()
+				way.rect = Rect2i(c, Vector2i(2, 1))
+				p.openings.append(way)
+				p.gate = x
+	return p
 
 
 func levels() -> int:
@@ -140,7 +190,7 @@ func walkable(level: int) -> Dictionary:
 		var kind := cells[level][i]
 		if kind == ROOM or kind == OPEN or kind == DOOR:
 			out[Vector2i(i % size.x, i / size.x)] = true
-	if level == 0:
+	if level == 0 and has_well:
 		for c: Vector2i in Stairwell.steps(well_flip):
 			out[well + c] = true
 		for c: Vector2i in _well().opening(false):

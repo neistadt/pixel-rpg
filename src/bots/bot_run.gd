@@ -174,6 +174,7 @@ func _wash_ashore() -> void:
 	var stream := LandStream.new(LandStore.new(plan, rules.world, rules.terrain, _folder))
 	stream.in_step = true
 	stream.store.scenery = rules.scenery
+	stream.store.homes = rules.homes
 	stream.store.home_kind = Homestead.kind_for(str(world.look["race"]), world.tuning().home_fits_race)
 	world.mission.book = rules.mission
 	stream.store.tree_amount = world.tuning().tree_amount

@@ -34,6 +34,7 @@ var _cove: Cove = null
 var _cove_known: bool = false
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
+var homes: HomeDef = null
 var _home: Homestead = null
 var _home_known: bool = false
 ## Nobody ever walked in this world before.
@@ -156,18 +157,20 @@ func start_home() -> Homestead:
 	if _home_known:
 		return _home
 	_home_known = true
-	if scenery == null or not scenery.scenes.has("home_" + home_kind):
+	if scenery == null or homes == null or not homes.kinds.has(home_kind) or not scenery.scenes.has("home_" + home_kind):
 		return null
 	var path := _folder.path_join(HOME_FILE)
-	if _folder != "" and FileAccess.file_exists(path):
+	var known := _folder != "" and FileAccess.file_exists(path)
+	if known:
 		_home = Homestead.from_bytes(FileAccess.get_file_as_bytes(path))
-	elif _new_world:
+	# One from before houses had rooms needs another place.
+	if _home == null and (known or _new_world):
 		var cove := start_cove()
 		_home = Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
 		if _home != null and _folder != "":
 			_write(HOME_FILE, _home.to_bytes())
 	if _home != null:
-		_home.arrange(home_kind, scenery)
+		_home.arrange(home_kind, scenery, homes)
 	return _home
 
 

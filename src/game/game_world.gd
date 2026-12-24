@@ -629,7 +629,12 @@ static func zone_cue(z: int) -> String:
 func _update_zone() -> void:
 	var z := hero_zone()
 	var fort := FortSite.around(self) if land != null else null
-	if fort != _in_fort:
+	if fort != _in_fort and (fort is HomeSite or (fort == null and _in_fort is HomeSite)):
+		# Somebody's house is no place with a name of its own.
+		_in_fort = fort
+		_zone = z
+		note("place", PlayLog.place_of(self))
+	elif fort != _in_fort:
 		if fort != null:
 			cue("area:fort")
 			note("place", "fort")

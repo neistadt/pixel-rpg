@@ -221,6 +221,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   first mission"). Next part: the ruins (now only broken stones), boss, chest, den and pet. Claude's suggestions David hasn't
   weighed in on: the home fits the race, no fierce animals on the road, a neighbor who speaks first (TUNE, off).
   Pictures: `scripts/screenshot.sh out.png 2400x1080 --pose=home=yard --seed=1 --hero=male,human,7`.
+  Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
+  `home=door`); worlds whose home had no rooms get a new place for it.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (built), the dungeon inside the same world with eye
   adaptation at doorways (built: one world map with zones, see vision "Outdoors"), then enemy

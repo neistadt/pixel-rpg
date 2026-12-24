@@ -1,0 +1,54 @@
+class_name HomeSite
+extends FortSite
+## A house people live in (David, Dec 23: "with proper space for basic furniture, just like the fort"). It is
+## built like a fort, so what you see from outside is exactly what fits inside, but drawn by hand
+## ([HomeDef]) and one storey high. You walk in through its door.
+
+
+## How far north of it its picture reaches (tiles).
+const HIDDEN := 8
+
+
+static func build(layout: HomeDef.Layout, at: Vector2i) -> HomeSite:
+	var h := HomeSite.new()
+	h.plan = layout.plan
+	h.corner = at
+	h.cell = at
+	return h
+
+
+func stamp(window: DungeonMap) -> void:
+	var room := Rect2i(0, 0, window.width, window.height)
+	var at := corner - window.origin
+	var here := Rect2i(at, plan.size).intersection(room)
+	if not here.has_area():
+		return
+	level = window.tiers[here.position.y * window.width + here.position.x]
+	_make_zones(window)
+	window.halls.append(here)
+	_lay_out(window, at, room)
+
+
+## Its roof is no place to go.
+func raise(_window: DungeonMap) -> Array[DungeonMap]:
+	return []
+
+
+## The two cells of its door, and the way in front of it, that have to stay free (tiles of the world).
+func doorstep() -> Rect2i:
+	return Rect2i(corner + Vector2i(plan.gate, -2), Vector2i(2, 3))
+
+
+## The land its roof (or crown) hides: whatever grew there would stick out of it.
+func behind() -> Rect2i:
+	return Rect2i(corner + Vector2i(-1, plan.size.y), Vector2i(plan.size.x + 2, HIDDEN))
+
+
+## A free cell in the middle of its rooms (tiles of the world).
+func hearth_side() -> Vector2i:
+	var middle := Vector2(plan.size) / 2.0
+	var best := Vector2i(plan.gate, 1)
+	for c: Vector2i in plan.walkable(0):
+		if Vector2(c).distance_to(middle) < Vector2(best).distance_to(middle):
+			best = c
+	return corner + best

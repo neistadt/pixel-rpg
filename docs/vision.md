@@ -325,6 +325,11 @@ truth; propose changes via PR, don't silently diverge.
   - Its tone is serious (David, Dec 23): the first neighbor sets the tone of the world and the stakes. A land shut in by a
     storm that has taken somebody from everyone; plain words, grief and warmth, no jokes. Funny characters come later.
   - Worlds from before have no road; the rare new one where none fits goes without.
+- **All buildings have real space inside** (David, Dec 23): like the fort, what you see from outside is what fits inside, with
+  proper room for basic furniture. A home (`HomeSite`, a `FortSite` of one storey) is walked into through its door and
+  shows its rooms with the walls cut open. `assets/content/homes.json` (`HomeDef`) has for each kind (farmhouse, hollow
+  tree, longhouse) the picture from outside, its walls, and at least three ground plans with furniture; the world's
+  seed picks one. A new plan keeps the size, door and windows of the picture; tests check that nothing is shut off.
 - Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
   `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is
   meant to be reused for death, with blood layered on.

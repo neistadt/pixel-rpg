@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "name": "herbs",
+  "width": 34,
+  "height": 20,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#2F6B36",
+    "c": "#43873C",
+    "d": "#66A544",
+    "e": "#8A78C8",
+    "f": "#93643F",
+    "g": "#93C653",
+    "h": "#A83A3C",
+    "i": "#B9A7E8",
+    "j": "#D05F4A",
+    "k": "#D9B27A",
+    "l": "#DDB455"
+  },
+  "pixels": [
+    "..................................",
+    "..................................",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "akkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkka",
+    "affffffffffffffffffffffffffffffffa",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    ".....l.....l.....l.....l.....l....",
+    ".....l.....l.....l.....l.....l....",
+    ".....c.....e.....d.....j.....b....",
+    "....ddd...iii...ggg...hhh...ddd...",
+    "....ccc...eee...ddd...jjj...bbb...",
+    "...ddddd.iiiii.ggggg.hhhhh.ddddd..",
+    "...ccccc.eeeee.ddddd.jjjjj.bbbbb..",
+    "...ddddd.iiiii.ggggg.hhhhh.ddddd..",
+    "...ccccc.eeeee.ddddd.jjjjj.bbbbb..",
+    "...ddddd.iiiii.ggggg.hhhhh.ddddd..",
+    "...ccccc.......ddddd.......bbbbb..",
+    "...ddddd.......ggggg.......ddddd..",
+    "..................................",
+    ".................................."
+  ]
+}

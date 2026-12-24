@@ -88,6 +88,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		if area.has_point(home.person):
 			map._solid[(home.person.y - area.position.y) * CELLS + home.person.x - area.position.x] = 1
 		clear.append(home.yard_area())
+		clear.append(home.house.behind())
 		clear.append(home.ruins_area())
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
