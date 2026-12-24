@@ -4993,6 +4993,10 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 			p.x = at.x + 20.0
 			p.y = at.y - 4.0
 			_world.camera = Vector2(p.x, p.y)
+		for tile: Vector2i in _world.pots.broken:
+			# The shards still about, the heart up.
+			shot_ready = shot_ready or _world.time - float(_world.pots.broken[tile]) > 0.25
+		_frozen = shot_ready
 		return
 	if what.begins_with("fall_"):
 		# The guardian that many hundredths of the way through falling apart; from 100 on the chest flying out.
@@ -5054,6 +5058,9 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		return
 	r.step = Rescue.Step.BEATEN if what == "gate" else Rescue.Step.UNLOCKED
 	r._placed = true
+	if what == "gate":
+		shot_ready = _smoke_frames > 60 and r.called > 0.3 and r.called < 1.5
+		_frozen = shot_ready
 	var moods: Dictionary = {"warn": Rescue.Mood.WARNING, "charge": Rescue.Mood.CHARGING, "dazed": Rescue.Mood.DAZED, "sniff": Rescue.Mood.SNIFFING, "friend": Rescue.Mood.HAPPY, "follow": Rescue.Mood.WITH_HERO}
 	if what == "reunion":
 		r.step = Rescue.Step.HOME
