@@ -14,6 +14,12 @@
   "crack": {"variants": 3, "layers": [
     {"wave": "noise", "freq": 3400, "freqEnd": 600, "sustain": 0.02, "decay": 0.16, "volume": 0.32},
     {"wave": "square", "freq": 260, "freqEnd": 80, "duty": 0.35, "sustain": 0.02, "decay": 0.1, "volume": 0.24, "noise": 0.5, "times": 2, "every": 0.05}]},
+  "potBreak": {"variants": 3, "layers": [
+    {"wave": "noise", "freq": 5200, "freqEnd": 1600, "sustain": 0.01, "decay": 0.12, "volume": 0.3},
+    {"wave": "square", "freq": 1400, "freqEnd": 900, "duty": 0.2, "sustain": 0.01, "decay": 0.05, "volume": 0.16, "times": 3, "every": 0.045}]},
+  "rumble": {"rate": 11025, "layers": [
+    {"wave": "noise", "freq": 900, "freqEnd": 300, "attack": 0.1, "sustain": 0.9, "decay": 0.6, "volume": 0.42, "lowpass": 260, "lowpassPeak": 520},
+    {"wave": "triangle", "freq": 55, "freqEnd": 80, "attack": 0.1, "sustain": 0.8, "decay": 0.5, "volume": 0.3}]},
   "rustle": {"variants": 3, "wave": "noise", "freq": 5200, "freqEnd": 3400, "sustain": 0.03, "decay": 0.1, "volume": 0.14},
   "block": {"wave": "square", "freq": 900, "freqEnd": 700, "duty": 0.2, "sustain": 0.01, "decay": 0.09, "volume": 0.3, "noise": 0.2},
   "dash": {"wave": "noise", "freq": 1400, "freqEnd": 3000, "sustain": 0.03, "decay": 0.1, "volume": 0.22},

@@ -80,6 +80,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		for c: Vector2i in p.cells():
 			if area.has_point(c):
 				map._solid[(c.y - area.position.y) * CELLS + c.x - area.position.x] = 1
+				if p.def.breaks:
+					map.pots[c] = p
 	var clear: Array[Rect2i] = []
 	for site: DungeonSite in store.dungeons_in(area):
 		site.stamp(map)

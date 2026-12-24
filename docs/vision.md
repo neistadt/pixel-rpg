@@ -397,6 +397,16 @@ truth; propose changes via PR, don't silently diverge.
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
     throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded tunic (10 defense; `armors.json`), and
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
+  - The guardian sits there like a statue (David, Dec 24), its eyes dark, and gets up once the hero is within 6 tiles and can see it; only then
+    does its name come up. Until it is up nobody can hurt it or be hurt; a blow or an arrow wakes it. Left alone it sits down again (`sits` in enemies.json works for any enemy).
+  - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
+    hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
+    screen's edge if the gate is out of sight.
+  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach:
+    the neighbor found them and brought them back, and says so in other words each time, or with the pet, that it stayed beside them (David, Dec 24:
+    "a unique case"). They stay by the bed until the hero is on their way (`Recovery`). In a dungeon you still wake by its stairs.
+  - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
+    lacks, here hearts: likelier the more they are hurt, none in full health. They are whole again once the hero has been far away, as after a death.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.
@@ -466,7 +476,8 @@ truth; propose changes via PR, don't silently diverge.
   good. At one that is awake the action button shows a gem and opens the list of all the others awake, nearest first,
   with a map; the hero dissolves into light and comes together there. Fast travel is only between waypoints. The world
   stands still meanwhile, and the light swells and fades slowly, never a flash. Neither map nor list tells of one that
-  still sleeps. After dying in the open the hero comes to at the nearest one awake, at the beach before there is any.
+  still sleeps. After dying in the open the hero comes to at the nearest one awake, at the beach before there is any
+  (during the first errand: in the neighbor's bed, see the first mission).
   Their places follow from the plan and the land, so worlds planned before have them too; the first ruins have theirs
   within 30 tiles or so. TUNE World: wake at waypoints, list opens by itself (off).
 - Finding things gives XP once (`Discoveries`; David, Dec 24): a new zone, dungeon, fort or town, more where it is more

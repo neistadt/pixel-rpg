@@ -506,11 +506,103 @@ func _unlock(w: GameWorld) -> void:
 	check(not w.map.is_solid(door.x, door.y), "the key fits")
 
 
+func test_the_guardian_sits_until_the_hero_is_near() -> void:
+	var w := _in_ruins(true)
+	var home := w.map.home
+	# Into the ruins from the north, past the den.
+	_place(w, home.ruins + Vector2i(3, 18))
+	w.enemies.erase(_guardian(w))
+	w.mission.rescue.reset()
+	w.cues.clear()
+	_run(w, 1.0)
+	var e := _guardian(w)
+	check(home.ruins_area().has_point(Rescue._tile(w, Vector2(w.player.x, w.player.y))), "in the ruins")
+	check(e.sitting() and not e.woken and e.risen == 0.0, "a statue")
+	check(not w.cues.has("boss:" + Rescue.GUARDIAN), "and nobody's name on the screen")
+	# Right beside it.
+	_place(w, home.arena() + Vector2i(0, -4))
+	_run(w, 0.2)
+	check(e.woken and e.sitting(), "it stirs")
+	check(w.cues.has("boss:" + Rescue.GUARDIAN), "now it is introduced")
+	var hp := e.hp
+	w._hit(e, Vector2.UP, 3, 100.0)
+	w.player.x = e.x
+	w.player.y = e.y - 10.0
+	_run(w, 0.3)
+	eq([e.hp, w.player.hp], [hp, w.player.max_hp], "nobody is hurt before it is up")
+	_place(w, home.arena() + Vector2i(0, -4))
+	_run(w, e.def.sits.time)
+	check(not e.sitting(), "up")
+	w._hit(e, Vector2.UP, 3, 100.0)
+	check(e.hp < hp, "a fight like any other")
+	# Whoever leaves finds it sitting again.
+	w.player.y -= 300.0
+	_run(w, 12.0)
+	check(e.sitting() and not e.woken and e.risen == 0.0, "sits down again")
+
+
+func test_pots_stand_about_the_ruins_and_are_whole_after_a_long_way() -> void:
+	var w := _in_ruins(true)
+	var area := w.map.home.ruins_area()
+	var pots := w.map.pots.keys().filter(func(t: Vector2i) -> bool: return area.has_point(t))
+	check(pots.size() >= 6, "%d pots" % pots.size())
+	for t: Vector2i in pots:
+		check(w.map.is_solid(t.x - w.map.origin.x, t.y - w.map.origin.y), "stands there")
+		w.pots.smash(w, t)
+	var back := w.land.home
+	w.land.go_to(back)
+	for _i: int in 2000:
+		w.update(DT)
+		if not w.land.loading:
+			break
+		OS.delay_msec(1)
+	_run(w, 0.1)
+	check(w.pots.broken.is_empty(), "far away from there: whole again")
+
+
+func test_a_blow_wakes_the_statue() -> void:
+	var w := _in_ruins(true)
+	_place(w, w.map.home.ruins + Vector2i(3, 18))
+	w.enemies.erase(_guardian(w))
+	_run(w, 0.1)
+	var e := _guardian(w)
+	w._hit(e, Vector2.UP, 1, 100.0, "none", "arrow")
+	check(e.woken and e.hp == e.def.hp, "it feels that, but takes no harm")
+
+
+func test_the_pet_calls_until_the_den_is_open() -> void:
+	var w := _in_ruins(true)
+	var home := w.map.home
+	_run(w, 6.0)
+	eq(_said(w, "pet calls"), 0, "not while the guardian is there")
+	var e := _guardian(w)
+	w.enemies.erase(e)
+	w.mission.rescue.beaten(w, e)
+	_run(w, 3.0)
+	eq(_said(w, "pet calls"), 1)
+	eq(w.mission.barker, "pet")
+	check(w.mission.barker_at(w).distance_to(w.mission.rescue.gate_at(w, home)) < 1.0, "from the gate")
+	_run(w, 10.0)
+	eq(_said(w, "pet calls"), 3, "again and again")
+	w.player.y -= 200.0
+	_run(w, 9.0)
+	eq(_said(w, "pet calls"), 6, "more often when they walk away")
+	w.mission.rescue.step = Rescue.Step.OPENED
+	_place(w, home.den.doorstep().position + Vector2i(0, 1))
+	_run(w, 12.0)
+	check(not w.mission.rescue.is_locked(), "open")
+	eq(_said(w, "pet calls"), 6, "then it is quiet")
+
+
+func _said(w: GameWorld, row: String) -> int:
+	return w.play_log.rows.filter(func(r: PlayLog.Row) -> bool: return r.kind + " " + r.what == row).size()
+
+
 func test_a_guardian_waits_in_the_ruins_and_leaves_a_chest() -> void:
 	var w := _in_ruins(true)
 	_run(w, 0.1)
 	var e := _guardian(w)
-	check(e != null and e.guarding, "it stands there")
+	check(e != null and e.guarding, "it sits there")
 	check(w.cues.has("boss:" + Rescue.GUARDIAN), "and is introduced")
 	_unlock(w)
 	_run(w, 1.0)
@@ -802,3 +894,96 @@ func test_nobody_is_childless() -> void:
 			var story := _shared().mission.roll(race, str(Homestead.KINDS[race]), hash([race, s]))
 			check(str(story["led"]).contains(str(story["child"])), "calls the child by its name")
 			check(story["sign"] is String and not str(story["sign"]).contains(str(story["name"])), "the sign only points the way")
+
+
+# ------------------------------------------------------------------ after a death
+
+## The hero of [param w] is killed where they are, and the land around where they wake is there.
+func _die(w: GameWorld) -> void:
+	w.player.hp = 1
+	w.player.invulnerable = 0.0
+	w._hurt_player(5, "a test")
+	while w.land.loading:
+		w.update(0.0)
+
+
+func test_the_neighbor_brings_a_fallen_hero_home() -> void:
+	for kind: Array in [["human", "farm"], ["elf", "grove"], ["orc", "camp"]]:
+		var store := _store(911, str(kind[1]))
+		var w := _game(store, str(kind[0]))
+		w.mission.quest.stage = "search"
+		w.mission.quest.mark(w, "home")
+		_place(w, store.start_home().person + Vector2i(0, -6))
+		# Even with an awake waypoint right here.
+		w.waypoints.awake["zone:0"] = store.start_home().person + Vector2i(0, -6)
+		_die(w)
+		var home := w.map.home
+		var m := w.mission
+		var hero := Vector2i(floori(w.player.x / 16.0), floori(w.player.y / 16.0)) + w.map.origin
+		check(home.house.holds(hero), "%s: wakes up in the house" % kind[1])
+		check(home.house.holds(m._person_tile(home)), "the neighbor is there")
+		check(m._person_tile(home) != hero, "beside them")
+		eq(w.player.hp, w.player.max_hp, "healed")
+		check(_logged(w, "woke home"), "logged")
+		w.has_move_target = true
+		w.move_target = Vector2(w.player.x + 60.0, w.player.y)
+		var x := w.player.x
+		_run(w, 1.0)
+		check(not w.dash(Vector2.RIGHT, false) and w.player.x == x, "in bed nobody walks")
+		_run(w, 2.0)
+		check(m.talk != null and m.talk.id == "woken" and m.talk.node == "found", "is told what happened")
+		var said := m.talk.pages[0]
+		_read(w)
+		w.has_move_target = false
+		_run(w, 0.2)
+		check(m.talk == null and not m.recovery.in_bed, "gets up")
+		check(m.recovery.nursing, "the neighbor stays a while")
+		_die(w)
+		_run(w, 3.0)
+		check(m.talk.pages[0] != said, "other words the next time")
+		_read(w)
+		_place(w, home.person + Vector2i(0, -32))
+		_run(w, 0.2)
+		check(not m.recovery.nursing, "then goes back to the yard")
+		eq(m.person_at(w), Mission._spot(w, w.map.home.person), "to their usual place")
+		check(w.map.is_solid(home.person.x - w.map.origin.x, home.person.y - w.map.origin.y), "where nobody walks through them")
+
+
+func test_only_a_hero_on_the_errand_is_brought_home() -> void:
+	for stage: String in ["new", "done"]:
+		var w := _game(_store(911))
+		w.mission.quest.stage = stage
+		if stage == "done":
+			w.mission.quest.mark(w, "home")
+		_die(w)
+		check(not w.mission.recovery.nursing and not w.mission.recovery.in_bed, stage + ": wakes up on the beach")
+
+
+func test_the_pet_comes_home_with_a_fallen_hero() -> void:
+	var w := _in_ruins(true)
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "home")
+	_unlock(w)
+	w.mission.rescue.step = Rescue.Step.FRIEND
+	_run(w, 0.1)
+	_die(w)
+	_run(w, 3.0)
+	eq(w.mission.talk.node, "both", "found together")
+	_read(w)
+	_run(w, 1.0)
+	var pet := w.mission.rescue
+	check(Vector2(pet.x, pet.y).distance_to(Vector2(w.player.x, w.player.y)) < 300.0, "it is here")
+
+
+func test_a_run_can_start_in_the_bed() -> void:
+	var w := _game(_store(911))
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "home")
+	_die(w)
+	_run(w, 0.5)
+	var kept := w.mission.to_snapshot()
+	var other := _game(_store(911))
+	other.mission.apply_snapshot(kept)
+	check(other.mission.recovery.in_bed and other.mission.recovery.nursing, "still in bed")
+	other.mission.apply_dict(w.mission.to_dict())
+	check(not other.mission.recovery.in_bed and other.mission.recovery.nursing, "a saved game begins beside it")

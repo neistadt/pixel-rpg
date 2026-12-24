@@ -97,6 +97,9 @@ class Enemy:
 	## Jumping off the hero once its grip is gone: seconds into the hop and how high it is.
 	var hop_time: float = 0.0
 	var hop_height: float = 0.0
+	## Sits trait: the hero woke it, and how far it has risen (0 = sitting, 1 = up).
+	var woken: bool = false
+	var risen: float = 0.0
 	## Guards its spot: stays at [member home] until the player comes into its area (a boss:
 	## its room), and goes back once they leave.
 	var guarding: bool = false
@@ -190,6 +193,10 @@ class Enemy:
 	## In the air: nothing touches it and (unless tuned otherwise) nothing hits it.
 	func airborne() -> bool:
 		return leap_state == LeapState.AIR
+
+	## Not on its feet yet: a statue.
+	func sitting() -> bool:
+		return def.sits != null and risen < 1.0
 
 	## Flying too high to touch.
 	func aloft() -> bool:

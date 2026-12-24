@@ -79,6 +79,14 @@
         "together": {"lines": [{"next": "child_together"}]}
       }
     },
+    "woken": {
+      "speaker": "person",
+      "entries": [{"when": [{"fact": "pet_friend"}], "goto": "both"}, {"goto": "found"}],
+      "nodes": {
+        "found": {"lines": [{"next": "found"}, {"next": "rest"}]},
+        "both": {"lines": [{"next": "found_both"}, {"next": "rest"}]}
+      }
+    },
     "lead": {"speaker": "child", "entries": [{"goto": "arrived"}], "nodes": {"arrived": {"lines": ["child_arrives"], "do": [{"fact": "child_home"}]}}},
     "sign": {"speaker": "sign", "entries": [{"goto": "sign"}], "nodes": {"sign": {"lines": ["sign"]}}},
     "chest": {"speaker": "chest", "entries": [{"goto": "chest"}], "nodes": {"chest": {"lines": ["chest"]}}}
