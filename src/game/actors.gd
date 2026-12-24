@@ -9,6 +9,8 @@ class Player:
 	var hp: int = MAX_HP
 	## With the points put into health (see [HeroStats]).
 	var max_hp: int = MAX_HP
+	## Harm that armor took away and that hasn't added up to a whole hit point yet.
+	var spared: float = 0.0
 	var invulnerable: float = 0.0
 	var facing_left: bool = false
 	## Direction the player is steering; attacks (without auto-aim) and the shield use it.
@@ -430,6 +432,8 @@ class Shot:
 	var speed: float
 	var range_left: float
 	var damage: int
+	## How strong it is against armor (see [member EnemyDef.attack]).
+	var attack: float = INF
 	var size: float
 	var done: bool = false
 	var age: float = 0.0

@@ -57,9 +57,9 @@ static func _middle(cove: Cove, id: String) -> Vector2:
 	return sum / maxi(1, cove.foes.count(id)) * GridPhysics.TILE
 
 
-## The sword lies there for whoever has nothing in hand.
+## The sword lies there for whoever has no weapon, in hand or in the bag.
 func _lay_sword(w: GameWorld, area: Rect2i) -> void:
-	if w.gear == null or not w.gear.melee_weapon().unarmed or w.gear.ranged_weapon() != null:
+	if w.gear == null or w.gear.has_any("Weapon") or w.gear.has_any("Bow"):
 		return
 	var scene := w.land.store.start_scene()
 	if scene.loot == "" or not area.has_point(Vector2i(scene.loot_at.floor())):

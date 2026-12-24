@@ -132,7 +132,7 @@ func test_another_quest_plays_without_any_code() -> void:
 	again.open(w, "elder")
 	again.next(w)
 	check(again.is_over() and again.stage == "paid", "paid")
-	eq(w.gear.body.id, "padded_coat")
+	eq(w.gear.worn("Coat"), "padded_coat")
 	eq(w.leveling.total, before + 25, "experience")
 	var rows := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
 	for row: String in ["talk go", "mission marked den", "mission wolves gone", "mission stage paid", "mission armor padded_coat", "mission xp"]:
@@ -170,3 +170,16 @@ func test_games_from_before_quests_were_data_go_on() -> void:
 	run.apply_snapshot(old)
 	check(run.lesson and run.blocked == 1 and run.talk == null and run._spoke, "goes on")
 	near(run._throw_in, 0.5)
+
+
+func test_what_is_in_the_bag_is_not_given_again() -> void:
+	var w := _game("human")
+	var q := _quest()
+	w.gear.take_armor("padded_coat")
+	w.gear.take_shield("tower_shield")
+	w.gear.wear(w, "padded_coat", false)
+	w.gear.wear(w, "tower_shield", false)
+	q._give(w, "padded_coat")
+	q._give(w, "old_shield")
+	check(w.gear.clothes.is_empty() and not w.gear.shield_equipped(), "left in the bag")
+	check(not w.gear.items().has("old_shield"), "no second shield")

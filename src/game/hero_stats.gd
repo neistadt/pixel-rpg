@@ -128,7 +128,7 @@ func _change(w: GameWorld, id: String, by: int) -> void:
 
 ## Sets how much health and stamina the hero can have.
 func apply(w: GameWorld) -> void:
-	w.player.max_hp = max_hp(w.tuning()) + (w.gear.body.hp if w.gear != null and w.gear.body != null else 0)
+	w.player.max_hp = max_hp(w.tuning())
 	w.player.hp = mini(w.player.hp, w.player.max_hp)
 	w.stamina.most = max_stamina(w.tuning())
 	w.stamina.value = minf(w.stamina.value, w.stamina.most)

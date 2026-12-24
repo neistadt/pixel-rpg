@@ -79,7 +79,7 @@ classDiagram
 | `{"stage": id}` | goes on to that stage |
 | `{"fact": id}` | remembers it |
 | `{"mark": place}` | marks it on the hero's map |
-| `{"give": id}` | a shield or armor; whoever already wears one keeps theirs |
+| `{"give": id}` | a shield or armor; whoever has one, worn or in the bag, keeps theirs |
 | `{"heal": true}`, `{"xp": 40}` | |
 | `{"start": id}` | something in code, like the blocking lesson; when it is over the talk of that name opens |
 

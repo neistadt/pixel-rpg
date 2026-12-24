@@ -6,6 +6,11 @@ extends RefCounted
 const PLAYER_RADIUS := 5.0
 const REFERENCE_MASS := 3.0
 const INVULN_TIME := 1.0
+## Armor takes away this much of a hit as strong as the hero's defense, and more or less by [constant ARMOR_SLOPE]
+## as the defense is higher or lower, but never more than [constant ARMOR_MOST].
+const ARMOR_EVEN := 0.25
+const ARMOR_SLOPE := 0.5
+const ARMOR_MOST := 0.75
 const ATTACK_BUFFER := 0.15
 const CHARGE_TRIGGER := 90.0
 const WINDUP_TIME := 0.45
@@ -1954,7 +1959,7 @@ func _handle_contacts() -> void:
 				_shove_off_shield(e, -n)
 				_knock_player(n, push_back * SHIELD_BLOCK_PUSH)
 			else:
-				if _hurt_player(e.def.wild.strike.damage if charging else 1, e.tag() + " bump"):
+				if _hurt_player(e.def.wild.strike.damage if charging else 1, e.tag() + " bump", e.def.attack):
 					return
 				_knock_player(n, push_back)
 		if e.def.wild != null and p.dash_timer <= 0.0:
@@ -2338,11 +2343,16 @@ func clear_enemies() -> void:
 
 ## Hurts the player unless they are dashing or still invulnerable. True if that killed them
 ## (they come back, see [Respawn]).
-## [param source] names the attacker in the event log.
-func _hurt_player(damage: int, source: String = "hit") -> bool:
+## [param source] names the attacker in the event log. [param attack]: how strong it is
+## against the hero's defense (INF: armor is no help).
+func _hurt_player(damage: int, source: String = "hit", attack: float = INF) -> bool:
 	var p := player
 	# Nothing hurts the hero while a boss dies, or while they go under.
 	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0:
+		return false
+	damage -= _spared(damage, source, attack)
+	if damage <= 0:
+		p.invulnerable = INVULN_TIME
 		return false
 	var hp_before := p.hp
 	p.hp -= damage
@@ -2357,6 +2367,33 @@ func _hurt_player(damage: int, source: String = "hit") -> bool:
 		respawn.died(self)
 		return true
 	return false
+
+
+## The hero's defense: nothing by themselves, and what they wear adds to it.
+func defense() -> float:
+	return gear.defense() * _tuning.armor_strength if gear != null else 0.0
+
+
+## The share of the harm that [param defense_value] takes away from an attack [param attack] strong. An attack twice as strong
+## as the defense goes right through, so stronger enemies need better armor (David, Dec 24).
+static func softened(defense_value: float, attack: float) -> float:
+	return clampf(ARMOR_EVEN + ARMOR_SLOPE * (defense_value / attack - 1.0), 0.0, ARMOR_MOST)
+
+
+## How many hit points of [param damage] the hero's armor takes away. Fractions add up from hit to hit: at 25%,
+## every fourth hit of 1 does nothing.
+func _spared(damage: int, source: String, attack: float) -> int:
+	var p := player
+	p.spared += damage * softened(defense(), attack)
+	var points := mini(floori(p.spared + 0.0001), damage)
+	if points <= 0:
+		return 0
+	p.spared = maxf(0.0, p.spared - points)
+	log_event("%s armor takes %d" % [source, points])
+	note("spared", _kind_of(source), points)
+	gains.append(Actors.Gain.new(p.x, p.y + 10.0, "ARMOR", Actors.Gain.Kind.ARROWS))
+	sound("thud")
+	return points
 
 
 ## "red_slime#12 bump" -> "red_slime bump": what did it, for counting.
@@ -2500,7 +2537,7 @@ func _land(e: Actors.Enemy) -> void:
 	var spot := Vector2(e.x, e.y)
 	if (Vector2(player.x, player.y) - spot).length() > e.radius + player.radius + lp.land_radius:
 		return
-	if player.invulnerable <= 0.0 and player.dash_timer <= 0.0 and not _hurt_player(lp.damage, e.tag() + " landing"):
+	if player.invulnerable <= 0.0 and player.dash_timer <= 0.0 and not _hurt_player(lp.damage, e.tag() + " landing", e.def.attack):
 		_throw_player(spot, LANDING_PUSH)
 
 
@@ -2733,7 +2770,7 @@ func _fist_hits_player(e: Actors.Enemy) -> void:
 		return
 	if player.invulnerable > 0.0 or player.dash_timer > 0.0:
 		return
-	if not _hurt_player(f.damage, e.tag() + " fist"):
+	if not _hurt_player(f.damage, e.tag() + " fist", e.def.attack):
 		_throw_player(Vector2(e.x, e.y), f.knockback)
 
 
@@ -2748,6 +2785,7 @@ func _update_shooter(e: Actors.Enemy, dt: float) -> void:
 		return
 	var dir := to / d
 	var shot := Actors.Shot.new(e.x + dir.x * e.radius, e.y + dir.y * e.radius, dir, sh.speed, sh.shot_range * 1.3)
+	shot.attack = e.def.attack
 	shot.damage = sh.damage
 	shot.source = e.tag() + " ball"
 	shot.size = sh.size
@@ -2786,7 +2824,7 @@ func _update_shots(dt: float) -> void:
 				elif b.harmless:
 					sound("thud")
 				elif player.invulnerable <= 0.0 and player.dash_timer <= 0.0:
-					_hurt_player(b.damage, b.source)
+					_hurt_player(b.damage, b.source, b.attack)
 			if b.range_left <= 0.0:
 				b.done = true
 		if not b.done:

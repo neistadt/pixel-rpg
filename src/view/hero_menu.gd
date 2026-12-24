@@ -1,9 +1,10 @@
 class_name HeroMenu
 extends MenuScreen
 ## The player's own menu, behind the button with their face by the minimap (David, Dec 23): what
-## there is to manage. Points and the tutorial for now; the inventory and missions come here too.
+## there is to manage. The inventory, points and the tutorial for now; missions come here too.
 
 signal points_wanted
+signal inventory_wanted
 ## Watch the tip of a move again.
 signal tip_wanted(id: String)
 
@@ -25,6 +26,9 @@ func _choose(id: String) -> void:
 	elif id == "points":
 		close()
 		points_wanted.emit()
+	elif id == "inventory":
+		close()
+		inventory_wanted.emit()
 	elif id == "tutorial":
 		# Switched on again it starts over.
 		_world.tips.switch(not _world.tips.on)
@@ -61,7 +65,9 @@ func _draw() -> void:
 	var free := _world.stats.left(_world.leveling.level, _world.tuning())
 	_button("points", "Points" if free <= 0 else "Points: %d to spend" % free, Rect2(left, y, w, BUTTON * u), true, c_gold if free > 0 else c_box)
 	y += row
-	_button("tutorial", "Tutorial: " + ("on" if _world.tips.on else "off"), Rect2(left, y, w, BUTTON * u), true, c_box)
+	var half := floorf((w - 5.0 * u) / 2.0)
+	_button("inventory", "Inventory", Rect2(left, y, half, BUTTON * u), true, c_box)
+	_button("tutorial", "Tutorial: " + ("on" if _world.tips.on else "off"), Rect2(left + w - half, y, half, BUTTON * u), true, c_box)
 	y += row
 	if not moves.is_empty():
 		_centered("Watch a move again", y + 1.0 * u, u, c_muted)

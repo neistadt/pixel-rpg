@@ -153,6 +153,8 @@ var radius: float = 6.0
 var scale: int = 1
 ## Optional traits (null when absent).
 var armor: Armor = null
+## Strength of its attacks, held against the hero's defense ([method GameWorld.softened]).
+var attack: float = 10.0
 var leap: Leap = null
 var explode: Explode = null
 var shell: Shell = null
@@ -212,9 +214,10 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.drop_rolls = int(drops.get("rolls", 1))
 		e.drop_only = str(drops.get("only", ""))
 		e.xp = int(item.get("xp", 0))
+		e.attack = float(item.get("attack", 10.0))
 		_parse_traits(e, item)
 		var valid := e.hp > 0 and e.weight >= 0 and (e.immovable or e.mass > 0.0) and e.radius > 0.0 and e.scale >= 1
-		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0 or e.xp < 0:
+		if e.drop_chance < 0.0 or e.drop_chance > 1.0 or e.drop_rolls < 0 or e.xp < 0 or e.attack <= 0.0:
 			valid = false
 		if e.behavior == Behavior.CHARGE and e.charge_speed <= 0.0:
 			valid = false

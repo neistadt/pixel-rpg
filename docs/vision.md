@@ -150,6 +150,23 @@ truth; propose changes via PR, don't silently diverge.
   many (new land), and how many blows (2).
 - Not yet: chopping trees, climbing, burning, leaves falling, other biomes' trees.
 
+## Inventory (Dec 24, David)
+
+- `InventoryView`, from the player's menu: what the hero wears around their picture (weapons, shield, quiver
+  and eight places for armor), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
+- Only what was really found is in it (`Equipment.found`, saved with the game). What is found is put on right away, and what
+  it replaces goes in the bag. Things can't be thrown away yet.
+- Defense (David, Dec 24): armor never adds health, it adds to the hero's defense, and every enemy's `attack` strength
+  (`enemies.json`, `animals.json`) is held against it, so that strong enemies overpower armor to nothing and better armor has to be found.
+  An attack as strong as the defense loses 25% of its harm, one half as strong 75% (the most), one twice as strong or more nothing
+  (`GameWorld.softened`; the curve and the numbers are Claude's). The padded coat has 10: a slime (8) loses 37%, a brute (16) 6%,
+  the Stone Slime boss (25) and a bear (22) nothing.
+- Hits are whole points, so what armor takes away adds up from hit to hit (`GameWorld._spared`): at 25% every fourth hit of 1 does
+  nothing, shown as "ARMOR" over the hero. Blasts ignore armor (Claude's call). TUNE Weapons: armor strength.
+- Armor has eight places (David, Dec 24): helmet, amulet, coat, shirt, gloves, belt, leggings, boots (`slot` in `armors.json`). Only the
+  coat exists so far.
+- Claude's calls: the bag weighs as much as wearing it (swimming); without a coat or shirt the hero is back in their torn clothes.
+
 ## Swimming and weight (Dec 22, David)
 
 - Pushing against deep water wider than one tile hops the hero in as if down a ledge (`Swimming`; ground attribute
@@ -157,8 +174,8 @@ truth; propose changes via PR, don't silently diverge.
   one level down. In the water: no attacks, dashes or shield; stamina only drains, and never
   refills. Out of breath (tired), the hero won't go in.
 - Weight: every weapon, shield and arrow has a `weight` in kg in its data. The hero carries both
-  weapon sets and the arrows left (`GameWorld.carried_weight`, shown on the gear screen); armor
-  and an inventory will add to it. Stamina drains by TUNE Stamina "Swimming cost per second"
+  weapon sets, what they wear, what is in the bag and the arrows left (`GameWorld.carried_weight`, shown on the
+  gear screen and in the inventory). Stamina drains by TUNE Stamina "Swimming cost per second"
   (6 of 100) plus 0.5 per kg: about 8 s with the starting gear (12 kg), 16 s with nothing.
 - The way out: any shore, or up a small cliff (one level), the reverse of jumping in. So every
   way into water is also a way out, and the no-traps rule holds (`test_swimming.gd` checks it).
@@ -334,8 +351,8 @@ truth; propose changes via PR, don't silently diverge.
     about it; everybody remembers the time before.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
-    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (+2 hit points; `armors.json`, Body slot), and
-    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and hit points are Claude's choice.
+    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (10 defense; `armors.json`), and
+    the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and defense are Claude's choice.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so
     nobody gets stuck. It wades, swims and goes through grass like any animal. It can't be hurt, and follows the hero home from then on, also after a death or a saved game.

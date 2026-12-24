@@ -65,7 +65,7 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 	if s.has("mission"):
 		w.mission.apply_snapshot(s["mission"])
 	var gear: Dictionary = s.get("gear", {})
-	if w.gear != null and not gear.is_empty() and (str(gear["melee"]) != w.gear.melee_weapon().id or (str(gear.get("shield", "")) != "") != w.gear.shield_equipped()):
+	if w.gear != null and not gear.is_empty() and (str(gear["melee"]) != w.gear.melee_weapon().id or (str(gear.get("shield", "")) != "") != w.gear.shield_equipped() or (gear.has("clothes") and gear["clothes"] != w.gear.clothes_ids())):
 		# Something was picked up in between.
 		w.gear.apply_dict(gear)
 		w.gear.give_to(w)

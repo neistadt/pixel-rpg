@@ -120,6 +120,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `beaten` | enemy | XP |
 | `hurt`, `died` | what did it ("red_slime bump") | damage |
 | `block` | what was blocked | |
+| `spared` | what hit the hero when their armor took harm away (a `hurt` comes with it only if some was left) | hit points |
 | `left behind` | killed: these monsters stayed dead until now, but the hero is far enough away for new ones | how many |
 | `newcomer` | enemy that came out of view and away from cleared ground, where there were fewer than there should be | tiles from the hero |
 | `ambush` | who came out of the sand all around the hero | how many |
@@ -128,6 +129,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `backed off` | animal that left off because the hero backed away in time | |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap` | how, to what | |
+| `gear` | on, off and the item: equipped or put in the bag in the inventory (what is found is put on by itself and not noted here) | |
 | `drowned` | "mud" if in mud | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |

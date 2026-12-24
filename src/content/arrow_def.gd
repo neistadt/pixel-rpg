@@ -4,6 +4,8 @@ extends RefCounted
 ## element and pierce; the bow that fires them sets speed, momentum and charge.
 
 const SPRITE := "sprites/arrow.json"
+## A bundle of them, for the inventory.
+const ICON := "sprites/pickup_arrows.json"
 const DIAGONAL_SPRITE := "sprites/arrow_diag.json"
 
 var id: String = ""

@@ -107,7 +107,7 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 		"race":
 			return str(w.look.get("race", "human")) == id
 		"wears":
-			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.body != null)
+			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else not w.gear.clothes.is_empty())
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 	return false
@@ -223,15 +223,17 @@ func _give(w: GameWorld, id: String) -> void:
 	if w.gear == null:
 		return
 	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
-	if w.gear.shield_equipped() if is_shield else w.gear.body != null:
-		w.note("mission", "kept " + (w.gear.shield().id if is_shield else w.gear.body.id))
+	var place := w.gear.place_of(id)
+	# Worn or in the bag.
+	if w.gear.has_any(place):
+		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.place_of(i) == place)
+		w.note("mission", "kept " + (w.gear.worn(place) if w.gear.worn(place) != "" else str(has[0])))
 		return
 	if not (w.gear.take_shield(id) if is_shield else w.gear.take_armor(id)):
 		push_error("Quest gives '%s', which isn't there" % id)
 		return
 	w.gear.give_to(w)
 	w.gear_changed = true
-	w.stats.apply(w)
 	w.sound("pickup")
 	w.note("mission", "shield " + (w.shield.id if w.shield_equipped else "none") if is_shield else "armor " + id)
 

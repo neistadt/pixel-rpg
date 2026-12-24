@@ -556,7 +556,7 @@ static func _blow(w: GameWorld, e: Actors.Enemy, to: Vector2) -> void:
 		w.shield_hit(e.tag() + " blow")
 		w._throw_player(from, s.knockback * 0.5)
 	elif w.player.invulnerable <= 0.0 and w.player.dash_timer <= 0.0:
-		if not w._hurt_player(s.damage, e.tag() + " blow"):
+		if not w._hurt_player(s.damage, e.tag() + " blow", e.def.attack):
 			w._throw_player(from, s.knockback)
 
 
