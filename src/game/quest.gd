@@ -107,7 +107,7 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 		"race":
 			return str(w.look.get("race", "human")) == id
 		"wears":
-			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.body != null)
+			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else not w.gear.clothes.is_empty())
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 	return false
@@ -223,7 +223,7 @@ func _give(w: GameWorld, id: String) -> void:
 	if w.gear == null:
 		return
 	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
-	var place := "Shield" if is_shield else "Body"
+	var place := w.gear.place_of(id)
 	# Worn or in the bag.
 	if w.gear.has_any(place):
 		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.place_of(i) == place)

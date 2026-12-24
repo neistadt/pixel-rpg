@@ -432,6 +432,8 @@ class Shot:
 	var speed: float
 	var range_left: float
 	var damage: int
+	## How strong it is against armor (see [member EnemyDef.attack]).
+	var attack: float = INF
 	var size: float
 	var done: bool = false
 	var age: float = 0.0

@@ -5,15 +5,16 @@ extends MenuScreen
 
 const TILE := 26.0
 const PITCH := 29.0
-const BAG_COLUMNS := 6
 const BAG_ROWS := 2
-## A worn item's square with its name under it.
-const PLACE_H := 36.0
-const WORN_W := 168.0
+## A worn item's square with its name under it, and the room for the longest name.
+const PLACE_H := 35.0
+const PLACE_W := 34.0
 const HERO_SCALE := 3.0
-## Where the places are drawn: left and right of the hero, top to bottom.
-const LEFT: Array[String] = ["Weapon", "Bow", "Quiver"]
-const RIGHT: Array[String] = ["Body", "Shield"]
+## Where the places are drawn around the hero, row by row; "" = the hero's room.
+const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", "", "", "Shirt"], ["Gloves", "", "", "", "Belt"],
+	["Leggings", "", "", "", "Boots"], ["Weapon", "Shield", "", "Bow", "Quiver"]]
+const SIDEWAYS: Array[Array] = [["Weapon", "Helmet", "", "", "Amulet", "Shield"], ["Bow", "Coat", "", "", "Shirt", "Belt"],
+	["Quiver", "Gloves", "", "", "Leggings", "Boots"]]
 
 ## The picture of an item: func(id: String) -> Texture2D.
 var icon: Callable = Callable()
@@ -23,12 +24,15 @@ var hero: Callable = Callable()
 var _world: GameWorld
 ## The item picked.
 var _picked: String = ""
+## Which part of a bag too full for the screen is shown.
+var _page: int = 0
 
 
 ## Starts with what was found last.
 func show_for(world: GameWorld) -> void:
 	_world = world
 	var items := world.gear.items()
+	_page = 0
 	_picked = items.back() if not items.is_empty() else ""
 	_open()
 
@@ -40,6 +44,8 @@ func _choose(id: String) -> void:
 		var on := not _world.gear.is_worn(_picked)
 		if _world.gear.wear(_world, _picked, on) and play.is_valid():
 			play.call("pickup" if on else "empty")
+	elif id == "more":
+		_page += 1
 	elif id.begins_with("item:"):
 		_picked = id.trim_prefix("item:")
 
@@ -51,57 +57,78 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _screen), c_back)
 	var u := _unit
 	var bag := _world.gear.bag()
-	var rows := maxi(BAG_ROWS, ceili(float(bag.size()) / BAG_COLUMNS))
-	var bag_w := (BAG_COLUMNS * PITCH - (PITCH - TILE)) * u
-	var worn_h := PLACE_H * 3.0 * u
-	var bag_h := (12.0 + rows * PITCH) * u
-	var details_h := (30.0 + BUTTON) * u
-	var head_h := 34.0 * u
 	var wide := _screen.x > _screen.y
-	var total := head_h + (maxf(worn_h, bag_h + details_h) if wide else worn_h + bag_h + details_h)
+	var places := SIDEWAYS if wide else UPRIGHT
+	var columns := 5 if wide else 6
+	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H) * u
+	var bag_w := (columns * PITCH - (PITCH - TILE)) * u
+	var details_h := (30.0 + BUTTON) * u
+	var head_h := 32.0 * u
+	# As many rows as it takes, if the screen has room for them; what doesn't fit is behind "...".
+	var room := _safe.size.y - head_h - details_h - 12.0 * u - (0.0 if wide else worn.y)
+	var rows := clampi(ceili(float(bag.size()) / columns), BAG_ROWS, maxi(BAG_ROWS, floori(room / (PITCH * u))))
+	if room < BAG_ROWS * PITCH * u:
+		rows = 1
+	var pages := pages_of(bag.size(), rows * columns)
+	_page = posmod(_page, pages)
+	if pages > 1:
+		bag = bag.slice(_page * (rows * columns - 1), (_page + 1) * (rows * columns - 1))
+	var bag_h := (12.0 + rows * PITCH) * u
+	var total := head_h + (maxf(worn.y, bag_h + details_h) if wide else worn.y + bag_h + details_h)
 	var middle := _safe.get_center().x
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Inventory", y, u * 2.0, c_gold)
-	_centered("Health %d/%d  Defense %d%%" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense() * 100.0)], y + 20.0 * u, u, c_muted)
+	_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 19.0 * u, u, c_muted)
 	y += head_h
 	if wide:
-		var gap := 16.0 * u
-		var left := roundf(middle - (WORN_W * u + gap + bag_w) / 2.0)
-		_draw_worn(Vector2(left, y))
-		left += WORN_W * u + gap
-		_draw_bag(bag, rows, Vector2(left, y))
+		var gap := 10.0 * u
+		var left := roundf(middle - (worn.x + gap + bag_w) / 2.0)
+		_draw_worn(places, Vector2(left, y))
+		left += worn.x + gap
+		_draw_bag(bag, rows, columns, pages > 1, Vector2(left, y))
 		_draw_details(Vector2(left, y + bag_h), bag_w)
 	else:
-		_draw_worn(Vector2(roundf(middle - WORN_W * u / 2.0), y))
+		_draw_worn(places, Vector2(roundf(middle - worn.x / 2.0), y))
 		var left := roundf(middle - bag_w / 2.0)
-		_draw_bag(bag, rows, Vector2(left, y + worn_h))
-		_draw_details(Vector2(left, y + worn_h + bag_h), bag_w)
+		_draw_bag(bag, rows, columns, pages > 1, Vector2(left, y + worn.y))
+		_draw_details(Vector2(left, y + worn.y + bag_h), bag_w)
 
 
-func _draw_worn(at: Vector2) -> void:
+## How many pages [param count] things take with [param tiles] squares, one of them for "..." if there are several.
+static func pages_of(count: int, tiles: int) -> int:
+	return 1 if count <= tiles else ceili(float(count) / (tiles - 1))
+
+
+func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	var u := _unit
+	var room := Vector2(places[0].size() * PLACE_W, mini(places.size(), 4) * PLACE_H) * u
 	var tex: Texture2D = hero.call()
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
-		draw_texture_rect(tex, Rect2((at + Vector2(WORN_W * u - size.x, PLACE_H * 3.0 * u - size.y) / 2.0).floor(), size), false)
-	for side: int in 2:
-		var places := LEFT if side == 0 else RIGHT
-		var x := at.x + (8.0 if side == 0 else WORN_W - 8.0 - TILE) * u
-		for i: int in places.size():
-			var r := Rect2(x, at.y + i * PLACE_H * u, TILE * u, TILE * u)
-			var id := _world.gear.worn(places[i])
+		draw_texture_rect(tex, Rect2((at + (room - size) / 2.0).floor(), size), false)
+	for row: int in places.size():
+		for column: int in places[row].size():
+			var place := str(places[row][column])
+			if place == "":
+				continue
+			var r := Rect2((at + Vector2(column * PLACE_W + (PLACE_W - TILE) / 2.0, row * PLACE_H) * u).floor(), Vector2.ONE * TILE * u)
+			var id := _world.gear.worn(place)
 			_tile(id, r)
-			_small(places[i], r.position.y + (TILE + 1.0) * u, r.get_center().x, c_muted if id != "" else c_dim)
+			_small(place, r.position.y + (TILE + 1.0) * u, r.get_center().x, c_muted if id != "" else c_dim)
 
 
-func _draw_bag(bag: Array[String], rows: int, at: Vector2) -> void:
+func _draw_bag(bag: Array[String], rows: int, columns: int, more: bool, at: Vector2) -> void:
 	var u := _unit
 	_text("Bag", at + Vector2(0.0, 1.0) * u, u, c_muted)
 	var kg := "Carrying %.1f kg" % _world.carried_weight()
-	_text(kg, at + Vector2(BAG_COLUMNS * PITCH - (PITCH - TILE) - PixelText.width(_font, kg), 1.0) * u, u, c_muted)
-	for i: int in rows * BAG_COLUMNS:
-		var tile := at + Vector2(i % BAG_COLUMNS * PITCH, 12.0 + i / BAG_COLUMNS * PITCH) * u
-		_tile(bag[i] if i < bag.size() else "", Rect2(tile, Vector2.ONE * TILE * u))
+	_text(kg, at + Vector2(columns * PITCH - (PITCH - TILE) - PixelText.width(_font, kg), 1.0) * u, u, c_muted)
+	for i: int in rows * columns:
+		var tile := at + Vector2(i % columns * PITCH, 12.0 + i / columns * PITCH) * u
+		var r := Rect2(tile, Vector2.ONE * TILE * u)
+		if more and i == rows * columns - 1:
+			_button("more", "...", r, true, c_box)
+		else:
+			_tile(bag[i] if i < bag.size() else "", r)
 
 
 ## What is picked, what it does, and the buttons.

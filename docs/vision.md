@@ -152,14 +152,20 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Inventory (Dec 24, David)
 
-- `InventoryView`, from the player's menu: what the hero wears around their picture (weapon, bow, quiver, body,
-  shield), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
+- `InventoryView`, from the player's menu: what the hero wears around their picture (weapons, shield, quiver
+  and eight places for armor), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
 - Only what was really found is in it (`Equipment.found`, saved with the game). What is found is put on right away, and what
   it replaces goes in the bag. Things can't be thrown away yet.
-- Armor gives defense, never health (David, Dec 24): it takes away a share of the harm of physical hits. Hits are whole
-  points, so the share adds up from hit to hit (`GameWorld._spared`): with the coat's 25% every fourth hit of 1 does nothing,
-  shown as "ARMOR" over the hero. Blasts aren't physical (Claude's call), nor will magic or fire be. At most 75%. TUNE Weapons: armor strength.
-- Claude's calls: the bag weighs as much as wearing it (swimming); without anything on the body the hero is back in their torn clothes.
+- Defense (David, Dec 24): armor never adds health, it adds to the hero's defense, and every enemy's `attack` strength
+  (`enemies.json`, `animals.json`) is held against it, so that strong enemies overpower armor to nothing and better armor has to be found.
+  An attack as strong as the defense loses 25% of its harm, one half as strong 75% (the most), one twice as strong or more nothing
+  (`GameWorld.softened`; the curve and the numbers are Claude's). The padded coat has 10: a slime (8) loses 37%, a brute (16) 6%,
+  the Stone Slime boss (25) and a bear (22) nothing.
+- Hits are whole points, so what armor takes away adds up from hit to hit (`GameWorld._spared`): at 25% every fourth hit of 1 does
+  nothing, shown as "ARMOR" over the hero. Blasts ignore armor (Claude's call). TUNE Weapons: armor strength.
+- Armor has eight places (David, Dec 24): helmet, amulet, coat, shirt, gloves, belt, leggings, boots (`slot` in `armors.json`). Only the
+  coat exists so far.
+- Claude's calls: the bag weighs as much as wearing it (swimming); without a coat or shirt the hero is back in their torn clothes.
 
 ## Swimming and weight (Dec 22, David)
 
@@ -339,7 +345,7 @@ truth; propose changes via PR, don't silently diverge.
     about it; everybody remembers the time before.
   - The ruins (`Rescue`, drawn by `PetLook`): a stone guardian, slow and with a long windup, so dodging or blocking is
     enough. Beaten, it falls to pieces block by block into its rubble (`CrumbleLook`, `crumbles` in enemies.json), and
-    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (25% defense; `armors.json`, Body slot), and
+    throws out, clear of it (David, Dec 24), a treasure chest with the first armor, a padded coat (10 defense; `armors.json`), and
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Coat, key and defense are Claude's choice.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and
     hearts appear (David). Without a shield it runs the hero over, which doesn't hurt, and is tired after three runs, so

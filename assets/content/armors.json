@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "notes": "What the hero can wear. slot: where (only Body so far). icon: its picture (letters p, q, t, u take the colors of the hero's clothes). defense: percent of the harm of physical hits it takes away. weight: kg, which tires swimmers.",
+  "notes": "What the hero can wear. slot: Helmet, Amulet, Coat, Shirt, Gloves, Belt, Leggings or Boots. icon: its picture (letters p, q, t, u take the colors of the hero's clothes). defense: added to the hero's, which is held against an enemy's attack (see enemies.json). weight: kg, which tires swimmers.",
   "armors": [
-    {"id": "padded_coat", "name": "Padded coat", "slot": "Body", "icon": "sprites/coat_icon.json", "defense": 25, "weight": 2.0}
+    {"id": "padded_coat", "name": "Padded coat", "slot": "Coat", "icon": "sprites/coat_icon.json", "defense": 10, "weight": 2.0}
   ]
 }

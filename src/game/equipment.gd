@@ -6,11 +6,12 @@ extends RefCounted
 ## Two weapon sets: a melee set (a sword, plus a shield when it leaves a hand free) and a ranged
 ## set (a bow and the quiver's arrows). One is in use; the SWAP button above ATK switches.
 
-## Every slot, in the order the gear screen lists them. Armor slots are empty for now.
-const SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet", "Right hand", "Left hand", "Quiver"]
-const ARMOR_SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet"]
+## Every slot, in the order the gear screen lists them. 
+const SLOTS: Array[String] = ["Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots", "Right hand", "Left hand", "Quiver"]
+## Where armor is worn, a piece in each (the slot in armors.json; David, Dec 24).
+const ARMOR_SLOTS: Array[String] = ["Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots"]
 ## Where the inventory's items go: one of each.
-const PLACES: Array[String] = ["Weapon", "Shield", "Body", "Bow", "Quiver"]
+const PLACES: Array[String] = ["Weapon", "Shield", "Bow", "Quiver", "Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots"]
 const NO_PROPS: Array[String] = []
 const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
@@ -44,10 +45,10 @@ var weapon_index: int:
 ## -1: nothing in that slot (no shield, no arrows in the quiver).
 var shield_index: int = 0
 var arrow_index: int = 0
-## In torn clothes, as the sea left them (until there is something to wear in the Body slot).
+## In torn clothes, as the sea left them (until there is a coat or a shirt).
 var rags: bool = false
-## What they wear in the Body slot, or null.
-var body: ArmorDef = null
+## What they wear: place (one of [constant ARMOR_SLOTS]) -> [ArmorDef].
+var clothes: Dictionary = {}
 var _armor_data: Array[ArmorDef] = []
 var _weapon_data: Array[WeaponDef] = []
 var _shield_data: Array[ShieldDef] = []
@@ -87,7 +88,7 @@ func reset() -> void:
 	shield_index = 0
 	arrow_index = 0
 	rags = false
-	body = null
+	clothes.clear()
 
 
 func weapon() -> WeaponDef:
@@ -151,8 +152,8 @@ func take_armor(id: String) -> bool:
 	if a == null:
 		return false
 	_keep()
-	body = a
-	rags = false
+	clothes[a.slot] = a
+	_settle_rags(false)
 	_keep()
 	return true
 
@@ -188,13 +189,24 @@ func worn(place: String) -> String:
 			return melee_weapon().id if not melee_weapon().unarmed else ""
 		"Shield":
 			return shield().id if shield_equipped() else ""
-		"Body":
-			return body.id if body != null else ""
 		"Bow":
 			return ranged_weapon().id if ranged_weapon() != null else ""
 		"Quiver":
 			return quiver().id if arrows_equipped() else ""
-	return ""
+	return (clothes[place] as ArmorDef).id if clothes.has(place) else ""
+
+
+## Place -> id of the armor there.
+func clothes_ids() -> Dictionary:
+	var out: Dictionary = {}
+	for place: String in clothes:
+		out[place] = worn(place)
+	return out
+
+
+## Torn clothes show when neither a coat nor a shirt covers them; [param bare]: when there is none, they do.
+func _settle_rags(bare: bool) -> void:
+	rags = not clothes.has("Coat") and not clothes.has("Shirt") and (rags or bare)
 
 
 func is_worn(id: String) -> bool:
@@ -212,7 +224,8 @@ func place_of(id: String) -> String:
 	for a: ArrowDef in arrows:
 		if a.id == id:
 			return "Quiver"
-	return "Body" if _armor(id) != null else ""
+	var armor := _armor(id)
+	return armor.slot if armor != null else ""
 
 
 ## The item's data: a [WeaponDef], [ShieldDef], [ArrowDef] or [ArmorDef] (null = no such item).
@@ -229,7 +242,7 @@ func item(id: String) -> RefCounted:
 func does(id: String) -> String:
 	var def := item(id)
 	if def is ArmorDef:
-		return "%d%% less harm from physical hits" % (def as ArmorDef).defense
+		return "+%d defense" % (def as ArmorDef).defense
 	if def is ShieldDef:
 		return "Blocks %d degrees in front" % roundi((def as ShieldDef).arc_degrees)
 	if def is ArrowDef:
@@ -261,15 +274,18 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 			melee_index = weapons.find(item(id)) if on else empty
 		"Shield":
 			shield_index = shields.find(item(id)) if on else -1
-		"Body":
-			# Under it are still the torn clothes.
-			body = _armor(id) if on else null
-			rags = not on
 		"Bow":
 			ranged_index = weapons.find(item(id)) if on else -1
 			ranged_active = ranged_active and on
 		"Quiver":
 			arrow_index = arrows.find(item(id)) if on else -1
+		var place:
+			if on:
+				clothes[place] = _armor(id)
+			else:
+				clothes.erase(place)
+			# Under a coat or a shirt are still the torn clothes.
+			_settle_rags(place in ["Coat", "Shirt"])
 	give_to(w)
 	w.gear_changed = true
 	w.note("gear", ("on " if on else "off ") + id)
@@ -278,9 +294,12 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 	return true
 
 
-## Share of the harm of physical hits that what is worn takes away, 0-1.
+## What everything worn adds to the hero's defense.
 func defense() -> float:
-	return body.defense / 100.0 if body != null else 0.0
+	var sum := 0.0
+	for a: ArmorDef in clothes.values():
+		sum += a.defense
+	return sum
 
 
 ## Whether something for [param place] was found, worn or not.
@@ -356,8 +375,8 @@ func weight() -> float:
 		kg += shield().weight
 	if ranged_weapon() != null:
 		kg += ranged_weapon().weight
-	if body != null:
-		kg += body.weight
+	for a: ArmorDef in clothes.values():
+		kg += a.weight
 	for id: String in bag():
 		if place_of(id) != "Quiver":
 			kg += float(item(id).get("weight"))
@@ -372,8 +391,6 @@ func arrow_weight() -> float:
 ## What a slot holds, for the gear screen.
 func slot_item(slot: String) -> String:
 	match slot:
-		"Body":
-			return "%s (%d%% defense)" % [body.display_name, body.defense] if body != null else "Torn clothes" if rags else "(empty)"
 		"Right hand":
 			return weapon().display_name + (" (both hands)" if weapon().two_handed else "")
 		"Left hand":
@@ -382,7 +399,10 @@ func slot_item(slot: String) -> String:
 			return shield().display_name if shield_equipped() else "(empty)"
 		"Quiver":
 			return quiver().display_name if arrows_equipped() else "(empty)"
-	return "(empty)"
+	if clothes.has(slot):
+		var a := clothes[slot] as ArmorDef
+		return "%s (+%d defense)" % [a.display_name, a.defense]
+	return "Torn clothes" if slot == "Coat" and rags else "(empty)"
 
 
 ## Switches the weapon in use to the next one of its kind (swords stay in the melee set).
@@ -548,7 +568,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"found": items(), "rags": rags, "body": body.id if body != null else "", "weapon": weapon().id, "melee": melee_weapon().id,
+	return {"found": items(), "rags": rags, "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -557,8 +577,15 @@ func to_dict() -> Dictionary:
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
 func apply_dict(d: Dictionary) -> void:
 	rags = bool(d.get("rags", false))
-	body = _armor(str(d.get("body", "")))
-	rags = rags and body == null
+	clothes.clear()
+	var ids: Array = (d.get("clothes", {}) as Dictionary).values()
+	# Games from before there were more places than one for armor.
+	ids.append(d.get("body", ""))
+	for id: Variant in ids:
+		var a := _armor(str(id))
+		if a != null:
+			clothes[a.slot] = a
+	_settle_rags(false)
 	found.clear()
 	for id: Variant in d.get("found", []):
 		if place_of(str(id)) != "":

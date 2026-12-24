@@ -224,7 +224,7 @@ func open_chest(w: GameWorld) -> void:
 		w.gear.give_to(w)
 		w.gear_changed = true
 	w.sound("pickup")
-	w.note("mission", "chest " + (w.gear.body.id if w.gear != null and w.gear.body != null else "nothing"))
+	w.note("mission", "chest " + (COAT if w.gear != null and w.gear.items().has(COAT) else "nothing"))
 	w.save_wanted = true
 
 

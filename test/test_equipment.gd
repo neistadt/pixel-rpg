@@ -16,7 +16,7 @@ func test_slots_show_what_is_held() -> void:
 	var eq_ := _equipment()
 	eq(eq_.slot_item("Right hand"), "Storm Sword", "sword")
 	eq(eq_.slot_item("Left hand"), "Kite Shield", "shield")
-	eq(eq_.slot_item("Head"), "(empty)", "no armor yet")
+	eq(eq_.slot_item("Helmet"), "(empty)", "no armor yet")
 
 
 func test_switching_wraps_around() -> void:
@@ -217,7 +217,7 @@ func test_a_new_game_starts_in_torn_clothes() -> void:
 	var e := _equipment()
 	check(not e.rags, "whole clothes otherwise")
 	e.apply_dict(Equipment.NOTHING)
-	check(e.rags and e.slot_item("Body") == "Torn clothes", "torn")
+	check(e.rags and e.slot_item("Coat") == "Torn clothes", "torn")
 	e.take("short_sword")
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
@@ -230,13 +230,13 @@ func test_a_coat_is_worn_weighs_and_is_saved() -> void:
 	var bare := e.weight()
 	check(not e.take_armor("nothing_like_it") and e.rags, "no such armor")
 	check(e.take_armor("padded_coat") and not e.rags, "worn instead of the torn clothes")
-	eq(e.slot_item("Body"), "Padded coat (25% defense)", "slot")
+	eq(e.slot_item("Coat"), "Padded coat (+10 defense)", "slot")
 	near(e.weight() - bare, 2.0, 0.001, "weighs")
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
-	eq(b.body.id, "padded_coat", "saved")
+	eq(b.worn("Coat"), "padded_coat", "saved")
 	b.apply_dict(Equipment.NOTHING)
-	check(b.body == null, "a new game starts without it")
+	check(b.clothes.is_empty(), "a new game starts without it")
 
 
 func _hero_with(e: Equipment) -> GameWorld:
@@ -284,7 +284,7 @@ func test_the_coat_comes_off_and_goes_back_on() -> void:
 	var e := _after_mission()
 	var w := _hero_with(e)
 	var weight := w.carried_weight()
-	near(w.defense(), 0.25, 0.001, "with the coat")
+	near(w.defense(), 10.0, 0.001, "with the coat")
 	w.gear_changed = false
 	check(e.wear(w, "padded_coat", false), "off")
 	check(e.rags and e.bag() == (["padded_coat"] as Array[String]), "in the bag, torn clothes again")
@@ -293,7 +293,7 @@ func test_the_coat_comes_off_and_goes_back_on() -> void:
 	check(w.gear_changed and w.save_wanted, "shown and saved")
 	check(not e.wear(w, "padded_coat", false), "only once")
 	check(e.wear(w, "padded_coat", true) and not e.rags and e.bag().is_empty(), "on")
-	near(w.defense(), 0.25, 0.001, "defense again")
+	near(w.defense(), 10.0, 0.001, "defense again")
 	eq([w.player.hp, w.player.max_hp], [5, 5], "health has nothing to do with it")
 	check(not e.wear(w, "tower_shield", true), "not what was never found")
 
@@ -325,6 +325,8 @@ func test_a_new_find_puts_the_old_one_in_the_bag() -> void:
 func test_games_from_before_the_bag_have_what_was_worn() -> void:
 	var d := _after_mission().to_dict()
 	d.erase("found")
+	d.erase("clothes")
+	d["body"] = "padded_coat"
 	var e := _equipment()
 	e.apply_dict(d)
 	var w := _hero_with(e)
@@ -332,28 +334,83 @@ func test_games_from_before_the_bag_have_what_was_worn() -> void:
 	check(e.wear(w, "padded_coat", false) and e.items().has("padded_coat"), "not lost when taken off")
 
 
-## Health lost to [param hits] hits of 1.
-func _lost(w: GameWorld, hits: int, physical: bool) -> int:
+func test_there_is_a_place_for_every_kind_of_armor() -> void:
+	var data: Array[String] = []
+	for slot: String in Equipment.ARMOR_SLOTS:
+		data.append('{"id": "%s", "slot": "%s", "icon": "x", "defense": 3, "weight": 1}' % [slot.to_lower(), slot])
+	var armors := ArmorDef.parse_all('{"armors": [%s]}' % ", ".join(data))
+	eq(armors.size(), 8, "coat, shirt, helmet, leggings, boots, amulet, gloves, belt")
+	eq(ArmorDef.parse_all('{"armors": [{"id": "a", "slot": "Tail", "icon": "x"}]}').size(), 0, "nowhere else")
+	var e := Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")), armors)
+	e.apply_dict(Equipment.NOTHING)
+	for a: ArmorDef in armors:
+		check(e.take_armor(a.id) and e.worn(a.slot) == a.id, a.id + " on")
+	near(e.defense(), 24.0, 0.001, "all of it adds up")
+	near(e.weight(), 8.0, 0.001, "and weighs")
+	var w := _hero_with(e)
+	e.wear(w, "coat", false)
+	check(not e.rags, "still a shirt")
+	e.wear(w, "shirt", false)
+	check(e.rags, "torn clothes")
+	e.wear(w, "boots", false)
+	near(w.defense(), 15.0, 0.001, "without coat, shirt and boots")
+	for places: Array[Array] in [InventoryView.UPRIGHT, InventoryView.SIDEWAYS]:
+		var shown: Array = []
+		for row: Array in places:
+			shown.append_array(row.filter(func(p: String) -> bool: return p != ""))
+		shown.sort()
+		var all: Array = Equipment.PLACES.duplicate()
+		all.sort()
+		eq(shown, all, "every place is on the screen once")
+
+
+## Health lost to [param hits] hits of 1 by something [param attack] strong.
+func _lost(w: GameWorld, hits: int, attack: float) -> int:
 	w.player.max_hp = 100
 	w.player.hp = 100
 	w.player.spared = 0.0
 	for _i: int in hits:
 		w.player.invulnerable = 0.0
-		w._hurt_player(1, "slime#1 bump", physical)
+		w._hurt_player(1, "slime#1 bump", attack)
 		check(w.player.invulnerable > 0.0, "a moment of safety, armor or not")
 	return 100 - w.player.hp
 
 
-func test_armor_takes_harm_away_from_physical_hits() -> void:
+func test_defense_is_held_against_the_strength_of_an_attack() -> void:
+	near(GameWorld.softened(10.0, 10.0), 0.25, 0.001, "as strong as the armor")
+	near(GameWorld.softened(10.0, 5.0), 0.75, 0.001, "half as strong")
+	near(GameWorld.softened(100.0, 5.0), 0.75, 0.001, "never all of it")
+	near(GameWorld.softened(10.0, 20.0), 0.0, 0.001, "twice as strong: right through")
+	near(GameWorld.softened(10.0, 80.0), 0.0, 0.001, "and beyond")
+	near(GameWorld.softened(20.0, 20.0), 0.25, 0.001, "better armor helps again")
+	near(GameWorld.softened(0.0, 5.0), 0.0, 0.001, "nothing on")
+	near(GameWorld.softened(10.0, INF), 0.0, 0.001, "a blast")
+
+
+func test_armor_takes_harm_away_from_hits() -> void:
 	var w := _hero_with(_after_mission())
 	w.play_log.on = true
-	eq(_lost(w, 3, true), 3, "it adds up")
-	eq(_lost(w, 8, true), 6, "every fourth hit does nothing")
-	eq(_lost(w, 8, false), 8, "no help against a blast")
+	eq(_lost(w, 3, 10.0), 3, "it adds up")
+	eq(_lost(w, 8, 10.0), 6, "every fourth hit does nothing")
+	eq(_lost(w, 8, 5.0), 2, "weak enemies hardly get through")
+	eq(_lost(w, 8, 20.0), 8, "strong ones don't notice it")
 	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "spared" and r.what == "slime bump"), "noted")
 	w.tuning().armor_strength = 2.0
-	eq(_lost(w, 8, true), 4, "TUNE: twice as strong")
-	w.tuning().armor_strength = 9.0
-	eq(_lost(w, 8, true), 2, "never all of it")
+	eq(_lost(w, 8, 20.0), 6, "TUNE: twice the defense")
 	w.gear.wear(w, "padded_coat", false)
-	eq(_lost(w, 8, true), 8, "none without the coat")
+	eq(_lost(w, 8, 5.0), 8, "none without the coat")
+
+
+func test_the_first_coat_helps_against_common_enemies_and_not_against_the_strongest() -> void:
+	var by_id: Dictionary = {}
+	for def: EnemyDef in EnemyDef.parse_all(asset("content/enemies.json")) + EnemyDef.parse_all(asset("content/animals.json")):
+		by_id[def.id] = GameWorld.softened(10.0, def.attack)
+	for id: String in ["slime", "red_slime", "beach_crab", "wolf"]:
+		check(float(by_id[id]) > 0.15, "helps against " + id)
+	for id: String in ["stone_boss", "bear"]:
+		near(float(by_id[id]), 0.0, 0.001, "no help against " + id)
+
+
+func test_a_full_bag_has_pages() -> void:
+	eq([InventoryView.pages_of(0, 12), InventoryView.pages_of(12, 12)], [1, 1], "all of it fits")
+	eq([InventoryView.pages_of(13, 12), InventoryView.pages_of(22, 12), InventoryView.pages_of(23, 12)], [2, 2, 3], "11 on each")
