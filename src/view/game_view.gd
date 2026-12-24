@@ -149,6 +149,7 @@ var _dungeon_defs: Array[DungeonDef] = []
 var _forts: FortLook = null
 var _homes: HomeDef = null
 var _pet_look: PetLook = PetLook.new()
+var _arm_look: ArmLook = ArmLook.new()
 var _in_fort: FortSite = null
 ## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
 var _land_open: float = 1.0
@@ -2968,11 +2969,12 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_draw_armor_plate(e)
 	var arms := e.def.fist != null and e.in_phase(e.def.fist.phase)
 	if arms:
-		_draw_arms(e, true)
+		_arm_look.draw(self, e, _world.time, true)
 	var feet := AnimalLook.feet(e.def, float((_textures[key] as Texture2D).get_height()))
-	_draw_sprite(key, e.x + jitter, e.y + lift + feet, e.facing_left, flash, origin, s, e.def.scale, tint)
+	var lean := ArmLook.lean(e).round() if arms else Vector2.ZERO
+	_draw_sprite(key, e.x + jitter + lean.x, e.y + lift + feet + lean.y, e.facing_left, flash, origin, s, e.def.scale, tint)
 	if arms:
-		_draw_arms(e, false)
+		_arm_look.draw(self, e, _world.time, false)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
@@ -4027,54 +4029,6 @@ func _place(e: Actors.Enemy, p: Actors.Player, offset: Vector2) -> void:
 
 func _shell_key(def: EnemyDef, stage: int) -> String:
 	return "enemy:%s:shell%d" % [def.id, stage]
-
-
-## Stone arms ending in fists. At rest the fists hang at its sides; winding up, the punching
-## fist pulls in and blinks; punching, the arm shoots out toward the player. Arms reaching up
-## the screen are drawn behind the body ([param behind]), the rest in front.
-func _draw_arms(e: Actors.Enemy, behind: bool) -> void:
-	var f := e.def.fist
-	var center := Vector2(e.x, e.y)
-	var rest_l := center + Vector2(-(e.radius + f.size * 0.3), -e.radius * 0.35)
-	var rest_r := center + Vector2(e.radius + f.size * 0.3, -e.radius * 0.35)
-	if e.fist_state == Actors.Enemy.FistState.READY:
-		if not behind:
-			_draw_fist(rest_l, f.size, false)
-			_draw_fist(rest_r, f.size, false)
-		return
-	# The arm on the side it punches toward does the punching.
-	var punching_right := e.fist_dir.x >= 0.0
-	var idle := rest_l if punching_right else rest_r
-	var reaching_up := e.fist_dir.y > 0.4
-	if not behind:
-		_draw_fist(idle, f.size, false)
-	if reaching_up != behind:
-		return
-	var shoulder := center + e.fist_dir * e.radius * 0.7
-	var fist := e.fist_pos()
-	var steps := maxi(1, int(shoulder.distance_to(fist) / 3.0))
-	for i: int in steps + 1:
-		var at := shoulder.lerp(fist, float(i) / steps)
-		draw_rect(Rect2(floorf(at.x) - 3.0, -(floorf(at.y) + 4.0), 7.0, 7.0), c_outline)
-	for i: int in steps + 1:
-		var at := shoulder.lerp(fist, float(i) / steps)
-		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 5.0, 5.0), c_stone)
-		draw_rect(Rect2(floorf(at.x) - 2.0, -(floorf(at.y) + 3.0), 2.0, 1.0), c_stone_light)
-	var blink := e.fist_state == Actors.Enemy.FistState.WINDUP and int(_world.time * 14.0) % 2 == 0
-	_draw_fist(fist, f.size, blink)
-
-
-## A boulder fist: an outlined stone ball with a highlight and knuckle lines.
-func _draw_fist(at: Vector2, size: float, white: bool) -> void:
-	var c := Vector2(floorf(at.x) + 0.5, -floorf(at.y) - 0.5)
-	var r := size * 0.5
-	draw_circle(c, r + 1.0, c_outline)
-	draw_circle(c, r, c_white if white else c_stone)
-	if white:
-		return
-	draw_circle(c + Vector2(-r * 0.35, -r * 0.35), r * 0.35, c_stone_light)
-	for k: int in 3:
-		draw_rect(Rect2(floorf(c.x - r * 0.5 + k * r * 0.4), floorf(c.y + r * 0.25), 1.0, 1.0), c_outline)
 
 
 ## Enemy shots: green slime balls with a wobbling highlight.

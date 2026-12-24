@@ -589,7 +589,8 @@ truth; propose changes via PR, don't silently diverge.
   - **Shell** (`shell`): takes the damage until it breaks, cracking through one sprite per
     stage (visible damage progression), slower while it holds; chunks fly when it breaks.
   - **Fist** (`fist`): stone arms; a fist pulls back and blinks, then punches out (the shield
-    blocks it: TUNE toggle).
+    blocks it: TUNE toggle). `ArmLook` draws real arms (David, Dec 23): shoulder, elbow and fist, drawn back elbow first
+    and thrust out while the body leans into it, the other arm up as a guard. `shoulder`, `arm` and `colors` are data.
   - **Shoot** (`shoot`): balls fired at the player; the shield stops them.
   - **Burst** (`burst`): shakes, then bursts out 4 to 6 minions picked from a list.
   - **Cling** (`cling`): when you come close it tenses (blinking), shoots at you and sticks on.
