@@ -15,6 +15,7 @@
   "enemyCount": 16,
   "showDebugOverlay": true,
   "steeringMode": "drag",
+  "showJoystick": true,
   "trackpadSize": 0.12,
   "dragSize": 0.08,
   "cameraOffset": 0.0,

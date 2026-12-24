@@ -188,6 +188,11 @@ func test_pad_offset_scales_radius_to_full_speed_and_flips_y() -> void:
 	near(off.y, 40.0)
 
 
+func test_the_joystick_knob_stays_on_its_ring() -> void:
+	eq(Steering.knob(Vector2(130, 200), Vector2(100, 200), 80.0), Vector2(130, 200), "under the thumb")
+	eq(Steering.knob(Vector2(900, 200), Vector2(100, 200), 80.0), Vector2(180, 200), "at the rim, however far the thumb went")
+
+
 func test_unknown_mode_falls_back_to_point() -> void:
 	eq(Steering.mode_of("trackpad"), Steering.TRACKPAD, "trackpad")
 	eq(Steering.mode_of("nonsense"), Steering.POINT, "fallback")

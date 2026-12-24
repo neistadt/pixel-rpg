@@ -545,6 +545,9 @@ truth; propose changes via PR, don't silently diverge.
 - Movement thumb (left by default): touch anywhere and drag; the offset from where the
   thumb landed sets direction and speed ("drag" steering). "Point" and "trackpad"
   steering remain as alternatives in the tuning panel.
+- A see-through joystick shows that one spot is enough (David, Dec 24: his children dragged across the whole screen): faint in its
+  corner, then around the spot where the thumb lands, with a knob that follows the thumb up to the rim, where the hero is at full
+  speed. Touching anywhere still steers. TUNE Steering turns it off.
 - Attack thumb (right by default): an attack button floating in the bottom corner.
   Pressing never interrupts movement. Left-handed mode mirrors it.
 - Auto-aim is on by default: attacks swing at the nearest enemy in reach.

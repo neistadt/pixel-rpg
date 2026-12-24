@@ -266,6 +266,9 @@ var _save_in: float = SAVE_EVERY
 var _move_index: int = -1
 var _move_pos: Vector2 = Vector2.ZERO
 var _anchor: Vector2 = Vector2.ZERO
+## Where the joystick is drawn, on its way back to its corner once the thumb is off, and how clearly (0 to 1).
+var _stick_at: Vector2 = Vector2.INF
+var _stick_seen: float = 0.0
 var _button_index: int = -1
 var _swipe: Gestures.AttackSwipe = null
 var _double_tap := Gestures.DoubleTap.new()
@@ -3920,6 +3923,8 @@ func _draw_ui() -> void:
 	if _swap_anim < SWAP_ANIM_TIME:
 		_draw_swap_anim(bpos, r, fill, spos, sr, swap_fill, u)
 		_draw_food_button(u)
+		if replay == null:
+			_draw_joystick(u)
 		_draw_vitals(u)
 		_draw_boss_bar(u)
 		return
@@ -3952,10 +3957,41 @@ func _draw_ui() -> void:
 	_draw_boss_bar(u)
 	if replay != null:
 		_draw_bot_thumb(u)
-	elif tuning().show_debug_overlay:
-		_draw_steering_guide()
+	else:
+		_draw_joystick(u)
+		if tuning().show_debug_overlay:
+			_draw_steering_guide()
 	if _world.waypoints.veil() > 0.0:
 		_waypoint_look.draw_veil(_hud, _font, _size, u, _world.waypoints.veil(), _world)
+
+
+## The joystick: a faint ring in its corner while nobody steers, around the spot where the thumb came down while
+## somebody does. The knob follows the thumb and stops at the rim, where the hero runs at full speed.
+func _draw_joystick(u: float) -> void:
+	var t := tuning()
+	var mode := Steering.mode_of(t.steering_mode)
+	if not t.show_joystick or mode == Steering.POINT:
+		return
+	var home := Vector2(_layout.home_x, _layout.home_y)
+	var held := _move_index >= 0
+	var reach := (t.trackpad_size if mode == Steering.TRACKPAD else t.drag_size) * minf(_size.x, _size.y)
+	var step := minf(1.0, get_process_delta_time() * 10.0)
+	if held:
+		_stick_at = home if mode == Steering.TRACKPAD else _anchor
+	else:
+		_stick_at = home if _stick_at == Vector2.INF else _stick_at.lerp(home, step)
+	_stick_seen = lerpf(_stick_seen, 1.0 if held else 0.0, step)
+	var knob := Steering.knob(_move_pos, _stick_at, reach) if held else _stick_at
+	var knob_r := reach * 0.5
+	var rim := reach + knob_r * 0.6
+	_hud.draw_circle(_stick_at, rim, Color(c_outline, lerpf(0.28, 0.34, _stick_seen)))
+	_hud.draw_arc(_stick_at, rim, 0.0, TAU, 48, Color(c_white, lerpf(0.5, 0.65, _stick_seen)), u)
+	# Little arrows on the rim: it goes every way.
+	for d: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+		var tip := _stick_at + d * (rim - u * 2.0)
+		var side := d.orthogonal() * u * 2.5
+		_hud.draw_colored_polygon(PackedVector2Array([tip, tip - d * u * 3.0 + side, tip - d * u * 3.0 - side]), Color(c_white, lerpf(0.55, 0.7, _stick_seen)))
+	_hud.draw_circle(knob, knob_r, Color(c_white, lerpf(0.42, 0.6, _stick_seen)))
 
 
 ## A watched run: the bot's steering thumb, and how far it can go.
@@ -5707,7 +5743,13 @@ func _stage_town() -> void:
 				_world.resume_storey(house, storey, (Vector2(house.corner + f.top().position - _world.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE)
 		if storey == 0:
 			_place_hero(to - Vector2(_world.map.origin))
-	if _smoke_frames == 220 and parts.size() > 2:
+	if parts.size() > 2 and parts[2] == "steer":
+		# The thumb far off its joystick.
+		if _smoke_frames >= 235:
+			_move_index = 0
+			_anchor = Vector2(_layout.home_x, _layout.home_y) + Vector2(60.0, -50.0)
+			_move_pos = _anchor + Vector2(400.0, -260.0)
+	elif _smoke_frames == 220 and parts.size() > 2:
 		# "food": something of everything, in its panel ("pouch": closed, "swap": closed, with a bow as well); "drunk": after three drinks.
 		for food: FoodDef in _foods:
 			_world.provisions.add(_world, food, _tales.food_name(town.story, food))
