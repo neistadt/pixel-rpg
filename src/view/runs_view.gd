@@ -15,7 +15,11 @@ const LIST := "runs.json"
 const LIVE := "live"
 const TABS: Dictionary = {LIVE: "WATCH LIVE", "journey": "JOURNEYS", "boss": "BOSS", "group": "GROUPS", "duel": "DUELS"}
 
-## Dev screenshots: read the list from this file instead.
+var c_good := Color.html("#a7f070")
+var c_bad := Color.html("#ef7d57")
+var c_faint := Color.html("#94b0c2")
+## Dev screenshots: read the list from this file instead, and open this tab.
+var tab_override: String = ""
 var list_override: String = ""
 var live_override: String = ""
 var _http: HTTPRequest
@@ -49,6 +53,8 @@ func _ready() -> void:
 		if _loading.is_empty():
 			_fetch(LIST)
 	)
+	if tab_override != "":
+		_tab = tab_override
 	if list_override != "":
 		_read_list(FileAccess.get_file_as_string(list_override))
 		_live.show_file(live_override)
@@ -88,6 +94,7 @@ func _on_answer(result: int, code: int, _headers: PackedStringArray, body: Packe
 	if run == null:
 		_failed("CAN'T READ IT")
 		return
+	run.info.merge({"played": _loading.get("played", 0)})
 	watch_requested.emit(run)
 
 
@@ -97,22 +104,33 @@ func _read_list(text: String) -> void:
 		_message = "MADE FOR ANOTHER BUILD" if d.has("format") else "NO RUNS YET"
 		return
 	_runs.assign(d.get("runs", []))
+	for r: Dictionary in _runs:
+		# Older lists only say when the whole batch was made.
+		r.merge({"played": d.get("made", 0)})
 	_message = "" if not _runs.is_empty() else "NO RUNS YET"
 
 
-## "AVERAGE BOT, SWORD: BOSS BEATEN, 1 DEATH, 13:12"
-static func line(info: Dictionary) -> String:
+## What the card of a run says: "head" (how it ended) and "time" in large letters, then its "lines"; the last
+## says when and on which build it was played.
+static func card(info: Dictionary) -> Dictionary:
+	var bot := "%s bot" % info.get("skill", "")
+	var style := ReplayBar.style_name(str(info.get("style", "")))
 	if str(info.get("kind", "")) == LIVE:
-		return ("%s bot, %s" % [info.get("skill", ""), ReplayBar.style_name(str(info.get("style", "")))]).to_upper()
-	var parts: Array[String] = [str(info.get("result", ""))]
+		return {"head": bot, "time": "", "lines": [style]}
+	var level := int(info.get("level", 1))
+	var lines: Array[String] = ["%s, %s" % [bot, style]]
 	var foes := str(info.get("foes", ""))
 	if foes != "":
-		parts.insert(0, foes.replace(" ", " + ").replace("_", " "))
-	var deaths := int(info.get("deaths", 0))
-	if str(info.get("kind", "")) == BotRun.JOURNEY and deaths > 0:
-		parts.append("%d death%s" % [deaths, "" if deaths == 1 else "s"])
-	parts.append(ReplayBar.clock(float(info.get("seconds", 0.0))))
-	return ("%s%s bot, %s: %s" % ["new: " if info.has("release") else "", info.get("skill", ""), ReplayBar.style_name(str(info.get("style", ""))), ", ".join(parts)]).to_upper()
+		lines.append("vs " + foes.replace(" ", " + ").replace("_", " "))
+	if str(info.get("kind", "")) == BotRun.JOURNEY:
+		var deaths := int(info.get("deaths", 0))
+		lines.append("level %d, %d death%s" % [level, deaths, "" if deaths == 1 else "s"])
+		var found := float(info.get("dungeon_at", -1.0))
+		lines.append("no dungeon found" if found < 0.0 else "dungeon found at " + ReplayBar.clock(found))
+	else:
+		lines.append("level %d, health %d of %d" % [level, int(info.get("hp", 0)), int(info.get("hp_max", 0))])
+	lines.append(ReplayBar.made(info))
+	return {"head": ("new: " if info.has("release") else "") + str(info.get("result", "")), "time": ReplayBar.clock(float(info.get("seconds", 0.0))), "lines": lines}
 
 
 ## A bot for a new game of its own.
@@ -132,6 +150,8 @@ func _choose(key: String) -> void:
 		back_requested.emit()
 	elif key == "more":
 		_page += 1
+	elif key == "less":
+		_page -= 1
 	elif key.begins_with("tab:"):
 		_tab = key.trim_prefix("tab:")
 		_page = 0
@@ -153,42 +173,77 @@ func _draw() -> void:
 	for id: String in TABS:
 		widest["tab:" + id] = TABS[id]
 	var unit := maxf(1.0, floorf(minf(size.x * 0.88 / _row_units(widest), size.y / 130.0)))
-	var small := maxf(1.0, floorf(unit * 0.75))
-	var row_h := (_font.height + 8.0) * unit
-	var y := maxf(size.y * 0.06, 12.0 * unit)
-	var title := "BOT RUNS"
-	PixelText.draw(self, _font, title, Vector2(floorf((size.x - PixelText.width(_font, title) * unit) / 2.0), y), unit, c_gold)
-	y += row_h
+	var y := maxf(size.y * 0.04, 6.0 * unit)
 	var progress := _live.line()
 	if progress != "":
-		var fit := clampf(floorf(size.x * 0.9 / PixelText.width(_font, progress)), 1.0, unit)
+		var fit := clampf(floorf(size.x * 0.9 / PixelText.width(_font, progress)), 1.0, maxf(1.0, floorf(unit * 0.65)))
 		PixelText.draw(self, _font, progress, Vector2(floorf((size.x - PixelText.width(_font, progress) * fit) / 2.0), y - 2.0 * unit), fit, c_white)
 		y += (_font.height + 4.0) * fit
 	_choice_rects.clear()
 	y = _draw_button_row(y, unit, widest, "tab:" + _tab) + 2.0 * unit
 	var list := _shown()
 	_rows = list
-	var bottom := size.y - row_h - maxf(size.y * 0.05, 8.0 * unit)
-	var line_h := row_h * 0.95
-	var room := maxi(1, int((bottom - y) / line_h))
+	var bottom := size.y - (_font.height + 6.0) * unit - maxf(size.y * 0.03, 4.0 * unit)
+	# Few large cards at a time, so that they can be read on a phone.
+	var columns := 3 if _tab == LIVE else 2
+	var rows := 3 if _tab == LIVE else 2
+	var room := columns * rows
 	var pages := maxi(1, ceili(float(list.size()) / room))
 	_page = posmod(_page, pages)
 	if _message != "" and (list.is_empty() or not _loading.is_empty()):
 		PixelText.draw(self, _font, _message, Vector2(floorf((size.x - PixelText.width(_font, _message) * unit) / 2.0), floorf((y + bottom) / 2.0)), unit, c_white)
 	else:
-		# All in letters small enough for the longest.
-		var fit := small
+		var gap := 3.0 * unit
+		var area := Rect2(size.x * 0.05, y, size.x * 0.9, bottom - gap - y)
+		var box := ((area.size - Vector2(columns - 1, rows - 1) * gap) / Vector2(columns, rows)).floor()
+		# All in letters of the same size, small enough for the longest line on any page.
+		var fit := 100.0
 		for r: Dictionary in list:
-			fit = clampf(floorf(size.x * 0.88 / (PixelText.width(_font, line(r)) + 8.0)), 1.0, fit)
+			fit = minf(fit, _card_fit(card(r), box))
 		for i: int in range(_page * room, mini(list.size(), (_page + 1) * room)):
-			var text := line(list[i])
-			var w := size.x * 0.9
-			var rect := Rect2(floorf((size.x - w) / 2.0), y, w, line_h - 2.0 * unit)
-			draw_rect(rect, c_outline)
-			PixelText.draw(self, _font, text, Vector2(rect.position.x + 4.0 * fit, floorf(rect.get_center().y - _font.height * fit / 2.0)), fit, c_gold if list[i] == _loading else c_white)
+			var at := i - _page * room
+			var rect := Rect2((area.position + Vector2(at % columns, at / columns) * (box + Vector2(gap, gap))).floor(), box)
+			_draw_card(card(list[i]), rect, fit, _color_of(list[i]))
 			_choice_rects["run:%d" % i] = rect
-			y += line_h
 	var last := {"back": "BACK"}
 	if pages > 1:
-		last["more"] = "MORE %d/%d" % [_page + 1, pages]
+		last["less"] = "PREVIOUS"
+		last["more"] = "NEXT %d/%d" % [_page + 1, pages]
 	_draw_button_row(bottom, unit, last, "")
+
+
+## How large the letters of [param c] can be in [param box]. Its head is half as large again.
+func _card_fit(c: Dictionary, box: Vector2) -> float:
+	var lines: Array = c["lines"]
+	var widest := (PixelText.width(_font, str(c["head"]) + " " + str(c["time"]))) * 1.5
+	for text: String in lines:
+		widest = maxf(widest, PixelText.width(_font, text))
+	# In between: 3 units, and 3 above and below.
+	var high := _font.height * (1.5 + lines.size()) + 3.0 * lines.size() + 6.0
+	return maxf(1.0, floorf(minf(box.x / (widest + 12.0), box.y / high)))
+
+
+func _draw_card(c: Dictionary, rect: Rect2, fit: float, color: Color) -> void:
+	draw_rect(rect, c_outline)
+	draw_rect(Rect2(rect.position, Vector2(2.0 * fit, rect.size.y)), color)
+	var lines: Array = c["lines"]
+	var big := maxf(1.0, floorf(fit * 1.5))
+	var high := _font.height * (big + fit * lines.size()) + 3.0 * fit * lines.size()
+	var x := rect.position.x + 6.0 * fit
+	var y := floorf(rect.get_center().y - high / 2.0)
+	PixelText.draw(self, _font, str(c["head"]), Vector2(x, y), big, color)
+	var time := str(c["time"])
+	PixelText.draw(self, _font, time, Vector2(rect.end.x - 5.0 * fit - PixelText.width(_font, time) * big, y), big, c_white)
+	y += _font.height * big + 3.0 * fit
+	for i: int in lines.size():
+		PixelText.draw(self, _font, str(lines[i]), Vector2(x, y), fit, c_white if i < lines.size() - 1 or lines.size() == 1 else c_faint)
+		y += (_font.height + 3.0) * fit
+
+
+func _color_of(info: Dictionary) -> Color:
+	match str(info.get("result", "")):
+		"boss beaten", "won":
+			return c_good
+		"died":
+			return c_bad
+	return c_gold

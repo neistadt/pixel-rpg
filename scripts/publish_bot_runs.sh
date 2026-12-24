@@ -3,7 +3,7 @@
 # - release "bot-runs-<batch>": kept, to compare with later ones; the oldest beyond KEEP go
 # - release "bot-runs": always the newest batch, where the phone's BOT RUNS screen looks
 #   scripts/publish_bot_runs.sh <batch number> <commit> [<game values tried>]
-# Needs gh, signed in (GH_TOKEN).
+# Needs gh, signed in (GH_TOKEN). BUILD: the number of the build the commit became, for the title.
 set -euo pipefail
 batch="$1"
 commit="$2"
@@ -11,7 +11,9 @@ tried="${3:-}"
 KEEP="${KEEP:-50}"
 [[ "$batch" =~ ^[0-9]+$ ]] || { echo "Not a batch number: $batch" >&2; exit 1; }
 cd "$(dirname "$0")/../${OUT:-build/bot-runs}"
-title="Bot runs $batch (${commit:0:7}${tried:+, trying $tried})"
+build="${BUILD:-0}"
+[ "$build" = 0 ] && build="" || build="build $build, "
+title="Bot runs $batch ($build${commit:0:7}${tried:+, trying $tried})"
 zip -q data.zip summary.md runs.csv fights.csv events.csv
 
 publish() {
