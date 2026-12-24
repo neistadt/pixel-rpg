@@ -1,7 +1,7 @@
 class_name TalkView
 extends MenuScreen
 ## What a neighbor says, or a signpost, in a box at the bottom of the screen while the world stands
-## still ([Mission.Talk]). A tap shows the rest of the page, then the next; after the last one the
+## still ([Quest.Talk]). A tap shows the rest of the page, then the next; after the last one the
 ## hero's answers are buttons.
 
 const PAD := 7.0
@@ -15,7 +15,7 @@ const WAYS: Array[String] = ["East", "North east", "North", "North west", "West"
 
 var c_paper := Color.html("#2a2f45")
 var _world: GameWorld
-var _talk: Mission.Talk = null
+var _talk: Quest.Talk = null
 var _page: int = -1
 var _age: float = 0.0
 ## The neighbor's head, and what the sign points along (world, y up).

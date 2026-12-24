@@ -263,7 +263,7 @@ func test_talking_waits_for_a_tap_and_stops_the_world() -> void:
 	_answer(w, "ruins")
 	_answer(w, "not_now")
 	_read(w)
-	check(w.mission.talk == null and w.mission.stage == Mission.Stage.ASKED, "can come back")
+	check(w.mission.talk == null and w.mission.quest.stage == "asked", "can come back")
 	eq(w.mission.marks(w).keys(), ["home"], "knows where they live")
 	_tap(w)
 	_read(w)
@@ -275,7 +275,7 @@ func test_the_shield_comes_with_a_lesson() -> void:
 	_accept(w)
 	eq(w.shield.id, Mission.SHIELD)
 	check(w.has_shield() and w.gear_changed, "on the arm")
-	eq(w.mission.stage, Mission.Stage.PRACTICE)
+	check(w.mission.lesson, "the lesson")
 	var marks := w.mission.marks(w)
 	eq(marks["ruins"], w.map.home.arena(), "marked on the map")
 	# Looking away: they are told off, and nothing is hurt.
@@ -290,8 +290,9 @@ func test_the_shield_comes_with_a_lesson() -> void:
 			break
 	check(w.mission.blocked == Mission.THROWS and w.mission.talk != null, "three blocked, and praised")
 	_read(w)
-	eq(w.mission.stage, Mission.Stage.SEARCH)
-	eq(w.mission.goal(), "ruins")
+	eq(w.mission.quest.stage, "search")
+	check(not w.mission.lesson, "the lesson is over")
+	eq(w.mission.goal(w), "ruins")
 	var kinds := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
 	for row: String in ["talk offer", "mission shield old_shield", "mission marked ruins", "lesson blocked", "lesson missed"]:
 		check(kinds.has(row), "logged: " + row)
@@ -300,7 +301,7 @@ func test_the_shield_comes_with_a_lesson() -> void:
 	for id: String in ["more", "where", "practice"]:
 		_answer(w, id)
 	_read(w)
-	eq(w.mission.stage, Mission.Stage.PRACTICE)
+	check(w.mission.lesson, "the lesson")
 
 
 func test_walking_off_ends_the_lesson() -> void:
@@ -308,7 +309,8 @@ func test_walking_off_ends_the_lesson() -> void:
 	_accept(w)
 	w.player.y -= Mission.LEAVE
 	_run(w, 0.1)
-	eq(w.mission.stage, Mission.Stage.SEARCH)
+	eq(w.mission.quest.stage, "search")
+	check(not w.mission.lesson, "the lesson is over")
 
 
 func test_a_better_shield_stays_on_the_arm() -> void:
@@ -345,10 +347,11 @@ func test_the_mission_is_saved_with_the_game() -> void:
 	var m := Mission.new()
 	m.apply_dict(saved.mission)
 	eq(m.story, w.mission.story, "the same words")
-	eq(m.stage, Mission.Stage.SEARCH, "the lesson is over")
-	eq(m.marked, w.mission.marked)
+	eq(m.quest.stage, "search")
+	check(not m.lesson, "the lesson is over")
+	eq(m.quest.marked, w.mission.quest.marked)
 	m.apply_snapshot(bytes_to_var(var_to_bytes(w.mission.to_snapshot())))
-	eq(m.stage, Mission.Stage.PRACTICE, "a recorded run goes on in the middle")
+	check(m.lesson, "a recorded run goes on in the middle")
 	m.apply_dict({})
 	check(m.story.is_empty(), "older games have none")
 
@@ -479,32 +482,31 @@ func test_with_the_pet_home_the_neighbor_tells_everything() -> void:
 	var store := _store(911)
 	var w := _game(store)
 	var m := w.mission
-	m.stage = Mission.Stage.SEARCH
-	m.marked.assign(["home", "ruins"])
-	eq(m.goal(), "ruins")
+	m.quest.stage = "search"
+	m.quest.marked.assign(["home", "ruins"])
+	eq(m.goal(w), "ruins")
 	m.rescue.apply_dict({"step": Rescue.Step.FRIEND, "chest": [0, 0]})
-	eq(m.goal(), "home", "now back with it")
+	eq(m.goal(w), "home", "now back with it")
 	_run(w, 3.0)
 	eq(m.rescue.step, Rescue.Step.HOME, "it knows the way from here")
-	check(m.has_news(), "somebody is glad")
+	check(m.has_news(w), "somebody is glad")
 	var before := w.leveling.total
 	_tap(w)
 	_answer(w, "truth")
 	_read(w)
-	eq(m.stage, Mission.Stage.DONE, "done")
+	eq(m.quest.stage, "done")
 	check(w.leveling.total > before, "it was worth it")
 	check(w.shield_equipped, "whoever came without a shield gets one now")
 	_tap(w)
 	_answer(w, "practice")
 	_read(w)
-	eq(m.stage, Mission.Stage.PRACTICE, "another lesson")
-	eq(int(m.to_dict()["stage"]), Mission.Stage.DONE, "it stays done")
+	check(m.lesson, "another lesson")
+	eq(m.to_dict()["stage"], "done", "it stays done")
 
 
 func test_nobody_looks_for_a_pet_that_is_home() -> void:
 	var w := _game(_store(911))
-	w.mission.stage = Mission.Stage.DONE
-	w.mission._was_done = true
+	w.mission.quest.stage = "done"
 	w.mission.rescue.step = Rescue.Step.HOME
 	# As in games from before there were goodbyes for this.
 	w.mission.story.erase("farewell")

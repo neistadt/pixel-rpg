@@ -10,6 +10,8 @@ enum Step { GUARDED, BEATEN, OPENED, UNLOCKED, FRIEND, HOME }
 ## the hero, happy, on the way with them.
 enum Mood { HIDING, WARNING, CHARGING, BACK, DAZED, CLOSER, SNIFFING, HAPPY, WITH_HERO }
 
+const FACTS: Dictionary[String, Step] = {"guardian_beaten": Step.BEATEN, "chest_opened": Step.OPENED, "den_open": Step.UNLOCKED, "pet_friend": Step.FRIEND, "pet_home": Step.HOME}
+
 const GUARDIAN := "stone_guardian"
 const COAT := "padded_coat"
 ## How near the hero has to be (px): to open the chest, the door with the key, and to scare the pet.
@@ -91,6 +93,11 @@ func shift(by: Vector2) -> void:
 
 func is_friend() -> bool:
 	return step >= Step.FRIEND
+
+
+## What happened of it, as facts of the [Quest].
+func has_happened(fact: String) -> bool:
+	return FACTS.has(fact) and step >= FACTS[fact]
 
 
 ## The pet is somewhere on this map.
