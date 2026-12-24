@@ -13,6 +13,8 @@ const EDGE := 2
 const QUIET := 14
 ## The middle of the square (tiles from the lower left corner), and how far it reaches.
 const SQUARE := Vector2(36.0, 35.5)
+## Nothing stands and nobody strolls this close to [member heart] (tiles).
+const HEART_FREE := 3
 const REACH := Vector2(13.0, 6.3)
 ## Half the width of a street, and of a path to a door.
 const STREET := 1.5
@@ -241,7 +243,10 @@ func _try_add(def: SceneryDef.PropDef, at: Vector2, on_street: bool) -> bool:
 
 
 func _dress() -> void:
-	_add(_own.plaza, SQUARE - Vector2(5.0, 5.0))
+	var middle := heart - corner
+	_add(_own.plaza, Vector2(middle) - Vector2(4.5, 4.5))
+	for c: Vector2i in _cells(Rect2i(middle, Vector2i.ONE).grow(HEART_FREE)):
+		_taken[c] = true
 	# Every sign and way in comes first, then what may be left out.
 	for h: HomeSite in houses:
 		if h.role != "home":

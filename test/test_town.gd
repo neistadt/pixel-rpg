@@ -231,6 +231,37 @@ func test_you_can_climb_to_the_guest_rooms() -> void:
 	eq(w.map.storey, 0, "and down again")
 
 
+func test_the_middle_of_the_square_stays_free() -> void:
+	for people: String in PEOPLES:
+		var town := _town(people, 5)
+		var room := Rect2i(town.heart, Vector2i.ONE).grow(TownSite.HEART_FREE)
+		for c: Vector2i in town.streets:
+			check(not room.has_point(c), "%s: nobody strolls at %s" % [people, c - town.heart])
+		for p: Scenery.Prop in town.props:
+			for c: Vector2i in p.def.blocks:
+				check(not room.has_point(Vector2i(p.at.floor()) + c), "%s: %s stands in the middle" % [people, p.def.id])
+
+
+func test_no_two_keepers_share_a_name() -> void:
+	var tales := _shared().tales
+	for k: int in 200:
+		var names: Dictionary[String, bool] = {}
+		var s := tales.roll("human", ["inn", "smith", "food", "cloth", "herbs"] as Array[String], k)
+		for role: String in s.owners:
+			names[str(s.owners[role][0])] = true
+		eq(names.size(), 5, "in town %d" % k)
+
+
+func test_the_map_upstairs_is_the_one_of_the_storey() -> void:
+	var w := _game("human", func(town: TownSite) -> Vector2i: return town.house_of("inn").corner + town.house_of("inn").plan.flights[0].foot().position)
+	_run(w, 0.1)
+	w.has_move_target = true
+	w.move_target = Vector2(w.player.x + 8.0, w.player.y + 90.0)
+	_run(w, 1.6)
+	eq(w.map.storey, 1, "upstairs")
+	check(w.chart_of(w.dungeon_here()) == w.chart, "what is seen up there")
+
+
 func test_people_stroll_and_keep_to_the_streets() -> void:
 	var w := _game("elf", func(town: TownSite) -> Vector2i: return town.corner + Vector2i(36, 28))
 	_run(w, 0.1)
