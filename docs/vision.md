@@ -164,6 +164,8 @@ truth; propose changes via PR, don't silently diverge.
 - Nothing is put on for the player (David, Dec 24: what is better won't be obvious once items get richer), unless it replaces nothing: the
   sword goes in the empty hand, the shield on the empty arm (`Equipment.find`). Rags count as something. Everything else waits in the bag.
 - COMPARE in the popup (David, Dec 24): what is worn there next to the item, line by line, better in green, worse in red (`Equipment.compare`).
+- Keyring (David, Dec 24; `Keyring`, `keys.json`): keys don't lie in the bag. KEYS in the inventory lists every key by name, where it was
+  found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be
   swapped with what is worn, whatever it is and whether or not the first quest was played (David, Dec 24: tutorials are tied to actions, not to
   story beats), with the tutorial on and no enemy near, the real screens are darkened but for the thing to tap: the menu, the inventory, the item, what it does, comparing, equipping. Without a shirt on, the
@@ -266,8 +268,22 @@ truth; propose changes via PR, don't silently diverge.
   dungeon start isn't saved. OTHER on the title looks through older games.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
   played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
-- Size: about 5 minutes to walk across for now, much larger later (in-game fast travel then). A
-  typical zone takes about a minute.
+- Size (David, Dec 24: twice as wide): about 10 minutes to walk across, 4096 tiles, some 70 to 80 zones; TUNE
+  Worldgen "World size". A typical zone takes about a minute. Fast travel comes with the waypoints, only between them.
+- Whose land it is (David, Dec 24; `PeoplePlanner`, `peoples` in `world.json`): humans, elves and orcs each own one
+  connected land of about a sixth of the zones; about half of all zones belong to nobody. TUNE Worldgen sets the share
+  for new worlds, 0 = none. Zone names there come from the race's own words.
+  - Each land has 4 to 5 towns and one capital, far from the coast where the hero wakes up. A town is a place in the
+    plan (`town`, `capital`, with its own name): 72x64 tiles of level, dry, bare ground (`WorldPlan.site_of`).
+  - The hero washes ashore at the edge of their own race's land. Every race has its start in every world
+    (`WorldPlan.origins`), so REPLAY with another race begins on another beach of the same world. The land is the same
+    for all; difficulty counts from each start.
+  - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
+    neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
+  - The player's map says nothing about any of this until it is discovered; the debug map shows the towns, and the
+    preview has a view of who owns what.
+  - Worlds from before keep their size and have no territories.
+- While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
 - Rivers (David, Dec 22: the first ones looked unnatural): a few rounds of running water carve
   the heights first, so streams gather down valleys into rivers that bend and widen toward the
@@ -278,7 +294,7 @@ truth; propose changes via PR, don't silently diverge.
   local languages; biomes.
 - Difficulty rises with the walk from the start, but for the odd dangerous pocket. To be
   adjusted once heroes and monsters have levels.
-- Features (dungeons now; villages, towers, castles, ruins, mines later) are data: density per
+- Features (dungeons, forts and the places of towns now; towers, castles, ruins, mines later) are data: density per
   zone, lands they may be in, ground they like. `required` lists what every world must have and
   how far from the start; missions will rely on it. One dungeon is always near the start.
 - Crossing between zones: open by default. Mountains are shut off from every other land by a
@@ -359,7 +375,7 @@ truth; propose changes via PR, don't silently diverge.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
     maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that
-    person's head). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
+    person's head). While that place is off the minimap, an arrow in the color of its mark points there from the edge (David, Dec 24). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
     a quest to give get a yellow "?". Claude's suggestions: a new quest is tracked by itself if no other is, the
     player can track none, and the neighbor's home keeps its house on the map.
   - Missions are data (David, Dec 24: later they are to be generated): stages, goals and talks as graphs, with fixed lists of

@@ -91,9 +91,12 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_outlined = -1
 		_seen_count.clear()
 		_seen_sum.clear()
-		for i: int in atlas.spots.size():
-			if atlas.spots[i] != 0:
-				_paint(i)
+		# Only where something is known: a large world has a million spots.
+		var first := atlas.known.position / WorldAtlas.SPOT + Vector2i.ONE * WorldAtlas.MARGIN
+		for y: int in range(first.y, first.y + atlas.known.size.y / WorldAtlas.SPOT):
+			for i: int in range(y * atlas.size + first.x, y * atlas.size + first.x + atlas.known.size.x / WorldAtlas.SPOT):
+				if atlas.spots[i] != 0:
+					_paint(i)
 		_painted = atlas.news.size()
 	for k: int in range(_painted, atlas.news.size()):
 		_paint(atlas.news[k])
@@ -119,7 +122,7 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	_warp = warp
 	_hero = tile
 	if _warp and _plan_texture == null:
-		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, false))
+		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, WorldPreview.LAND))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
 	for m: Array in marks:
 		_shown = _shown.merge(Rect2(Vector2(m[1] as Vector2i), Vector2.ONE).grow(MARK_ROOM))
@@ -198,7 +201,8 @@ func entrance_near(point: Vector2) -> Vector2i:
 
 func _feature_name(f: WorldPlan.Placed) -> String:
 	var def := _world_def().feature(f.feature)
-	return def.name if def != null else f.feature
+	var kind := def.name if def != null else f.feature
+	return kind if f.name == "" else "%s, %s" % [f.name, kind.to_lower()]
 
 
 func _world_def() -> WorldDef:
@@ -302,7 +306,7 @@ func _draw() -> void:
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
 			if not _atlas.entrances.has(f.cell):
-				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.FEATURE)
+				_marker(_to_screen(Vector2(plan.tile_of(f.cell))), WorldPreview.TOWN if f.name != "" else WorldPreview.FEATURE)
 	for p: Vector2i in plan.passes:
 		if _warp or _atlas.has_seen(plan.pass_tile(p)):
 			_icon(_pass, plan.pass_tile(p))

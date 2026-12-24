@@ -49,6 +49,12 @@ const WAY_WIDE := 4
 ## way around of at least so many tiles (else they would only be in the way).
 const WAY_TRIES := 24
 const AROUND_LEAST := 12
+## Around the room of a town the land is this many tiles level, and then takes as many to become what it
+## would be. Nothing grows on the first few.
+const SITE_LEVEL := 5
+const SITE_BLEND := 14.0
+const SITE_BARE := 3
+enum { NO_ROAD, ROAD_EW, ROAD_NS }
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]
 
 var _plan: WorldPlan
@@ -84,6 +90,10 @@ var _grows_on: Array[PackedByteArray] = []
 var _tree_kinds: Array[PackedInt32Array] = []
 ## Which trees grow together.
 var _stands: FastNoiseLite
+## Chunk -> the room of the town that reaches into or near it (tiles of the world).
+var _sites: Dictionary[Vector2i, Rect2i] = {}
+## Chunk -> the pieces of road in or near it: from, to, from, to... (tiles of the world).
+var _roads: Dictionary[Vector2i, PackedVector2Array] = {}
 ## Ground roles used all the time.
 var _shallow: int
 var _deep: int
@@ -113,6 +123,10 @@ class Draft:
 	var ridge: PackedByteArray = []
 	## Cells on the way through a pass.
 	var trail: PackedByteArray = []
+	## Cells of a road: which way it runs there ([constant ROAD_EW], [constant ROAD_NS]).
+	var road: PackedByteArray = []
+	## The room of a town here (tiles of the world), or nothing.
+	var site: Rect2i = Rect2i()
 
 
 	func _init(corner: Vector2i) -> void:
@@ -129,6 +143,7 @@ class Draft:
 		cell.resize(W * W)
 		ridge.resize(W * W)
 		trail.resize(W * W)
+		road.resize(W * W)
 
 
 func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
@@ -181,6 +196,8 @@ func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
 	_trail = terrain.ground_index(world.borders.trail) if world.borders.trail != "" else -1
 	_set_levels()
 	_find_ridges()
+	_find_sites()
+	_trace_roads()
 
 
 func _add_channel(name: String) -> void:
@@ -204,6 +221,65 @@ func _find_ridges() -> void:
 			for y: int in range(c.y - 1, c.y + d.y + 2):
 				for x: int in range(c.x - 1, c.x + d.x + 2):
 					_ridged[Vector2i((Vector2(x, y) * _plan.cell_tiles / SIZE).floor())] = true
+
+
+## Notes the chunks each town's room, with the land that is leveled for it, reaches into.
+func _find_sites() -> void:
+	for f: WorldPlan.Placed in _plan.features:
+		if f.site == Vector2i.ZERO:
+			continue
+		var site := _plan.site_of(f)
+		for c: Vector2i in _chunks_in(site.grow(SITE_LEVEL + int(SITE_BLEND) + PAD)):
+			_sites[c] = site
+
+
+## Turns the plan's roads into short straight pieces that wind, but not beside a ridge, where the
+## only way is through the middle of the pass, nor into the town.
+func _trace_roads() -> void:
+	const PIECES := 5
+	for road: PackedInt32Array in _plan.roads:
+		var points := PackedVector2Array()
+		for k: int in road.size():
+			var at := Vector2(_plan.tile_of(_plan.cell_at(road[k])))
+			if k < road.size() - 2 and not _near_ridge(_plan.cell_at(road[k])):
+				at += Vector2(_luck(Vector2i(road[k], k), 7) - 0.5, _luck(Vector2i(road[k], k), 8) - 0.5) * _plan.cell_tiles * 0.7
+			points.append(at)
+		var last := points[0]
+		for k: int in range(1, points.size() - 1):
+			# From halfway to this point to halfway to the next.
+			var a := (points[k - 1] + points[k]) / 2.0 if k > 1 else points[0]
+			var b := (points[k] + points[k + 1]) / 2.0 if k < points.size() - 2 else points[k + 1]
+			for piece: int in range(1, PIECES + 1):
+				var t := float(piece) / PIECES
+				# The last stretch is straight, so that it meets the middle of the town's side.
+				var to := a.lerp(points[k], t).lerp(points[k].lerp(b, t), t)
+				if k == points.size() - 2:
+					to = a.lerp(points[k], t * 2.0) if t <= 0.5 else points[k].lerp(b, t * 2.0 - 1.0)
+				var area := Rect2i(Vector2i(last.min(to).floor()), Vector2i((last - to).abs().ceil()))
+				for c: Vector2i in _chunks_in(area.grow(PAD + _world.territories.road)):
+					if not _roads.has(c):
+						_roads[c] = PackedVector2Array()
+					_roads[c].append_array([last, to])
+				last = to
+
+
+func _near_ridge(cell: Vector2i) -> bool:
+	for dy: int in range(-1, 2):
+		for dx: int in range(-1, 2):
+			var c := (cell + Vector2i(dx, dy)).clamp(Vector2i.ZERO, Vector2i.ONE * (_plan.size - 1))
+			if not _plan.side.is_empty() and _plan.side[_plan.index(c)] != _plan.side[_plan.index(cell)]:
+				return true
+	return false
+
+
+static func _chunks_in(area: Rect2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var last := LandChunk.of_tile(area.end)
+	var first := LandChunk.of_tile(area.position)
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			out.append(Vector2i(x, y))
+	return out
 
 
 func _noise(channel: int, frequency: float, octaves: int) -> FastNoiseLite:
@@ -284,10 +360,14 @@ func chunks_across() -> int:
 func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	var d := Draft.new(chunk * SIZE - Vector2i(PAD, PAD))
 	_lay_land(d)
+	if _sites.has(chunk):
+		_level_site(d, _sites[chunk])
 	if not beside.is_empty():
 		_grow_from(d, beside)
 	if _ridged.has(chunk):
 		_raise_ridge(d)
+	if _roads.has(chunk):
+		_mark_road(d, _roads[chunk])
 	_smooth(d)
 	if not beside.is_empty():
 		_keep_below(d, beside)
@@ -295,6 +375,8 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	if not beside.is_empty():
 		_copy_edges(d, beside)
 	var ground := _lay_ground(d)
+	if _roads.has(chunk):
+		_pave(d, ground)
 	_join(d, ground, chunk, beside)
 	var made := _finish(d, ground)
 	# Its neighbors to come can't guess these edges, so they have to be fitted to it too.
@@ -502,6 +584,67 @@ func _raise_ridge(d: Draft) -> void:
 			d.tier[i] = int(d.height[i])
 
 
+## The room of a town: level and dry, and the land around it leads up or down to that.
+func _level_site(d: Draft, site: Rect2i) -> void:
+	d.site = site
+	var level := floorf(_level[_plan.index(site.get_center() / _plan.cell_tiles)]) + 0.5
+	for y: int in W:
+		for x: int in W:
+			var i := y * W + x
+			var far := _outside(site, d.at + Vector2i(x, y)) - SITE_LEVEL
+			if far >= SITE_BLEND:
+				continue
+			if far <= 0.0:
+				d.water[i] = DRY
+				d.deep[i] = 0
+				d.sandy[i] = 0
+			elif d.water[i] != DRY:
+				continue
+			d.height[i] = lerpf(level, d.height[i], smoothstep(0.0, SITE_BLEND, far))
+			d.tier[i] = int(d.height[i])
+
+
+## Tiles from [param tile] to [param site] (0 = in it).
+static func _outside(site: Rect2i, tile: Vector2i) -> float:
+	return Vector2(tile.clamp(site.position, site.end - Vector2i.ONE) - tile).length()
+
+
+## Marks the cells of a road, with ragged sides. It ends where a town's room begins. Through a river
+## there is a ford.
+func _mark_road(d: Draft, pieces: PackedVector2Array) -> void:
+	var half := _world.territories.road / 2.0
+	for k: int in range(0, pieces.size(), 2):
+		var a := pieces[k] - Vector2(d.at)
+		var b := pieces[k + 1] - Vector2(d.at)
+		var way := ROAD_EW if absf(b.x - a.x) > absf(b.y - a.y) else ROAD_NS
+		var from := Vector2i((a.min(b) - Vector2.ONE * half).floor()).maxi(0)
+		var to := Vector2i((a.max(b) + Vector2.ONE * half).ceil()).mini(W - 1)
+		for y: int in range(from.y, to.y + 1):
+			for x: int in range(from.x, to.x + 1):
+				var c := Vector2(x + 0.5, y + 0.5)
+				var ragged := _rises.get_noise_2d((d.at.x + x) * 3.0, (d.at.y + y) * 3.0) * 0.6
+				if c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) > half + ragged:
+					continue
+				var i := y * W + x
+				if d.site.has_point(d.at + Vector2i(x, y)) or d.rim[i] == 1 or d.ridge[i] == 1 or d.water[i] >= LAKE:
+					continue
+				d.road[i] = way
+				d.deep[i] = 0
+
+
+## Lays the road's ground, with stairs where it meets a cliff.
+func _pave(d: Draft, ground: PackedByteArray) -> void:
+	for y: int in range(PAD - 1, PAD + SIZE + 1):
+		for x: int in range(PAD - 1, PAD + SIZE + 1):
+			var i := y * W + x
+			if d.road[i] == NO_ROAD:
+				continue
+			if d.cliff[i] == 1:
+				_open(d, ground, i, d.road[i] == ROAD_NS)
+			elif d.water[i] == DRY and _trail >= 0:
+				ground[i] = _trail
+
+
 ## Trodden or not: the trail's sides are ragged.
 func _on_trail(tx: int, ty: int) -> bool:
 	return _rises.get_noise_2d(tx * 3.0, ty * 3.0) > -0.35
@@ -601,6 +744,10 @@ func _lay_ground(d: Draft) -> PackedByteArray:
 			else:
 				ground[i] = _base[land]
 				for p: TerrainDef.Patch in _patches[land]:
+					# Nobody builds a town in the mud.
+					var g := _terrain.grounds[p.ground]
+					if d.site.has_area() and (g.slide > 0.0 or g.mire) and _outside(d.site, d.at + Vector2i(x, y)) <= SITE_LEVEL:
+						continue
 					if p.matches(_patch_value(p.noise, (d.at.x + x) * p.scale, (d.at.y + y) * p.scale)):
 						ground[i] = p.ground
 						break
@@ -980,7 +1127,7 @@ func _finish(d: Draft, ground: PackedByteArray) -> LandChunk:
 			c.heights[i] = clampi(roundi(d.height[from] * 32.0), 0, 255)
 			var g := _terrain.grounds[ground[from]]
 			if d.solid[from] == 0 and not g.wade and not g.mire and g.layer >= 0 and _rises.get_noise_2d(d.at.x + x + PAD, d.at.y + y + PAD) > _walk.rises:
-				c.rise[i] = 1
+				c.rise[i] = 0 if _is_bare(d, from) else 1
 	_shut_way(d, c)
 	_plant(d, ground, c)
 	return c
@@ -1029,6 +1176,11 @@ func _shut_way(d: Draft, c: LandChunk) -> void:
 			return
 
 
+## Is cell [param i] of the draft kept bare: a road, or the room of a town?
+func _is_bare(d: Draft, i: int) -> bool:
+	return d.road[i] != NO_ROAD or d.site.has_area() and d.site.grow(SITE_BARE).has_point(d.at + Vector2i(i % W, i / W))
+
+
 func _is_rock(c: LandChunk, i: int) -> bool:
 	return c.solid[i] == 1 and not _water_of(c.ground[i])
 
@@ -1070,7 +1222,7 @@ func _plant(d: Draft, ground: PackedByteArray, c: LandChunk) -> void:
 		for x: int in SIZE - 1:
 			var from := (y + PAD) * W + x + PAD
 			var land := d.land[from]
-			if d.solid[from] == 1 or land >= _tree_kinds.size() or _grows_on[land][ground[from]] == 0:
+			if _is_bare(d, from) or d.solid[from] == 1 or land >= _tree_kinds.size() or _grows_on[land][ground[from]] == 0:
 				continue
 			var tile := Vector2i(x, y) + d.at + Vector2i(PAD, PAD)
 			var luck := _luck(tile, 0)

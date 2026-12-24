@@ -151,6 +151,8 @@ var ashore: WashedAshore = WashedAshore.new()
 var tips: Tips = Tips.new()
 ## Who the hero can talk to, and what they are after ([Mission]).
 var mission: Mission = Mission.new()
+## The keys the hero has found.
+var keyring: Keyring = Keyring.new()
 ## All quests, and the one that is tracked.
 var quests: QuestLog = QuestLog.new([mission.quest])
 var arrows_equipped: bool = true
@@ -777,6 +779,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	tips.restart(false)
 	mission.reset()
 	quests.reset()
+	keyring.keys.clear()
 	land = stream
 	land.go_to(tile)
 
@@ -790,6 +793,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	tips.apply_dict(game.tips)
 	mission.apply_dict(game.mission)
 	quests.apply_dict(game.quests)
+	keyring.apply_data(game.keys)
 	_resuming = game
 
 
@@ -1257,6 +1261,7 @@ func update(dt: float) -> void:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
 			cue("zone:" + land.atlas.plan.zones[came_to].name)
 			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
+			note("owner", land.atlas.plan.zones[came_to].people if land.atlas.plan.zones[came_to].people != "" else "nobody")
 			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
 	if land != null:
 		woods.update(self, dt)

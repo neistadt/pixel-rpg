@@ -219,6 +219,8 @@ var _planned: WorldPlan = null
 var _world_def: WorldDef = null
 ## A new game is on its way to the beach: nothing to see yet.
 var _starting: bool = false
+## How far the plan of a new world has come; null when it is an old world being read back.
+var _progress: WorldPlanner.Progress = null
 ## The saved game to go on with (CONTINUE on the title), or null for a new one.
 var resume: SavedGame = null
 ## A recorded run to watch instead of playing (see [RunPlayer]), else null. It brings its own
@@ -234,6 +236,8 @@ var demo: TipPlayer = null
 var art_from: GameView = null
 var _replay_bar: ReplayBar = null
 ## Where the land of the run that is watched is unpacked.
+## About how many chunks of land are made before a new game starts, for its progress bar.
+const FIRST_CHUNKS := 85
 const REPLAY_FOLDER := "user://replay/world"
 ## Back to the list of runs.
 signal replay_closed
@@ -501,6 +505,7 @@ func _walk_recorded_land() -> void:
 	if plan == null:
 		push_error("The recorded run has no land")
 		return
+	plan.begin(str(replay.look.get("race", "")))
 	walk_world(plan, _world_def, REPLAY_FOLDER, plan.tile_of(plan.start))
 	_world.land.punctual = true
 
@@ -686,6 +691,8 @@ func _build_ui() -> void:
 	_inventory = InventoryView.new(_font)
 	_inventory.play = play_sound
 	_inventory.icon = item_icon
+	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
+	_inventory.key_icon = _key_icon
 	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_ui_layer.add_child(_inventory)
 	_hero_menu.quests_wanted.connect(open_quests)
@@ -767,7 +774,7 @@ func open_world_preview() -> void:
 		_preview = WorldPreview.new(_font, tuning(), button_scale())
 		_preview.walk = walk_world
 		_ui_layer.add_child(_preview)
-	_preview.open(world_seed(), Rect2(_safe), _unit())
+	_preview.open(world_seed(), Rect2(_safe), _unit(), str(_world.look.get("race", "human")))
 
 
 func _starts_on_beach() -> bool:
@@ -798,8 +805,14 @@ func _plan_world(seed_value: int) -> void:
 	var options := WorldPlanner.Options.from_tuning(tuning())
 	# A live bot's world is never stored.
 	var folder := resume.folder if resume != null else "" if live_bot != null else LandStore.folder_for(seed_value, options)
+	# REPLAY means that very world, whatever sizes new ones get by now.
+	if resume == null and live_bot == null and _settings.same_world and LandStore.seed_of(_settings.world_folder) == seed_value and FileAccess.file_exists(_settings.world_folder.path_join(LandStore.PLAN_FILE)):
+		folder = _settings.world_folder
 	_plan_folder = folder
-	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value), true, "plan world")
+	_progress = null if folder != "" and FileAccess.file_exists(folder.path_join(LandStore.PLAN_FILE)) else WorldPlanner.Progress.new()
+	var progress := _progress
+	var race := str(_world.look.get("race", "human"))
+	_plan_task = WorkerThreadPool.add_task(func() -> void: _planned = LandStore.plan_for(folder, def, options, seed_value, race, progress), true, "plan world")
 
 
 func _finish_plan() -> void:
@@ -809,7 +822,7 @@ func _finish_plan() -> void:
 
 
 func _start_when_planned() -> void:
-	if not _starting:
+	if not _starting or pose.begins_with("loading"):
 		return
 	if _plan_task >= 0:
 		# Self-playing runs count frames, so they don't go on without it.
@@ -1128,6 +1141,14 @@ func item_icon(id: String) -> Texture2D:
 		elif def is ArmorDef:
 			_load_texture(key, "res://assets/" + (def as ArmorDef).icon_path, _hero.palette)
 	return _textures.get(key, null)
+
+
+## The picture of a key, or of the ring for null.
+func _key_icon(def: KeyDef) -> Texture2D:
+	var path := def.icon_path if def != null else "sprites/keyring_icon.json"
+	if not _textures.has(path):
+		_load_texture(path, "res://assets/" + path, {})
+	return _textures.get(path, null)
 
 
 ## Pauses the game for the tip [param id].
@@ -3625,13 +3646,27 @@ func _draw_debug_overlay() -> void:
 		draw_arc(Vector2(e.x, -e.y), e.radius, 0.0, TAU, 16, c_muted, -1.0)
 
 
+## How far a new world has come: about half of the time goes into its plan, the rest into the land
+## around the start.
+func _draw_progress(middle: Vector2, u: float) -> void:
+	var share := _progress.share * 0.5
+	if _world.land != null:
+		share += 0.5 * minf(1.0, float(_world.land.store.made) / FIRST_CHUNKS)
+	var bar := Rect2((middle - Vector2(60.0, 0.0) * u).round(), Vector2(120.0, 7.0) * u)
+	_hud.draw_rect(bar, c_gold)
+	_hud.draw_rect(bar.grow(-u), Color.BLACK)
+	_hud.draw_rect(Rect2(bar.position + Vector2.ONE * 2.0 * u, Vector2(floorf(116.0 * clampf(share, 0.0, 1.0)), 3.0) * u), c_gold)
+
+
 func _draw_ui() -> void:
 	var u := _unit()
 	if _starting or (_world.land != null and _world.land.loading):
 		# The opening fades in from black.
 		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
-		var text := "MAKING THE WORLD..." if _starting else "FINDING THE WAY..."
+		var text := "FINDING THE WAY..." if not _starting else "RETURNING TO YOUR WORLD..." if _progress == null else "MAKING A NEW WORLD..."
 		PixelText.draw(_hud, _font, text, (_size / 2.0 - Vector2(PixelText.width(_font, text) * u / 2.0, 0.0)).round(), u, c_gold)
+		if _starting and _progress != null:
+			_draw_progress(_size / 2.0 + Vector2(0.0, 16.0 * u), u)
 		return
 	var bpos := Vector2(_layout.button_x, _layout.button_y)
 	var r := float(_layout.button_radius)
@@ -3954,6 +3989,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("worldgen"):
 		_stage_worldgen()
+		return
+	if pose.begins_with("loading"):
+		_stage_loading()
 		return
 	if pose.begins_with("land"):
 		_stage_land()
@@ -4658,16 +4696,26 @@ func _stage_map() -> void:
 
 
 ## Screenshots of the world preview (TUNE Worldgen) with the start zone picked: "worldgen" by
-## land, "worldgen_danger" by difficulty.
+## land, "worldgen_danger" by difficulty, "worldgen_owners" by whose it is.
 func _stage_worldgen() -> void:
 	if _smoke_frames == 60:
 		_panel.visible = true
 		open_world_preview()
 		_preview.finish()
-		_preview.show_danger(pose == "worldgen_danger")
+		_preview.show_view(WorldPreview.DANGER if pose == "worldgen_danger" else WorldPreview.OWNERS if pose == "worldgen_owners" else WorldPreview.LAND)
 		_preview.pick(_preview.plan.start_zone())
 	elif _smoke_frames == 70:
 		shot_ready = true
+
+
+## Screenshots of what shows while a world is made ("loading_new") or comes back ("loading_old").
+func _stage_loading() -> void:
+	if _smoke_frames == 60:
+		_starting = true
+		_progress = WorldPlanner.Progress.new() if pose == "loading_new" else null
+		if _progress != null:
+			_progress.share = 0.8
+	shot_ready = _smoke_frames >= 60
 
 
 ## Screenshots of the larger world (with --seed): "land" at the start, "land=3" in the
@@ -4701,6 +4749,13 @@ func _stage_land() -> void:
 			warp_to(plan.tile_of(forests[int(pose.get_slice("=", 1)) % forests.size()].center))
 	elif pose.begins_with("land_branches"):
 		_stage_branches()
+	elif pose.begins_with("land_road") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var plan := _world.land.store.plan
+		var town := plan.first_town(plan.people)
+		var road := plan.road_to(town)
+		var at := int(pose.get_slice("=", 1))
+		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
@@ -4747,6 +4802,7 @@ func _stage_opening() -> void:
 
 ## Screenshots of the inventory: "inventory" with the tunic on, "inventory=off" without it,
 ## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one, "compare" one held against what is worn,
+## "keys" the keyring with the key to the den, "ring" the screen with it, "keys_none" and "keys_many" without and with more,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
@@ -4771,12 +4827,17 @@ func _stage_inventory() -> void:
 			_equipment.wear(_world, "ragged_leggings", false)
 		if what in ["off", "bare"]:
 			_equipment.wear(_world, Rescue.TUNIC, false)
+		if what in ["keys", "ring", "keys_many"]:
+			for i: int in 5 if what == "keys_many" else 1:
+				_world.keyring._add(Rescue.KEY, {"ruins": ["the Leaning Pillars", "Old Tollgate", "the Broken Hall"][i % 3]}, i % 2 == 1)
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
 		open_inventory()
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
 			_inventory.look_at_item(Rescue.TUNIC if what == "look" else "bow")
+		elif what.begins_with("keys"):
+			_inventory._choose("keys")
 		elif what == "compare":
 			_inventory.look_at_item(Rescue.TUNIC)
 			_inventory._choose("compare")
@@ -4981,7 +5042,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
-## "yard_news" when it can be turned in;
+## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
 ## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
@@ -4996,9 +5057,10 @@ func _stage_home() -> void:
 	_cinematic.stop()
 	var what := pose.get_slice("=", 1)
 	var back := what.ends_with("_back")
+	var near := what.ends_with("_near")
 	var over := what.ends_with("_done")
 	var news := what.ends_with("_news")
-	what = what.trim_suffix("_back").trim_suffix("_done").trim_suffix("_news")
+	what = what.trim_suffix("_back").trim_suffix("_near").trim_suffix("_done").trim_suffix("_news")
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	if home == null:
@@ -5050,6 +5112,8 @@ func _stage_home() -> void:
 	if back and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.FRIEND
 		_place_hero(Vector2(home.arena() + Vector2i(0, -4) - _world.map.origin))
+	if near and _smoke_frames == 24:
+		_place_hero(Vector2(home.arena() + Vector2i(9, -12) - _world.map.origin))
 	if news and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.HOME
 		m.quest.stage = "search"

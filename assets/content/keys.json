@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "notes": "Keys, which hang on the keyring in the inventory instead of taking room in the bag. from: where it was found. opens: what it opens, left out as long as nobody can know. {ruins} and other words are those of the story it belongs to, given to Keyring.find. icon: its picture.",
+  "keys": [
+    {"id": "den_key", "name": "Long iron key", "icon": "sprites/key_icon.json", "from": "The chest in {ruins}", "opens": "The barred door in {ruins}"}
+  ]
+}
