@@ -263,6 +263,8 @@ truth; propose changes via PR, don't silently diverge.
   in the sand; they get up while the zone's name comes and wipes away; then the view moves back.
   A tap skips to standing. Enemies wait (`GameWorld.staged`). TUNE Juice: on/off, play it again.
   Only this camera move uses scales between whole numbers.
+  Nothing draws the eye meanwhile (David, Dec 24): no trees, cliffs or sword in what the camera shows, sideways or
+  upright ("view" of the shipwreck in `scenery.json`). The sword lies just outside, in sight once the view moves back.
 - The beginning teaches by playing (David, Dec 23), in three steps, all built: the bare start,
   the tips and deep mud.
   - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something

@@ -121,6 +121,11 @@ func start_scene() -> Scenery.Placed:
 	return _start_scene
 
 
+## Is the start on a beach that is shut in ([method start_cove])? Without working that out.
+func is_shut_in() -> bool:
+	return scenery != null and scenery.cove != null and (_new_world or (_folder != "" and FileAccess.file_exists(_folder.path_join(COVE_FILE))))
+
+
 ## The rock around the beach where the hero washed ashore, or null: worlds from before it was
 ## built stay as they are, and in some there is no room for it.
 func start_cove() -> Cove:

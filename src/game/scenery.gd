@@ -12,6 +12,13 @@ const SHALLOW := -2
 const DRY := 2
 ## The find lies about this far from the hero (tiles).
 const FIND_FROM_HERO := 3.5
+## Once the view moves back after waking up, it reaches this far from the hero along the screen's short side
+## (tiles): the find lies within that, so that it is seen then.
+const SEEN_THEN := 6.0
+## Looks for a place for it up to this far (tiles).
+const FIND_REACH := 8
+## A tree outside the view still shows in it from this far to the side and below: its crown.
+const CROWN := Vector2i(2, 4)
 ## Each tile between the wreck and the water counts for this many between it and the planned
 ## start: it lies right at the waterline where the shore allows (David, Dec 22).
 const BY_WATER := 4.0
@@ -50,6 +57,24 @@ class Placed:
 	## A pickup in it ([member SceneryDef.Find.pickup]; "" = none) and where (tiles of the world).
 	var loot: String = ""
 	var loot_at: Vector2 = Vector2.ZERO
+	## What is seen while the hero wakes up, on a phone held sideways and upright (tiles of the world).
+	var views: Array[Rect2] = []
+
+	## [param far]: how far one sees along the long and the short side of the screen.
+	func look(far: Vector2) -> void:
+		if far == Vector2.ZERO:
+			return
+		var middle := Vector2(hero) + Vector2(0.5, 0.5)
+		for reach: Vector2 in [far, Vector2(far.y, far.x)]:
+			views.append(Rect2(middle - reach, reach * 2.0))
+
+	## Where no tree may stand, so that none shows in there.
+	func treeless() -> Array[Rect2i]:
+		var out: Array[Rect2i] = [Rect2i(hero, Vector2i.ONE)]
+		for v: Rect2 in views:
+			var from := Vector2i(v.position.floor()) - CROWN
+			out.append(Rect2i(from, Vector2i(v.end.ceil()) + Vector2i(CROWN.x, 0) - from))
+		return out
 
 
 ## Places [param scene] on the shore as near as possible to [param tile]. The same land
@@ -67,6 +92,8 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 	open.resize(side * side)
 	fitting.resize(side * side)
 	var ocean: Array[Vector2i] = []
+	var wet := PackedByteArray()
+	wet.resize(side * side)
 	for y: int in side:
 		for x: int in side:
 			var t := corner + Vector2i(x, y)
@@ -74,6 +101,7 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 			var i := posmod(t.y, S) * S + posmod(t.x, S)
 			var g := store.terrain.grounds[c.ground[i]]
 			open[y * side + x] = c.tiers[i] if c.solid[i] == 0 and g.walkable and not g.wade and c.rise[i] == 0 else -1
+			wet[y * side + x] = int(g.wade or g.swim)
 			fitting[y * side + x] = 1 if g.id == scene.ground else 0
 			if (g.wade or not g.walkable) and _by_ocean(store.plan, t):
 				if g.wade and c.solid[i] == 0:
@@ -129,6 +157,7 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 	if best == INF:
 		return placed
 	placed.hero = corner + best_at + scene.hero
+	placed.look(scene.view)
 	for item: SceneryDef.Item in scene.items:
 		var p := Prop.new()
 		p.def = item.prop
@@ -140,8 +169,15 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 		placed.kept.append(corner + best_at + n)
 	var level := open[(best_at.y + scene.hero.y) * side + best_at.x + scene.hero.x]
 	if scene.find != null:
-		_place_find(placed, scene, corner, best_at, func(c: Vector2i) -> bool:
-			return open[c.y * side + c.x] == level and to_ocean[c.y * side + c.x] > DRY)
+		var dry := func(c: Vector2i) -> bool:
+			return Rect2i(0, 0, side, side).has_point(c) and open[c.y * side + c.x] == level and to_ocean[c.y * side + c.x] > DRY
+		# The beach around it is made flat (see [Cove]), whatever is there now.
+		var flat := store.is_shut_in()
+		var land := func(c: Vector2i) -> bool:
+			return dry.call(c) or (flat and Rect2i(0, 0, side, side).has_point(c) and wet[c.y * side + c.x] == 0 and to_ocean[c.y * side + c.x] > DRY)
+		# Out of sight while they wake up, if there is any such place.
+		if not _place_find(placed, scene, corner, best_at, land, true):
+			_place_find(placed, scene, corner, best_at, dry, false)
 	var center := Vector2(best_at) + Vector2(scene.size) / 2.0
 	for y: int in side:
 		for x: int in side:
@@ -154,18 +190,27 @@ static func on_shore(store: LandStore, scene: SceneryDef.Scene, tile: Vector2i) 
 	return placed
 
 
-## Puts the scene's find near the hero, clear of everything else. [param dry]: func(cell) -> bool.
-static func _place_find(placed: Placed, scene: SceneryDef.Scene, corner: Vector2i, scene_at: Vector2i, dry: Callable) -> void:
+## Puts the scene's find near the hero, clear of everything else. [param dry]: func(cell) -> bool. With
+## [param unseen] outside of what is seen while they wake up; false if there is no room for it.
+static func _place_find(placed: Placed, scene: SceneryDef.Scene, corner: Vector2i, scene_at: Vector2i, dry: Callable, unseen: bool) -> bool:
 	var find := scene.find
 	var hero := Vector2(scene_at + scene.hero) + Vector2(0.5, 0.5)
 	var best := INF
 	var best_at := Vector2i.ZERO
-	for dy: int in range(-7, 8):
-		for dx: int in range(-7, 8):
+	var reach := FIND_REACH if unseen else 7
+	for dy: int in range(-reach, reach + 1):
+		for dx: int in range(-reach, reach + 1):
 			var room := Rect2i(scene_at + scene.hero + Vector2i(dx, dy), find.size)
 			var far := (Vector2(room.position) + Vector2(find.size) / 2.0).distance_to(hero)
 			# Rather beside or below the hero than up behind the wreck.
 			var cost := absf(far - FIND_FROM_HERO) + maxf(0.0, dy) * 0.3
+			if unseen:
+				# Where it comes into view once that moves back.
+				var off := (Vector2(room.position) + find.at - hero).abs()
+				cost += 3.0 * (maxf(0.0, off.x - SEEN_THEN) + maxf(0.0, off.y - SEEN_THEN))
+				var world_room := Rect2(corner + room.position, find.size)
+				if placed.views.any(func(v: Rect2) -> bool: return v.intersects(world_room)):
+					continue
 			if cost >= best or far < 2.0:
 				continue
 			var clear := true
@@ -178,6 +223,8 @@ static func _place_find(placed: Placed, scene: SceneryDef.Scene, corner: Vector2
 			if clear:
 				best = cost
 				best_at = room.position
+	if best == INF and unseen:
+		return false
 	if best == INF:
 		best_at = scene_at + scene.hero + Vector2i(1, -1)
 	var p := Prop.new()
@@ -189,6 +236,7 @@ static func _place_find(placed: Placed, scene: SceneryDef.Scene, corner: Vector2
 	for y: int in range(-1, find.size.y + 1):
 		for x: int in range(-1, find.size.x + 1):
 			placed.kept.append(corner + best_at + Vector2i(x, y))
+	return true
 
 
 static func _fits(open: PackedInt32Array, side: int, at: Vector2i, need: Dictionary, hero: Vector2i) -> bool:

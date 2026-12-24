@@ -1,5 +1,5 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero.",
+  "comment": "Things standing or lying about, and scenes made of them. blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero.",
   "props": [
     {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
@@ -8,7 +8,7 @@
     {"id": "oar", "sprite": "sprites/scenery/oar.json"}
   ],
   "scenes": {
-    "shipwreck": {"size": [11, 7], "hero": [4, 1], "ground": "sand", "items": [
+    "shipwreck": {"size": [11, 7], "hero": [4, 1], "view": [9, 4], "ground": "sand", "items": [
       {"prop": "rowboat", "at": [3, 3]},
       {"prop": "barrel", "at": [8, 4]},
       {"prop": "planks", "at": [0.5, 2.3]},
