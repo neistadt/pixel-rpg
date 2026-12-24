@@ -25,6 +25,8 @@ const FORTS := 0.25
 const FORESTS := 0.25
 ## Share of all zones each people claims, likewise.
 const TERRITORIES := 0.16
+## Open sea (cells) looked for behind the coast where a set place begins.
+const SEA_BEHIND := 3
 
 
 ## Sizes and amounts to plan a world with (TUNE Worldgen).
@@ -139,6 +141,8 @@ var _farthest: Dictionary[String, int] = {}
 var _progress: Progress
 ## See [method _find_sites].
 var _sites: PackedInt32Array = []
+## 1 for each cell kept for a set place.
+var _kept: PackedByteArray = []
 
 
 ## [param people] is the hero's ([method WorldPlan.begin]): the world is the same for all.
@@ -164,6 +168,7 @@ func _init(def: WorldDef, options: Options, seed_value: int, progress: Progress 
 	_max_area = maxi(_min_area * 2, roundi(_typical * options.largest))
 	_beside.resize(_n * _n * 4)
 	_around.resize(_n * _n * 8)
+	_kept.resize(_n * _n)
 	for i: int in _n * _n:
 		for s: int in 4:
 			var c := _plan.cell_at(i) + SIDES[s]
@@ -189,7 +194,7 @@ func _run() -> WorldPlan:
 	_set_difficulty()
 	_step(0.8)
 	_place_required()
-	people.place_towns(_walks)
+	people.place_towns(_walks, _kept)
 	_place_features()
 	_name_zones()
 	_step(0.86)
@@ -775,6 +780,9 @@ func _pick_starts(people: PeoplePlanner) -> void:
 			from = coast if not coast.is_empty() else all
 		var o := WorldPlan.Origin.new()
 		o.start = _pick_start(from)
+		for p: WorldDef.SetPlace in _def.places:
+			if p.where == "start":
+				o.start = _reserve_coast(p, id, from)
 		_plan.origins[id] = o
 		_measure_walk(id, o)
 	_plan.begin("")
@@ -797,6 +805,110 @@ func _pick_start(beaches: PackedInt32Array) -> Vector2i:
 			lowest = h
 			best = i
 	return _plan.cell_at(best)
+
+
+## Keeps the best stretch of coast on [param beaches] for [param place], for the heroes of [param id], and mends the
+## few cells that are wrong with it. Returns the cell on the shore it begins at.
+func _reserve_coast(place: WorldDef.SetPlace, id: String, beaches: PackedInt32Array) -> Vector2i:
+	var best: Array[Vector2i] = []
+	var least := 1 << 30
+	for i: int in beaches:
+		var c := _plan.cell_at(i)
+		for inland: Vector2i in SIDES:
+			if _kind_at(c - inland) != WorldPlan.OCEAN:
+				continue
+			var wrong := _land_behind(c, inland)
+			for at: Vector2i in _cells_of(place, c, inland, true):
+				wrong += _how_wrong(at, _plan.zone[i])
+				if wrong > least:
+					break
+			if wrong > least:
+				continue
+			if wrong < least:
+				least = wrong
+				best.clear()
+			best.append(c)
+			best.append(inland)
+	if best.is_empty():
+		return _plan.cell_at(beaches[0]) if not beaches.is_empty() else _plan.zones[0].center
+	var k := _rng.randi_range(0, best.size() / 2 - 1) * 2
+	var start := best[k]
+	var r := WorldPlan.Reserved.new()
+	r.place = place.id
+	r.people = id
+	r.inland = best[k + 1]
+	r.shore = place.shore
+	# Its corner is lower left, whichever way inland is.
+	var side := Vector2i(absi(r.inland.y), absi(r.inland.x))
+	var one := _plan.tile_of(start) - side * (place.room.x / 2)
+	var other := one + side * place.room.x + r.inland * place.room.y
+	r.room = Rect2i(one.min(other), (other - one).abs())
+	_plan.reserved.append(r)
+	for at: Vector2i in _cells_of(place, start, r.inland, false):
+		_mend(at, _plan.index(start))
+	for at: Vector2i in _cells_of(place, start, r.inland, true):
+		if _in_world(at):
+			_kept[_plan.index(at)] = 1
+	return start
+
+
+## Cells with land where the sea should be, looking out from the coast at [param from]. A set place on a spit
+## would cut off what is behind it.
+func _land_behind(from: Vector2i, inland: Vector2i) -> int:
+	var side := Vector2i(-inland.y, inland.x)
+	var out := 0
+	for u: int in range(1, SEA_BEHIND + 1):
+		for v: int in range(-1, 2):
+			out += int(not _kind_at(from - inland * u + side * v) in [WorldPlan.OCEAN, WorldPlan.RIM])
+	return out
+
+
+## The cells of [param place] if it begins at [param from]: its room, and [param all] of what lies beyond it too. The
+## coast itself may run as it likes.
+func _cells_of(place: WorldDef.SetPlace, from: Vector2i, inland: Vector2i, all: bool) -> Array[Vector2i]:
+	var out: Array[Vector2i] = [from]
+	var side := Vector2i(-inland.y, inland.x)
+	var tiles := float(_plan.cell_tiles)
+	var deep := ceili(place.room.y / tiles)
+	for u: int in range(1, deep + (ceili(place.beyond.y / tiles) if all else 0) + 1):
+		var half := ceili((place.room.x if u <= deep else place.beyond.x) / 2.0 / tiles)
+		for v: int in range(-half, half + 1):
+			out.append(from + inland * u + side * v)
+	return out
+
+
+func _in_world(c: Vector2i) -> bool:
+	return Rect2i(0, 0, _n, _n).has_point(c)
+
+
+func _kind_at(c: Vector2i) -> int:
+	return _plan.kind[_plan.index(c)] if _in_world(c) else WorldPlan.RIM
+
+
+## How bad cell [param c] is for a set place in zone [param z]: 0 = fine. Water and mountains can be mended, a river
+## or the world's edge can't.
+func _how_wrong(c: Vector2i, z: int) -> int:
+	match _kind_at(c):
+		WorldPlan.RIM:
+			return 1000
+		WorldPlan.OCEAN, WorldPlan.LAKE, WorldPlan.MOUNTAIN:
+			return 2
+	var i := _plan.index(c)
+	return 100 if _plan.has_river(i) else int(_plan.zone[i] != z)
+
+
+## Makes low dry land of cell [param c] if it is water or a mountain, in the zone of the cell [param like].
+func _mend(c: Vector2i, like: int) -> void:
+	var was := _kind_at(c)
+	if was != WorldPlan.OCEAN and was != WorldPlan.LAKE and was != WorldPlan.MOUNTAIN:
+		return
+	var i := _plan.index(c)
+	_plan.kind[i] = WorldPlan.LOW
+	_plan.height[i] = (_def.sea + _def.hills) / 2.0
+	_plan.flow[i] = 0
+	if _plan.zone[i] < 0:
+		_plan.zone[i] = _plan.zone[like]
+		_plan.zones[_plan.zone[like]].cells += 1
 
 
 ## Steps over land from the start [param o] of [param id] to everywhere.
@@ -906,7 +1018,7 @@ func _count(feature: String) -> int:
 func _find_sites() -> void:
 	for i: int in _n * _n:
 		var z := _plan.zone[i]
-		if z < 0 or _plan.kind[i] == WorldPlan.LAKE or _plan.has_river(i):
+		if z < 0 or _plan.kind[i] == WorldPlan.LAKE or _plan.has_river(i) or _kept[i] == 1:
 			continue
 		var inside := true
 		for s: int in 4:

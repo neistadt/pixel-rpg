@@ -334,7 +334,7 @@ func test_changed_land_gets_a_new_version() -> void:
 	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
-	eq([LandMaker.VERSION, sum], [5, 1448661572], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [5, 1607927692], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 ## A world planned before there were territories (seed 42, 384 tiles).
@@ -351,6 +351,21 @@ func test_worlds_from_before_stay_as_they_were() -> void:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
 	eq([LandMaker.VERSION, sum], [5, 2006644125], "New land in old worlds is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+
+
+## A world planned before land was kept for set places (seed 42, 1024 tiles).
+func test_worlds_from_before_set_places_stay_as_they_were() -> void:
+	_load()
+	var plan := WorldPlan.from_bytes(FileAccess.get_file_as_bytes("res://test/data/territory_world.bin"), _world)
+	check(plan != null and plan.origins.size() == 3 and plan.reserved.is_empty(), "no land kept")
+	plan.begin("elf")
+	var maker := LandMaker.new(plan, _world, _terrain)
+	var home := LandChunk.of_tile(plan.tile_of(plan.start))
+	var sum := 0
+	for at: Vector2i in [home, home + Vector2i.LEFT, home + Vector2i.DOWN, Vector2i(6, 6), Vector2i(12, 9)]:
+		var c := maker.make(at)
+		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
+	eq([LandMaker.VERSION, sum], [5, 2378047875], "New land in worlds from Dec 24 is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:

@@ -92,6 +92,8 @@ var _tree_kinds: Array[PackedInt32Array] = []
 var _stands: FastNoiseLite
 ## Chunk -> the room of the town that reaches into or near it (tiles of the world).
 var _sites: Dictionary[Vector2i, Rect2i] = {}
+## Chunk -> the land kept for set places that reaches into or near it (each a [WorldPlan.Reserved]).
+var _reserved: Dictionary[Vector2i, Array] = {}
 ## Chunk -> the pieces of road in or near it: from, to, from, to... (tiles of the world).
 var _roads: Dictionary[Vector2i, PackedVector2Array] = {}
 ## Ground roles used all the time.
@@ -231,6 +233,11 @@ func _find_sites() -> void:
 		var site := _plan.site_of(f)
 		for c: Vector2i in _chunks_in(site.grow(SITE_LEVEL + int(SITE_BLEND) + PAD)):
 			_sites[c] = site
+	for r: WorldPlan.Reserved in _plan.reserved:
+		for c: Vector2i in _chunks_in(r.room.grow(int(SITE_BLEND) + PAD)):
+			if not _reserved.has(c):
+				_reserved[c] = []
+			_reserved[c].append(r)
 
 
 ## Turns the plan's roads into short straight pieces that wind, but not beside a ridge, where the
@@ -362,6 +369,8 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	_lay_land(d)
 	if _sites.has(chunk):
 		_level_site(d, _sites[chunk])
+	for r: WorldPlan.Reserved in _reserved.get(chunk, []):
+		_level_coast(d, r)
 	if not beside.is_empty():
 		_grow_from(d, beside)
 	if _ridged.has(chunk):
@@ -598,6 +607,31 @@ func _level_site(d: Draft, site: Rect2i) -> void:
 				d.water[i] = DRY
 				d.deep[i] = 0
 				d.sandy[i] = 0
+			elif d.water[i] != DRY:
+				continue
+			d.height[i] = lerpf(level, d.height[i], smoothstep(0.0, SITE_BLEND, far))
+			d.tier[i] = int(d.height[i])
+
+
+## The room of a set place on the coast: as level and dry as a town's, but the sea stays where it comes in at its shore.
+func _level_coast(d: Draft, r: WorldPlan.Reserved) -> void:
+	# That of the beach, or there would be a cliff behind it.
+	var level := 0.5
+	# The tile on the shore the room begins at.
+	var from := r.room.position if r.inland.x + r.inland.y > 0 else r.room.end - Vector2i.ONE
+	for y: int in W:
+		for x: int in W:
+			var i := y * W + x
+			var tile := d.at + Vector2i(x, y)
+			var far := _outside(r.room, tile)
+			if far >= SITE_BLEND or d.rim[i] == 1:
+				continue
+			var off := tile - from
+			if far <= 0.0 and (off.x * r.inland.x + off.y * r.inland.y >= r.shore or d.water[i] != OCEAN):
+				if d.water[i] != DRY:
+					d.sandy[i] = 0
+				d.water[i] = DRY
+				d.deep[i] = 0
 			elif d.water[i] != DRY:
 				continue
 			d.height[i] = lerpf(level, d.height[i], smoothstep(0.0, SITE_BLEND, far))

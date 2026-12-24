@@ -234,6 +234,8 @@ func test_nothing_but_furniture_is_in_the_way_at_home() -> void:
 			for t: FortPlan.Thing in home.house.plan.things:
 				if not t.piece.id.contains("rug"):
 					continue
+				# The window may have moved along on the way over the last one.
+				corner = home.house.corner - w.map.origin
 				# Along its middle, from one side to the other.
 				var from := (Vector2(corner + t.at) + Vector2(0.5, 1.5)) * GridPhysics.TILE
 				w.player.x = from.x
@@ -552,8 +554,7 @@ func test_pots_stand_about_the_ruins_and_are_whole_after_a_long_way() -> void:
 	for t: Vector2i in pots:
 		check(w.map.is_solid(t.x - w.map.origin.x, t.y - w.map.origin.y), "stands there")
 		w.pots.smash(w, t)
-	var back := w.land.home
-	w.land.go_to(back)
+	w.land.go_to(w.map.home.person)
 	for _i: int in 2000:
 		w.update(DT)
 		if not w.land.loading:

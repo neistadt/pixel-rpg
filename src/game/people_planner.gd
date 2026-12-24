@@ -185,8 +185,10 @@ func _next_zone(id: String) -> int:
 # ------------------------------------------------------------------ towns
 
 ## The first town at the right distance from the beach, the capital in the farthest part of the
-## land, the others spread out between. [param walks]: people -> steps from their start to each cell.
-func place_towns(walks: Dictionary[String, PackedInt32Array]) -> void:
+## land, the others spread out between. [param walks]: people -> steps from their start to each cell. [param kept]: 1 for
+## each cell no town may reach into.
+func place_towns(walks: Dictionary[String, PackedInt32Array], kept: PackedByteArray) -> void:
+	_keep_off(kept)
 	var names: Dictionary = {}
 	for id: String in homes:
 		var walk := walks[id]
@@ -221,6 +223,23 @@ func place_towns(walks: Dictionary[String, PackedInt32Array]) -> void:
 			_found("town", id, spot, names)
 			spots.append(spot)
 			free.erase(best)
+
+
+func _keep_off(kept: PackedByteArray) -> void:
+	var half := ceili((maxi(_def.territories.site.x, _def.territories.site.y) / 2.0 + CLEAR) / _plan.cell_tiles)
+	var near: Dictionary[int, bool] = {}
+	for i: int in kept.size():
+		if kept[i] == 1:
+			var c := _plan.cell_at(i)
+			for y: int in range(maxi(0, c.y - half), mini(_plan.size, c.y + half + 1)):
+				for x: int in range(maxi(0, c.x - half), mini(_plan.size, c.x + half + 1)):
+					near[y * _plan.size + x] = true
+	for z: int in _rooms.size():
+		var free := PackedInt32Array()
+		for room: int in _rooms[z]:
+			if not near.has(room):
+				free.append(room)
+		_rooms[z] = free
 
 
 ## A cell in one of [param zones] that is as far on foot as the first town should be, or -1.

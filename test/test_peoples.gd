@@ -56,6 +56,34 @@ func test_each_has_one_stretch_of_land_and_much_is_free() -> void:
 				check(Array(who.names.first).any(func(word: String) -> bool: return p.zones[z].name.begins_with(word)), "%s sounds like the %s" % [p.zones[z].name, who.name])
 
 
+func test_land_is_kept_for_the_first_beach_of_everybody() -> void:
+	for s: int in SEEDS:
+		var p := _plan(s)
+		for who: WorldDef.People in _def.peoples:
+			p.begin(who.id)
+			var kept := p.place_of(LandStore.FIRST_BEACH, who.id)
+			check(kept != null, "seed %d: %s have a place" % [s, who.name])
+			if kept == null:
+				continue
+			check(kept.room.grow(1).has_point(p.tile_of(p.start)), "seed %d: it begins where they start" % s)
+			for f: WorldPlan.Placed in p.features:
+				var site := p.site_of(f) if f.site != Vector2i.ZERO else Rect2i(p.tile_of(f.cell), Vector2i.ONE)
+				check(not site.intersects(kept.room), "seed %d: %s keeps off" % [s, f.name])
+			# Dry land all the way in, but for the shore.
+			for y: int in range(kept.room.position.y, kept.room.end.y, p.cell_tiles):
+				for x: int in range(kept.room.position.x, kept.room.end.x, p.cell_tiles):
+					var off := Vector2i(x, y) - p.tile_of(p.start)
+					var kind := p.kind[p.index(Vector2i(x, y) / p.cell_tiles)]
+					if off.x * kept.inland.x + off.y * kept.inland.y >= p.cell_tiles:
+						check(kind == WorldPlan.LOW or kind == WorldPlan.HILL, "seed %d: open land at %d %d" % [s, x, y])
+	var again := WorldPlan.from_bytes(_plan(1).to_bytes(_def), _def)
+	eq(again.reserved.map(_what), _plan(1).reserved.map(_what), "stored and read")
+
+
+func _what(r: WorldPlan.Reserved) -> Array:
+	return [r.place, r.people, r.room, r.inland, r.shore]
+
+
 func test_everybody_starts_on_the_coast_of_their_own_land() -> void:
 	for s: int in SEEDS:
 		var p := _plan(s)

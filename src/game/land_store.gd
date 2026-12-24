@@ -15,6 +15,8 @@ const PLAN_FILE := "plan.bin"
 const ATLAS_FILE := "map.bin"
 const COVE_FILE := "cove.bin"
 const HOME_FILE := "home.bin"
+## The set place ([WorldDef.SetPlace]) of the [Cove].
+const FIRST_BEACH := "first_beach"
 const WAYPOINT_FILE := "waypoints.bin"
 const BEGUN_FILE := "begun.bin"
 ## Added to the name of the file before the newest one, where that is kept.
@@ -190,8 +192,13 @@ func start_cove() -> Cove:
 func _cove_with_home() -> Cove:
 	var best: Cove = null
 	var but: Array[Vector2i] = []
+	# The world is planned around it, with land kept for it this way. In worlds planned before that it has to look for some.
+	var kept := plan.place_of(FIRST_BEACH, plan.people)
+	if kept != null:
+		but = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+		but.erase(kept.inland)
 	while but.size() < 4:
-		var c := Cove.around(self, start_scene(), scenery.cove, but)
+		var c := Cove.around(self, start_scene(), scenery.cove, but, kept != null)
 		if c == null:
 			break
 		if best == null:
