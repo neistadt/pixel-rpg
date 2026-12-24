@@ -237,6 +237,22 @@ func test_a_bot_grinds_only_when_exploring_is_too_hard_too() -> void:
 	eq(plan.doing(run.world), BotPlan.GOAL, "stronger: back to the goal")
 
 
+func test_a_bot_heeds_the_warning_of_what_killed_it() -> void:
+	var run := BotRun.new(_order("duel", ["wild_boar"]), _shared())
+	var w := run.world
+	var boar := Actors.Enemy.new(w.def_by_id("wild_boar"), w.player.x + 60.0, w.player.y)
+	boar.mood = Actors.Enemy.Mood.WARN
+	check(not run.bot.heeds(w, boar), "a new kind is worth a try")
+	run.bot.learn(w, _row(1.0, "died", "wild_boar bump", 1, 0))
+	check(run.bot.heeds(w, boar), "not after it killed the hero")
+	w.leveling.level += 1
+	check(not run.bot.heeds(w, boar), "a level stronger it tries again")
+	w.player.hp = 1
+	check(run.bot.heeds(w, boar), "but not badly hurt")
+	boar.mood = Actors.Enemy.Mood.ANGRY
+	check(not run.bot.heeds(w, boar), "one that attacks can't be left alone")
+
+
 func test_a_bot_finds_its_way_back() -> void:
 	var plan := BotPlan.new(3)
 	# East, then north around a lake, with a dead end on the way.

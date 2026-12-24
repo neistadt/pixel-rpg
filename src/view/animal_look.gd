@@ -33,7 +33,7 @@ static func frame(e: Actors.Enemy, time: float, counts: Dictionary) -> String:
 			return _pick("glide", counts, 0)
 		return _pick("fly", counts, int(beat * (24.0 if e.def.wild.perches or e.altitude < 10.0 else 9.0)))
 	if e.mood == Actors.Enemy.Mood.WARN:
-		return _pick("warn", counts, int(beat * 12.0))
+		return _pick("windup" if e.roused > 0.0 and counts.has("windup") else "warn", counts, int(beat * 12.0))
 	var speed := Vector2(e.vx, e.vy).length()
 	if speed < 3.0:
 		if e.grazing and fmod(beat, 5.0) > 1.2:

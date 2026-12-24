@@ -28,7 +28,7 @@ const FIELDS: Array[String] = [
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight", "sightBlur", "daylightIn",
 	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "stormScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
-	"animals", "animalCount", "monsterShare", "animalVolume",
+	"animals", "animalsWarn", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "worldsKept",
@@ -85,6 +85,9 @@ var bird_volume: float = 0.6
 ## Animals live in the easier zones of a larger world (see [Habitat]); off = the same monsters
 ## as everywhere.
 var animals: bool = true
+## Boars, bucks and others warn (yellow "!") and attack only up close (red "!"); backing away
+## stops them. Off = they attack on sight, or when the hero stays near.
+var animals_warn: bool = true
 ## How many of them there are in the land around the hero (about 160x160 tiles).
 var animal_count: int = 70
 ## Open question: how much of what turns up there are slimes and other monsters after all (0-1).

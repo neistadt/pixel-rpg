@@ -46,6 +46,8 @@ var map_seed: int = 0
 var c_outline := Color.html("#1a1c2c")
 var c_muted := Color.html("#566c86")
 var c_gold := Color.html("#ffcd75")
+var c_mark_yellow := Color.html("#ffdf3d")
+var c_mark_red := Color.html("#ff3b3b")
 var c_shadow := Color.html("#b13e53")
 var c_shadow_dim := Color.html("#5d275d")
 var c_white := Color.html("#f4f4f4")
@@ -2957,8 +2959,9 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 		_status_fx.draw_front(status, shape, _world.time, remaining, seed_value)
 	if shape != null and e.bleed > 0.0:
 		_status_fx.draw_bleed_front(shape, _world.time, e.bleed, seed_value)
-	if e.mood == Actors.Enemy.Mood.WARN and shape != null:
-		_draw_warning(Vector2((shape.x0 + shape.x1) / 2.0, shape.y1 + 3.0))
+	var mark := Wildlife.mark(_world, e)
+	if mark != Wildlife.Mark.NONE and shape != null:
+		_draw_mark(Vector2((shape.x0 + shape.x1) / 2.0, shape.y1 + 3.0), mark == Wildlife.Mark.DANGER)
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
@@ -3013,13 +3016,17 @@ func _draw_rustle(e: Actors.Enemy) -> void:
 		draw_rect(Rect2(x + sway, -(top + 2.0), 1.0, 2.0), colors[colors.size() - 1])
 
 
-## A "!" over an animal warning the hero off; [param at] is its foot.
-func _draw_warning(at: Vector2) -> void:
+## A "!" over an animal: yellow warns the hero off, red ([param danger]) means it is about to attack
+## and is a bit bigger. [param at] is its foot.
+func _draw_mark(at: Vector2, danger: bool) -> void:
 	var x := floorf(at.x)
-	var y := floorf(at.y) + (1.0 if int(_world.time * 6.0) % 2 == 0 else 0.0)
-	draw_rect(Rect2(x - 1.0, -(y + 8.0), 4.0, 9.0), c_outline)
-	draw_rect(Rect2(x, -(y + 7.0), 2.0, 4.0), c_gold)
-	draw_rect(Rect2(x, -(y + 2.0), 2.0, 2.0), c_gold)
+	var y := floorf(at.y) + (1.0 if int(_world.time * (12.0 if danger else 6.0)) % 2 == 0 else 0.0)
+	var color := c_mark_red if danger else c_mark_yellow
+	var wide := 3.0 if danger else 2.0
+	var tall := 6.0 if danger else 4.0
+	draw_rect(Rect2(x - 1.0, -(y + tall + 4.0), wide + 2.0, tall + 5.0), c_outline)
+	draw_rect(Rect2(x, -(y + tall + 3.0), wide, tall), color)
+	draw_rect(Rect2(x, -(y + 2.0), wide, 2.0), color)
 
 
 ## Claws and hooves: three streaks side by side along the arc they swept.
@@ -4860,7 +4867,7 @@ func _near_branches() -> Array[Vector2i]:
 
 
 ## Screenshots of animals around the hero at the start of the larger world, "land_animals=<who>":
-## "calm" (the shy ones), "wary" (warning the hero off), "fierce" (attacking) or "run" (all the
+## "calm" (the shy ones), "wary" (warning the hero off), "fierce" (attacking), "marks" (yellow "!" on the right, red on the left) or "run" (all the
 ## four-legged ones at a run, each a bit further on in its stride).
 func _stage_animals() -> void:
 	if _world.land == null or _smoke_frames < 200 or _world.land.loading:
@@ -4884,6 +4891,7 @@ func _stage_animals() -> void:
 				["wild_horse", 58, -44, calm, 0], ["bee_nest", 4, 54, calm, 0], ["bee", 20, 40, angry, 60], ["bee", 26, 52, angry, 60], ["bee", -14, 42, angry, 60], ["snake", -48, -46, warn, 0]],
 			"fierce": [["wild_boar", -44, 6, angry, 200], ["wolf", 50, 38, angry, 110], ["wolf", 68, 4, angry, 110], ["wolf", 40, -34, warn, 0],
 				["bear", -56, 52, angry, 0], ["mountain_lion", -58, -40, angry, 0], ["snake", 4, -34, warn, 0], ["hawk", 24, 20, angry, 60]],
+			"marks": [["wild_boar", 40, 24, warn, 0], ["buck", 46, -26, warn, 0], ["wild_boar", -36, 24, warn, 0], ["buck", -40, -26, warn, 0], ["goose", 4, 46, warn, 0]],
 			"run": [["deer", -60, 74, calm, 140], ["buck", 0, 74, calm, 140], ["mountain_goat", 58, 74, calm, 140], ["wild_horse", -60, 30, calm, 140], ["wild_boar", 60, 34, calm, 140],
 				["wolf", -56, -14, calm, 140], ["mountain_lion", 56, -10, calm, 140], ["bear", -50, -58, calm, 140], ["badger", 10, -40, calm, 140], ["rabbit", 60, -48, calm, 140]],
 		}
@@ -4896,6 +4904,8 @@ func _stage_animals() -> void:
 			e.facing_left = e.vx < 0.0 or e.vx == 0.0 and float(one[1]) > 0.0
 			e.stride = AnimalLook.RUN * k / 8.0
 			e.altitude = e.def.wild.flies if not e.def.wild.perches else 0.0
+			if pose.ends_with("marks") and float(one[1]) < 0.0:
+				e.roused = 0.1
 			if pose.ends_with("fierce") and one[0] in ["bear", "mountain_lion"]:
 				e.state = Actors.Enemy.State.WINDUP
 			_world.enemies.append(e)

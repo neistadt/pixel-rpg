@@ -67,7 +67,8 @@ in `bots.json`) to the boss, in one dungeon or outdoors, they leave it be until 
 stronger. Meanwhile they do the first of these they can: missions (once the game has them),
 exploring (the rest of the dungeon, other dungeons, new land), and only when that is too hard as
 well, grinding the easy places around the beach. **Nobody should have to grind much**: the summary says
-what was too hard and how much of the time went into exploring and grinding. A new activity that makes
+what was too hard and how much of the time went into exploring and grinding. They heed an animal's warning (yellow "!") when badly
+hurt, or when one like it killed them and they aren't a level stronger yet: they walk around it. A new activity that makes
 the hero stronger goes into that order.
 
 ## Read the results
@@ -121,6 +122,9 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `left behind` | killed: these monsters stayed dead until now, but the hero is far enough away for new ones | how many |
 | `newcomer` | enemy that came out of view and away from cleared ground, where there were fewer than there should be | tiles from the hero |
 | `ambush` | who came out of the sand all around the hero | how many |
+| `warned` | animal that began to warn the hero off (yellow "!") | |
+| `roused` | animal the hero stayed too close to (red "!"): it goes for them | |
+| `backed off` | animal that left off because the hero backed away in time | |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap` | how, to what | |
 | `drowned` | "mud" if in mud | |

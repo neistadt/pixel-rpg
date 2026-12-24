@@ -136,6 +136,7 @@
   "stepsInside": false,
   "birdVolume": 0.6,
   "animals": true,
+  "animalsWarn": true,
   "animalCount": 70,
   "monsterShare": 0.0,
   "animalVolume": 0.7,

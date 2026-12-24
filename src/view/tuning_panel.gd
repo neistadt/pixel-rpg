@@ -363,6 +363,7 @@ func _tab_worldgen() -> void:
 
 func _tab_enemies() -> void:
 	_toggle("Animals live in the easier zones (off = monsters everywhere)", "animals")
+	_toggle("Boars, bucks and others warn first, and stop when you back away", "animals_warn")
 	_slider("Animals around you", 0.0, 200.0, 5.0, "animal_count")
 	_slider("Monsters mixed in among the animals (share)", 0.0, 1.0, 0.05, "monster_share")
 	_spawn_picker()

@@ -76,6 +76,8 @@ var _later: Array[Array] = []
 ## Charging up to this level (0 = not).
 var _charge_to: int = 0
 var _charge_from: int = 0
+## Animals that killed it: id -> the level it was then.
+var _killed_by: Dictionary = {}
 ## Enemy uid -> [tell, answer, side].
 var _answers: Dictionary = {}
 ## Enemy uid -> when the bot loses patience, and until when it lets it be; [seconds, hit points].
@@ -157,6 +159,8 @@ func learn(w: GameWorld, r: PlayLog.Row) -> bool:
 						near = s.at
 				if absf(rad_to_deg(w.player.aim.angle_to(near))) > 15.0:
 					return learning.saw(BotLearning.AUTO_AIM, r.t, _rng)
+		"died":
+			_killed_by[r.what.get_slice(" ", 0)] = w.leveling.level
 		"block":
 			return learning.saw(BotLearning.SHIELD, r.t, _rng)
 		"dash":
@@ -276,7 +280,7 @@ func _think(w: GameWorld) -> void:
 	if style.bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
 		# Nothing going on: what does that button do?
 		_controls.acts |= HeroControls.SWAP
-	var way := _guide.way(w)
+	var way := _around_warnings(w, _guide.way(w), l, moved)
 	_steer(way)
 	doing = _guide.aim
 	if style.melee and _branches_ahead(w, way):
@@ -334,6 +338,31 @@ static func _branches_ahead(w: GameWorld, way: Vector2) -> bool:
 	return false
 
 
+## Does it leave this animal alone, as long as it only warns? Yes when badly hurt, or when one like it
+## killed it and it isn't any stronger since.
+func heeds(w: GameWorld, e: Actors.Enemy) -> bool:
+	if e.mood != Actors.Enemy.Mood.WARN or not Wildlife.has_ranges(w, e):
+		return false
+	return w.player.hp * 2 <= w.player.max_hp or w.leveling.level <= int(_killed_by.get(e.def.id, 0))
+
+
+## [param way], but around the animals whose warning it heeds.
+func _around_warnings(w: GameWorld, way: Vector2, l: Look, moved: Vector2) -> Vector2:
+	if l == null:
+		return way
+	for s: Seen in l.seen:
+		var at := s.at + moved
+		if s.enemy.hp <= 0 or not heeds(w, s.enemy) or at.length() > s.enemy.def.wild.sees:
+			continue
+		var to := at.normalized()
+		if at.length() < s.enemy.def.wild.attacks * 1.4:
+			return _free_way(w, -to)
+		if way.dot(to) > 0.0:
+			var past := way - to * way.dot(to)
+			return _free_way(w, past.normalized() if past.length() > 0.2 else to.orthogonal() * _side)
+	return way
+
+
 ## The enemies to care about, the nearest first.
 func _foes(w: GameWorld, l: Look) -> Array[Seen]:
 	var out: Array[Seen] = []
@@ -342,6 +371,8 @@ func _foes(w: GameWorld, l: Look) -> Array[Seen]:
 	for s: Seen in l.seen:
 		var e := s.enemy
 		if e.hp <= 0 and not e.fusing():
+			continue
+		if heeds(w, e):
 			continue
 		if e.def.boss and e.guarding and not w._aggro(e):
 			continue
