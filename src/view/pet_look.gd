@@ -16,6 +16,9 @@ const HEART: Array[String] = [".##.##.", "#######", "#######", ".#####.", "..###
 var _for: String = ""
 var _frames: Dictionary = {}
 var _counts: Dictionary = {}
+## Rows of the pet under shallow water or mud where it stands (set by the view, which knows the waves).
+var wet: float = 0.0
+var in_mud: bool = false
 var _gate: ImageTexture = null
 var _chests: Array[ImageTexture] = []
 
@@ -62,7 +65,7 @@ func feet(w: GameWorld) -> Array[float]:
 		return out
 	out.append(float(home.den.corner.y - w.map.origin.y) * T + 1.0)
 	if w.mission.rescue.has_chest(w):
-		out.append(Mission._spot(w, w.mission.rescue.chest).y)
+		out.append(w.mission.rescue.chest_at(w).y)
 	if shows(w):
 		out.append(w.mission.rescue.y)
 	return out
@@ -84,10 +87,14 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 				on.draw_rect(Rect2(eyes + Vector2(k * 5.0, 0.0), Vector2(2.0, 2.0)), C_EYES)
 		on.draw_texture(_gate, Vector2(door.x, -door.y - _gate.get_height()))
 	if r.has_chest(w):
-		var at := Mission._spot(w, r.chest)
+		var spot := r.chest_at(w)
+		var at := Vector2(spot.x, spot.y)
 		if at.y >= low and at.y < high:
 			var tex := _chests[0 if r.step == Rescue.Step.BEATEN else 1]
-			on.draw_texture(tex, Vector2(at.x - tex.get_width() / 2.0, -at.y + 8.0 - tex.get_height()).round())
+			if spot.z > 0.0:
+				var wide := tex.get_width() * (0.8 - spot.z * 0.01)
+				on.draw_rect(Rect2(roundf(at.x - wide / 2.0), roundf(-at.y + 5.0), wide, 3.0), Color(C_LINE, 0.35))
+			on.draw_texture(tex, Vector2(at.x - tex.get_width() / 2.0, -at.y + 8.0 - tex.get_height() - spot.z).round())
 	if shows(w) and r.y >= low and r.y < high:
 		_draw_pet(on, w, r)
 
@@ -122,7 +129,36 @@ func _draw_pet(on: Node2D, w: GameWorld, r: Rescue) -> void:
 		at.x += 1.0 if int(w.time * 14.0) % 2 == 0 else 0.0
 	elif r.mood == Rescue.Mood.SNIFFING:
 		at.x += roundf(sin(w.time * 16.0)) * (-1.0 if r.faces_left else 1.0)
+	if r.swims(w):
+		# Its back and head, bobbing; the rest shimmers through.
+		var dry := waterline(size.y, w.time)
+		var line := roundf(-r.y)
+		var flip := -1.0 if r.faces_left else 1.0
+		if not w.map.is_mire(floori(r.x / T), floori(r.y / T)):
+			on.draw_texture_rect_region(tex, Rect2(at.x, line, size.x * flip, 4.0), Rect2(0.0, dry, size.x, 4.0), Color(0.45, 0.7, 1.0, 0.3))
+		on.draw_texture_rect_region(tex, Rect2(at.x, line - dry, size.x * flip, dry), Rect2(0.0, 0.0, size.x, dry))
+		return
+	if wet > 0.0:
+		# Its legs shimmer through.
+		var wide := -size.x if r.faces_left else size.x
+		var dry := size.y - wet
+		on.draw_texture_rect_region(tex, Rect2(at.x, at.y, wide, dry), Rect2(0.0, 0.0, size.x, dry))
+		if not in_mud:
+			on.draw_texture_rect_region(tex, Rect2(at.x, at.y + dry, wide, wet), Rect2(0.0, dry, size.x, wet), Color(0.45, 0.7, 1.0, 0.4))
+		return
 	on.draw_texture_rect(tex, Rect2(at.x, at.y, -size.x if r.faces_left else size.x, size.y), false)
+
+
+## Rows of its picture above the water, [param tall] px high.
+static func waterline(tall: float, time: float) -> float:
+	return roundf(tall * 0.62 + sin(time * 3.4) * 0.8)
+
+
+## How wide and tall it is drawn right now (px).
+func size(w: GameWorld) -> Vector2:
+	_load(w)
+	var tex: ImageTexture = _frames.get(_picture(w, w.mission.rescue), _frames.get(""))
+	return tex.get_size() if tex != null else Vector2.ZERO
 
 
 static func _corner(r: Rescue, size: Vector2) -> Vector2:

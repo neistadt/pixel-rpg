@@ -5,7 +5,7 @@ extends RefCounted
 
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads"]
+	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
 const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
 
@@ -103,6 +103,7 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	story["truth"] = more.slice(0, 2).map(tell) + [some.call(_data, "changes"), some.call(_data, "truths")]
 	story["after"] = _shuffled(rng, _data["afters"]).map(tell)
 	story["glad"] = _shuffled(rng, _data["glads"]).map(tell)
+	story["farewell"] = _shuffled(rng, _data["farewells"]).map(tell)
 	return story
 
 

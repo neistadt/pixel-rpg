@@ -122,15 +122,33 @@ func draw(on: Node2D, e: Actors.Enemy, time: float, behind: bool) -> void:
 		_put(on, e, Part.FIST, a.fist, a.fist + a.way * 4.0, a.grown, white)
 
 
+## The same arms, painted into [param image] with the body's middle at [param middle].
+func paint(image: Image, middle: Vector2, e: Actors.Enemy, time: float, behind: bool) -> void:
+	for a: Arm in arms(e, time):
+		if a.behind == behind:
+			_paint(image, middle, _part(e, Part.UPPER, a.shoulder, a.elbow, 0), a.shoulder)
+			_paint(image, middle, _part(e, Part.FORE, a.elbow, a.fist, 0), a.elbow)
+			_paint(image, middle, _part(e, Part.FIST, a.fist, a.fist + a.way * 4.0, a.grown), a.fist)
+
+
+static func _paint(image: Image, middle: Vector2, d: Drawn, from: Vector2) -> void:
+	var part := d.texture.get_image()
+	image.blend_rect(part, Rect2i(Vector2i.ZERO, part.get_size()), Vector2i(middle + Vector2(roundf(from.x), -roundf(from.y)) - d.middle))
+
+
 func _put(on: Node2D, e: Actors.Enemy, part: Part, from: Vector2, to: Vector2, grown: int, white: bool) -> void:
+	var d := _part(e, part, from, to, grown)
+	on.draw_texture(d.white if white else d.texture, Vector2(roundf(e.x) + roundf(from.x), -roundf(e.y) - roundf(from.y)) - d.middle)
+
+
+func _part(e: Actors.Enemy, part: Part, from: Vector2, to: Vector2, grown: int) -> Drawn:
 	var way := Vector2(to.x - from.x, from.y - to.y)
 	var turn := posmod(roundi(way.angle() / TAU * TURNS), TURNS)
 	var length := roundi(way.length())
 	var key := "%s:%d:%d:%d:%d" % [e.def.id, part, turn, length, grown]
 	if not _drawn.has(key):
 		_drawn[key] = _make(e.def.fist, part, turn * TAU / TURNS, length, grown)
-	var d := _drawn[key]
-	on.draw_texture(d.white if white else d.texture, Vector2(roundf(e.x) + roundf(from.x), -roundf(e.y) - roundf(from.y)) - d.middle)
+	return _drawn[key]
 
 
 ## Half as wide as a part is at [param u] along it (px), or below 0 past its ends.

@@ -498,3 +498,53 @@ func test_with_the_pet_home_the_neighbor_tells_everything() -> void:
 	_read(w)
 	eq(m.stage, Mission.Stage.PRACTICE, "another lesson")
 	eq(int(m.to_dict()["stage"]), Mission.Stage.DONE, "it stays done")
+
+
+func test_nobody_looks_for_a_pet_that_is_home() -> void:
+	var w := _game(_store(911))
+	w.mission.stage = Mission.Stage.DONE
+	w.mission._was_done = true
+	w.mission.rescue.step = Rescue.Step.HOME
+	# As in games from before there were goodbyes for this.
+	w.mission.story.erase("farewell")
+	w.mission.settle(w)
+	var goodbyes: Array = w.mission.story["farewell"]
+	for i: int in 6:
+		_tap(w)
+		_read(w)
+		_answer(w, "bye")
+		check(goodbyes.has(w.mission.talk.text()), w.mission.talk.text())
+		_read(w)
+
+
+func test_the_chest_flies_clear_of_the_rubble() -> void:
+	for off: Vector2 in [Vector2(-40, 0), Vector2(40, 0), Vector2(0, -40)]:
+		var w := _in_ruins(true)
+		_run(w, 0.05)
+		var e := _guardian(w)
+		var fell := Vector2(e.x, e.y)
+		w.player.x = e.x + off.x
+		w.player.y = e.y + off.y
+		w.enemies.erase(e)
+		w.mission.rescue.beaten(w, e)
+		var r := w.mission.rescue
+		var there := Mission._spot(w, r.chest)
+		check(absf(there.x - fell.x) >= 40.0 or absf(there.y - fell.y) >= 48.0, "%s lands clear of %s" % [there, fell])
+		check(there.distance_to(Vector2(w.player.x, w.player.y)) > 24.0, "not on the hero")
+		check(r.chest_at(w).distance_to(Vector3(fell.x, fell.y, 0.0)) < 1.0, "comes out of the rubble")
+		_run(w, 1.0)
+		eq(r.chest_at(w), Vector3(there.x, there.y, 0.0), "landed")
+
+
+func test_a_boss_of_stone_falls_into_its_rubble() -> void:
+	var body := Image.create_empty(40, 48, false, Image.FORMAT_RGBA8)
+	body.fill_rect(Rect2i(4, 0, 32, 48), Color.GRAY)
+	var rubble := Image.create_empty(48, 20, false, Image.FORMAT_RGBA8)
+	rubble.fill(Color.GRAY)
+	var look := CrumbleLook.new(body, Vector2(20, 24), rubble, 48.0)
+	var shown: Dictionary[Rect2, bool] = {}
+	for p: CrumbleLook.Piece in look.pieces:
+		check(look.above(p, 1.0) <= 0.0, "everything is down in the end")
+		shown[p.rubble] = true
+	eq(shown.size(), 18, "all of the rubble is there: 6 x 3 blocks")
+	check(look.pieces.any(func(p: CrumbleLook.Piece) -> bool: return look.above(p, 0.5) > 0.0), "but not at once")

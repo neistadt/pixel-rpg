@@ -162,6 +162,8 @@ var swarm: Swarm = null
 var boss: bool = false
 ## Sprite left on the floor where it died (a boss's corpse); empty for none.
 var corpse_path: String = ""
+## Beaten, it falls to pieces that make up its corpse ([CrumbleLook]) instead of melting.
+var crumbles: bool = false
 ## Drops (assets/content/pickups.json): each of [member drop_rolls] tries drops one pickup at
 ## [member drop_chance] (before the hero's need and TUNE scale it). Bigger enemies roll more.
 var drop_chance: float = 0.0
@@ -204,6 +206,7 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 		e.scale = int(item.get("scale", 1))
 		e.boss = bool(item.get("boss", false))
 		e.corpse_path = str(item.get("corpse", ""))
+		e.crumbles = bool(item.get("crumbles", false))
 		var drops: Dictionary = item.get("drops", {})
 		e.drop_chance = float(drops.get("chance", 0.0))
 		e.drop_rolls = int(drops.get("rolls", 1))
