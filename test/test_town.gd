@@ -310,3 +310,28 @@ func test_nothing_fierce_lives_in_town() -> void:
 	_run(w, 2.0)
 	for e: Actors.Enemy in w.enemies:
 		check(not town.is_inside(Vector2i(floori(e.x / GridPhysics.TILE), floori(e.y / GridPhysics.TILE)) + w.map.origin), e.def.id + " is in town")
+
+
+func test_a_town_is_on_the_map_once_the_hero_was_there() -> void:
+	var w := _game("human", func(town: TownSite) -> Vector2i: return town.heart)
+	_run(w, 0.1)
+	eq(w.land.atlas.towns, {}, "one that isn't planned has no place there")
+	var plan := _store.plan
+	var town := plan.first_town(plan.people)
+	_store.extra_towns = []
+	_store._towns.clear()
+	var stream := LandStream.new(_store)
+	stream.in_step = true
+	stream.home = plan.tile_of(plan.start)
+	var at := _store.towns_in(plan.site_of(town))[0].heart
+	w.enter_land(stream, 1, at + Vector2i(0, 60))
+	while stream.loading:
+		w.update(0.0)
+	_run(w, 0.1)
+	eq(w.land.atlas.towns, {}, "not from afar")
+	_put(w, at)
+	_run(w, 0.1)
+	eq(w.land.atlas.towns.keys(), [town.cell], "the one they walked into")
+	var again := WorldAtlas.new(plan)
+	again.restore(WorldAtlas.pack(w.land.atlas.snapshot()))
+	eq(again.towns.keys(), [town.cell], "and stored")

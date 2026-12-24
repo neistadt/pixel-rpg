@@ -157,7 +157,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
 	_moments = moments
-	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "waypoint"]:
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "town", "capital", "waypoint"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])

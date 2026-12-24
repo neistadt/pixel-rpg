@@ -280,7 +280,9 @@ truth; propose changes via PR, don't silently diverge.
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
-  - The player's map says nothing about any of this until it is discovered; the debug map shows the towns, and the
+  - The player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
+    name once the hero has walked in (`WorldAtlas.towns`, stored with the world), and the
+    gem beside it once its waypoint is awake (David, Dec 24: beside, not instead). The debug map shows the towns, and the
     preview has a view of who owns what.
   - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
