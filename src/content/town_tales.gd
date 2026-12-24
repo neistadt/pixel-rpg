@@ -5,7 +5,7 @@ extends RefCounted
 ## what one town and its shops are called and what it is known for; [method lines] is what
 ## somebody there has to say.
 
-const KEYS: Array[String] = ["words", "people", "towns", "shops", "known", "keepers", "folk", "guests", "families", "children"]
+const KEYS: Array[String] = ["words", "people", "towns", "shops", "known", "keepers", "lands", "folk", "guests", "families", "children"]
 ## How deep words may be made of other words.
 const DEEP := 6
 
@@ -124,6 +124,13 @@ func lines(s: Story, who: String, role: String, called: String, seed_value: int,
 	for i: int in _shuffled(about.size(), rng):
 		out.insert(mini(at, out.size()), _fill(str(about[i]), words, rng))
 		at += 2
+	return out
+
+
+## What an innkeeper of [param people] tells a stranger about whose land is whose, page by page.
+func lands(people: String) -> Array[String]:
+	var out: Array[String] = []
+	out.assign((_data["lands"] as Dictionary)[people])
 	return out
 
 

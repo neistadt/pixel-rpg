@@ -2,7 +2,7 @@ class_name Townsfolk
 extends RefCounted
 ## The people of the [TownSite] around the hero: whoever keeps a shop stands behind the counter, guests and
 ## families are at home, others stroll about the streets, and children run. Each of them has a
-## name and something to say ([TownTales]) when the hero speaks to them. Nothing can hurt them, and nobody has to be
+## name and something to say ([TownTales]) when the hero speaks to them. The first innkeeper also tells whose land is whose. Nothing can hurt them, and nobody has to be
 ## remembered: the same town always has the same people.
 
 const T := GridPhysics.TILE
@@ -229,6 +229,11 @@ func speak(w: GameWorld, p: Person) -> Quest.Talk:
 		talk.title += ", " + _town.story.shops[p.role]
 	talk.pages = [p.lines[p.said % p.lines.size()]]
 	p.said += 1
+	if p.role == "inn" and w.land.atlas.plan.has_owners() and not w.land.atlas.knows_owners:
+		# The hero is a stranger here (David, Dec 24): from now on the map can show it.
+		talk.pages.append_array(w.land.store.tales.lands(p.race))
+		w.land.atlas.knows_owners = true
+		w.note("lands", p.race)
 	w.note("folk", p.role if p.role != "" else p.who, p.said)
 	w.sound("talk")
 	return talk
