@@ -1,0 +1,33 @@
+{
+ "formatVersion": 1,
+ "name": "do_sign",
+ "width": 20,
+ "height": 16,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#6E4732",
+  "c": "#7A2430",
+  "d": "#8F8470",
+  "e": "#A83A3C",
+  "f": "#CFC4A6",
+  "g": "#F2EBD3"
+ },
+ "pixels": [
+  "....aaaa....aaaa....",
+  "...agggga..agggga...",
+  ".aagggggfaafgggggaa.",
+  "acggggggfdffggggggca",
+  "acggbbbbfdffbbbbggca",
+  "acggggggfdffggggggca",
+  "acggggggfdffggggggca",
+  "acggbbbbfdffbbbbggca",
+  "acggggggfdffggggggca",
+  "acggggggfdffggggggca",
+  "acggbbbbfdffbbbbggca",
+  "acggggggfdffggggggca",
+  "acggccccfdffccccggca",
+  "aegeeeeeedfeeeeeegea",
+  "aeeeeeeeedeeeeeeeeea",
+  ".aaaaaaaaaaaaaaaaaa."
+ ]
+}

@@ -96,13 +96,17 @@ func reset() -> void:
 
 ## The hero came to the land of [param w]: the first time somebody lives there and has a story.
 func settle(w: GameWorld) -> void:
-	if book == null or w.map.home == null or story.has("truth"):
+	if book == null or w.map.home == null or int(story.get("lines", 0)) >= MissionBook.LINES:
 		return
 	var race := str(w.look.get("race", "human"))
 	var rolled := book.roll(race, w.map.home.kind, hash([w.world_seed(), int(w.look.get("seed", 0)), race, "first mission"]))
-	# A game from before the pet could be found keeps what was said.
-	rolled.merge(story, true)
-	story = rolled
+	# A game from before the words changed keeps its people and gets the new words.
+	if story.is_empty() or (story["npc"] == rolled["npc"] and story["pet"] == rolled["pet"] and story["name"] == rolled["name"]):
+		story = rolled
+	else:
+		rolled.merge(story, true)
+		rolled["lines"] = MissionBook.LINES
+		story = rolled
 
 
 # ------------------------------------------------------------------ where
@@ -302,7 +306,7 @@ func choose(w: GameWorld, index: int) -> void:
 		"practice":
 			_say([str(story["teach"])], [], "practice")
 		"bye":
-			_say([str(story["bye"])], [])
+			_say([_nth("farewell", _met) if stage == Stage.DONE else str(story["bye"])], [])
 	_go_on(w)
 
 
@@ -366,7 +370,7 @@ func _update_lesson(w: GameWorld, dt: float) -> void:
 	var from := person_at(w)
 	var to := Vector2(w.player.x, w.player.y) - from
 	if to.length() > LEAVE:
-		_bark(str(story["leaves"]))
+		_bark(_nth("farewell", _met) if _was_done else str(story["leaves"]))
 		w.note("lesson", "left", blocked)
 		_after(w, "search")
 		return
