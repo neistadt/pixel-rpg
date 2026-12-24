@@ -8,7 +8,7 @@ func _equipment() -> Equipment:
 
 func test_shield_data_parses() -> void:
 	var shields := ShieldDef.parse_all(asset("content/shields.json"))
-	eq(shields.size(), 3, "variants")
+	eq(shields.size(), 4, "variants")
 	eq(ShieldDef.parse_all('{"shields": [{"id": "x", "blockArcDegrees": 0}]}').size(), 0, "zero arc rejected")
 
 

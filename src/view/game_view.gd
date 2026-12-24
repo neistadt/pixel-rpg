@@ -4533,7 +4533,7 @@ func _stage_home() -> void:
 	tuning().animal_count = 0
 	tuning().enemy_count = 0
 	tuning().warp_map = false
-	_opening = null
+	_end_opening()
 	if _starting or _world.land.loading:
 		_smoke_frames = 2
 		return
@@ -4579,12 +4579,29 @@ func _stage_home() -> void:
 		m.stage = Mission.Stage.SEARCH
 	if what == "again" and _smoke_frames == 30:
 		m.start(_world)
+	if what == "map" and _smoke_frames == 34:
+		# As if they had walked here.
+		var chart := _world.chart
+		for tile: Vector2i in home.road:
+			for k: int in 15 * 15:
+				var d := Vector2i(k % 15 - 7, k / 15 - 7)
+				var c := tile + d - _world.map.origin
+				var i := c.y * _world.map.width + c.x
+				if d.length() < 7.5 and Rect2i(0, 0, _world.map.width, _world.map.height).has_point(c) and chart.state[i] != WorldChart.SEEN:
+					chart.state[i] = WorldChart.SEEN
+					chart.found.append(i)
 	if what == "map" and _smoke_frames == 40:
 		open_map()
 	if _talk.open and _smoke_frames > 24:
 		_talk.hurry()
 	if what == "lesson":
-		shot_ready = shot_ready or _smoke_frames > 40 and not _world.shots.is_empty() and _world.shots[0].range_left < 58.0
+		# From the side, where the shield shows.
+		if _smoke_frames == 21:
+			_world.player.x += 40.0
+			_world.player.y = m.person_at(_world).y
+			_world.player.aim = Vector2.LEFT
+			_world.player.facing_left = true
+		shot_ready = shot_ready or m.blocked > 0 and not _world.shots.is_empty() and _world.shots[0].range_left < 62.0
 		_frozen = shot_ready
 		return
 	shot_ready = _smoke_frames > 70

@@ -339,6 +339,7 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 	# An open beach, without the first one's rocks around it.
 	var rules := RunRules.new()
 	rules.scenery.cove = null
+	rules.mission = null
 	rules.bots.skill("average").curious = 0.0
 	var run := BotRun.new(o, rules, FOLDER)
 	var aims: Dictionary = {}
@@ -347,6 +348,20 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
 	run.clean_up()
 	check(aims.has("water"), "what it did: %s" % str(aims))
+
+
+## From the signpost to the ruins, without being told.
+func test_a_bot_does_the_first_mission() -> void:
+	var o := _order(BotRun.JOURNEY, [], 1)
+	o.style = "sword"
+	o.limit = 180.0
+	var run := BotRun.new(o, _shared(), FOLDER)
+	while not run.done() and not run.world.mission.reached():
+		run.advance()
+	run.clean_up()
+	var did := run.world.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
+	for what: String in ["talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins"]:
+		check(did.has(what), what)
 
 
 func _learning(style: String = "mix") -> BotLearning:

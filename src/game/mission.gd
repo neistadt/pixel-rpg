@@ -332,7 +332,7 @@ func _update_lesson(w: GameWorld, dt: float) -> void:
 
 ## Something soft, on its way from [param from] over [param to] (px).
 static func thrown(from: Vector2, to: Vector2) -> Actors.Shot:
-	var dir := to.normalized() if to.length() > 0.01 else Vector2.DOWN
+	var dir := to.normalized() if to.length() > 0.01 else Vector2(0.0, -1.0)
 	var shot := Actors.Shot.new(from.x + dir.x * 8.0, from.y + dir.y * 8.0, dir, THROW_SPEED, to.length() + 40.0)
 	shot.damage = 0
 	shot.size = 3.0

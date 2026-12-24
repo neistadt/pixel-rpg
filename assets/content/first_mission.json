@@ -2,10 +2,12 @@
   "formatVersion": 1,
   "notes": "The first mission: what the hero's first neighbor says (MissionStory). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In braces: npc, place (their home), pet, name, he, him, his, He, His (the pet's), ruins, toss (what they throw to teach blocking). races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it.",
   "names": {
-    "human": ["Odo", "Marta", "Wilkin", "Hesper", "Tam", "Greta", "Bram", "Nell", "Corwin", "Ada", "Piers", "Joss"],
-    "elf": ["Ilven", "Sorrel", "Thessa", "Aerin", "Lioren", "Maelis", "Fenn", "Yaril", "Oriel", "Silvan", "Wren", "Caith"],
-    "orc": ["Grusha", "Mokk", "Hurda", "Brannok", "Ugra", "Tolg", "Sharn", "Dagga", "Rukh", "Orla", "Vash", "Krom"]
+    "human": {"male": ["Odo", "Wilkin", "Tam", "Bram", "Corwin", "Piers", "Joss"], "female": ["Marta", "Hesper", "Greta", "Nell", "Ada", "Joan", "Tilda"]},
+    "elf": {"male": ["Ilven", "Sorrel", "Lioren", "Fenn", "Yaril", "Silvan", "Caith"], "female": ["Thessa", "Aerin", "Maelis", "Oriel", "Wren", "Ysolde", "Nimue"]},
+    "orc": {"male": ["Mokk", "Brannok", "Tolg", "Sharn", "Rukh", "Vash", "Krom"], "female": ["Grusha", "Hurda", "Ugra", "Dagga", "Orla", "Morga", "Zunna"]}
   },
+  "he": ["Mister Horns", "Sir Oink", "Old Ned", "Admiral"],
+  "she": ["Duchess"],
   "places": {"farm": "farm", "grove": "grove", "camp": "camp"},
   "signs": {
     "farm": ["{npc}'s farm. Eggs. Turnips. No singing.", "{npc}'s farm. Shut the gate, please.", "{npc}'s farm. Tired? Come in. Selling something? Keep walking.", "{npc}'s farm. Mind the {pet}.", "{npc}'s farm. The scarecrow is not me."],
