@@ -9,6 +9,8 @@ extends RefCounted
 ## Every slot, in the order the gear screen lists them. Armor slots are empty for now.
 const SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet", "Right hand", "Left hand", "Quiver"]
 const ARMOR_SLOTS: Array[String] = ["Head", "Body", "Hands", "Feet"]
+## Where the inventory's items go: one of each.
+const PLACES: Array[String] = ["Weapon", "Shield", "Body", "Bow", "Quiver"]
 const NO_PROPS: Array[String] = []
 const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
@@ -24,6 +26,9 @@ var arrows: Array[ArrowDef] = []
 var melee_index: int = 0
 var ranged_index: int = -1
 var ranged_active: bool = false
+## Ids of what the hero found, oldest first. What is equipped may be missing here (games saved before
+## there was a bag, the gear screen), so ask [method items].
+var found: Array[String] = []
 ## The weapon in use. Setting it picks that weapon into its own set and makes the set active.
 var weapon_index: int:
 	get:
@@ -57,8 +62,10 @@ func _init(weapon_data: Array[WeaponDef], shield_data: Array[ShieldDef], arrow_d
 	reset()
 
 
-## Back to the data's variants, untweaked, with the first of each equipped.
+## Back to the data's variants, untweaked, with the first of each equipped. The bag keeps what was found.
 func reset() -> void:
+	if not weapons.is_empty():
+		_keep()
 	weapons.clear()
 	for w: WeaponDef in _weapon_data:
 		weapons.append(w.duplicate_def())
@@ -115,32 +122,179 @@ func swap_set() -> bool:
 	return true
 
 
-## Puts the weapon [param id] into its set and in hand. False if there is no such weapon.
+## Puts the weapon [param id] into its set and in hand; the one before goes in the bag. False if
+## there is no such weapon.
 func take(id: String) -> bool:
 	for i: int in weapons.size():
 		if weapons[i].id == id:
+			_keep()
 			weapon_index = i
+			_keep()
 			return true
 	return false
 
 
-## Puts the shield [param id] on the arm. False if there is no such shield.
+## Puts the shield [param id] on the arm, like [method take].
 func take_shield(id: String) -> bool:
 	for i: int in shields.size():
 		if shields[i].id == id:
+			_keep()
 			shield_index = i
+			_keep()
 			return true
 	return false
 
 
-## Puts on the armor [param id]. False if there is no such armor.
+## Puts on the armor [param id], like [method take].
 func take_armor(id: String) -> bool:
+	var a := _armor(id)
+	if a == null:
+		return false
+	_keep()
+	body = a
+	rags = false
+	_keep()
+	return true
+
+
+func _armor(id: String) -> ArmorDef:
 	for a: ArmorDef in _armor_data:
 		if a.id == id:
-			body = a
-			rags = false
-			return true
-	return false
+			return a
+	return null
+
+
+# ------------------------------------------------------------------ the inventory
+
+## Everything the hero has, worn or in the bag, oldest first.
+func items() -> Array[String]:
+	var out := found.duplicate()
+	for place: String in PLACES:
+		var id := worn(place)
+		if id != "" and not out.has(id):
+			out.append(id)
+	return out
+
+
+## What is in the bag: found, but not worn.
+func bag() -> Array[String]:
+	return items().filter(func(id: String) -> bool: return not is_worn(id))
+
+
+## The item in [param place] (one of [constant PLACES]), or "".
+func worn(place: String) -> String:
+	match place:
+		"Weapon":
+			return melee_weapon().id if not melee_weapon().unarmed else ""
+		"Shield":
+			return shield().id if shield_equipped() else ""
+		"Body":
+			return body.id if body != null else ""
+		"Bow":
+			return ranged_weapon().id if ranged_weapon() != null else ""
+		"Quiver":
+			return quiver().id if arrows_equipped() else ""
+	return ""
+
+
+func is_worn(id: String) -> bool:
+	return id != "" and worn(place_of(id)) == id
+
+
+## Where the item goes ("" = no such item).
+func place_of(id: String) -> String:
+	for w: WeaponDef in weapons:
+		if w.id == id and not w.unarmed:
+			return "Bow" if w.ranged else "Weapon"
+	for s: ShieldDef in shields:
+		if s.id == id:
+			return "Shield"
+	for a: ArrowDef in arrows:
+		if a.id == id:
+			return "Quiver"
+	return "Body" if _armor(id) != null else ""
+
+
+## The item's data: a [WeaponDef], [ShieldDef], [ArrowDef] or [ArmorDef] (null = no such item).
+func item(id: String) -> RefCounted:
+	var place := place_of(id)
+	var all: Array = weapons if place in ["Weapon", "Bow"] else shields if place == "Shield" else arrows if place == "Quiver" else _armor_data
+	for def: RefCounted in all:
+		if str(def.get("id")) == id:
+			return def
+	return null
+
+
+## What the item does, in a few words.
+func does(id: String) -> String:
+	var def := item(id)
+	if def is ArmorDef:
+		return "+%d health" % (def as ArmorDef).hp
+	if def is ShieldDef:
+		return "Blocks %d degrees in front" % roundi((def as ShieldDef).arc_degrees)
+	if def is ArrowDef:
+		var a := def as ArrowDef
+		return "%s arrows" % a.element.capitalize() if a.element != "none" else "Pierces %d" % a.pierce if a.pierce > 0 else "Plain arrows"
+	if def is WeaponDef:
+		var w := def as WeaponDef
+		var words: Array[String] = []
+		if w.element != "none":
+			words.append(w.element.capitalize())
+		if w.two_handed:
+			words.append("both hands")
+		words.append("%d charge levels" % w.levels())
+		return ", ".join(words)
+	return ""
+
+
+## Equips [param id] from the bag, or puts it back there, for the hero of [param w]. False if they
+## don't have it or it is that way already.
+func wear(w: GameWorld, id: String, on: bool) -> bool:
+	if not items().has(id) or is_worn(id) == on:
+		return false
+	_keep()
+	match place_of(id):
+		"Weapon":
+			var empty := _unarmed()
+			if not on and empty < 0:
+				return false
+			melee_index = weapons.find(item(id)) if on else empty
+		"Shield":
+			shield_index = shields.find(item(id)) if on else -1
+		"Body":
+			# Under it are still the torn clothes.
+			body = _armor(id) if on else null
+			rags = not on
+		"Bow":
+			ranged_index = weapons.find(item(id)) if on else -1
+			ranged_active = ranged_active and on
+		"Quiver":
+			arrow_index = arrows.find(item(id)) if on else -1
+	give_to(w)
+	w.gear_changed = true
+	w.stats.apply(w)
+	w.note("gear", ("on " if on else "off ") + id)
+	w.log_event("hero %s the %s" % ["equips" if on else "puts away", str(item(id).get("display_name"))])
+	w.save_wanted = true
+	return true
+
+
+## Whether something for [param place] was found, worn or not.
+func has_any(place: String) -> bool:
+	return items().any(func(id: String) -> bool: return place_of(id) == place)
+
+
+## What is equipped is remembered as found.
+func _keep() -> void:
+	found = items()
+
+
+## Index of the bare hands (-1: not in the data).
+func _unarmed() -> int:
+	for i: int in weapons.size():
+		if weapons[i].unarmed:
+			return i
+	return -1
 
 
 ## Puts what is equipped in the hands of the hero of [param w], which drops any charge.
@@ -190,8 +344,8 @@ func melee_shield_free() -> bool:
 	return not melee_weapon().two_handed
 
 
-## What both weapon sets weigh, in kg, without the arrows (all of it is carried; armor will
-## add to it).
+## What the hero carries weighs, in kg, without the arrows: both weapon sets, what they wear and
+## what is in the bag.
 func weight() -> float:
 	var kg := melee_weapon().weight
 	if melee_shield_free() and shield_equipped():
@@ -200,6 +354,9 @@ func weight() -> float:
 		kg += ranged_weapon().weight
 	if body != null:
 		kg += body.weight
+	for id: String in bag():
+		if place_of(id) != "Quiver":
+			kg += float(item(id).get("weight"))
 	return kg
 
 
@@ -387,7 +544,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"rags": rags, "body": body.id if body != null else "", "weapon": weapon().id, "melee": melee_weapon().id,
+	return {"found": items(), "rags": rags, "body": body.id if body != null else "", "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -396,8 +553,12 @@ func to_dict() -> Dictionary:
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
 func apply_dict(d: Dictionary) -> void:
 	rags = bool(d.get("rags", false))
-	body = null
-	take_armor(str(d.get("body", "")))
+	body = _armor(str(d.get("body", "")))
+	rags = rags and body == null
+	found.clear()
+	for id: Variant in d.get("found", []):
+		if place_of(str(id)) != "":
+			found.append(str(id))
 	var tweaks: Dictionary = d.get("weapons", {})
 	for i: int in weapons.size():
 		var w := weapons[i]

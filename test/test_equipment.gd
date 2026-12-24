@@ -237,3 +237,95 @@ func test_a_coat_is_worn_weighs_and_is_saved() -> void:
 	eq(b.body.id, "padded_coat", "saved")
 	b.apply_dict(Equipment.NOTHING)
 	check(b.body == null, "a new game starts without it")
+
+
+func _hero_with(e: Equipment) -> GameWorld:
+	var solid := PackedByteArray()
+	solid.resize(400)
+	var no_defs: Array[EnemyDef] = []
+	var w := GameWorld.new(DungeonMap.new(20, 20, solid, 10, 10), defaults(), no_defs, 1)
+	e.give_to(w)
+	w.stats.apply(w)
+	w.player.hp = w.player.max_hp
+	return w
+
+
+## A hero after the first mission: sword, shield and coat.
+func _after_mission() -> Equipment:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	e.take("short_sword")
+	e.take_shield("old_shield")
+	e.take_armor("padded_coat")
+	return e
+
+
+func test_every_item_has_its_own_id_and_a_place() -> void:
+	var e := _equipment()
+	var seen: Dictionary = {}
+	for all: Array in [e.weapons, e.shields, e.arrows, ArmorDef.parse_all(asset("content/armors.json"))]:
+		for def: RefCounted in all:
+			var id := str(def.get("id"))
+			check(not seen.has(id), id + " only once")
+			seen[id] = true
+			if id != "fists":
+				check(Equipment.PLACES.has(e.place_of(id)) and e.item(id) != null and e.does(id) != "", id + " has a place")
+	eq(e.place_of("fists"), "", "bare hands are no item")
+
+
+func test_the_inventory_has_only_what_was_found() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	eq(e.items(), [] as Array[String], "nothing at first")
+	eq(_after_mission().items(), ["short_sword", "old_shield", "padded_coat"] as Array[String], "in the order found")
+
+
+func test_the_coat_comes_off_and_goes_back_on() -> void:
+	var e := _after_mission()
+	var w := _hero_with(e)
+	var weight := w.carried_weight()
+	eq(w.player.max_hp, 7, "with the coat")
+	w.gear_changed = false
+	check(e.wear(w, "padded_coat", false), "off")
+	check(e.rags and e.bag() == (["padded_coat"] as Array[String]), "in the bag, torn clothes again")
+	eq([w.player.hp, w.player.max_hp], [5, 5], "without its health")
+	near(w.carried_weight(), weight, 0.001, "still carried")
+	check(w.gear_changed and w.save_wanted, "shown and saved")
+	check(not e.wear(w, "padded_coat", false), "only once")
+	check(e.wear(w, "padded_coat", true) and not e.rags and e.bag().is_empty(), "on")
+	eq([w.player.hp, w.player.max_hp], [5, 7], "changing clothes heals nobody")
+	check(not e.wear(w, "tower_shield", true), "not what was never found")
+
+
+func test_sword_and_shield_can_be_put_away() -> void:
+	var e := _after_mission()
+	var w := _hero_with(e)
+	check(e.wear(w, "short_sword", false) and w.weapon.unarmed, "bare hands")
+	check(e.wear(w, "old_shield", false) and not w.has_shield(), "no shield")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+	eq(b.bag(), ["short_sword", "old_shield"] as Array[String], "the bag is saved")
+	check(b.has_any("Shield") and b.has_any("Weapon") and not b.has_any("Bow"), "still theirs")
+	check(e.wear(w, "short_sword", true) and w.weapon.id == "short_sword", "in hand again")
+
+
+func test_a_new_find_puts_the_old_one_in_the_bag() -> void:
+	var e := _after_mission()
+	e.take("longsword")
+	e.take("bow")
+	eq(e.bag(), ["short_sword"] as Array[String], "the sword before")
+	var w := _hero_with(e)
+	check(e.ranged_active and e.wear(w, "bow", false), "the bow in use is put away")
+	eq(w.weapon.id, "longsword", "the sword is in hand")
+	e.reset()
+	check(e.items().has("short_sword") and e.items().has("padded_coat"), "resetting the test gear loses nothing")
+
+
+func test_games_from_before_the_bag_have_what_was_worn() -> void:
+	var d := _after_mission().to_dict()
+	d.erase("found")
+	var e := _equipment()
+	e.apply_dict(d)
+	var w := _hero_with(e)
+	eq(e.items().size(), 3, "sword, shield, coat")
+	check(e.wear(w, "padded_coat", false) and e.items().has("padded_coat"), "not lost when taken off")

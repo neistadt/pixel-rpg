@@ -260,6 +260,7 @@ var _stats: StatsView
 var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
 var _hero_menu: HeroMenu
+var _inventory: InventoryView
 var _tip: TipView
 ## What is being said, and who the neighbor is (made when the hero first has one).
 var _talk: TalkView
@@ -669,8 +670,14 @@ func _build_ui() -> void:
 	_hero_menu = HeroMenu.new(_font)
 	_hero_menu.play = play_sound
 	_hero_menu.points_wanted.connect(open_stats)
+	_hero_menu.inventory_wanted.connect(open_inventory)
 	_hero_menu.tip_wanted.connect(show_tip)
 	_ui_layer.add_child(_hero_menu)
+	_inventory = InventoryView.new(_font)
+	_inventory.play = play_sound
+	_inventory.icon = item_icon
+	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
+	_ui_layer.add_child(_inventory)
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
@@ -996,6 +1003,9 @@ func close_map() -> bool:
 	if _stats.open:
 		_stats.close()
 		return true
+	if _inventory.open:
+		_inventory.close()
+		return true
 	if _hero_menu.open:
 		_hero_menu.close()
 		return true
@@ -1008,7 +1018,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _tip.open or _talk.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1060,6 +1070,28 @@ func open_hero_menu() -> void:
 	_hero_menu.show_for(_world)
 
 
+## What the hero found, to put on and take off.
+func open_inventory() -> void:
+	_release_controls()
+	_inventory.show_for(_world)
+
+
+## The picture of an item the hero can have (see [method Equipment.items]).
+func item_icon(id: String) -> Texture2D:
+	var key := "item:" + id
+	if not _textures.has(key):
+		var def := _equipment.item(id)
+		if def is WeaponDef:
+			_load_icon(key, def as WeaponDef)
+		elif def is ShieldDef:
+			_load_texture(key, "res://assets/" + (def as ShieldDef).sprite_path, (def as ShieldDef).palette_override)
+		elif def is ArrowDef:
+			_load_texture(key, "res://assets/" + ArrowDef.ICON, (def as ArrowDef).palette_override)
+		elif def is ArmorDef:
+			_load_texture(key, "res://assets/" + (def as ArmorDef).icon_path, _hero.palette)
+	return _textures.get(key, null)
+
+
 ## Pauses the game for the tip [param id].
 func show_tip(id: String) -> void:
 	var def := _world.tips.book.by_id(id) if _world.tips.book != null else null
@@ -1081,7 +1113,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _hero_menu.open or _inventory.open or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1170,6 +1202,7 @@ func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
 	_stats.refresh(_size, Rect2(_safe), _unit())
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
+	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
@@ -1451,7 +1484,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _tip.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_follow_talk(dt)
 	_keep_game(dt)
@@ -1712,6 +1745,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if _hero_menu.open:
 		_hero_menu.handle(event)
+		return
+	if _inventory.open:
+		_inventory.handle(event)
 		return
 	if _map.open:
 		_map.handle(event)
@@ -3646,6 +3682,9 @@ func _drive_beach() -> void:
 			open_hero_menu()
 		380:
 			close_map()
+			open_inventory()
+		385:
+			close_map()
 		400:
 			print("SMOKE OK beach frames=%d tile=%s hp=%d" % [_smoke_frames, _world.map.origin, _world.player.hp])
 			get_tree().quit()
@@ -3726,6 +3765,9 @@ func _drive_pose() -> void:
 		return
 	if pose.begins_with("opening"):
 		_stage_opening()
+		return
+	if pose.begins_with("inventory"):
+		_stage_inventory()
 		return
 	if pose.begins_with("tip") or pose == "hero_menu":
 		_stage_tip()
@@ -4503,6 +4545,33 @@ func _stage_opening() -> void:
 	if not _starting and (_opening == null or _opening.age >= to):
 		_frozen = true
 		shot_ready = true
+
+
+## Screenshots of the inventory: "inventory" with the coat on, "inventory=off" without it,
+## "inventory=empty" at the very start, "inventory=full" with many things.
+func _stage_inventory() -> void:
+	tuning().show_debug_overlay = false
+	var what := pose.get_slice("=", 1)
+	if _smoke_frames == 3:
+		_equipment.apply_dict(Equipment.NOTHING)
+		if what == "full":
+			for id: String in ["storm_sword", "longsword", "flame_sword", "frost_sword", "bow"]:
+				_equipment.take(id)
+			_equipment.take_shield("buckler")
+			_equipment.take_shield("tower_shield")
+			for a: ArrowDef in _equipment.arrows:
+				_equipment.found.append(a.id)
+		if what != "empty":
+			_equipment.take("short_sword")
+			_equipment.take_shield(Mission.SHIELD)
+			_equipment.take_armor(Rescue.COAT)
+		apply_equipment(true)
+		_world.stats.apply(_world)
+		_world.player.hp = _world.player.max_hp
+		if what == "off":
+			_equipment.wear(_world, Rescue.COAT, false)
+		open_inventory()
+	shot_ready = _smoke_frames > 5
 
 
 ## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;

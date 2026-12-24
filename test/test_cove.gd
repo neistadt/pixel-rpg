@@ -144,6 +144,9 @@ func test_the_sword_lies_there_until_it_is_taken() -> void:
 	check(w.gear_changed, "the view is told")
 	w.ashore.settle(w)
 	eq(w.pickups.size(), 0, "there is only one")
+	check(w.gear.wear(w, "short_sword", false) and w.weapon.unarmed, "put away")
+	w.ashore.settle(w)
+	eq(w.pickups.size(), 0, "no second one for who has it in the bag")
 	var armed := _game(_store(42), _gear())
 	eq(armed.pickups.size(), 0, "none for who has a weapon already")
 

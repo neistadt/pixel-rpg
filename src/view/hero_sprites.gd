@@ -17,6 +17,8 @@ var skin_shade: Color = Color.html("#ef7d57")
 ## The sleeve and outline colors, for an arm drawn on its own (a punch).
 var sleeve: Color = Color.html("#3b5dc9")
 var outline: Color = Color.html("#1a1c2c")
+## Every color of the look, by letter (see ramps.json).
+var palette: Dictionary = {}
 ## Direction -> arm name -> [PaperDoll.Arm] (see parts.json "arms").
 var arms: Dictionary = {}
 ## "down:0" -> ImageTexture.
@@ -74,6 +76,7 @@ func _init(hero_look: PaperDoll.Look) -> void:
 				var rest := PaperDoll.without(sprite, arm.rect)
 				_textures[key + ":-" + arm_name] = PixelAssets.make_texture(rest)
 				_white[key + ":-" + arm_name] = PixelAssets.make_texture(rest, {}, true)
+			palette = sprite.palette
 			if sprite.palette.has("p"):
 				sleeve = sprite.palette["p"]
 			if sprite.palette.has("o"):

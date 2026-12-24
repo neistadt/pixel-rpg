@@ -128,6 +128,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `backed off` | animal that left off because the hero backed away in time | |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap` | how, to what | |
+| `gear` | on, off and the item: equipped or put in the bag in the inventory (what is found is put on by itself and not noted here) | |
 | `drowned` | "mud" if in mud | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |

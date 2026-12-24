@@ -331,7 +331,7 @@ func _finish(w: GameWorld) -> void:
 	stage = Stage.DONE
 	_was_done = true
 	# Whoever went to the ruins by themselves gets it now.
-	if w.gear != null and not w.gear.shield_equipped():
+	if w.gear != null and not w.gear.has_any("Shield"):
 		_give_shield(w)
 	w.player.hp = w.player.max_hp
 	w.leveling.add(w, REWARD)
@@ -342,7 +342,7 @@ func _give_shield(w: GameWorld) -> void:
 	if w.gear == null:
 		return
 	# Whoever found something better on the way keeps it.
-	if not w.gear.shield_equipped() and w.gear.take_shield(SHIELD):
+	if not w.gear.has_any("Shield") and w.gear.take_shield(SHIELD):
 		w.gear.give_to(w)
 		w.gear_changed = true
 	w.sound("pickup")

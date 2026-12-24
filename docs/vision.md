@@ -150,6 +150,15 @@ truth; propose changes via PR, don't silently diverge.
   many (new land), and how many blows (2).
 - Not yet: chopping trees, climbing, burning, leaves falling, other biomes' trees.
 
+## Inventory (Dec 24, David)
+
+- `InventoryView`, from the player's menu: what the hero wears around their picture (weapon, bow, quiver, body,
+  shield), what else they found in the bag, and one button to equip or unequip. The GEAR screen stays for testing variants.
+- Only what was really found is in it (`Equipment.found`, saved with the game). What is found is put on right away, and what
+  it replaces goes in the bag. Things can't be thrown away yet.
+- Claude's calls: the bag weighs as much as wearing it (swimming); putting on armor doesn't heal, so taking it off
+  and on again gains nothing; without anything on the body the hero is back in their torn clothes.
+
 ## Swimming and weight (Dec 22, David)
 
 - Pushing against deep water wider than one tile hops the hero in as if down a ledge (`Swimming`; ground attribute
@@ -157,8 +166,8 @@ truth; propose changes via PR, don't silently diverge.
   one level down. In the water: no attacks, dashes or shield; stamina only drains, and never
   refills. Out of breath (tired), the hero won't go in.
 - Weight: every weapon, shield and arrow has a `weight` in kg in its data. The hero carries both
-  weapon sets and the arrows left (`GameWorld.carried_weight`, shown on the gear screen); armor
-  and an inventory will add to it. Stamina drains by TUNE Stamina "Swimming cost per second"
+  weapon sets, what they wear, what is in the bag and the arrows left (`GameWorld.carried_weight`, shown on the
+  gear screen and in the inventory). Stamina drains by TUNE Stamina "Swimming cost per second"
   (6 of 100) plus 0.5 per kg: about 8 s with the starting gear (12 kg), 16 s with nothing.
 - The way out: any shore, or up a small cliff (one level), the reverse of jumping in. So every
   way into water is also a way out, and the no-traps rule holds (`test_swimming.gd` checks it).

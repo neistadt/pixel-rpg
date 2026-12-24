@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "name": "coat_icon",
+  "width": 16,
+  "height": 14,
+  "palette": {
+    "o": "#1A1C2C",
+    "p": "#5A8FE0",
+    "q": "#3B5DC9",
+    "t": "#5A3A28",
+    "u": "#D8D8E0"
+  },
+  "pixels": [
+    "....oooooooo....",
+    "..ooppqqqqppoo..",
+    ".oppppqooqppppo.",
+    "oppppppqqppppppo",
+    "opqppqpqqpqppqpo",
+    "opppqppppppqpppo",
+    "opqppqpqqpqppqpo",
+    "opooppqppqppoopo",
+    "oqoopqppppqpooqo",
+    "ooootttuutttoooo",
+    "...opqppppqpo...",
+    "...oppqppqppo...",
+    "...opqppppqpo...",
+    "...oooooooooo..."
+  ]
+}
