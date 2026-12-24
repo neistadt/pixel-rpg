@@ -108,7 +108,19 @@ static func parse(text: String) -> SceneryDef:
 		if s.cove == null:
 			PixelAssets.last_error = "The cove is invalid"
 			return null
+		var reef := s.cove.reef
+		for id: String in reef.boulders + reef.rocks + reef.pebbles if reef != null else PackedStringArray():
+			if s.prop(id) == null:
+				PixelAssets.last_error = "The cove's reef has no prop '%s'" % id
+				return null
 	return s
+
+
+func prop(id: String) -> PropDef:
+	for p: PropDef in props:
+		if p.id == id:
+			return p
+	return null
 
 
 static func _pair(from: Array) -> Vector2:

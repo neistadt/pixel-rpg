@@ -58,6 +58,22 @@ var gate: int = 0
 var way: Array[Piece] = []
 
 
+## Rocks in the water where the cliffs run into the sea, to show that there is no way past them (null = none).
+class Rocks:
+	extends RefCounted
+	## Prop ids: ones nobody walks through, low ones, and hardly more than pebbles.
+	var boulders: PackedStringArray = []
+	var rocks: PackedStringArray = []
+	var pebbles: PackedStringArray = []
+	## How far from where one can wade they go on into deep water (tiles), fewer and fewer.
+	var reach: int = 3
+	## Part of the tiles with something on them where one can wade.
+	var thick: float = 0.6
+
+
+var reef: Rocks = null
+
+
 ## Null if [param d] is invalid.
 static func parse(d: Dictionary) -> CoveDef:
 	var c := CoveDef.new()
@@ -65,6 +81,14 @@ static func parse(d: Dictionary) -> CoveDef:
 	c.wall = int(d.get("wall", c.wall))
 	c.gate = int(d.get("gate", 0))
 	c.sea = int(d.get("sea", 0))
+	if d.has("reef"):
+		var from: Dictionary = d["reef"]
+		c.reef = Rocks.new()
+		c.reef.boulders = PackedStringArray(from.get("boulders", []))
+		c.reef.rocks = PackedStringArray(from.get("rocks", []))
+		c.reef.pebbles = PackedStringArray(from.get("pebbles", []))
+		c.reef.reach = int(from.get("reach", c.reef.reach))
+		c.reef.thick = float(from.get("thick", c.reef.thick))
 	for entry: Dictionary in d.get("way", []):
 		var p := Piece.new()
 		p.id = str(entry.get("id", ""))
@@ -112,6 +136,7 @@ func smaller(part: float) -> CoveDef:
 	c.wall = wall
 	c.gate = gate
 	c.sea = sea
+	c.reef = reef
 	for p: Piece in way:
 		if not p.open:
 			c.way.append(p)

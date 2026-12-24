@@ -62,6 +62,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	if cove != null:
 		cove.stamp(map, trees)
 		map.cove = cove
+		if store.scenery != null and store.scenery.cove != null and store.scenery.cove.reef != null:
+			props.append_array(Reef.of(cove, store.scenery, map))
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
 		for c: Vector2i in p.cells():

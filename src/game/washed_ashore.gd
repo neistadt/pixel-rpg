@@ -76,8 +76,8 @@ func _lay_sword(w: GameWorld, area: Rect2i) -> void:
 
 
 ## How the sea carries the hero (px/s): back in, until they have been
-## through the deep mud at the end of the way out. It is stronger than any swimming, wading or dashing, so nobody
-## gets around the stubborn crab and the mud that way.
+## through the deep mud at the end of the way out: then the beach has taught what it had to (David, Dec 24). It is
+## stronger than any swimming, wading or dashing, so nobody gets around the stubborn crab and the mud that way.
 func current(w: GameWorld) -> Vector2:
 	var cove := w.map.cove
 	if cove == null or w.mud.crossed:
