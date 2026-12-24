@@ -58,7 +58,13 @@ func roll(people: String, roles: Array[String], seed_value: int, known_name: Str
 	s.name = known_name if known_name != "" else _fill(_pick(rng, from["names"]), s.words, rng, own)
 	s.words["town"] = s.name
 	for role: String in roles:
-		s.owners[role] = person(people, rng)
+		var owner := person(people, rng)
+		# Nor do two keepers.
+		for _try: int in 8:
+			if not s.owners.values().any(func(o: Array) -> bool: return o[0] == owner[0]):
+				break
+			owner = person(people, rng)
+		s.owners[role] = owner
 		var ways: Dictionary = (_data["shops"] as Dictionary)[role]
 		var patterns: Array = ways.get("any", []) + ways.get(people, []) as Array
 		s.words["owner"] = str(s.owners[role][0])

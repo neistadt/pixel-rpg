@@ -209,13 +209,20 @@ func towns_in(area: Rect2i) -> Array[TownSite]:
 	var out: Array[TownSite] = []
 	if towns == null or tales == null:
 		return out
+	for f: WorldPlan.Placed in plan.features:
+		if towns.peoples.has(f.people) and f.site == towns.size:
+			_add_town(out, area, f.people, plan.site_of(f).position, f.name)
 	for one: Array in extra_towns:
-		var at: Vector2i = one[1]
-		if Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
-			if not _towns.has(at):
-				_towns[at] = TownSite.build(towns, tales, str(one[0]), at, plan.world_seed)
-			out.append(_towns[at])
+		_add_town(out, area, str(one[0]), one[1], "")
 	return out
+
+
+func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String) -> void:
+	if not Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
+		return
+	if not _towns.has(at):
+		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called)
+	to.append(_towns[at])
 
 
 ## There are dungeons like [param defs] in this world.

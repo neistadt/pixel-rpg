@@ -2237,13 +2237,14 @@ func _draw_standing(low: float, high: float) -> void:
 	var top := high
 	for one: Townsfolk.Person in _near_folk:
 		var at := Townsfolk.on_map(_world, one.at)
-		if at.y < low or at.y >= top:
+		if at.y < low or at.y >= high:
 			continue
-		_draw_neighbors(at.y, top)
+		if at.y < top:
+			_draw_neighbors(at.y, top)
+			top = at.y
 		_town_view.draw(self, one, at)
 		_draw_cover(at.x, at.y - 7.0, 12.0, 18.0)
 		_cover_with_fort(at.x, at.y - 7.0, 24.0, 28.0)
-		top = at.y
 	_draw_neighbors(low, top)
 
 
@@ -4766,7 +4767,7 @@ func _stage_land() -> void:
 		_stage_land_mountain()
 	elif pose.begins_with("land_animals"):
 		_stage_animals()
-	elif pose.begins_with("town="):
+	elif pose.begins_with("land_town="):
 		_stage_town()
 	elif pose.begins_with("land_fort"):
 		_stage_land_fort()
@@ -5288,8 +5289,8 @@ func _stage_land_dungeon() -> void:
 	shot_ready = _smoke_frames > 480
 
 
-## Screenshots of a town, "town=<people>,<where>,<seed>": square, sign, all (from far off), south, talk, or a
-## role with a storey ("inn1").
+## Screenshots of a town, "land_town=<people>,<where>": square, sign, shop, south, or a
+## role with a storey ("inn1") or with whoever is there talking ("inn_talk").
 func _stage_town() -> void:
 	if _world.land == null:
 		return
@@ -5297,13 +5298,11 @@ func _stage_town() -> void:
 	tuning().enemy_count = 0
 	tuning().animal_count = 0
 	_world.tips.on = false
-	var parts := pose.trim_prefix("town=").split(",")
+	var parts := pose.trim_prefix("land_town=").split(",")
 	var where := parts[1] if parts.size() > 1 else "square"
 	var store := _world.land.store
 	if _smoke_frames == 60:
-		var at := store.plan.tile_of(store.plan.start) + Vector2i(1, 1) * (int(parts[2]) if parts.size() > 2 else 0)
-		store.extra_towns = [[parts[0], at]]
-		warp_to(at + Vector2i(36, 30))
+		warp_to(store.plan.site_of(store.plan.first_town(parts[0])).position + Vector2i(36, 30))
 	if _smoke_frames < 200 or _world.land.loading:
 		return
 	_world.clear_enemies()
@@ -5338,7 +5337,7 @@ func _stage_town() -> void:
 	if _smoke_frames == 210 and where != "square":
 		_cinematic.stop()
 		_world.cues.clear()
-	shot_ready = _smoke_frames > 420 or (where == "square" and _smoke_frames > 270)
+	shot_ready = _smoke_frames > 262
 
 
 ## Screenshots of a fort, "land_fort=<where>": front, yard, passage, or a kind of room

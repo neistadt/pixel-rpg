@@ -381,6 +381,9 @@ func _pave() -> void:
 				_ground[c] = _own.ground["near"]
 			elif _own.ground.has("patches") and share > 0.66:
 				_ground[c] = _own.ground["patches"]
+			else:
+				# Kept short, whatever grew there.
+				_ground[c] = _own.ground["lawn"] if share < 0.5 else _own.ground["meadow"]
 		if _on_square(c, 0.6):
 			_ground[c] = _own.ground["square"]
 		if (_street.has(c) or _on_square(c)) and not _taken.has(c):
