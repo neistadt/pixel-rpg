@@ -139,7 +139,7 @@ Keep it current when something important changes.
   `FortPainter` paints it from the tiles in `assets/sprites/fort/`, ahead of time on a worker.
 - Continue (Dec 22): see vision "The larger world". New state that must survive closing the game goes
   in `SavedGame` (as an added entry with a fallback, so older saves still load).
-- Inventory (Dec 24): see vision "Inventory". `scripts/screenshot.sh ... --pose=inventory` (also `inventory=off`, `empty`, `bare`, `full`, `look`, `look_bow`, `compare`, `drag`, `scroll`; `lesson=N`, `lesson_bare=N`: step N of its lesson) shows it.
+- Inventory (Dec 24): see vision "Inventory". `scripts/screenshot.sh ... --pose=inventory` (also `inventory=off`, `empty`, `bare`, `full`, `look`, `look_bow`, `compare`, `ring`, `keys`, `keys_none`, `keys_many`, `drag`, `scroll`; `lesson=N`, `lesson_bare=N`: step N of its lesson) shows it.
 - XP and levels (Dec 22): see vision "XP and levels". `scripts/screenshot.sh ... --pose=level_gain|level_up_40`
   stages it (level_up_40: 40% into the light); `--pose=points` the screen to spend points on.
 - Opening scene and ocean waves (Dec 22): see vision "The larger world".

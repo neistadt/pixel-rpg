@@ -164,6 +164,8 @@ truth; propose changes via PR, don't silently diverge.
 - Nothing is put on for the player (David, Dec 24: what is better won't be obvious once items get richer), unless it replaces nothing: the
   sword goes in the empty hand, the shield on the empty arm (`Equipment.find`). Rags count as something. Everything else waits in the bag.
 - COMPARE in the popup (David, Dec 24): what is worn there next to the item, line by line, better in green, worse in red (`Equipment.compare`).
+- Keyring (David, Dec 24; `Keyring`, `keys.json`): keys don't lie in the bag. KEYS in the inventory lists every key by name, where it was
+  found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be
   swapped with what is worn, whatever it is and whether or not the first quest was played (David, Dec 24: tutorials are tied to actions, not to
   story beats), with the tutorial on and no enemy near, the real screens are darkened but for the thing to tap: the menu, the inventory, the item, what it does, comparing, equipping. Without a shirt on, the

@@ -138,6 +138,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `zone` | its name | its difficulty |
 | `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
+| `key` | found, used and which key (`keys.json`); looked: the keyring was opened | |
 | `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; on, off = the player switched it | |
 | `tip_skipped` | tip that was tapped away without looking at it (a bot's choice; a player's within 1.5 s) | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
