@@ -180,6 +180,29 @@ func _armor(id: String) -> ArmorDef:
 	return null
 
 
+## The hero of [param w] finds an item. It goes on by itself only if it replaces nothing, else in the bag: what is
+## better is for the player to say (David, Dec 24). The first armor waits in the bag anyway while the tutorial has its lesson to give.
+## False if there is no such item.
+func find(w: GameWorld, id: String) -> bool:
+	var place := place_of(id)
+	if place == "":
+		return false
+	if items().has(id):
+		return true
+	var goes_on := worn(place) == "" and not (_armor(id) != null and not _is_rag(id) and w.tips.waits_for_gear())
+	if goes_on:
+		if not take(id) and not take_shield(id):
+			take_armor(id)
+		give_to(w)
+		w.gear_changed = true
+	else:
+		found.append(id)
+		w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, "%s: IN YOUR BAG" % str(item(id).get("display_name")).to_upper(), Actors.Gain.Kind.ARROWS))
+	w.note("gear", ("found, on " if goes_on else "found, bag ") + id)
+	w.save_wanted = true
+	return true
+
+
 # ------------------------------------------------------------------ the inventory
 
 ## Everything the hero has, worn or in the bag, oldest first.
@@ -257,34 +280,67 @@ func item(id: String) -> RefCounted:
 	return null
 
 
-## What there is to know about an item: [what, how much] each.
+## What there is to know about an item: [what, how much, how good (null = no better or worse)] each.
 func details(id: String) -> Array[Array]:
 	var def := item(id)
 	var place := place_of(id)
-	var out: Array[Array] = [["Worn as", place]]
+	var out: Array[Array] = [["Worn as", place, null]]
 	if def is ArmorDef:
-		out.append(["Defense", "+%d" % (def as ArmorDef).defense])
+		out.append(["Defense", "+%d" % (def as ArmorDef).defense, float((def as ArmorDef).defense)])
 	elif def is ShieldDef:
-		out.append(["Arc", "%d degrees" % roundi((def as ShieldDef).arc_degrees)])
+		out.append(["Arc", "%d degrees" % roundi((def as ShieldDef).arc_degrees), (def as ShieldDef).arc_degrees])
 		if is_worn(id) and not melee_shield_free():
-			out.append(["No hand free", ""])
+			out.append(["No hand free", "", null])
 	elif def is ArrowDef:
 		var a := def as ArrowDef
-		out.append(["Damage", str(a.damage)])
+		out.append(["Damage", str(a.damage), float(a.damage)])
 		if a.element != "none":
-			out.append(["Element", a.element.capitalize()])
+			out.append(["Element", a.element.capitalize(), null])
 		if a.pierce > 0:
-			out.append(["Pierces", str(a.pierce)])
+			out.append(["Pierces", str(a.pierce), float(a.pierce)])
 	elif def is WeaponDef:
 		var w := def as WeaponDef
-		out.append(["Hands", "Both" if w.two_handed else "One"])
+		out.append(["Hands", "Both" if w.two_handed else "One", null])
 		if w.element != "none":
-			out.append(["Element", w.element.capitalize()])
-		out.append(["Range", "%.0f tiles" % (w.shot_range / GridPhysics.TILE)] if w.ranged else ["Reach", "x%.1f" % w.reach])
-		out.append(["Charge", "%d levels" % w.levels()])
+			out.append(["Element", w.element.capitalize(), null])
+		out.append(["Range", "%.0f tiles" % (w.shot_range / GridPhysics.TILE), w.shot_range] if w.ranged else ["Reach", "x%.1f" % w.reach, w.reach])
+		out.append(["Charge", "%d levels" % w.levels(), float(w.levels())])
 	if def != null:
-		out.append(["Weight", "%.1f kg" % float(def.get("weight"))])
+		out.append(["Weight", "%.1f kg" % float(def.get("weight")), -float(def.get("weight"))])
 	return out
+
+
+## An item held against what is worn in its place: [what, how much there, how much here, 1 better / -1 worse / 0] each.
+## Empty if nothing is worn there, or it is that item.
+func compare(id: String) -> Array[Array]:
+	var other := worn(place_of(id))
+	var out: Array[Array] = []
+	if other == "" or other == id:
+		return out
+	var here := details(id).filter(func(row: Array) -> bool: return str(row[0]) != "Worn as")
+	var there := details(other).filter(func(row: Array) -> bool: return str(row[0]) != "Worn as")
+	var names: Array[String] = []
+	for row: Array in there + here:
+		if not names.has(str(row[0])):
+			names.append(str(row[0]))
+	# What both have comes first, weight last.
+	names.erase("Weight")
+	names.append("Weight")
+	for what: String in names:
+		var a: Array = _row(there, what)
+		var b: Array = _row(here, what)
+		var better := 0
+		if a[2] != null or b[2] != null:
+			better = int(signf(float(b[2] if b[2] != null else 0.0) - float(a[2] if a[2] != null else 0.0)))
+		out.append([what, a[1], b[1], better])
+	return out
+
+
+static func _row(rows: Array, what: String) -> Array:
+	for row: Array in rows:
+		if str(row[0]) == what:
+			return row
+	return [what, "-", null]
 
 
 ## The bag's pockets, "" where one is empty. What is new in the bag goes in the first empty one.
@@ -377,9 +433,33 @@ func has_any(place: String) -> bool:
 	return items().any(func(id: String) -> bool: return place_of(id) == place and not _is_rag(id))
 
 
+## The defense of what is worn in one place.
+func defense_at(place: String) -> int:
+	return (clothes[place] as ArmorDef).defense if clothes.has(place) else 0
+
+
 ## Whether they wear any armor.
 func is_armored() -> bool:
 	return clothes.values().any(func(a: ArmorDef) -> bool: return not _is_rag(a.id))
+
+
+## What the lesson about the inventory is about: the newest thing in the bag that could take the place of what is worn, or
+## armor for an empty place; "" = nothing yet. Rags are nothing to change into.
+func to_try() -> String:
+	var inside := bag()
+	inside.reverse()
+	for id: String in inside:
+		if not _is_rag(id) and (worn(place_of(id)) != "" or _armor(id) != null):
+			return id
+	return ""
+
+
+## The first piece of armor in the bag, or "".
+func armor_in_bag() -> String:
+	for id: String in bag():
+		if _armor(id) != null and not _is_rag(id):
+			return id
+	return ""
 
 
 ## Clothes that protect from nothing.

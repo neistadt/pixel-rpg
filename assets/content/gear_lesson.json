@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "notes": "The tutorial's lesson about the inventory, on the real screens, the first time something lies in the bag that could take the place of what is worn, whatever it is (see GearLesson, LessonView and Equipment.to_try). at: what is pointed at. tap: true = the player goes on by tapping that very thing, else by NEXT. only: worn = only if something is worn where the item goes, bare = only if nothing is, armor = only for armor, other = only for the rest. {item}: its name, for any item, so no 'a' before it.",
+  "steps": [
+    {"id": "menu", "at": "hero_button", "tap": true, "say": "New in your bag: {item}. Tap your face to open your menu."},
+    {"id": "inventory", "at": "inventory", "tap": true, "say": "Your bag is in here. Tap Inventory."},
+    {"id": "pick", "at": "item", "tap": true, "say": "There it is. Tap it for a closer look."},
+    {"id": "stats", "at": "details", "only": "armor", "say": "This is what it does. Defense softens hits. Weight tires you when you swim."},
+    {"id": "stats", "at": "details", "only": "other", "say": "This is what it does. Weight tires you when you swim."},
+    {"id": "compare", "at": "compare", "tap": true, "only": "worn", "say": "Is it better than what you use now? Tap Compare."},
+    {"id": "compared", "at": "details", "only": "worn", "say": "On the left what you use now, on the right the {item}. Green is better, red is worse."},
+    {"id": "nothing_to_compare", "at": "compare", "only": "bare", "say": "You have nothing on there now. When you do, Compare shows the two side by side."},
+    {"id": "equip", "at": "wear", "tap": true, "say": "What you use is up to you. Tap Equip to put it on."},
+    {"id": "done", "at": "place", "say": "Now you use it. When you find something and that place is taken, it waits in your bag, so have a look."}
+  ]
+}

@@ -11,6 +11,10 @@ const LOOK_EVERY := 0.1
 const OFF := 3.0
 ## In the log: a tip was tapped away before anyone could have looked at it.
 const SKIPPED := "tip_skipped"
+## The lesson about the inventory ([GearLesson]), the first time something could be swapped, whatever it is and wherever
+## it is from (David, Dec 24), with no enemy within so many tiles.
+const GEAR := "gear"
+const GEAR_PEACE := 7.0
 
 var book: TipDef.Book = null
 var on: bool = false
@@ -78,6 +82,11 @@ func update(w: GameWorld) -> void:
 	# Not in the middle of a move.
 	if w.time < _quiet_until or w.player.holding or w.is_dashing() or w.swim.active and not w.swim.in_mud or w.ledge_hop >= 0.0 or w.player.hp <= 0:
 		return
+	if waits_for_gear() and w.gear != null and w.gear.to_try() != "" and not w.swim.active and _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0:
+		seen[GEAR] = true
+		wanted = GEAR
+		w.note("tip", GEAR)
+		return
 	for t: TipDef in book.tips:
 		if seen.has(t.id) or done.has(t.id) or t.after.any(func(id: String) -> bool: return not seen.has(id) and not done.has(id)):
 			continue
@@ -88,6 +97,11 @@ func update(w: GameWorld) -> void:
 			wanted = t.id
 			w.note("tip", t.id)
 			return
+
+
+## The lesson about the inventory is still to come.
+func waits_for_gear() -> bool:
+	return on and not seen.has(GEAR)
 
 
 func _is_time(w: GameWorld, t: TipDef) -> bool:

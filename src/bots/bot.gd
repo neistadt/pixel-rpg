@@ -127,6 +127,7 @@ func decide(w: GameWorld) -> HeroControls:
 		learning.fought += 1.0 / _rate
 	if _step % _steps(1.0) == 0:
 		skill = learning.skill()
+		_dress(w)
 	if _step % LOOK_EVERY == 0:
 		_look(w)
 		if _rng.randf() < skill.lapses / 60.0 * LOOK_EVERY / _rate:
@@ -358,6 +359,13 @@ func _is_with_pet(w: GameWorld) -> bool:
 	else:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 	return true
+
+
+## Puts on armor from the bag that is better than what they wear (a player does it in the inventory).
+func _dress(w: GameWorld) -> void:
+	var id := w.gear.armor_in_bag() if w.gear != null else ""
+	if id != "" and (w.gear.item(id) as ArmorDef).defense > w.gear.defense_at(w.gear.place_of(id)):
+		w.gear.wear(w, id, true)
 
 
 ## Do broken branches lie right in front of the hero?

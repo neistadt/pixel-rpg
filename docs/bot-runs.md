@@ -129,7 +129,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `backed off` | animal that left off because the hero backed away in time | |
 | `tired` | what used up the stamina | |
 | `dash`, `hop`, `swap` | how, to what | |
-| `gear` | on, off and the item: equipped or put in the bag in the inventory (what is found is put on by itself and not noted here) | |
+| `gear` | on, off and the item: equipped or put in the bag in the inventory (bots put on armor with more defense within a second); found, on / found, bag and the item: a find that went on by itself (nothing to replace) or in the bag; compare and the item | |
 | `drowned` | "mud" if in mud | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
 | `level` | | the new level |
@@ -138,7 +138,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `zone` | its name | its difficulty |
 | `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
-| `tip` | tip of the tutorial that came up (`tips.json`); on, off = the player switched it | |
+| `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; on, off = the player switched it | |
 | `tip_skipped` | tip that was tapped away without looking at it (a bot's choice; a player's within 1.5 s) | |
 | `land` | the kind of land (plains, forest), with each `zone` | its difficulty |
 | `woods` | in, out: the hero comes among trees and leaves them | out: seconds spent there |

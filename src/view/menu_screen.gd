@@ -67,6 +67,11 @@ func handle(event: InputEvent) -> void:
 			return
 
 
+## Where a button is, as of the last frame.
+func area_of(id: String) -> Rect2:
+	return _rects.get(id, Rect2())
+
+
 ## A button was tapped.
 func _choose(_id: String) -> void:
 	pass
