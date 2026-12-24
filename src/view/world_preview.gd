@@ -2,7 +2,7 @@ class_name WorldPreview
 extends Control
 ## Full-screen look at a [WorldPlan] (TUNE Worldgen): the whole world with its zones, rivers and
 ## features, before it can be walked. Tap a zone to read about it; NEW rolls another world,
-## DANGER colors zones by difficulty. Plans are made on a background thread.
+## DANGER colors zones by difficulty, OWNERS by whose they are. Plans are made on a background thread.
 
 const BACK := Color("#1a1c2c")
 const TEXT := Color("#f4f4f4")
@@ -14,9 +14,14 @@ const FEATURE := Color("#b13e53")
 const BORDER := Color("#1a1c2c")
 const RIDGE := Color("#c4cad6")
 const PASS := Color("#ffcd75")
+const TOWN := Color("#f4f4f4")
+const FREE := Color("#5a6070")
 const EASY := Color("#38b764")
 const MEDIUM := Color("#ffcd75")
 const HARD := Color("#b13e53")
+## What the picture shows, and the button that leads to each.
+enum { LAND, DANGER, OWNERS }
+const VIEWS: Array[String] = ["LAND", "DANGER", "OWNERS"]
 ## Tiles the hero walks in a minute (move speed 120 px/s, 16 px tiles).
 const TILES_PER_MINUTE := 450.0
 ## The picture is at most about this many pixels per side.
@@ -32,16 +37,17 @@ var _tuning: Tuning
 var _safe: Rect2 = Rect2()
 var _unit: float = 1.0
 var _buttons: HBoxContainer
-var _danger_button: Button
+var _view_button: Button
 var _walk_button: Button
 ## Where this world is stored once it is walked in.
 var _folder: String = ""
-var _danger: bool = false
+var _view: int = LAND
 var _picked: int = WorldPlan.NO_ZONE
 var _seed: int = 0
+var _race: String = ""
 ## Picture pixels per plan cell.
 var _detail: int = 1
-## Plain, then by difficulty.
+## One for each of [constant VIEWS].
 var _pictures: Array[ImageTexture] = []
 var _task: int = -1
 var _made: WorldPlan = null
@@ -61,7 +67,7 @@ func _init(font: PixelAssets.PixelFont, tuning: Tuning, ui_scale: float) -> void
 	_buttons.add_theme_constant_override("separation", int(8 * ui_scale))
 	add_child(_buttons)
 	_button("NEW", ui_scale, func() -> void: _make(GameView.fresh_seed()))
-	_danger_button = _button("DANGER", ui_scale, func() -> void: show_danger(not _danger))
+	_view_button = _button(VIEWS[1], ui_scale, func() -> void: show_view((_view + 1) % VIEWS.size()))
 	_walk_button = _button("WALK", ui_scale, start_walk)
 	_button("CLOSE", ui_scale, func() -> void: visible = false)
 
@@ -87,8 +93,9 @@ func _exit_tree() -> void:
 		_task = -1
 
 
-## Shows the world of [param seed_value] with the sizes set in TUNE.
-func open(seed_value: int, safe: Rect2, unit: float) -> void:
+## Shows the world of [param seed_value] with the sizes set in TUNE, for a hero of [param race].
+func open(seed_value: int, safe: Rect2, unit: float, race: String) -> void:
+	_race = race
 	visible = true
 	layout(safe, unit)
 	_make(seed_value)
@@ -103,9 +110,9 @@ func layout(safe: Rect2, unit: float) -> void:
 	queue_redraw()
 
 
-func show_danger(on: bool) -> void:
-	_danger = on
-	_danger_button.text = "LAND" if on else "DANGER"
+func show_view(view: int) -> void:
+	_view = view
+	_view_button.text = VIEWS[(view + 1) % VIEWS.size()]
 	queue_redraw()
 
 
@@ -133,9 +140,10 @@ func _make(seed_value: int) -> void:
 	var options := WorldPlanner.Options.from_tuning(_tuning)
 	_folder = LandStore.folder_for(seed_value, options)
 	var folder := _folder
+	var race := _race
 	_task = WorkerThreadPool.add_task(func() -> void:
-		_made = LandStore.plan_for(folder, _def, options, seed_value)
-		_made_images = [paint(_def, _made, false), paint(_def, _made, true)], false, "plan world")
+		_made = LandStore.plan_for(folder, _def, options, seed_value, race)
+		_made_images = [paint(_def, _made, LAND), paint(_def, _made, DANGER), paint(_def, _made, OWNERS)], false, "plan world")
 	queue_redraw()
 
 
@@ -164,14 +172,14 @@ static func detail(cells: int) -> int:
 
 
 ## The plan as a picture, [method detail] pixels per cell, north up.
-static func paint(def: WorldDef, p: WorldPlan, danger: bool) -> Image:
+static func paint(def: WorldDef, p: WorldPlan, view: int) -> Image:
 	var d := detail(p.size)
 	var side := p.size * d
 	var image := Image.create_empty(side, side, false, Image.FORMAT_RGB8)
 	for i: int in p.kind.size():
 		var c := p.cell_at(i)
 		var at := Vector2i(c.x * d, (p.size - 1 - c.y) * d)
-		image.fill_rect(Rect2i(at, Vector2i(d, d)), _cell_color(def, p, i, danger))
+		image.fill_rect(Rect2i(at, Vector2i(d, d)), _cell_color(def, p, i, view))
 	for i: int in p.kind.size():
 		if p.has_river(i):
 			_paint_river(image, p, i, d)
@@ -203,7 +211,7 @@ static func _paint_closed(image: Image, p: WorldPlan, d: int) -> void:
 			image.fill_rect(line, PASS if p.is_open(i, j) else RIDGE)
 
 
-static func _cell_color(def: WorldDef, p: WorldPlan, i: int, danger: bool) -> Color:
+static func _cell_color(def: WorldDef, p: WorldPlan, i: int, view: int) -> Color:
 	match p.kind[i]:
 		WorldPlan.OCEAN:
 			return OCEAN
@@ -213,9 +221,12 @@ static func _cell_color(def: WorldDef, p: WorldPlan, i: int, danger: bool) -> Co
 			return WATER
 	var z := p.zones[p.zone[i]]
 	var c := def.lands[z.land].color
-	if danger:
+	if view == DANGER:
 		var t := (z.difficulty - 1.0) / maxi(1, def.difficulty_levels - 1)
 		c = EASY.lerp(MEDIUM, t * 2.0) if t < 0.5 else MEDIUM.lerp(HARD, t * 2.0 - 1.0)
+	elif view == OWNERS:
+		var owner := def.people(z.people)
+		c = owner.color if owner != null else FREE
 	else:
 		# Mountains and hills show through whatever the zone is.
 		if p.kind[i] == WorldPlan.MOUNTAIN:
@@ -273,12 +284,14 @@ func _draw() -> void:
 	if plan == null:
 		_text("MAKING THE WORLD...", r.get_center() - Vector2(PixelText.width(_font, "MAKING THE WORLD...") * _unit / 2.0, 0.0), GOLD)
 		return
-	draw_texture_rect(_pictures[1 if _danger else 0], r, false)
+	draw_texture_rect(_pictures[_view], r, false)
 	var cell := r.size.x / plan.size
 	if _picked >= 0:
 		_outline(_picked, r, cell)
 	for f: WorldPlan.Placed in plan.features:
-		_marker(_on_screen(f.cell, r, cell), FEATURE)
+		if f.name == "":
+			_marker(_on_screen(f.cell, r, cell), FEATURE)
+	_draw_towns(r, cell)
 	_marker(_on_screen(plan.start, r, cell), TEXT)
 	var room := _safe.end.x - column.x - _unit * 2.0
 	for line: Array in _lines():
@@ -299,18 +312,20 @@ func _lines() -> Array[Array]:
 	if _safe.size.x > _safe.size.y:
 		lines.append([_headline(), GOLD])
 	if _picked < 0:
-		lines.append(["TAP A ZONE. WHITE: START. RED: DUNGEON. WALK GOES TO THE ZONE YOU TAPPED, OR TO THE START.", TEXT])
+		lines.append(["TAP A ZONE. WHITE: START. RED: DUNGEON. ROUND: TOWN. WALK GOES TO THE ZONE YOU TAPPED, OR TO THE START.", TEXT])
 		return lines
 	var z := plan.zones[_picked]
 	lines.append([z.name, GOLD])
 	lines.append(["%s, DIFFICULTY %d%s" % [_def.lands[z.land].name, z.difficulty, " (POCKET)" if z.pocket else ""], TEXT])
+	if _def.people(z.people) != null:
+		lines.append(["LAND OF THE " + _def.people(z.people).name, TEXT])
 	lines.append(["ABOUT %.1f MIN ACROSS" % (plan.zone_width_tiles(_picked) / TILES_PER_MINUTE), TEXT])
 	var here := PackedStringArray()
 	if _picked == plan.start_zone():
 		here.append("START")
 	for f: WorldPlan.Placed in plan.features:
 		if f.zone == _picked:
-			here.append(_def.feature(f.feature).name)
+			here.append(_def.feature(f.feature).name if f.name == "" else "%s %s" % [_def.feature(f.feature).name, f.name])
 	if not here.is_empty():
 		lines.append([", ".join(here), TEXT])
 	return lines
@@ -318,6 +333,24 @@ func _lines() -> Array[Array]:
 
 func _on_screen(cell: Vector2i, r: Rect2, px: float) -> Vector2:
 	return r.position + Vector2(cell.x + 0.5, plan.size - cell.y - 0.5) * px
+
+
+## Towns in the color of their people, capitals larger, and the roads there are.
+func _draw_towns(r: Rect2, px: float) -> void:
+	for road: PackedInt32Array in plan.roads:
+		var line := PackedVector2Array()
+		for i: int in road:
+			line.append(_on_screen(plan.cell_at(i), r, px))
+		draw_polyline(line, PASS, maxf(1.0, _unit * 0.7))
+	for f: WorldPlan.Placed in plan.features:
+		var owner := _def.people(f.people)
+		if owner == null:
+			continue
+		var at := _on_screen(f.cell, r, px)
+		var half := _unit * (3.5 if f.feature == "capital" else 2.5)
+		draw_circle(at, half + _unit, BACK)
+		draw_circle(at, half, TOWN)
+		draw_circle(at, half - _unit, owner.color.darkened(0.2))
 
 
 func _marker(at: Vector2, color: Color) -> void:

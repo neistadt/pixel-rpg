@@ -177,7 +177,7 @@ func test_going_on_up_in_a_tower() -> void:
 	other.resume(stream, game)
 	other.update(0.01)
 	eq(other.map.storey, 1, "and back there")
-	near(other.player.x, g.player.x, 0.5, "on the same spot")
+	near(other.player.x + other.map.origin.x * GridPhysics.TILE, g.player.x + g.map.origin.x * GridPhysics.TILE, 0.5, "on the same spot")
 
 
 func test_enemies_live_in_it() -> void:

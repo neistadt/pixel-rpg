@@ -152,7 +152,7 @@ func unpack_land(folder: String) -> void:
 func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 	for file: String in DirAccess.get_files_at(folder):
 		var bytes := FileAccess.get_file_as_bytes(folder.path_join(file))
-		if file == LandStore.PLAN_FILE or file == LandStore.COVE_FILE or file == LandStore.HOME_FILE:
+		if file == LandStore.PLAN_FILE or file.ends_with(LandStore.COVE_FILE) or file.ends_with(LandStore.HOME_FILE) or file.ends_with(LandStore.BEGUN_FILE):
 			land[file] = bytes
 		elif file.begins_with("land_"):
 			var chunks: Dictionary = bytes_to_var(bytes)
