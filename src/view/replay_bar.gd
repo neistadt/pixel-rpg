@@ -115,7 +115,10 @@ static func style_name(id: String) -> String:
 ## "AVERAGE BOT, SWORD   1:05 / 20:00"
 func line() -> String:
 	var info := player.run.info
-	return "%s BOT, %s   %s" % [str(info.get("skill", "")).to_upper(), style_name(str(info.get("style", ""))).to_upper(), player.progress()]
+	var who := "%s bot" % info.get("skill", "")
+	if info.has("style"):
+		who += ", " + style_name(str(info["style"]))
+	return "%s   %s" % [who.to_upper(), player.progress()]
 
 
 func _draw() -> void:

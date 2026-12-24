@@ -42,12 +42,12 @@ func _orders(rules: RunRules) -> Array[BotRun.Order]:
 	var first := _number("seed", 1)
 	var common := rules.common_enemies()
 	for skill: String in SKILLS:
-		for style: String in STYLES:
-			# The long ones first, so that all shards end at about the same time.
-			for i: int in _number("journeys", 2):
-				var o := _order(BotRun.JOURNEY, skill, style, first + i)
-				o.limit = _number("minutes", 30) * 60.0
-				out.append(o)
+		# The long ones first, so that all shards end at about the same time. Everybody starts with
+		# nothing, so there is one style.
+		for i: int in _number("journeys", 6):
+			var o := _order(BotRun.JOURNEY, skill, LiveBot.STYLE, first + i)
+			o.limit = _number("minutes", 30) * 60.0
+			out.append(o)
 	for skill: String in SKILLS:
 		for style: String in STYLES:
 			for i: int in _number("bosses", 12):

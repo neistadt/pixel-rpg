@@ -8,8 +8,8 @@ on:
   workflow_dispatch:
     inputs:
       journeys:
-        description: "Whole journeys per kind of bot (9 kinds)"
-        default: "4"
+        description: "Whole journeys for each skill (clumsy, average, skilled)"
+        default: "12"
       minutes:
         description: "Longest journey, in minutes of play"
         default: "30"
@@ -52,7 +52,7 @@ jobs:
           for n in "$JOURNEYS" "$MINUTES" "$FIGHTS"; do
             [[ "$n" =~ ^[0-9]{1,3}$ ]] || { echo "Not a number: $n"; exit 1; }
           done
-          machines=$(( (10#$JOURNEYS * 9 + 3) / 4 + 1 ))
+          machines=$(( (10#$JOURNEYS * 3 + 3) / 4 + 1 ))
           if [ "$machines" -gt 15 ]; then machines=15; fi
           echo "machines=$machines" >> "$GITHUB_OUTPUT"
           echo "list=[$(seq -s, 0 $((machines - 1)))]" >> "$GITHUB_OUTPUT"

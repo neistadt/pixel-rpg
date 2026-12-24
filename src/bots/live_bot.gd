@@ -7,6 +7,8 @@ extends RunPlayer
 
 ## Goes on this long after the boss (s).
 const AFTER_BOSS := 5.0
+## Fights with what there is to be found: only swords, so far.
+const STYLE := "sword"
 ## What the bot is doing ([member Bot.doing]), for whoever watches.
 const DOING: Dictionary = {
 	"wander": "EXPLORING", "water": "FOLLOWING THE WATER", "look": "HAVING A LOOK", "entrance": "GOING INTO A DUNGEON", "explore": "EXPLORING THE DUNGEON", "stairs": "TAKING THE STAIRS",
@@ -16,9 +18,7 @@ const DOING: Dictionary = {
 }
 
 var _skill: BotSkill
-var _style: BotSkill.Style
-var _view: Vector2
-var _pace: BotLearning.Pace
+var _bots: BotSkill.Book
 var _bot: Bot = null
 var _time: float = 0.0
 var _won_at: float = -1.0
@@ -26,32 +26,29 @@ var _won_at: float = -1.0
 var _news_at: float = -100.0
 
 
-func _init(skill: BotSkill, style: BotSkill.Style, view: Vector2, seed_value: int, pace: BotLearning.Pace) -> void:
+func _init(skill: BotSkill, bots: BotSkill.Book, seed_value: int) -> void:
 	var about := RunRecording.new()
-	about.info = {"kind": BotRun.JOURNEY, "skill": skill.id, "style": style.id}
+	about.info = {"kind": BotRun.JOURNEY, "skill": skill.id}
 	about.world_seed = seed_value
 	about.look = BotRun.look_for(seed_value)
-	if style.melee and not style.bow:
-		# As everybody starts; there is no bow to be found yet.
-		about.gear = Equipment.NOTHING
+	# As everybody starts. The bots differ in how well they play, not in what they bring.
+	about.gear = Equipment.NOTHING
 	super(about)
 	_skill = skill
-	_style = style
-	_view = view
-	_pace = pace
+	_bots = bots
 	_going_to = -1
 
 
 ## The same kind of bot, for another game.
 func another() -> LiveBot:
-	return LiveBot.new(_skill, _style, _view, randi_range(1, 999999), _pace)
+	return LiveBot.new(_skill, _bots, randi_range(1, 999999))
 
 
 ## It plays with the rules' step of this device (steps a second).
 func begin(w: GameWorld, rate: int) -> void:
 	run.step_rate = rate
 	w.play_log.on = true
-	_bot = Bot.new(_skill, _style, _view, rate, run.world_seed, _pace)
+	_bot = Bot.new(_skill, _bots.style(STYLE), _bots.view, rate, run.world_seed, _bots.pace)
 
 
 func is_live() -> bool:

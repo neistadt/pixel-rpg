@@ -129,6 +129,7 @@
   "eyeAdaptation": true,
   "eyeAdaptTime": 1.6,
   "openingScene": true,
+  "stormScene": true,
   "oceanWaves": true,
   "waveTime": 6.5,
   "stepVolume": 0.6,

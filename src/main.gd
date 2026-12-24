@@ -5,7 +5,7 @@ extends Node
 ## dungeon; with `--beach` too it starts where a real game does.
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
-## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill,style> --from=<second> (a bot plays)] saves the screen after a couple of
+## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -62,9 +62,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.replay = RunRecording.from_bytes(FileAccess.get_file_as_bytes(arg.trim_prefix("--replay=")))
 			_replay_from = 0.0
 		elif arg.begins_with("--live-bot="):
-			var kind := arg.trim_prefix("--live-bot=").split(",")
 			var book := BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
-			game = _live_game(LiveBot.new(book.skill(kind[0]), book.style(kind[1]), book.view, 5, book.pace))
+			game = _live_game(LiveBot.new(book.skill(arg.trim_prefix("--live-bot=")), book, 5))
 			_replay_from = 0.0
 		elif arg.begins_with("--from="):
 			_replay_from = arg.trim_prefix("--from=").to_float()
