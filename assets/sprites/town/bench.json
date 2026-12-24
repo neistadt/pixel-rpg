@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "name": "bench",
+  "width": 32,
+  "height": 16,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#D9B27A",
+    "c": "#B98650"
+  },
+  "pixels": [
+    ".aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+    ".abbbbbbbbbbbbbbbbbbbbbbbbbbbba.",
+    ".acccccccccccccccccccccccccccca.",
+    ".acccccccccccccccccccccccccccca.",
+    ".acccccccccccccccccccccccccccca.",
+    ".aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+    "................................",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbba",
+    "acccccccccccccccccccccccccccccca",
+    "acccccccccccccccccccccccccccccca",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "...aaa....................aaa...",
+    "...aaa....................aaa...",
+    "...aaa....................aaa...",
+    "...aaa....................aaa..."
+  ]
+}

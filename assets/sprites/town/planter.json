@@ -1,0 +1,39 @@
+{
+  "formatVersion": 1,
+  "name": "planter",
+  "width": 32,
+  "height": 19,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#D05F4A",
+    "c": "#43873C",
+    "d": "#FFD36B",
+    "e": "#66A544",
+    "f": "#2F6B36",
+    "g": "#E9E4F2",
+    "h": "#D2CDBE",
+    "i": "#918C88",
+    "j": "#6E6A6C"
+  },
+  "pixels": [
+    "................................",
+    "...aa....aa....aaa.....aa.......",
+    "..abbaaaacca..addeaa.aacca.aaaa.",
+    "..abbfeeeeccaacddcccabbcffaggeea",
+    "..afffeeeeccaaccacccabbaffaggeea",
+    "...aaaaeeggabbaeccggaaaaaccffeea",
+    "..affaddcggabbaeccggafffddcffeea",
+    "..affaddaaaaffccaaaaafffddaaaaa.",
+    "aaaaafccaaaaaffcfeaffaaffeeaaaaa",
+    "aaaaafccaaaaaffffeaffeeffeeaaaaa",
+    "ahhhhhhhhhhhhhhhhhhheeehhhhhhhha",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aiiiiiiijiiiiiiiijiiiiiiiijiiiia",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+}

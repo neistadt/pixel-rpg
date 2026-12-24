@@ -61,7 +61,7 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 ## fills {name}. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
 	var key := cue_id.get_slice(":", 0)
-	if key not in ["boss", "zone", "level", "town", "waypoint"]:
+	if key not in ["boss", "zone", "level", "waypoint"]:
 		key = cue_id.get_slice("/", 0)
 	if not _moments.has(key):
 		return false
@@ -70,7 +70,7 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 	subtitle = floor_name(cue_id)
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
-	_zone = key == "zone" or key == "town"
+	_zone = key == "zone"
 	var quick := boss or key == "level" or key == "waypoint"
 	fade_in = FADE_IN if quick else place_wipe
 	fade_out = FADE_OUT if quick else place_wipe

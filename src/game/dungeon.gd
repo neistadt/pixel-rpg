@@ -119,6 +119,8 @@ var cove: Cove = null
 var home: Homestead = null
 ## The waypoints on it or beside it.
 var waypoints: Array[WaypointSites.Site] = []
+## The towns that reach into it.
+var towns: Array[TownSite] = []
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
 ## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
 ## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).

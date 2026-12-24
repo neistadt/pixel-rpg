@@ -5,7 +5,6 @@
   "area:outdoors": {"text": "The Outdoors", "letterbox": false, "hold": 1.6},
   "level": {"text": "Level {name}", "letterbox": false, "hold": 1.0},
   "waypoint": {"text": "Waypoint awake", "subtitle": "Touch it to travel between them", "letterbox": false, "hold": 1.6},
-  "town": {"text": "{name}", "subtitleBelow": "Town found: +{n} XP", "letterbox": false, "hold": 2.0},
   "zone": {"text": "{name}", "subtitleBelow": "New land: +{n} XP", "letterbox": false, "hold": 1.6},
   "boss": {"text": "{name}", "letterbox": true, "hold": 2.2}
 }

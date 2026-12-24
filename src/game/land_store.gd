@@ -37,6 +37,13 @@ var _cove_known: bool = false
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
 var homes: HomeDef = null
+## What towns are made of, and what is told in them. Null: there are none.
+var towns: TownDef = null
+var tales: TownTales = null
+## Lower left tile -> [TownSite].
+var _towns: Dictionary[Vector2i, TownSite] = {}
+## Towns besides those in the plan: [people, lower left tile] (tests and pictures).
+var extra_towns: Array[Array] = []
 var _home: Homestead = null
 var _home_known: bool = false
 var _waypoints: WaypointSites = null
@@ -211,6 +218,27 @@ func waypoints_in(area: Rect2i) -> Array[WaypointSites.Site]:
 	if settled[0] and _folder != "":
 		_write(_own(WAYPOINT_FILE), _waypoints.to_bytes())
 	return out
+
+
+## The towns that reach into [param area] (tiles).
+func towns_in(area: Rect2i) -> Array[TownSite]:
+	var out: Array[TownSite] = []
+	if towns == null or tales == null:
+		return out
+	for f: WorldPlan.Placed in plan.features:
+		if towns.peoples.has(f.people) and f.site == towns.size:
+			_add_town(out, area, f.people, plan.site_of(f).position, f.name)
+	for one: Array in extra_towns:
+		_add_town(out, area, str(one[0]), one[1], "")
+	return out
+
+
+func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String) -> void:
+	if not Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
+		return
+	if not _towns.has(at):
+		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called)
+	to.append(_towns[at])
 
 
 ## There are dungeons like [param defs] in this world.

@@ -151,6 +151,8 @@ var ashore: WashedAshore = WashedAshore.new()
 var tips: Tips = Tips.new()
 ## Who the hero can talk to, and what they are after ([Mission]).
 var mission: Mission = Mission.new()
+## The people of the town around the hero.
+var townsfolk: Townsfolk = Townsfolk.new()
 ## The keys the hero has found.
 var keyring: Keyring = Keyring.new()
 ## All quests, and the one that is tracked.
@@ -623,7 +625,7 @@ func dungeon_here() -> DungeonSite:
 ## What the hero knows of the floors of [param site], or null if they weren't there since the
 ## game started.
 func chart_of(site: DungeonSite) -> WorldChart:
-	if site == below:
+	if site == below or (below == null and site == map.fort):
 		return chart
 	return (_places[site] as Place).chart if _places.has(site) else null
 
@@ -787,6 +789,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	mud.crossed = false
 	tips.restart(false)
 	mission.reset()
+	townsfolk.reset()
 	quests.reset()
 	keyring.keys.clear()
 	waypoints.reset()
@@ -1334,6 +1337,7 @@ func update(dt: float) -> void:
 	mission.update(self, dt)
 	waypoints.update(self, dt)
 	discoveries.update(self, dt)
+	townsfolk.update(self, dt)
 	quests.update(self)
 	leveling.update(self, dt)
 	stats.apply(self)
@@ -2147,6 +2151,12 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) ->
 		if _tuning.quiet_road and map.home != null and map.home.is_quiet(Vector2i(idx % map.width, idx / map.width) + map.origin):
 			quiet = true
 		quiet = quiet or Waypoints.is_quiet(map, Vector2i(idx % map.width, idx / map.width) + map.origin)
+		# A town is no place for them, and those outside keep their distance.
+		var here := Vector2i(idx % map.width, idx / map.width) + map.origin
+		if map.towns.any(func(t: TownSite) -> bool: return t.is_inside(here)):
+			continue
+		if map.towns.any(func(t: TownSite) -> bool: return t.is_quiet(here)):
+			quiet = true
 		# The first beach is for who belongs there.
 		if map.cove != null and map.cove.is_inside(Vector2i(idx % map.width, idx / map.width) + map.origin):
 			continue

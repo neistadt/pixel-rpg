@@ -64,10 +64,8 @@ func update(w: GameWorld, dt: float) -> void:
 		var def := w.land.store.world.feature(f.feature)
 		var amount := _give(w, f.feature, worth(def.xp if def != null else 0, plan.zones[f.zone].difficulty, w))
 		w.log_event("hero found %s, %d XP" % [f.name if f.name != "" else f.feature, amount])
-		if f.name != "":
-			w.cue("town:%s/%d" % [f.name, amount])
-		elif amount > 0 and w.tuning().xp_numbers:
-			var gain := Actors.Gain.new(w.player.x, w.player.y + 14.0, "%s found: +%d XP" % [def.name, amount], Actors.Gain.Kind.XP)
+		if amount > 0 and w.tuning().xp_numbers:
+			var gain := Actors.Gain.new(w.player.x, w.player.y + 14.0, "%s found: +%d XP" % [f.name if f.name != "" else def.name, amount], Actors.Gain.Kind.XP)
 			gain.lasts = 2.4
 			w.gains.append(gain)
 

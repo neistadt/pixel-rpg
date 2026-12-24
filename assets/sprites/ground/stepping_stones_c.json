@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "name": "stepping_stones_c",
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "a": "#8A5D3B",
+    "b": "#6F4A2E",
+    "c": "#A47450",
+    "d": "#586350",
+    "e": "#A1B492",
+    "f": "#495142",
+    "g": "#869578",
+    "h": "#56604E",
+    "i": "#9DAF8F",
+    "j": "#9FB190",
+    "k": "#57614F"
+  },
+  "pixels": [
+    "aaaaaaaaaaaabaaa",
+    "aaaaaabaaaaaaaaa",
+    "aaaacaacaaaabaaa",
+    "aaaaaaaacaaacaaa",
+    "aabaaacaadaabaaa",
+    "aaaaaadddedddaaa",
+    "aaaaadeeeeeeedac",
+    "aaaadeeeeeeeedab",
+    "baaafgggggggggfa",
+    "aaaahiiigjjjjjka",
+    "acaaahiigjjjjkaa",
+    "aaaaahhigjjjkaaa",
+    "aacaaaahfkkkaaba",
+    "aaaaaaaaaaaaaaaa",
+    "aaaaaaaaaaaaaaaa",
+    "acaaaaaaaaaaabba"
+  ]
+}

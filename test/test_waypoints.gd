@@ -74,6 +74,8 @@ func test_every_zone_and_town_has_one() -> void:
 		if WaypointSites.is_town(f):
 			check(ids.has(WaypointSites.town_id(f)), f.name + " has one")
 			with_town[f.zone] = true
+			var middle := plan.site_of(f).position + Vector2i(TownSite.SQUARE.floor())
+			check(sites.all.any(func(s: WaypointSites.Site) -> bool: return s.tile == middle), "in the middle of the square of " + f.name)
 	for z: int in plan.zones.size():
 		check(ids.has("zone:%d" % z) != with_town.has(z), "one in zone %d" % z)
 
