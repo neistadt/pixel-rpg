@@ -7,6 +7,7 @@ signal back_pressed
 ## Another game, for a bot that plays live.
 signal again_pressed
 
+const MONTHS: Array[String] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 const SPEEDS: Array[int] = [1, 2, 4]
 
 var player: RunPlayer
@@ -89,6 +90,24 @@ static func clock(seconds: float) -> String:
 	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
 
 
+## "build 1286, Dec 24, 8:05 PM": what [param info]'s run was played on and when, in local time.
+static func made(info: Dictionary) -> String:
+	var parts: Array[String] = []
+	if int(info.get("build", 0)) > 0:
+		parts.append("build %d" % int(info["build"]))
+	var played := int(info.get("played", 0))
+	if played > 0:
+		var bias := int(Time.get_time_zone_from_system().get("bias", 0))
+		parts.append(date(Time.get_datetime_dict_from_unix_time(played + bias * 60)))
+	return ", ".join(parts)
+
+
+## "Dec 24, 8:05 PM"
+static func date(d: Dictionary) -> String:
+	var hour := int(d["hour"])
+	return "%s %d, %d:%02d %s" % [MONTHS[int(d["month"]) - 1], int(d["day"]), 12 if hour % 12 == 0 else hour % 12, int(d["minute"]), "AM" if hour < 12 else "PM"]
+
+
 static func style_name(id: String) -> String:
 	return "sword and bow" if id == "mix" else id
 
@@ -100,10 +119,17 @@ func line() -> String:
 
 
 func _draw() -> void:
-	var text := line()
+	var top := _draw_line(line(), _unit, _buttons[0].position.y)
+	var when := made(player.run.info)
+	if when != "":
+		_draw_line(when, maxf(1.0, floorf(_unit * 0.75)), top)
+
+
+## Draws [param text] just above [param bottom], and returns its top.
+func _draw_line(text: String, unit: float, bottom: float) -> float:
 	var size_px := Vector2(PixelText.width(_font, text), _font.height)
-	var u := clampf(floorf(_safe.size.x * 0.95 / size_px.x), 1.0, _unit)
-	var at := Vector2(_safe.get_center().x - size_px.x * u / 2.0, _buttons[0].position.y - (size_px.y + 4.0) * u).round()
-	var back := Rect2(at, size_px * u).grow(2.0 * u)
-	draw_rect(back, Color(Color.html("#1a1c2c"), 0.8))
+	var u := clampf(floorf(_safe.size.x * 0.95 / size_px.x), 1.0, unit)
+	var at := Vector2(_safe.get_center().x - size_px.x * u / 2.0, bottom - (size_px.y + 4.0) * u).round()
+	draw_rect(Rect2(at, size_px * u).grow(2.0 * u), Color(Color.html("#1a1c2c"), 0.8))
 	PixelText.draw(self, _font, text, at, u, Color.html("#ffcd75"))
+	return at.y - 2.0 * u

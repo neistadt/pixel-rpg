@@ -489,3 +489,12 @@ func test_the_summary_says_which_tips_were_tapped_away() -> void:
 	var fights: Array[Dictionary] = []
 	var page := RunReport.new(runs, fights, {}).text("t")
 	check(page.contains("Tips tapped away unread: dash 2 of 3, spin 1 of 3."), page)
+
+
+func test_the_card_of_a_run_says_how_it_went_and_on_which_build() -> void:
+	var c := RunsView.card({"kind": "journey", "skill": "average", "style": "mix", "result": "boss beaten", "seconds": 792.0, "deaths": 1, "level": 4, "dungeon_at": 410.0, "build": 1286, "played": 0})
+	eq(c, {"head": "boss beaten", "time": "13:12", "lines": ["average bot, sword and bow", "level 4, 1 death", "dungeon found at 6:50", "build 1286"]}, "journey")
+	c = RunsView.card({"kind": "group", "skill": "clumsy", "style": "bow", "result": "died", "seconds": 9.0, "foes": "red_slime pip", "level": 1, "hp": 0, "hp_max": 5, "release": "bot-runs-7"})
+	eq(c, {"head": "new: died", "time": "0:09", "lines": ["clumsy bot, bow", "vs red slime + pip", "level 1, health 0 of 5", ""]}, "group, from an older list")
+	eq(ReplayBar.date({"month": 12, "day": 24, "hour": 0, "minute": 5}), "Dec 24, 12:05 AM", "midnight")
+	eq(ReplayBar.date({"month": 1, "day": 2, "hour": 20, "minute": 30}), "Jan 2, 8:30 PM", "evening")

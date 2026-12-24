@@ -118,6 +118,8 @@ func _play() -> void:
 		var run := BotRun.new(o, rules, "user://bot_worlds")
 		run.play()
 		var info := run.info()
+		# Only for the list and the recording: the data stays the same whenever it is played.
+		var stamp := {"build": _number("build", 0), "played": int(Time.get_unix_time_from_system())}
 		runs.store_line(_csv(RUN_COLUMNS.map(func(c: String) -> String: return str(info[c]))))
 		runs.flush()
 		var rows := run.world.play_log.rows
@@ -128,10 +130,11 @@ func _play() -> void:
 			events.store_line(o.id() + "," + _csv(r.cells()))
 		if only != "" or _is_worth_watching(o):
 			var f := FileAccess.open(_out.path_join("replays/%s.run" % o.id()), FileAccess.WRITE)
+			run.recording.info.merge(stamp)
 			f.store_buffer(run.recording.to_bytes())
 			f.close()
 			var about := FileAccess.open(_out.path_join("replays/%s.json" % o.id()), FileAccess.WRITE)
-			about.store_string(JSON.stringify(info))
+			about.store_string(JSON.stringify(info.merged(stamp)))
 			about.close()
 		run.clean_up()
 		if o.kind == BotRun.JOURNEY or i % 50 == mine:

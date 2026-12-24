@@ -22,6 +22,8 @@ on:
 
 permissions:
   contents: write
+  # To look up which build the commit became.
+  actions: read
 
 concurrency: balance-runs
 
@@ -37,6 +39,7 @@ jobs:
     outputs:
       machines: ${{ steps.count.outputs.machines }}
       list: ${{ steps.count.outputs.list }}
+      build: ${{ steps.build.outputs.build }}
     steps:
       - uses: actions/checkout@v4
       - name: Count the machines
@@ -53,6 +56,16 @@ jobs:
           if [ "$machines" -gt 15 ]; then machines=15; fi
           echo "machines=$machines" >> "$GITHUB_OUTPUT"
           echo "list=[$(seq -s, 0 $((machines - 1)))]" >> "$GITHUB_OUTPUT"
+      # Numbered as in godot.yml; 0 if this commit is not a build.
+      - name: Which build is this?
+        id: build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/godot.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" --jq '.workflow_runs[0].run_number // empty' || true)
+          if [[ "$number" =~ ^[0-9]+$ ]]; then build=$((1000 + number)); else build=0; fi
+          echo "Build $build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - name: Show it on the phone
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,12 +101,13 @@ jobs:
           MINUTES: ${{ inputs.minutes }}
           FIGHTS: ${{ inputs.fights }}
           TRY: ${{ inputs.set }}
+          BUILD: ${{ needs.plan.outputs.build }}
           JOBS: 4
           MACHINE: ${{ matrix.machine }}
           MACHINES: ${{ needs.plan.outputs.machines }}
         run: |
           ~/godot/godot --headless --path . --import > /dev/null 2>&1 || true
-          args=("--journeys=$JOURNEYS" "--minutes=$MINUTES" "--groups=$FIGHTS" "--bosses=$FIGHTS" "--duels=$((10#$FIGHTS / 2))")
+          args=("--journeys=$JOURNEYS" "--minutes=$MINUTES" "--groups=$FIGHTS" "--bosses=$FIGHTS" "--duels=$((10#$FIGHTS / 2))" "--build=$BUILD")
           if [ -n "$TRY" ]; then args+=("--set=$TRY"); fi
           scripts/live_bot_runs.py follow "$GITHUB_RUN_NUMBER" "$MACHINE" &
           following=$!
@@ -109,7 +123,7 @@ jobs:
           retention-days: 3
 
   report:
-    needs: play
+    needs: [plan, play]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -148,6 +162,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TRY: ${{ inputs.set }}
+          BUILD: ${{ needs.plan.outputs.build }}
         run: scripts/publish_bot_runs.sh "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" "$TRY"
 
   # Nothing half played stays on the phone.
