@@ -258,7 +258,13 @@ truth; propose changes via PR, don't silently diverge.
 - The hero starts on an ocean beach by a broken rowboat, washed ashore (`Scenery`; what stands
   where is data, `assets/content/scenery.json`). It is laid over the land in the window, not
   stored in it. More props and scenes go the same way.
-- It opens like a film (David, Dec 22; `Opening`, timing in `assets/ui/opening.json`): out of
+- First comes a storm at sea (David, Dec 24; `Storm` with its times in `assets/ui/storm.json`, drawn by
+  `StormView`): the hero in the rowboat, seen from the side, at night, in rain and lightning, thrown about by
+  waves while purple and red magic tears the sky and strikes the water; a last wave, a cut to black, then the
+  beach. The hero still wears whole clothes. A tap goes on to the beach, a second one skips that too. Flashes
+  are never closer than half a second (flicker is dangerous to some players). TUNE Juice turns it off.
+  The magic is the barrier around the land that the first mission asks about.
+- Then it opens like a film (David, Dec 22; `Opening`, timing in `assets/ui/opening.json`): out of
   black, letterboxed and zoomed in on the hero lying on the beach with sword and shield dropped
   in the sand; they get up while the zone's name comes and wipes away; then the view moves back.
   A tap skips to standing. Enemies wait (`GameWorld.staged`). TUNE Juice: on/off, play it again.

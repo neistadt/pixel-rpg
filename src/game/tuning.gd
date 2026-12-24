@@ -27,7 +27,7 @@ const FIELDS: Array[String] = [
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
 	"levelBrightness", "cliffBevel", "cliffShadows", "ledgeHop", "gapHop", "layeredEdges", "hillPieces",
 	"fieldOfView", "sightRange", "sightRangeOutdoors", "sightOutdoors", "sightCliffLevels", "outdoorSize", "rememberSeen", "seenBrightness", "sightFade", "softSight", "sightBlur", "daylightIn",
-	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
+	"fixedStep", "stepRate", "letterbox", "bigText", "titleWipe", "bossSlowMotion", "slowMotionScale", "slowMotionTime", "zoomPunch", "eyeAdaptation", "eyeAdaptTime", "openingScene", "stormScene", "oceanWaves", "waveTime", "stepVolume", "stepsInside", "birdVolume",
 	"animals", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
@@ -63,6 +63,8 @@ var title_wipe: float = 1.4
 var zoom_punch: int = 1
 ## The larger world starts with the hero waking on the beach, like a film (see [Opening]).
 var opening_scene: bool = true
+## Before that, the storm at sea that wrecks the boat (see [Storm]).
+var storm_scene: bool = true
 ## A new game starts on the beach of a larger world; off = in the old dungeon with its outdoors.
 var beach_start: bool = true
 ## A new game there starts with nothing in hand, on a shut-in beach that teaches the moves.

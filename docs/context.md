@@ -147,7 +147,8 @@ Keep it current when something important changes.
   `--pose=tip=spin=1.8` a tip, 1.8 s into its scene, `--pose=hero_menu` the player's menu.
 - A game from the title starts on the beach. Self-playing runs (`--smoke`, most poses) still
   start in the old dungeon; `--beach` starts them like a real game. `scripts/check.sh` runs both.
-  `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in.
+  `scripts/screenshot.sh ... --seed=42 --pose=opening=6.5` stages it 6.5 seconds in,
+  `--pose=opening_storm=8.3` the storm before it.
 - Swimming (Dec 22): hop into deep water, stamina drains by gear weight, going under puts you
   back at the shore (see vision "Swimming and weight"). `scripts/screenshot.sh ... --outdoors
   --seed=42 --pose=swim|swim_hop|swim_60 [--face=down|right|...]` stages it (swim_60: 0.6 s into

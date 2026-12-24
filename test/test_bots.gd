@@ -280,7 +280,7 @@ func _stored_worlds() -> PackedStringArray:
 
 func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	var rules := _shared()
-	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots.style("mix"), rules.bots.view, 5, rules.bots.pace)
+	var bot := LiveBot.new(rules.bots.skill("average"), rules.bots, 5)
 	var gear := _gear()
 	var w := GameWorld.new(BotRun.arena_map(), rules.tuning.duplicate_tuning(), rules.enemies, bot.run.world_seed)
 	w.pickup_defs = rules.pickups
@@ -308,6 +308,8 @@ func test_a_live_bot_plays_a_world_that_is_not_stored() -> void:
 	w.save_land()
 	stream.finish()
 	eq(_stored_worlds(), worlds, "no new world is kept")
+	eq(bot.run.gear, Equipment.NOTHING, "starts with nothing, like everybody")
+	eq(RunCard.texts({"kind": RunCard.LIVE, "skill": "clumsy"}, false), ["clumsy", "misses a lot"], "its card")
 
 
 func test_a_scout_wants_what_is_dark_and_new() -> void:
@@ -511,3 +513,22 @@ func test_the_newest_build_comes_first() -> void:
 func test_times_read_like_a_clock() -> void:
 	eq(ReplayBar.date({"month": 12, "day": 24, "hour": 0, "minute": 5}), "Dec 24, 12:05 AM", "midnight")
 	eq(ReplayBar.date({"month": 1, "day": 2, "hour": 20, "minute": 30}), "Jan 2, 8:30 PM", "evening")
+
+
+func test_every_recorded_journey_starts_with_nothing() -> void:
+	var o := _order(BotRun.JOURNEY)
+	o.style = "mix"
+	var run := BotRun.new(o, _shared(), FOLDER)
+	check(run.world.weapon.unarmed and not run.world.has_shield() and not run.gear.can_swap(), "bare hands: %s" % [[run.world.weapon.unarmed, run.world.has_shield(), run.gear.can_swap()]])
+	run.world.land.finish()
+	run.clean_up()
+
+
+func test_the_summary_lists_journeys_by_skill() -> void:
+	var runs: Array[Dictionary] = []
+	for skill: String in ["clumsy", "skilled", "skilled"]:
+		runs.append({"run": skill, "kind": "journey", "skill": skill, "style": "sword", "foes": "", "result": "boss beaten", "start_level": "1", "dungeon_at": "60" if skill == "skilled" else "-1", "deaths": "3", "seconds": "600", "killers": "", "level": "2"})
+	var fights: Array[Dictionary] = []
+	var page := RunReport.new(runs, fights, {}).text("t")
+	check(page.contains("| clumsy | 0 of 1 | 1 of 1 | 3 | 10 |") and page.contains("| skilled | 2 of 2 | 2 of 2 | 3 | 10 |"), page)
+	check(not page.contains("clumsy sword"), "no fights, no row")

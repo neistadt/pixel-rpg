@@ -67,6 +67,8 @@ var _sfx: SoundFx
 var _cinematic: Cinematic
 ## The scene at the start of the larger world while it plays, else null.
 var _opening: Opening = null
+## The storm before it, while that plays.
+var _storm: StormView = null
 var _surf := Surf.new()
 var _footsteps := Footsteps.new()
 var _birds := Birds.new(PixelAssets.parse_json(PixelAssets.read_text("res://assets/audio/birds.json")))
@@ -292,7 +294,10 @@ func _ready() -> void:
 	_settings = Stores.Settings.new()
 	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json") if demo == null else "{}")
 	if demo == null:
-		_sfx.add_in_background(PixelAssets.read_text("res://assets/audio/animals.json"))
+		# The storm's first: a new game opens with it.
+		var more: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://assets/audio/storm.json"))
+		more.merge(PixelAssets.parse_json(PixelAssets.read_text("res://assets/audio/animals.json")))
+		_sfx.add_in_background(more)
 	add_child(_sfx)
 	apply_sound_settings()
 	if replay != null:
@@ -802,7 +807,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 		_world.enter_land(stream, plan.world_seed, cove.exit if cove != null else tile)
 		_world.tips.restart(tutorial and tile == stream.home and tuning().bare_start)
 	_panel.visible = false
-	_opening = null
+	_end_opening()
 	_save_in = SAVE_EVERY
 	if game == null and tile == stream.home and replay == null and tuning().bare_start and weapon_override == "" and shield_override == "":
 		_equipment.apply_dict(Equipment.NOTHING)
@@ -821,6 +826,7 @@ func play_opening() -> void:
 	if _opening == null:
 		push_error("Bad opening: " + PixelAssets.last_error)
 		return
+	_begin_storm()
 	# Nothing left over from where the hero was before.
 	_cinematic.stop()
 	_release_controls()
@@ -828,9 +834,51 @@ func play_opening() -> void:
 	_panel.visible = false
 
 
+## The storm at sea that comes before the beach (TUNE Juice).
+func _begin_storm() -> void:
+	_end_storm()
+	if not tuning().storm_scene:
+		return
+	var storm := Storm.parse(PixelAssets.read_text("res://assets/ui/storm.json"))
+	if storm == null:
+		push_error("Bad storm: " + PixelAssets.last_error)
+		return
+	_storm = StormView.new(storm, HeroSprites.new(HeroSprites.roll(str(_sex_race_seed[0]), str(_sex_race_seed[1]), int(_sex_race_seed[2]))))
+	_storm.visible = false
+	add_child(_storm)
+	# Under the black bars.
+	move_child(_storm, _cinematic.get_index())
+
+
+func _end_storm() -> void:
+	if _storm != null:
+		_storm.queue_free()
+		_storm = null
+
+
+func _end_opening() -> void:
+	_end_storm()
+	_opening = null
+
+
+func _update_storm(dt: float) -> void:
+	var storm := _storm.storm
+	storm.advance(dt)
+	for id: String in storm.take_sounds():
+		_sfx.play(id)
+	_storm.visible = storm.playing()
+	if storm.playing():
+		_storm.refresh(_size, _base_scale(), tuning().screen_shake)
+	elif storm.done():
+		_end_storm()
+
+
 ## Moves the opening on. The rules leave the hero in peace until they stand.
 func _update_opening(dt: float) -> void:
-	if _opening != null and not _world.land.loading and not _world.paused:
+	if _storm != null:
+		if not _world.land.loading and not _world.paused:
+			_update_storm(dt)
+	elif _opening != null and not _world.land.loading and not _world.paused:
 		if _opening.age == 0.0:
 			_world.player.aim = Vector2(0.0, -1.0)
 			_surf.time_wave(_world.map, Vector2(_world.player.x, _world.player.y), _opening.first_wave, tuning().wave_time)
@@ -1146,6 +1194,8 @@ func _update_cinematic(dt: float) -> void:
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
 	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
+	if _storm != null:
+		_cinematic.darkness = _storm.storm.darkness()
 	if _opening != null and _opening.take_title():
 		var here := _world.land.atlas.plan.zone_at(Vector2i((Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE + Vector2(_world.map.origin)) / _world.land.atlas.plan.cell_tiles))
 		if here != WorldPlan.NO_ZONE:
@@ -1213,7 +1263,7 @@ func new_map() -> void:
 	var was_outdoors := is_outdoors()
 	save_land()
 	_window = null
-	_opening = null
+	_end_opening()
 	_shown_place = null
 	var seed_value := fresh_seed()
 	_remember_seed(seed_value)
@@ -1406,7 +1456,7 @@ func _process(delta: float) -> void:
 
 ## The ocean's waves come and go, with their sounds.
 func _update_surf(dt: float) -> void:
-	if _world.paused or not tuning().ocean_waves or _world.land == null or _world.land.loading:
+	if _storm != null or _world.paused or not tuning().ocean_waves or _world.land == null or _world.land.loading:
 		return
 	var id := _surf.update(_world.map, Vector2(_world.player.x, _world.player.y), dt, tuning().wave_time)
 	if id != "":
@@ -1415,7 +1465,7 @@ func _update_surf(dt: float) -> void:
 
 ## The hero's footsteps, and birds singing outside where the surf isn't heard.
 func _update_outside_sounds(dt: float) -> void:
-	if _world.paused:
+	if _world.paused or _storm != null:
 		return
 	var tune := tuning()
 	var step := _footsteps.update(_world, tune.steps_inside)
@@ -1584,6 +1634,11 @@ func _input(event: InputEvent) -> void:
 		# Only the minimap; the buttons take their own taps.
 		if event is InputEventScreenTouch and event.is_pressed() and _map.mini_rect.has_point((event as InputEventScreenTouch).position):
 			open_map()
+		return
+	if _storm != null:
+		# A tap goes on to the beach, another one skips that too.
+		if event is InputEventScreenTouch and event.is_pressed() and _storm.storm.age > 1.0:
+			_storm.storm.skip()
 		return
 	if _opening != null and _opening.playing():
 		# A tap skips to the hero standing up (not one left over from pressing WALK).
@@ -3432,6 +3487,9 @@ func _drive_beach() -> void:
 		60, 310:
 			if _opening == null or not _opening.playing():
 				push_error("SCRIPT ERROR: no opening on the beach")
+			if _storm == null or not _storm.storm.playing():
+				push_error("SCRIPT ERROR: no storm before the beach")
+			_end_storm()
 			_opening.skip()
 		70, 320:
 			_move_index = 0
@@ -4335,10 +4393,19 @@ func _stage_land() -> void:
 		shot_ready = true
 
 
-## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in.
+## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,
+## "opening_storm=6.5" as far into the
+## storm before it; "opening_both" plays one after the other.
 func _stage_opening() -> void:
 	var to := pose.get_slice("=", 1).to_float()
 	tuning().show_debug_overlay = false
+	if pose.begins_with("opening_storm"):
+		if not _starting and _storm != null and _storm.storm.age >= to:
+			_frozen = true
+			shot_ready = true
+		return
+	if not pose.begins_with("opening_both"):
+		_end_storm()
 	if not _starting and (_opening == null or _opening.age >= to):
 		_frozen = true
 		shot_ready = true
@@ -4364,7 +4431,7 @@ func _stage_tip() -> void:
 func _stage_cove() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
-	_opening = null
+	_end_opening()
 	if _starting or _world.land.loading:
 		_smoke_frames = 0
 		return
