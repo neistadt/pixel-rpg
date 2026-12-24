@@ -54,8 +54,7 @@ func _ready() -> void:
 	_http.request_completed.connect(_on_answer)
 	_bots = BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
 	for skill: BotSkill in _bots.skills:
-		for style: BotSkill.Style in _bots.styles:
-			_live_choices.append({"kind": LIVE, "skill": skill.id, "style": style.id, "seed": _live_choices.size() + 1})
+		_live_choices.append({"kind": LIVE, "skill": skill.id, "seed": _live_choices.size() + 1})
 	_live = LiveBatch.new()
 	# Its last runs are in the list now.
 	_live.over.connect(func() -> void:
@@ -120,8 +119,8 @@ func _read_list(text: String) -> void:
 
 
 ## A bot for a new game of its own.
-func live_bot(skill: String, style: String) -> LiveBot:
-	return LiveBot.new(_bots.skill(skill), _bots.style(style), _bots.view, randi_range(1, 999999), _bots.pace)
+func live_bot(skill: String) -> LiveBot:
+	return LiveBot.new(_bots.skill(skill), _bots, randi_range(1, 999999))
 
 
 ## The runs of the open tab: the newest build first, and its newest run.
@@ -154,7 +153,7 @@ func _choose(key: String) -> void:
 		_scroll.scroll_vertical = 0
 	elif key == "play" and _loading.is_empty() and not _picked.is_empty():
 		if _tab == LIVE:
-			live_requested.emit(live_bot(str(_picked["skill"]), str(_picked["style"])))
+			live_requested.emit(live_bot(str(_picked["skill"])))
 			return
 		_loading = _picked
 		_fetch(str(_loading.get("file", "")).uri_encode(), str(_loading.get("release", RELEASE)))

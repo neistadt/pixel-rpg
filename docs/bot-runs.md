@@ -140,7 +140,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 
 ## Watch a bot play live
 
-BOT RUNS, WATCH LIVE: pick a kind of bot and it plays a new game on the phone, in the game as it is there (its
+BOT RUNS, WATCH LIVE: pick a clumsy, average or skilled bot and it plays a new game on the phone, from the beach with
+nothing like everybody (David, Dec 24: no weapon choices while all of them start there), in the game as it is there (its
 TUNE values too), until it beats a boss ([LiveBot], `src/bots/live_bot.gd`). Needs no GitHub. Its world is
 never stored, so David's own games stay as they are.
 

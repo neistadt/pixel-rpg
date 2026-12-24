@@ -5,8 +5,8 @@ extends Control
 ## card says more. It draws itself once, so that the list scrolls smoothly.
 
 const LIVE := "live"
-## How good a bot is: its color, and how many of three pips.
-const SKILLS: Dictionary = {"clumsy": ["#ef7d57", 1], "average": ["#73eff7", 2], "skilled": ["#ffcd75", 3]}
+## How good a bot is: its color, how many of three pips, and what to expect.
+const SKILLS: Dictionary = {"clumsy": ["#ef7d57", 1, "misses a lot"], "average": ["#73eff7", 2, "like most people"], "skilled": ["#ffcd75", 3, "quick and precise"]}
 ## In font pixels: around everything, between lines, the hero, and the text beside them (17 letters).
 const PAD := 3
 const GAP := 4
@@ -56,7 +56,8 @@ static func texts(of: Dictionary, more: bool) -> Array[String]:
 	var out: Array[String] = []
 	var kind := str(of.get("kind", ""))
 	if kind == LIVE:
-		out.assign([str(of.get("skill", "")), ReplayBar.style_name(str(of.get("style", "")))])
+		var skill := str(of.get("skill", ""))
+		out.assign([skill, SKILLS[skill][2] if SKILLS.has(skill) else ""])
 		return out
 	out.assign([str(of.get("result", "")), str(of.get("skill", ""))])
 	var strength := "LV %d, " % int(of.get("level", 1))
@@ -84,7 +85,7 @@ static func texts(of: Dictionary, more: bool) -> Array[String]:
 
 func _draw() -> void:
 	var u := _unit
-	var skill: Array = SKILLS.get(str(info.get("skill", "")), ["#f4f4f4", 0])
+	var skill: Array = SKILLS.get(str(info.get("skill", "")), ["#f4f4f4", 0, ""])
 	var color := Color.html(str(skill[0]))
 	draw_rect(Rect2(Vector2.ZERO, size), Color.html("#ffcd75") if picked else Color.html("#1a1c2c"))
 	if picked:
@@ -147,6 +148,8 @@ static func _hero_of(of: Dictionary) -> Texture2D:
 static func _weapons_of(style: String) -> Array[Texture2D]:
 	var out: Array[Texture2D] = []
 	var files: Array[String] = []
+	if style == "":
+		return out
 	if style != "bow":
 		files.append("sword_diag")
 	if style != "sword":
