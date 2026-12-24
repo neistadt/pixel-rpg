@@ -48,8 +48,7 @@ func _init(sfx_json: String) -> void:
 
 ## More sounds, made one after the other on another thread so the game doesn't wait for them.
 ## Until its turn has come a sound is silent.
-func add_in_background(sfx_json: String) -> void:
-	var defs: Dictionary = PixelAssets.parse_json(sfx_json)
+func add_in_background(defs: Dictionary) -> void:
 	for id: String in defs:
 		var voices: Array[AudioStreamPlayer] = []
 		for _i: int in VOICES:

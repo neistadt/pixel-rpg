@@ -1,0 +1,19 @@
+{
+  "notes": "The storm at sea before the hero wakes on the beach. Seconds from the start. fadeIn: out of black. shots: from each time on, how many times closer than usual the view is (it cuts, best on a flash of lightning). lightning and strikes: when lightning flashes far off, and when magic hits the water by the boat; keep all flashes at least half a second apart (flicker is dangerous to some players). magic: from none at the first to all of it at the second. swell: how rough the sea is at the start and at the end. swallow: when the last wave starts to rise over the boat. cut: black at once, for black seconds, before the beach. sounds: when each plays (assets/audio/storm.json).",
+  "fadeIn": 1.2,
+  "shots": [[0.0, 1.15], [5.0, 1.75]],
+  "lightning": [1.7, 3.3, 5.0, 7.3, 9.9],
+  "strikes": [4.2, 6.1, 8.2, 9.1],
+  "magic": [1.7, 5.0],
+  "swell": [0.85, 1.5],
+  "swallow": 9.7,
+  "cut": 10.7,
+  "black": 1.6,
+  "sounds": [
+    [0.0, "stormRain"], [0.3, "stormSea"], [2.0, "thunderFar"], [2.2, "stormRain"], [2.6, "stormMagic"], [3.2, "boatCreak"],
+    [3.4, "stormSea"], [3.6, "thunderFar"], [4.2, "magicStrike"], [4.4, "stormRain"], [5.0, "thunder"], [5.1, "stormMagic"],
+    [5.6, "boatCreak"], [6.1, "magicStrike"], [6.4, "stormSea"], [6.6, "stormRain"], [7.3, "thunder"], [7.6, "stormMagic"],
+    [7.9, "boatCreak"], [8.2, "magicStrike"], [8.8, "stormRain"], [9.1, "magicStrike"], [9.5, "stormWave"], [9.9, "thunder"],
+    [10.6, "stormCrash"]
+  ]
+}
