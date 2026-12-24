@@ -149,6 +149,9 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
+| `waypoint` | the zone or town whose waypoint the hero woke | how many are awake now |
+| `travel` | the zone or town they went to from another waypoint (bots don't travel yet) | tiles between the two |
+| `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
 | `town` | came into a town: its people, its name and the id of what it is known for (`town_tales.json`) | |
 | `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
 | `food` | given or had, and what (`foods.json`); drunk, sobered up. Bots don't eat yet | given: portions carried; had: hit points it gives back |
@@ -160,7 +163,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
 | `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
-| `woke` | where the hero came back after a death in the open: home (the neighbor's bed) | tiles from where they fell |
+| `woke` | where the hero came back after a death in the open: home (the neighbor's bed), waypoint, beach | tiles from where they fell |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a bot play live

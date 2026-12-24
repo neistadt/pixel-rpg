@@ -221,6 +221,9 @@ var _pending_spawns: Array[float] = []
 var _pending_zones: Array[int] = []
 ## What happens after the hero dies (see [Respawn]).
 var respawn: Respawn = Respawn.new()
+## The waypoints the hero knows, and what they have found.
+var waypoints: Waypoints = Waypoints.new()
+var discoveries: Discoveries = Discoveries.new()
 ## Whether the hero is among trees.
 var woods: Woods = Woods.new()
 ## Pots and whatever else breaks at a blow.
@@ -330,7 +333,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
-	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or mission.start(self):
+	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or waypoints.step != Waypoints.Step.NONE or mission.start(self) or waypoints.touch(self):
 		return
 	player.charge_time = 0.0
 	if weapon.ranged:
@@ -792,6 +795,8 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	quests.reset()
 	keyring.keys.clear()
 	provisions.reset()
+	waypoints.reset()
+	discoveries.reset()
 	land = stream
 	land.go_to(tile)
 
@@ -807,6 +812,11 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	quests.apply_dict(game.quests)
 	keyring.apply_data(game.keys)
 	provisions.apply_data(game.food, stream.store.foods)
+	waypoints.apply_dict(game.waypoints)
+	if game.found.is_empty():
+		discoveries.from_atlas(stream.atlas)
+	else:
+		discoveries.apply_dict(game.found)
 	_resuming = game
 
 
@@ -1260,7 +1270,7 @@ func shield_hit(what: String) -> void:
 
 
 func update(dt: float) -> void:
-	if paused or _follow_land() or mission.talk != null:
+	if paused or _follow_land() or mission.talk != null or waypoints.is_away(self, dt):
 		return
 	var scale := time_scale()
 	slow_motion_left = maxf(0.0, slow_motion_left - dt)
@@ -1272,7 +1282,8 @@ func update(dt: float) -> void:
 		var came_to := land.atlas.walk(Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE)) + map.origin, dt)
 		if came_to != WorldPlan.NO_ZONE:
 			log_event("hero came to " + land.atlas.plan.zones[came_to].name)
-			cue("zone:" + land.atlas.plan.zones[came_to].name)
+			var worth := discoveries.came_to(self, came_to)
+			cue("zone:" + land.atlas.plan.zones[came_to].name + ("/%d" % worth if worth > 0 else ""))
 			note("zone", land.atlas.plan.zones[came_to].name, land.atlas.plan.zones[came_to].difficulty)
 			note("owner", land.atlas.plan.zones[came_to].people if land.atlas.plan.zones[came_to].people != "" else "nobody")
 			note("land", land.store.world.lands[land.atlas.plan.zones[came_to].land].id, land.atlas.plan.zones[came_to].difficulty)
@@ -1301,7 +1312,7 @@ func update(dt: float) -> void:
 	var live_gains: Array[Actors.Gain] = []
 	for g: Actors.Gain in gains:
 		g.age += dt
-		if g.age < Actors.Gain.DURATION:
+		if g.age < g.lasts:
 			live_gains.append(g)
 	gains = live_gains
 	var live_claws: Array[Actors.Slash] = []
@@ -1328,6 +1339,8 @@ func update(dt: float) -> void:
 	Drops.update(self, dt)
 	ashore.update(self)
 	mission.update(self, dt)
+	waypoints.update(self, dt)
+	discoveries.update(self, dt)
 	townsfolk.update(self, dt)
 	provisions.update(self, dt)
 	quests.update(self)
@@ -2142,6 +2155,7 @@ func _spawn_enemy(z: int = -1, known: Rect2i = Rect2i(), later: bool = false) ->
 		# The road to the first neighbor is an easy walk.
 		if _tuning.quiet_road and map.home != null and map.home.is_quiet(Vector2i(idx % map.width, idx / map.width) + map.origin):
 			quiet = true
+		quiet = quiet or Waypoints.is_quiet(map, Vector2i(idx % map.width, idx / map.width) + map.origin)
 		# A town is no place for them, and those outside keep their distance.
 		var here := Vector2i(idx % map.width, idx / map.width) + map.origin
 		if map.towns.any(func(t: TownSite) -> bool: return t.is_inside(here)):

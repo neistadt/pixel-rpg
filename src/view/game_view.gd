@@ -283,6 +283,9 @@ var _hero_button: Button
 var _hero_menu: HeroMenu
 var _inventory: InventoryView
 var _quests: QuestsView
+## Where to travel from a waypoint, and what waypoints look like.
+var _travel: TravelView
+var _waypoint_look := WaypointLook.new()
 var _tip: TipView
 var _lesson: LessonView
 ## What is being said, and who the neighbor is (made when the hero first has one).
@@ -342,6 +345,9 @@ func _ready() -> void:
 		_store.current.show_debug_overlay = false
 		_store.current.opening_scene = false
 		_store.current.warp_map = false
+		if not replay.tuning.has("wakeAtWaypoint"):
+			# From before there were waypoints.
+			_store.current.wake_at_waypoint = false
 		_settings.haptics = false
 	if not tuning_overrides.is_empty():
 		_store.current.copy_from(Tuning.from_dict(tuning_overrides, _store.current))
@@ -424,6 +430,9 @@ func _ready() -> void:
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	for what: String in ["person", "sign", "chest"]:
 		_load_texture("do:" + what, "res://assets/sprites/home/do_%s.json" % what, {})
+	_load_texture("do:waypoint", "res://assets/sprites/waypoint/do_waypoint.json", {})
+	for part: String in WaypointLook.PARTS:
+		_load_texture("waypoint:" + part, "res://assets/sprites/waypoint/%s.json" % part, {})
 	_load_terrain()
 	_scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))
 	if _scenery == null:
@@ -799,6 +808,11 @@ func _build_ui() -> void:
 	_quests.play = play_sound
 	_quests.icon = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
 	_ui_layer.add_child(_quests)
+	_travel = TravelView.new(_font)
+	_travel.play = play_sound
+	_travel.icon = _map.icon("waypoint")
+	_travel.picture = func() -> Texture2D: return _map.land.picture(_world.land.atlas)
+	_ui_layer.add_child(_travel)
 	_tip = TipView.new(_font, self)
 	_tip.closed.connect(_on_tip_closed)
 	_ui_layer.add_child(_tip)
@@ -1062,7 +1076,7 @@ func _hide_ui_in_opening() -> void:
 	# The HUD says that the world is being made.
 	hidden = hidden or pose.begins_with("land_animals")
 	_hud.visible = _starting or not hidden and not _talk.open
-	_ui_layer.visible = not _starting and not hidden
+	_ui_layer.visible = not _starting and not hidden and _world.waypoints.step == Waypoints.Step.NONE
 	if demo != null:
 		_hud.visible = false
 		_ui_layer.visible = false
@@ -1150,6 +1164,9 @@ func close_map() -> bool:
 	if _quests.open:
 		_quests.close()
 		return true
+	if _travel.open:
+		_travel.close()
+		return true
 	if _hero_menu.open:
 		_hero_menu.close()
 		return true
@@ -1162,7 +1179,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _talk.open
+	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1229,6 +1246,16 @@ func open_quests() -> void:
 	_quests.show_for(_world)
 
 
+## The waypoints to travel to, once the hero touched one.
+func _update_travel() -> void:
+	if not _world.waypoints.asked:
+		return
+	_world.waypoints.asked = false
+	if _replayer == null and not _travel.open:
+		_release_controls()
+		_travel.show_for(_world)
+
+
 ## The picture of an item the hero can have (see [method Equipment.items]).
 func item_icon(id: String) -> Texture2D:
 	var key := "item:" + id
@@ -1274,7 +1301,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1445,6 +1472,7 @@ func _refresh_map() -> void:
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_quests.refresh(_size, Rect2(_safe), _unit())
+	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
@@ -1733,8 +1761,9 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
+	_update_travel()
 	_follow_talk(dt)
 	_keep_game(dt)
 	_hide_ui_in_opening()
@@ -2004,6 +2033,9 @@ func _input(event: InputEvent) -> void:
 	if _quests.open:
 		_quests.handle(event)
 		return
+	if _travel.open:
+		_travel.handle(event)
+		return
 	if _map.open:
 		_map.handle(event)
 		return
@@ -2130,6 +2162,7 @@ func _draw_world() -> void:
 	_find_trees(origin, s)
 	_draw_tiles(cam, s)
 	_draw_props(-INF, INF, true)
+	_waypoint_look.draw_floors(self, _world, _textures)
 	_draw_corpses(origin, s)
 	_draw_boss_door()
 	_draw_waves()
@@ -2380,6 +2413,7 @@ func _draw_neighbors(low: float, high: float) -> void:
 				_cover_pet(pet)
 			top = y
 	_draw_props(low, top, false)
+	_waypoint_look.draw_stones(self, _world, _textures, low, high)
 
 
 ## The props lying [param flat], or standing, whose middle is between [param low] and
@@ -2583,6 +2617,9 @@ func _draw_player(origin: Vector2, s: float) -> void:
 
 func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	if _world.waypoints.step != Waypoints.Step.NONE:
+		_waypoint_look.draw_traveler(self, _hero.texture(PaperDoll.direction_for(p.aim), 0), Vector2(p.x, -(p.y - p.radius - 1.0)), PaperDoll.faces_left(p.aim) and PaperDoll.direction_for(p.aim) == "side", _world.waypoints)
+		return
 	if _world.mission.recovery.in_bed:
 		return
 	if _opening != null and _opening.pose() != "":
@@ -3859,6 +3896,9 @@ func _draw_progress(middle: Vector2, u: float) -> void:
 
 func _draw_ui() -> void:
 	var u := _unit()
+	if not _starting and _world.waypoints.step == Waypoints.Step.ARRIVING and _world.land.loading:
+		_waypoint_look.draw_veil(_hud, _font, _size, u, 1.0, _world)
+		return
 	if _starting or (_world.land != null and _world.land.loading):
 		# The opening fades in from black.
 		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
@@ -3902,6 +3942,8 @@ func _draw_ui() -> void:
 			var wave := fmod(Time.get_ticks_msec() / 900.0, 1.0)
 			_hud.draw_arc(bpos, r + u * (1.0 + 11.0 * wave), 0.0, TAU, 48, Color(c_gold, 1.0 - wave), u * 2.0)
 		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk"] else near), null), 1.3, 1.0, u)
+	elif _world.waypoints.near(_world) != null:
+		_draw_face(bpos, r, c_gold, _textures.get("do:waypoint", null), 1.3, 1.0, u)
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -3912,6 +3954,8 @@ func _draw_ui() -> void:
 		_draw_bot_thumb(u)
 	elif tuning().show_debug_overlay:
 		_draw_steering_guide()
+	if _world.waypoints.veil() > 0.0:
+		_waypoint_look.draw_veil(_hud, _font, _size, u, _world.waypoints.veil(), _world)
 
 
 ## A watched run: the bot's steering thumb, and how far it can go.
@@ -4798,7 +4842,7 @@ func _draw_gleam(at: Vector2, age: float) -> void:
 ## light blue for XP from a beaten enemy, orange for a critical hit.
 func _draw_gains() -> void:
 	for g: Actors.Gain in _world.gains:
-		var t := g.age / Actors.Gain.DURATION
+		var t := g.age / g.lasts
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
 		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange}.get(g.kind, c_gold)
@@ -4933,6 +4977,8 @@ func _stage_land() -> void:
 		_preview.start_walk()
 	elif pose == "land_ledge" or pose.begins_with("land_gap"):
 		_stage_ledge(200)
+	elif pose.begins_with("land_waypoint"):
+		_stage_waypoint(pose.get_slice("=", 1))
 	elif pose.begins_with("land_dungeon"):
 		_stage_land_dungeon()
 	elif pose.begins_with("land_mountain"):
@@ -5007,7 +5053,78 @@ func _explore(near: int) -> void:
 		atlas.news.append(i)
 		atlas._know(i)
 		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true
-	atlas.visited.erase(WorldPlan.NO_ZONE)
+
+
+## Screenshots of a waypoint: "land_waypoint=asleep", "waking_50" (half awake), "awake", "town" (in the middle of one), "alone" (the list
+## with nowhere to go), "list" (as if many were found), "map", "leave_50", "arrive_50" (halfway through), "veil" (in between).
+func _stage_waypoint(what: String) -> void:
+	tuning().show_debug_overlay = false
+	tuning().enemy_count = 0
+	tuning().animal_count = 0
+	tuning().warp_map = false
+	var land := _world.land
+	if _starting or land == null or land.loading or not _world.map.windowed or _smoke_frames < 60:
+		return
+	_world.tips.on = false
+	var points := _world.waypoints
+	if _smoke_pose_at < 0.0:
+		_smoke_pose_at = 0.0
+		land.finish()
+		land.store.waypoints_in(Rect2i(_world.map.origin, Vector2i.ONE))
+		var plan := land.store.plan
+		var site: WaypointSites.Site = null
+		for s: WaypointSites.Site in land.store._waypoints.all:
+			if site == null and (s.is_town() if what == "town" else s.id == "zone:%d" % plan.start_zone()):
+				site = s
+		if site.tile == WaypointSites.NOWHERE:
+			land.store.waypoints_in(Rect2i(site.tries[0], Vector2i.ONE))
+		_smoke_frames = 60
+		warp_to(site.tile - Vector2i(0, 5))
+		return
+	_cinematic.stop()
+	var here := _world.map.waypoints[0]
+	if _smoke_frames == 70:
+		points.reset()
+		_place_hero(Vector2(here.tile - _world.map.origin) + (Vector2(-1.5, -5.0) if what == "asleep" else Vector2(-1.0, -1.7)))
+		if what in ["list", "map", "veil"] or what.begins_with("leave") or what.begins_with("arrive"):
+			_find_waypoints(what in ["list", "map"])
+	var share := what.get_slice("_", 1).to_float() / 100.0
+	if _smoke_frames > 74 and what.begins_with("waking"):
+		_frozen = points.since >= share * Waypoints.WAKE_TIME
+		shot_ready = _frozen
+		return
+	if _smoke_frames == 75:
+		points.since = Waypoints.WAKE_TIME
+	if _smoke_frames == 80:
+		if what in ["list", "alone"]:
+			points.touch(_world)
+		elif what == "map":
+			open_map()
+		elif what.begins_with("leave") or what == "veil":
+			points.travel(_world, TravelView.others(points.awake, here.id)[0])
+		elif what.begins_with("arrive"):
+			points.goal = here.id
+			points.step = Waypoints.Step.ARRIVING
+	if _smoke_frames > 80 and (what.begins_with("leave") or what.begins_with("arrive")):
+		_frozen = points.age >= share * (Waypoints.LEAVE_TIME if what.begins_with("leave") else Waypoints.ARRIVE_TIME)
+		shot_ready = _frozen
+	elif what == "veil":
+		_frozen = points.veil() > 0.97
+		shot_ready = _frozen
+	else:
+		shot_ready = _smoke_frames > 200
+
+
+## As if the hero had woken the waypoints around the start and, with [param seen], walked all over that land.
+func _find_waypoints(seen: bool) -> void:
+	var middle := _world.map.waypoints[0].tile
+	for s: WaypointSites.Site in _world.land.store._waypoints.all:
+		var to := s.tile if s.tile != WaypointSites.NOWHERE else s.tries[0] if not s.tries.is_empty() else middle
+		if Vector2(to).distance_to(middle) < 1900.0:
+			_world.waypoints.awake[s.id] = to
+	if seen:
+		_world.land.finish()
+		_explore(600)
 
 
 ## Screenshots of the larger world's opening (with --seed): "opening=6.5" 6.5 seconds in,
@@ -6121,7 +6238,7 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	if not _world.swim.active and not _world.mission.recovery.in_bed and (_opening == null or _opening.pose() == ""):
+	if not _world.swim.active and not _world.mission.recovery.in_bed and (_opening == null or _opening.pose() == "") and _world.waypoints.presence() > 0.5:
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
@@ -6334,6 +6451,10 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 	if _world.leveling.glow >= 0.0:
 		var left := 1.0 - _world.leveling.glow / Leveling.GLOW_TIME
 		_add_light(lights, Vector2(p.x, p.y), 90.0, Color(1.0, 0.8, 0.45) * left, origin, s)
+	for site: WaypointSites.Site in Waypoints.around(_world):
+		var strong := _world.waypoints.glow(site.id)
+		if strong > 0.0:
+			_add_light(lights, Waypoints.spot(_world, site) + Vector2(0.0, 18.0), 60.0, Color(0.1, 0.25, 0.28) * strong, origin, s)
 	for w: Actors.Wave in _world.waves:
 		# Like the fire ring itself, stays bright before it fades.
 		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))
