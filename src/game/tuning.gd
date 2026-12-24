@@ -156,7 +156,7 @@ var quiet_road: bool = true
 ## They speak up when the hero comes near, without a tap.
 var talk_by_itself: bool = false
 ## How far the hero may stray from the child who leads them (tiles).
-var child_leash: float = 7.0
+var child_leash: float = 6.0
 ## Killed monsters stay dead until the hero is [member stay_dead_tiles] tiles away (see [Fallen];
 ## off = a new one appears somewhere near after 3 s).
 var stay_dead: bool = true

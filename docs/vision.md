@@ -317,7 +317,7 @@ truth; propose changes via PR, don't silently diverge.
   - The neighbor's small child waits at the signpost (David, Dec 24; `MissionChild`, drawn by `ChildSprites` from the
     parent's looks). It runs up to the hero and asks to be heard, but only the action button starts the talk, so that everybody
     learns about it; rings go out from the button. Whoever walks off hears "Over here!" and turns back by themselves. Then it leads
-    them home, waits when they fall behind, and calls them back the same way when they stray (TUNE Worldgen, 7 tiles; not in a fight).
+    them home, waits when they fall behind, and calls them back the same way when they stray (TUNE Worldgen, 6 tiles; not in a fight).
     If something is in the way it comes and gets them. At home the neighbor speaks right away.
   - Nobody there lives alone: no line may sound childless (David, Dec 24). Once the pet is home the child runs about the yard with it.
   - The hero asks about the storm out at sea. The neighbor would love to explain but can't think of anything but their
