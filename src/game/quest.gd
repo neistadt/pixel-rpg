@@ -153,6 +153,10 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 			return str(w.look.get("race", "human")) == id
 		"wears":
 			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.is_armored())
+		"has":
+			return w.gear != null and w.gear.has_any("Shield")
+		"holds":
+			return w.has_shield()
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 	return false
@@ -205,7 +209,7 @@ func _say(w: GameWorld, id: String, node_id: String) -> void:
 		else:
 			talk.pages.append_array(_list(l.key))
 	for c: QuestDef.Choice in node.choices:
-		if holds(w, c.when):
+		if holds(w, c.when) and not talk.ids.has(c.say):
 			talk.ids.append(c.say)
 			talk.answers.append(str(words.get("hero_" + c.say, c.say)))
 	w.sound("talk")
@@ -232,7 +236,7 @@ func choose(w: GameWorld, index: int) -> void:
 	if talk == null or not talk.is_last() or index < 0 or index >= talk.ids.size():
 		return
 	for c: QuestDef.Choice in def.talks[talk.id].nodes[talk.node].choices:
-		if c.say == talk.ids[index]:
+		if c.say == talk.ids[index] and holds(w, c.when):
 			w.note("talk", c.say)
 			_run(w, c.effects)
 			_say(w, talk.id, c.goto)

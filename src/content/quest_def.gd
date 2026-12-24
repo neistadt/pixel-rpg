@@ -4,12 +4,13 @@ extends RefCounted
 ## as graphs. It holds no words, only their keys, and no behavior, only conditions and effects from two
 ## fixed lists. [Quest] plays it, [QuestCheck] walks through all of it.
 
-const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "left"]
+const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "has", "holds", "left"]
 const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "start"]
 ## What a goal looks like on the map: a cross at a place to go to, a green "!" where it can be turned
 ## in. Whoever has a quest to give is to get a yellow "?" (David, Dec 24), once there are more of them.
 const MARKS: Array[String] = ["spot", "turn_in"]
 const WORN: Array[String] = ["shield", "armor"]
+const OWNED: Array[String] = ["shield"]
 
 
 ## A condition or an effect: what kind, and of what.
@@ -216,7 +217,7 @@ func _node(nodes: Dictionary, key: String, where: String) -> TalkNode:
 		choice.effects = _effects(c.get("do", []), where)
 		choice.goto = str(c.get("goto", ""))
 		_need(choice.say != "" and nodes.has(choice.goto), "%s: answer '%s' leads nowhere ('%s')" % [where, choice.say, choice.goto])
-		_need(not n.choices.any(func(o: Choice) -> bool: return o.say == choice.say), "%s: answer '%s' twice" % [where, choice.say])
+		_need(not n.choices.any(func(o: Choice) -> bool: return o.say == choice.say and o.when.is_empty()), "%s: answer '%s' twice" % [where, choice.say])
 		n.choices.append(choice)
 	n.effects = _effects(d.get("do", []), where)
 	_need(n.choices.is_empty() or n.effects.is_empty(), where + ": effects belong to the answers, or to the end of a talk")
@@ -238,6 +239,8 @@ func _conditions(list: Array, where: String) -> Array[Term]:
 					_need(facts.has(one), "%s: no fact '%s'" % [where, one])
 				"wears":
 					_need(WORN.has(one), "%s: can't wear '%s'" % [where, one])
+				"has", "holds":
+					_need(OWNED.has(one), "%s: can't have '%s'" % [where, one])
 		out.append(t)
 	return out
 

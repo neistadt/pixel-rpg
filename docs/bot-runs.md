@@ -146,7 +146,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
-| `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, truth (what they know about the storm, at the end), bye | met: how many times by now |
+| `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, train or no_training (the offer to whoever has a shield already), truth (what they know about the storm, at the end), bye | met: how many times by now |
 | `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
 | `quest` | tracks and the id of the quest (`first_mission`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |

@@ -351,12 +351,43 @@ func test_walking_off_ends_the_lesson() -> void:
 	check(not w.mission.lesson, "the lesson is over")
 
 
-func test_a_better_shield_stays_on_the_arm() -> void:
+## With a shield from somewhere else, up to the neighbor's question.
+func _accept_armed(on_arm: bool) -> GameWorld:
 	var w := _game(_store(911))
 	w.gear.take_shield("tower_shield")
+	w.gear.wear(w, "tower_shield", on_arm)
 	w.gear.give_to(w)
 	_accept(w)
-	eq(w.shield.id, "tower_shield")
+	eq(w.mission.talk.ids, ["train", "no_training"] as Array[String], "asks if they want to train")
+	check(not w.gear.items().has(Mission.SHIELD), "no shield as a gift")
+	eq([w.mission.quest.stage, w.mission.goal(w)], ["search", "ruins"], "the quest goes on whatever they say")
+	return w
+
+
+func test_whoever_has_a_shield_is_asked_to_train() -> void:
+	var w := _accept_armed(true)
+	_answer(w, "train")
+	_read(w)
+	check(w.mission.lesson and w.shield.id == "tower_shield", "the lesson, with their own")
+	w = _accept_armed(true)
+	_answer(w, "no_training")
+	_read(w)
+	check(w.mission.talk == null and not w.mission.lesson, "no lesson")
+	eq(w.mission.goal(w), "ruins")
+
+
+func test_a_shield_in_the_bag_has_to_be_put_on_to_train() -> void:
+	var w := _accept_armed(false)
+	_answer(w, "train")
+	check((w.mission.story["put_on"] as Array).has(w.mission.talk.text()), "says so")
+	_read(w)
+	check(w.mission.talk == null and not w.mission.lesson, "not yet")
+	w.gear.wear(w, "tower_shield", true)
+	w.gear.give_to(w)
+	_tap(w)
+	_answer(w, "practice")
+	_read(w)
+	check(w.mission.lesson, "now they do")
 
 
 func test_nobody_chats_in_a_fight() -> void:
