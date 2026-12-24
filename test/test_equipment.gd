@@ -269,7 +269,7 @@ func test_every_item_has_its_own_id_and_a_place() -> void:
 			check(not seen.has(id), id + " only once")
 			seen[id] = true
 			if id != "fists":
-				check(Equipment.PLACES.has(e.place_of(id)) and e.item(id) != null and e.does(id) != "", id + " has a place")
+				check(Equipment.PLACES.has(e.place_of(id)) and e.item(id) != null and not e.details(id).is_empty(), id + " has a place")
 	eq(e.place_of("fists"), "", "bare hands are no item")
 
 
@@ -411,6 +411,71 @@ func test_the_first_coat_helps_against_common_enemies_and_not_against_the_strong
 		near(float(by_id[id]), 0.0, 0.001, "no help against " + id)
 
 
-func test_a_full_bag_has_pages() -> void:
-	eq([InventoryView.pages_of(0, 12), InventoryView.pages_of(12, 12)], [1, 1], "all of it fits")
-	eq([InventoryView.pages_of(13, 12), InventoryView.pages_of(22, 12), InventoryView.pages_of(23, 12)], [2, 2, 3], "11 on each")
+func test_a_full_bag_gets_another_column() -> void:
+	var pockets: Array[String] = []
+	eq(InventoryView.columns_of(pockets, 6), 6, "empty")
+	for i: int in 11:
+		pockets.append("item%d" % i)
+	eq(InventoryView.columns_of(pockets, 6), 6, "one free")
+	pockets.append("item11")
+	eq(InventoryView.columns_of(pockets, 6), 7, "full: it scrolls")
+	pockets[3] = ""
+	eq(InventoryView.columns_of(pockets, 6), 6, "a gap is room too")
+	pockets.append("item12")
+	eq(InventoryView.columns_of(pockets, 6), 7, "one further on")
+
+
+func _swords(e: Equipment) -> void:
+	for id: String in ["short_sword", "longsword", "flame_sword", "frost_sword"]:
+		e.take(id)
+	e.take_armor("padded_coat")
+
+
+func test_items_keep_their_pocket_and_change_places() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	_swords(e)
+	var w := _hero_with(e)
+	eq(e.pocketed(), ["short_sword", "longsword", "flame_sword"] as Array[String], "one after the other")
+	check(e.put_in(w, "short_sword", 2), "onto another")
+	eq(e.pocketed(), ["flame_sword", "longsword", "short_sword"] as Array[String], "swapped")
+	check(e.put_in(w, "longsword", 5), "to an empty pocket")
+	eq(e.pocketed(), ["flame_sword", "", "short_sword", "", "", "longsword"] as Array[String], "the gap stays")
+	check(not e.put_in(w, "longsword", 5) and not e.put_in(w, "bow", 0) and not e.put_in(w, "longsword", -1), "nothing to do")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+	eq(b.pocketed(), e.pocketed(), "saved")
+	check(e.wear(w, "short_sword", true), "put on")
+	eq(e.pocketed(), ["flame_sword", "", "frost_sword", "", "", "longsword"] as Array[String], "the one before is in its pocket")
+	e.take_shield("old_shield")
+	e.wear(w, "old_shield", false)
+	eq(e.pocketed()[1], "old_shield", "the first gap is filled")
+
+
+func test_worn_items_can_be_dropped_on_a_pocket() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	_swords(e)
+	var w := _hero_with(e)
+	check(e.put_in(w, "frost_sword", 1), "a sword on a sword")
+	eq([e.worn("Weapon"), e.pocketed()[1]], ["longsword", "frost_sword"], "swapped")
+	check(e.put_in(w, "padded_coat", 0), "a coat on a sword")
+	eq(e.pocketed(), ["padded_coat", "frost_sword", "flame_sword", "short_sword"] as Array[String], "the sword moves over")
+	eq([e.worn("Coat"), e.worn("Weapon")], ["", "longsword"], "and is not put on")
+	check(e.put_in(w, "longsword", 8) and w.weapon.unarmed, "far on in the bag")
+	eq(e.pocketed()[8], "longsword", "there")
+	eq(e.items().size(), 5, "nothing lost")
+
+
+func test_games_from_before_the_pockets() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	_swords(e)
+	var d := e.to_dict()
+	d.erase("pockets")
+	var b := _equipment()
+	b.apply_dict(d)
+	eq(b.pocketed(), ["short_sword", "longsword", "flame_sword"] as Array[String], "in the order found")
+	d["pockets"] = ["nothing_like_it", "longsword", "longsword"]
+	b.apply_dict(d)
+	eq(b.pocketed(), ["short_sword", "longsword", "flame_sword"] as Array[String], "nonsense is left out")
