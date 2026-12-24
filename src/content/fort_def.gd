@@ -16,6 +16,8 @@ class Piece:
 	## Light it gives (radius in px, 0 = none), and where its fire is, in px from its lower left.
 	var glow: float = 0.0
 	var fire: Vector2 = Vector2.ZERO
+	## A bed: where the chin of whoever sleeps in it is, in px from its picture's upper left (zero = no bed).
+	var pillow: Vector2i = Vector2i.ZERO
 
 	## A fire to warm yourself at, not the flame of a candle.
 	func is_hearth() -> bool:
@@ -102,6 +104,7 @@ static func parse_piece(item: Dictionary) -> Piece:
 	p.lift = int(item.get("lift", 0))
 	p.glow = float(item.get("glow", 0.0))
 	p.fire = Vector2(_pair(item.get("fire", [0, 0])))
+	p.pillow = _pair(item.get("pillow", [0, 0]))
 	if p.id == "" or p.sprite_path == "" or p.size.x < 1 or p.size.y < 1:
 		PixelAssets.last_error = "Piece '%s' is invalid" % p.id
 		return null

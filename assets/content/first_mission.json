@@ -441,6 +441,31 @@
     "Look at your map. The cross is {ruins}. {name} is there. I'm sure of it.",
     "The cross on your map. {ruins}. Go while there's light."
   ],
+  "found": [
+    "You're awake. Don't sit up yet. I found you lying out there and carried you back.",
+    "Easy. You're at my {place}. I found you face down on the ground, and you weren't moving.",
+    "There you are. I went out looking when you didn't come back. I'm glad I did.",
+    "Lie still. You were cold when I found you. I wasn't sure you'd open your eyes again.",
+    "You're safe. I found you by your tracks, and I brought you home before it got any worse.",
+    "I thought I'd come too late. You hardly breathed the whole way back.",
+    "Slowly. You've been asleep for hours. I found you out there and got you home on my back.",
+    "You're with us again. I found you out there and carried you in. {child} hasn't left the door since."
+  ],
+  "found_both": [
+    "You're awake. It was {name} who led me to you. {He} wouldn't leave your side.",
+    "I heard {name} calling out there, and I ran. {He} was standing over you. I brought you both back.",
+    "Easy. You're at my {place}. {name} lay down beside you and kept you warm until I came.",
+    "I found the two of you together. {name} wouldn't let me near you until {he} knew my voice.",
+    "Lie still. {name} is here, and so are you. I carried you, and {he} walked beside me all the way."
+  ],
+  "rest": [
+    "I've cleaned your wounds. Rest as long as you need, then go carefully.",
+    "Your things are by the bed. Nothing is missing. Get up when your legs will hold you.",
+    "There's water beside you. Drink first. Then we'll see if you can stand.",
+    "You lost blood, but nothing is broken. Next time, turn back before it comes to this.",
+    "I won't ask you to go out there again. But if you do, I'll leave the door open.",
+    "Whatever did this to you is still out there. Don't let it get that close again."
+  ],
   "chests": [
     "Under the dust: a padded tunic, folded with care. Somebody meant to come back for it.",
     "A heavy lid. Inside lies a padded tunic, dry and whole, as if it had been waiting.",

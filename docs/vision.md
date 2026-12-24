@@ -402,6 +402,9 @@ truth; propose changes via PR, don't silently diverge.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
     hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
     screen's edge if the gate is out of sight.
+  - Whoever dies while the errand is under way (from hearing about the pet until it is over) wakes up healed in the neighbor's bed, not on the beach:
+    the neighbor found them and brought them back, and says so in other words each time, or with the pet, that it stayed beside them (David, Dec 24:
+    "a unique case"). They stay by the bed until the hero is on their way (`Recovery`). In a dungeon you still wake by its stairs.
   - Pots stand about the ruins (David, Dec 24). `Pots`: any prop with `breaks` in scenery.json breaks at one blow of anything and can hold what the hero
     lacks, here hearts: likelier the more they are hurt, none in full health. They are whole again once the hero has been far away, as after a death.
   - The pet is on edge: it warns, charges, bonks into the shield and sees stars, then comes closer slowly, smells the hero, and

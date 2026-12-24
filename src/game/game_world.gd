@@ -326,7 +326,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release.
 func press_attack() -> void:
-	if swim.active or mission.talk != null or mission.child.is_calling or mission.start(self):
+	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or mission.start(self):
 		return
 	player.charge_time = 0.0
 	if weapon.ranged:
@@ -540,7 +540,7 @@ func is_dashing() -> bool:
 ## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
 func dash(dir: Vector2, strike: bool) -> bool:
 	var p := player
-	if swim.active or mission.child.is_calling or p.dash_cooldown > 0.0 or dir.length() < 0.01:
+	if swim.active or mission.child.is_calling or mission.recovery.in_bed or p.dash_cooldown > 0.0 or dir.length() < 0.01:
 		return false
 	var d := dir.normalized()
 	if strike and _tuning.auto_aim:
@@ -1341,6 +1341,11 @@ func update(dt: float) -> void:
 
 func _update_player(dt: float) -> void:
 	var p := player
+	if mission.recovery.in_bed:
+		p.vx = 0.0
+		p.vy = 0.0
+		p.moving = false
+		return
 	if ledge_hop >= 0.0:
 		_update_ledge_hop(dt)
 		return

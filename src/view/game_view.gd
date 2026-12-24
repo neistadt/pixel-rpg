@@ -1422,7 +1422,7 @@ func _update_cinematic(dt: float) -> void:
 			_cinematic.subtitle = "%d points to spend" % left if left > 1 else "1 point to spend"
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
-	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
+	_cinematic.darkness = _opening.darkness() if _opening != null else _world.mission.recovery.darkness()
 	if _storm != null:
 		_cinematic.darkness = _storm.storm.darkness()
 	if _opening != null and _opening.take_title():
@@ -2246,7 +2246,7 @@ func _draw_standing(low: float, high: float) -> void:
 			if y < low or y >= top:
 				continue
 			_draw_props(y, top, false)
-			if person.y >= y and person.y < top:
+			if person.y >= y and person.y < top and _shows_neighbor():
 				_draw_neighbor(person)
 			if child.y >= y and child.y < top:
 				_draw_child(child)
@@ -2279,6 +2279,14 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
 		if piece != null and piece.glow > 0.0:
 			_draw_fire(prop, piece)
+		if piece != null and piece.pillow != Vector2i.ZERO and _world.mission.recovery.in_bed and Vector2i(prop.at) == _world.map.home.house.corner + Recovery.bed(_world.map.home).at:
+			var rest := "in_bed_awake" if _world.mission.recovery.age > Recovery.EYES_OPEN else "in_bed"
+			draw_texture(_hero.pose(rest), Vector2(left, -at.y - tex.get_height()).round() + Vector2(piece.pillow - _hero.pose_feet(rest)))
+
+
+## Not through the roof of their house.
+func _shows_neighbor() -> bool:
+	return not _world.mission.recovery.nursing or _in_fort != null
 
 
 ## They look at the hero once that one is near.
@@ -2446,6 +2454,8 @@ func _draw_player(origin: Vector2, s: float) -> void:
 
 func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	if _world.mission.recovery.in_bed:
+		return
 	if _opening != null and _opening.pose() != "":
 		_draw_pose(_opening.pose(), Vector2(p.x, p.y - p.radius - 1.0), origin, s)
 		return
@@ -5160,7 +5170,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5203,6 +5213,19 @@ func _stage_home() -> void:
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
 	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
+		return
+	if what in ["wake", "wake_talk", "wake_up"]:
+		if m.quest.stage == "new" and _smoke_frames == 20:
+			m.quest.stage = "search"
+			m.quest.marked.assign(["home", "ruins"])
+			_world.respawn.died(_world)
+		var bed := m.recovery
+		if what == "wake_up" and _talk.open:
+			m.next(_world)
+		if _talk.open:
+			_talk.hurry()
+		shot_ready = bed.in_bed and bed.age > Recovery.DARK.y if what == "wake" else m.talk != null and _smoke_frames > 60 and bed.age >= Recovery.SLEEPS and _talk.top < INF if what == "wake_talk" else bed.nursing and not bed.in_bed and _smoke_frames > 200
+		_frozen = shot_ready and what == "wake"
 		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
@@ -5897,11 +5920,12 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
+	if not _world.swim.active and not _world.mission.recovery.in_bed and (_opening == null or _opening.pose() == ""):
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
-		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
+		if _shows_neighbor():
+			_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
 		var child := _world.mission.child_at(_world)
 		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):

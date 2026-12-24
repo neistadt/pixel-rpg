@@ -156,6 +156,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
 | `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
+| `woke` | where the hero came back after a death in the open: home (the neighbor's bed) | tiles from where they fell |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a bot play live

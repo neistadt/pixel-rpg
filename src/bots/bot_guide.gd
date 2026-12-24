@@ -171,6 +171,10 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 			return _top(s, true) if up else cell_of(s.outside(true))
 	if w.hero_zone() == DungeonMap.ZONE_OUTDOORS:
 		return _entrance(w, from)
+	if w.below == null and map.home != null and map.home.house.holds(from + map.origin):
+		# Woke up there: to the neighbor if they have news, or out by the door.
+		aim = "door"
+		return cell_of(w.mission.person_at(w)) if w.mission.has_news(w) else map.home.house.doorstep().position - map.origin
 	var depth := w.hero_depth()
 	if up:
 		for s: Stairwell in map.stairs:
@@ -221,6 +225,10 @@ func _errand(w: GameWorld) -> Vector2i:
 		# After the child.
 		var at := cell_of(w.mission.child_at(w))
 		return at if room.has_point(at) and not w.map.is_solid(at.x, at.y) else Vector2i(-1, -1)
+	if w.mission.recovery.nursing:
+		# Still in the house, with the neighbor by the bed.
+		var by := cell_of(w.mission.person_at(w))
+		return by if room.has_point(by) else Vector2i(-1, -1)
 	var beside := home.person + Vector2i(0, -2) - origin
 	if room.has_point(beside):
 		return beside
@@ -323,7 +331,8 @@ static func search(map: DungeonMap, from: Vector2i, to: Vector2i, most: int = 60
 		for d: Vector2i in SIDES:
 			var c := Vector2i(i % w + d.x, i / w + d.y)
 			var j := c.y * w + c.x
-			if not came.has(j) and not map.is_solid(c.x, c.y) and not _in_fort(map, c):
+			# Out of a house or fort, but never into one.
+			if not came.has(j) and not map.is_solid(c.x, c.y) and (not _in_fort(map, c) or _in_fort(map, Vector2i(i % w, i / w))):
 				came[j] = i
 				queue.append(j)
 	return PackedVector2Array()
