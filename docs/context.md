@@ -218,8 +218,10 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   outdoors is 192x192 (TUNE Outdoors "Outdoor size") and is built in the background while you
   are in the dungeon (`BackgroundMaker`), with the ground around its door baked ahead.
   Generation itself is still one whole map; per-chunk generation is the next step.
-- Quests as data (Dec 24, `docs/quests.md`): the first mission runs on `Quest`/`QuestDef`. Next, when David asks: several quests at
-  once with a quest log, then the generator.
+- Quests as data (Dec 24, `docs/quests.md`): the first mission runs on `Quest`/`QuestDef`. The list of
+  quests, the tracked one and its marks on the map are there (`QuestLog`; poses `home=quests`, and `map`, `mini`, `quests` with `_back`: the pet on
+  the way home; `quests_done`, `yard_news`: it can be turned in). Next, when David asks: a second quest with its
+  own people and places, quest givers with a yellow "?", then the generator.
 - First mission, part one (Dec 24): road, signpost, neighbor, talk, shield, lesson and the mark on the map (vision "The
   first mission"). Claude's suggestions David hasn't
   weighed in on: the home fits the race, no fierce animals on the road, a neighbor who speaks first (TUNE, off).

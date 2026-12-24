@@ -149,7 +149,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
 	_moments = moments
-	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "ruins"]:
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])
@@ -218,8 +218,7 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 	up_button.position = Vector2(safe.get_center().x - gap - wide, y)
 	down_button.position = Vector2(safe.get_center().x + gap, y)
 	land.marks.clear()
-	for id: String in _marks():
-		land.marks.append([id, world.mission.marks(world)[id], world.mission.label(id), id == world.mission.goal(world)])
+	land.marks.assign(_marks())
 	if land.visible:
 		land.refresh(screen, safe, unit, tuning.warp_map, _land_tile(), y - unit * 2.0 if up_button.visible else safe.end.y)
 	_level_bar.queue_redraw()
@@ -268,31 +267,44 @@ func _land_tile() -> Vector2:
 	return Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE + Vector2(_world.map.origin)
 
 
-## The places somebody marked on the hero's map (tiles of the world).
-func _marks() -> Dictionary[String, Vector2i]:
-	return _world.mission.marks(_world) if _world.land != null else {} as Dictionary[String, Vector2i]
+## The marks on the map: [icon, tile of the world, name, is it where to go]. Where the tracked quest goes
+## on, and the neighbor's home.
+func _marks() -> Array[Array]:
+	var out: Array[Array] = []
+	if _world.land == null:
+		return out
+	var to := _world.quests.mark(_world)
+	var home := _world.mission.known_home(_world)
+	if home != null and (to == null or to.place.tile != home.tile):
+		out.append(["home", home.tile, home.name, false])
+	if to != null:
+		out.append(["quest_" + to.kind, to.place.tile, to.place.name, true])
+	return out
+
+
+## The picture of an icon on the map, or null.
+func icon(id: String) -> Texture2D:
+	return _icons.get(id, null)
 
 
 ## The marks on the minimap; the one to go to waits at its edge while it is farther off.
 func _draw_marks(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
-	var goal := _world.mission.goal(_world)
-	var marks := _marks()
-	for id: String in marks:
-		var tex: Texture2D = _icons.get(id, null)
+	for m: Array in _marks():
+		var tex := icon(m[0])
 		if tex == null:
 			continue
 		var room := view.grow(-maxf(tex.get_width(), tex.get_height()) * icon_px / 2.0 - icon_px)
-		var spot := _to_screen(Vector2(marks[id] - _world.map.origin) + Vector2(0.5, 0.5), view, at, px)
+		var spot := _to_screen(Vector2((m[1] as Vector2i) - _world.map.origin) + Vector2(0.5, 0.5), view, at, px)
 		var inside := room.has_point(spot)
-		if not inside and id != goal:
+		if not inside and not m[3]:
 			continue
-		if id == goal:
+		if m[3]:
 			var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
 			if not inside:
 				var off := spot - room.get_center()
 				spot = room.get_center() + off * minf(room.size.x / 2.0 / maxf(0.001, absf(off.x)), room.size.y / 2.0 / maxf(0.001, absf(off.y)))
 			draw_arc(spot, icon_px * (3.0 + 3.0 * beat), 0.0, TAU, 24, Color(BORDER, 1.0 - beat), icon_px)
-		_draw_icon(id, spot, icon_px, view)
+		_draw_icon(m[0], spot, icon_px, view)
 
 
 ## The level the hero is on.

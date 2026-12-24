@@ -151,6 +151,8 @@ var ashore: WashedAshore = WashedAshore.new()
 var tips: Tips = Tips.new()
 ## Who the hero can talk to, and what they are after ([Mission]).
 var mission: Mission = Mission.new()
+## All quests, and the one that is tracked.
+var quests: QuestLog = QuestLog.new([mission.quest])
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -774,6 +776,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	mud.crossed = false
 	tips.restart(false)
 	mission.reset()
+	quests.reset()
 	land = stream
 	land.go_to(tile)
 
@@ -786,6 +789,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	ashore.beaten = game.ashore.duplicate()
 	tips.apply_dict(game.tips)
 	mission.apply_dict(game.mission)
+	quests.apply_dict(game.quests)
 	_resuming = game
 
 
@@ -1302,6 +1306,7 @@ func update(dt: float) -> void:
 	Drops.update(self, dt)
 	ashore.update(self)
 	mission.update(self, dt)
+	quests.update(self)
 	leveling.update(self, dt)
 	stats.apply(self)
 	_update_boss_door()

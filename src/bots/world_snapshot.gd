@@ -26,7 +26,7 @@ static func take(w: GameWorld, ranged: bool) -> Dictionary:
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
 		"stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
 		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
-		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(),
+		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(), "quests": w.quests.to_dict(),
 		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "entrances": w.respawn._entrances.duplicate(),
 		"waiting": w._pending_spawns.duplicate(), "waitingZones": w._pending_zones.duplicate(),
 		"enemies": _pack_enemies(w.enemies), "spawned": _pack_enemies(w.spawned),
@@ -64,6 +64,8 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 	w.ashore.beaten = (s.get("ashore", {}) as Dictionary).duplicate()
 	if s.has("mission"):
 		w.mission.apply_snapshot(s["mission"])
+	if s.has("quests"):
+		w.quests.apply_dict(s["quests"])
 	var gear: Dictionary = s.get("gear", {})
 	if w.gear != null and not gear.is_empty() and (str(gear["melee"]) != w.gear.melee_weapon().id or (str(gear.get("shield", "")) != "") != w.gear.shield_equipped() or (gear.has("clothes") and gear["clothes"] != w.gear.clothes_ids())):
 		# Something was picked up in between.

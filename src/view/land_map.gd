@@ -35,7 +35,7 @@ class Destination:
 var center: Vector2 = Vector2.ZERO
 ## Screen pixels per tile; 0 = whatever shows all there is to see.
 var px: float = 0.0
-## Places somebody marked on the map: [id, tile, name, is it where to go], and their icons by id.
+## Marks on the map: [icon, tile, name, is it where to go], and the icons by id.
 var marks: Array[Array] = []
 var mark_icons: Dictionary = {}
 var _font: PixelAssets.PixelFont
