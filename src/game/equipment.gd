@@ -17,7 +17,10 @@ const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
 
 ## Nothing at all, as a new game starts ([method apply_dict]).
-const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": "", "rags": true}
+const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": "",
+	"clothes": {"Shirt": "ragged_shirt", "Leggings": "ragged_leggings"}, "found": ["ragged_shirt", "ragged_leggings"]}
+## What it was called in games saved before.
+const RENAMED: Dictionary = {"padded_coat": "padded_tunic"}
 
 var weapons: Array[WeaponDef] = []
 var shields: Array[ShieldDef] = []
@@ -47,8 +50,6 @@ var weapon_index: int:
 ## -1: nothing in that slot (no shield, no arrows in the quiver).
 var shield_index: int = 0
 var arrow_index: int = 0
-## In torn clothes, as the sea left them (until there is a coat or a shirt).
-var rags: bool = false
 ## What they wear: place (one of [constant ARMOR_SLOTS]) -> [ArmorDef].
 var clothes: Dictionary = {}
 var _armor_data: Array[ArmorDef] = []
@@ -63,6 +64,7 @@ func _init(weapon_data: Array[WeaponDef], shield_data: Array[ShieldDef], arrow_d
 	_shield_data = shield_data
 	_arrow_data = arrow_data
 	reset()
+	_put_on_rags()
 
 
 ## Back to the data's variants, untweaked, with the first of each equipped. The bag keeps what was found.
@@ -89,8 +91,6 @@ func reset() -> void:
 	ranged_active = false
 	shield_index = 0
 	arrow_index = 0
-	rags = false
-	clothes.clear()
 
 
 func weapon() -> WeaponDef:
@@ -155,9 +155,22 @@ func take_armor(id: String) -> bool:
 		return false
 	_keep()
 	clothes[a.slot] = a
-	_settle_rags(false)
 	_keep()
 	return true
+
+
+## The ragged clothes everybody starts in, where nothing else is worn.
+func _put_on_rags() -> void:
+	for id: String in (NOTHING["clothes"] as Dictionary).values():
+		var a := _armor(id)
+		if a != null:
+			found.append(id)
+			if not clothes.has(a.slot):
+				clothes[a.slot] = a
+
+
+static func _now(id: String) -> String:
+	return str(RENAMED.get(id, id))
 
 
 func _armor(id: String) -> ArmorDef:
@@ -206,9 +219,13 @@ func clothes_ids() -> Dictionary:
 	return out
 
 
-## Torn clothes show when neither a coat nor a shirt covers them; [param bare]: when there is none, they do.
-func _settle_rags(bare: bool) -> void:
-	rags = not clothes.has("Coat") and not clothes.has("Shirt") and (rags or bare)
+## Slot -> the part that [param sex] wears there (see [method PaperDoll.dressed]).
+func looks(sex: String) -> Dictionary:
+	var out: Dictionary = {}
+	for slot: String in ARMOR_SLOTS:
+		if clothes.has(slot):
+			out[slot] = str((clothes[slot] as ArmorDef).looks.get(sex, ""))
+	return out
 
 
 func is_worn(id: String) -> bool:
@@ -336,8 +353,6 @@ func wear(w: GameWorld, id: String, on: bool) -> bool:
 				clothes[place] = _armor(id)
 			else:
 				clothes.erase(place)
-			# Under a coat or a shirt are still the torn clothes.
-			_settle_rags(place in ["Coat", "Shirt"])
 	if pocket >= 0:
 		# They change places.
 		pockets[pocket] = before
@@ -359,7 +374,18 @@ func defense() -> float:
 
 ## Whether something for [param place] was found, worn or not.
 func has_any(place: String) -> bool:
-	return items().any(func(id: String) -> bool: return place_of(id) == place)
+	return items().any(func(id: String) -> bool: return place_of(id) == place and not _is_rag(id))
+
+
+## Whether they wear any armor.
+func is_armored() -> bool:
+	return clothes.values().any(func(a: ArmorDef) -> bool: return not _is_rag(a.id))
+
+
+## Clothes that protect from nothing.
+func _is_rag(id: String) -> bool:
+	var a := _armor(id)
+	return a != null and a.defense == 0
 
 
 ## What is equipped is remembered as found.
@@ -457,7 +483,7 @@ func slot_item(slot: String) -> String:
 	if clothes.has(slot):
 		var a := clothes[slot] as ArmorDef
 		return "%s (+%d defense)" % [a.display_name, a.defense]
-	return "Torn clothes" if slot == "Coat" and rags else "(empty)"
+	return "(empty)"
 
 
 ## Switches the weapon in use to the next one of its kind (swords stay in the melee set).
@@ -623,7 +649,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"found": items(), "pockets": pocketed().duplicate(), "rags": rags, "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
+	return {"found": items(), "pockets": pocketed().duplicate(), "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
 		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
@@ -631,21 +657,22 @@ func to_dict() -> Dictionary:
 
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
 func apply_dict(d: Dictionary) -> void:
-	rags = bool(d.get("rags", false))
 	clothes.clear()
 	var ids: Array = (d.get("clothes", {}) as Dictionary).values()
 	# Games from before there were more places than one for armor.
 	ids.append(d.get("body", ""))
 	for id: Variant in ids:
-		var a := _armor(str(id))
+		var a := _armor(_now(str(id)))
 		if a != null:
 			clothes[a.slot] = a
-	_settle_rags(false)
 	found.clear()
-	pockets.assign(d.get("pockets", []))
+	# Games from before the ragged clothes were things of their own: everybody had them.
+	if d.has("rags") or not d.has("clothes"):
+		_put_on_rags()
+	pockets.assign((d.get("pockets", []) as Array).map(func(id: Variant) -> String: return _now(str(id))))
 	for id: Variant in d.get("found", []):
-		if place_of(str(id)) != "":
-			found.append(str(id))
+		if place_of(_now(str(id))) != "":
+			found.append(_now(str(id)))
 	var tweaks: Dictionary = d.get("weapons", {})
 	for i: int in weapons.size():
 		var w := weapons[i]

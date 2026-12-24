@@ -213,30 +213,54 @@ func test_fists_are_the_empty_melee_hand() -> void:
 	eq(eq_.other_weapon().id, "fists", "SWAP shows the fist while the bow is out")
 
 
-func test_a_new_game_starts_in_torn_clothes() -> void:
-	var e := _equipment()
-	check(not e.rags, "whole clothes otherwise")
-	e.apply_dict(Equipment.NOTHING)
-	check(e.rags and e.slot_item("Coat") == "Torn clothes", "torn")
-	e.take("short_sword")
-	var b := _equipment()
-	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
-	check(b.rags, "saved, sword or not")
-
-
-func test_a_coat_is_worn_weighs_and_is_saved() -> void:
+func test_a_new_game_starts_in_ragged_clothes() -> void:
 	var e := _equipment()
 	e.apply_dict(Equipment.NOTHING)
-	var bare := e.weight()
-	check(not e.take_armor("nothing_like_it") and e.rags, "no such armor")
-	check(e.take_armor("padded_coat") and not e.rags, "worn instead of the torn clothes")
-	eq(e.slot_item("Coat"), "Padded coat (+10 defense)", "slot")
-	near(e.weight() - bare, 2.0, 0.001, "weighs")
+	eq([e.worn("Shirt"), e.worn("Leggings"), e.worn("Weapon")], ["ragged_shirt", "ragged_leggings", ""], "rags")
+	eq(e.items().size(), 2, "and nothing else")
+	near(e.defense(), 0.0, 0.001, "only for their looks")
+	eq(e.looks("female"), {"Shirt": "ragged_shirt_female", "Leggings": "ragged_leggings"}, "seen")
+	var w := _hero_with(e)
+	check(e.wear(w, "ragged_shirt", false) and e.wear(w, "ragged_leggings", false), "off")
+	eq(e.looks("male"), {}, "underwear")
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
-	eq(b.worn("Coat"), "padded_coat", "saved")
+	check(b.clothes.is_empty() and b.bag().size() == 2, "saved that way")
+
+
+func test_a_tunic_is_worn_weighs_and_is_saved() -> void:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	var before := e.weight()
+	check(not e.take_armor("nothing_like_it"), "no such armor")
+	check(e.take_armor("padded_tunic") and e.bag() == (["ragged_shirt"] as Array[String]), "worn instead of the ragged shirt")
+	eq(e.slot_item("Shirt"), "Padded tunic (+10 defense)", "slot")
+	near(e.weight() - before, 2.0, 0.001, "weighs, and the bag does too")
+	var b := _equipment()
+	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+	eq(b.worn("Shirt"), "padded_tunic", "saved")
 	b.apply_dict(Equipment.NOTHING)
-	check(b.clothes.is_empty(), "a new game starts without it")
+	eq(b.worn("Shirt"), "ragged_shirt", "a new game starts without it")
+
+
+func test_games_from_before_the_rags_were_items() -> void:
+	var e := _equipment()
+	e.apply_dict({"found": ["short_sword"], "rags": true, "clothes": {}, "weapon": "short_sword", "melee": "short_sword"})
+	eq([e.worn("Shirt"), e.worn("Leggings")], ["ragged_shirt", "ragged_leggings"], "still in them")
+	e.apply_dict({"found": ["padded_coat"], "pockets": [], "rags": false, "clothes": {"Coat": "padded_coat"}})
+	eq([e.worn("Shirt"), e.worn("Coat"), e.worn("Leggings")], ["padded_tunic", "", "ragged_leggings"], "the coat is a tunic now")
+	check(e.bag().has("ragged_shirt"), "the rags under it are in the bag")
+	e.apply_dict({"found": ["padded_coat"], "pockets": ["", "padded_coat"], "rags": true, "clothes": {}})
+	eq(e.pocketed(), ["", "padded_tunic"] as Array[String], "in its pocket")
+
+
+## Nothing at all, not even the ragged clothes.
+func _empty() -> Equipment:
+	var e := _equipment()
+	e.apply_dict(Equipment.NOTHING)
+	e.clothes.clear()
+	e.found.clear()
+	return e
 
 
 func _hero_with(e: Equipment) -> GameWorld:
@@ -252,11 +276,10 @@ func _hero_with(e: Equipment) -> GameWorld:
 
 ## A hero after the first mission: sword, shield and coat.
 func _after_mission() -> Equipment:
-	var e := _equipment()
-	e.apply_dict(Equipment.NOTHING)
+	var e := _empty()
 	e.take("short_sword")
 	e.take_shield("old_shield")
-	e.take_armor("padded_coat")
+	e.take_armor("padded_tunic")
 	return e
 
 
@@ -274,10 +297,9 @@ func test_every_item_has_its_own_id_and_a_place() -> void:
 
 
 func test_the_inventory_has_only_what_was_found() -> void:
-	var e := _equipment()
-	e.apply_dict(Equipment.NOTHING)
+	var e := _empty()
 	eq(e.items(), [] as Array[String], "nothing at first")
-	eq(_after_mission().items(), ["short_sword", "old_shield", "padded_coat"] as Array[String], "in the order found")
+	eq(_after_mission().items(), ["short_sword", "old_shield", "padded_tunic"] as Array[String], "in the order found")
 
 
 func test_the_coat_comes_off_and_goes_back_on() -> void:
@@ -286,13 +308,13 @@ func test_the_coat_comes_off_and_goes_back_on() -> void:
 	var weight := w.carried_weight()
 	near(w.defense(), 10.0, 0.001, "with the coat")
 	w.gear_changed = false
-	check(e.wear(w, "padded_coat", false), "off")
-	check(e.rags and e.bag() == (["padded_coat"] as Array[String]), "in the bag, torn clothes again")
+	check(e.wear(w, "padded_tunic", false), "off")
+	eq(e.bag(), ["padded_tunic"] as Array[String], "in the bag")
 	near(w.defense(), 0.0, 0.001, "without its defense")
 	near(w.carried_weight(), weight, 0.001, "still carried")
 	check(w.gear_changed and w.save_wanted, "shown and saved")
-	check(not e.wear(w, "padded_coat", false), "only once")
-	check(e.wear(w, "padded_coat", true) and not e.rags and e.bag().is_empty(), "on")
+	check(not e.wear(w, "padded_tunic", false), "only once")
+	check(e.wear(w, "padded_tunic", true) and e.bag().is_empty(), "on")
 	near(w.defense(), 10.0, 0.001, "defense again")
 	eq([w.player.hp, w.player.max_hp], [5, 5], "health has nothing to do with it")
 	check(not e.wear(w, "tower_shield", true), "not what was never found")
@@ -319,19 +341,19 @@ func test_a_new_find_puts_the_old_one_in_the_bag() -> void:
 	check(e.ranged_active and e.wear(w, "bow", false), "the bow in use is put away")
 	eq(w.weapon.id, "longsword", "the sword is in hand")
 	e.reset()
-	check(e.items().has("short_sword") and e.items().has("padded_coat"), "resetting the test gear loses nothing")
+	check(e.items().has("short_sword") and e.items().has("padded_tunic"), "resetting the test gear loses nothing")
 
 
 func test_games_from_before_the_bag_have_what_was_worn() -> void:
 	var d := _after_mission().to_dict()
 	d.erase("found")
 	d.erase("clothes")
-	d["body"] = "padded_coat"
+	d["body"] = "padded_tunic"
 	var e := _equipment()
 	e.apply_dict(d)
 	var w := _hero_with(e)
-	eq(e.items().size(), 3, "sword, shield, coat")
-	check(e.wear(w, "padded_coat", false) and e.items().has("padded_coat"), "not lost when taken off")
+	eq(e.items().size(), 5, "sword, shield, tunic, and the rags")
+	check(e.wear(w, "padded_tunic", false) and e.items().has("padded_tunic"), "not lost when taken off")
 
 
 func test_there_is_a_place_for_every_kind_of_armor() -> void:
@@ -349,9 +371,7 @@ func test_there_is_a_place_for_every_kind_of_armor() -> void:
 	near(e.weight(), 8.0, 0.001, "and weighs")
 	var w := _hero_with(e)
 	e.wear(w, "coat", false)
-	check(not e.rags, "still a shirt")
 	e.wear(w, "shirt", false)
-	check(e.rags, "torn clothes")
 	e.wear(w, "boots", false)
 	near(w.defense(), 15.0, 0.001, "without coat, shirt and boots")
 	for places: Array[Array] in [InventoryView.UPRIGHT, InventoryView.SIDEWAYS]:
@@ -397,7 +417,7 @@ func test_armor_takes_harm_away_from_hits() -> void:
 	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "spared" and r.what == "slime bump"), "noted")
 	w.tuning().armor_strength = 2.0
 	eq(_lost(w, 8, 20.0), 6, "TUNE: twice the defense")
-	w.gear.wear(w, "padded_coat", false)
+	w.gear.wear(w, "padded_tunic", false)
 	eq(_lost(w, 8, 5.0), 8, "none without the coat")
 
 
@@ -428,12 +448,11 @@ func test_a_full_bag_gets_another_column() -> void:
 func _swords(e: Equipment) -> void:
 	for id: String in ["short_sword", "longsword", "flame_sword", "frost_sword"]:
 		e.take(id)
-	e.take_armor("padded_coat")
+	e.take_armor("padded_tunic")
 
 
 func test_items_keep_their_pocket_and_change_places() -> void:
-	var e := _equipment()
-	e.apply_dict(Equipment.NOTHING)
+	var e := _empty()
 	_swords(e)
 	var w := _hero_with(e)
 	eq(e.pocketed(), ["short_sword", "longsword", "flame_sword"] as Array[String], "one after the other")
@@ -453,23 +472,21 @@ func test_items_keep_their_pocket_and_change_places() -> void:
 
 
 func test_worn_items_can_be_dropped_on_a_pocket() -> void:
-	var e := _equipment()
-	e.apply_dict(Equipment.NOTHING)
+	var e := _empty()
 	_swords(e)
 	var w := _hero_with(e)
 	check(e.put_in(w, "frost_sword", 1), "a sword on a sword")
 	eq([e.worn("Weapon"), e.pocketed()[1]], ["longsword", "frost_sword"], "swapped")
-	check(e.put_in(w, "padded_coat", 0), "a coat on a sword")
-	eq(e.pocketed(), ["padded_coat", "frost_sword", "flame_sword", "short_sword"] as Array[String], "the sword moves over")
-	eq([e.worn("Coat"), e.worn("Weapon")], ["", "longsword"], "and is not put on")
+	check(e.put_in(w, "padded_tunic", 0), "a coat on a sword")
+	eq(e.pocketed(), ["padded_tunic", "frost_sword", "flame_sword", "short_sword"] as Array[String], "the sword moves over")
+	eq([e.worn("Shirt"), e.worn("Weapon")], ["", "longsword"], "and is not put on")
 	check(e.put_in(w, "longsword", 8) and w.weapon.unarmed, "far on in the bag")
 	eq(e.pocketed()[8], "longsword", "there")
 	eq(e.items().size(), 5, "nothing lost")
 
 
 func test_games_from_before_the_pockets() -> void:
-	var e := _equipment()
-	e.apply_dict(Equipment.NOTHING)
+	var e := _empty()
 	_swords(e)
 	var d := e.to_dict()
 	d.erase("pockets")

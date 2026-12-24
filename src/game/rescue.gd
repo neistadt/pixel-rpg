@@ -13,7 +13,7 @@ enum Mood { HIDING, WARNING, CHARGING, BACK, DAZED, CLOSER, SNIFFING, HAPPY, WIT
 const FACTS: Dictionary[String, Step] = {"guardian_beaten": Step.BEATEN, "chest_opened": Step.OPENED, "den_open": Step.UNLOCKED, "pet_friend": Step.FRIEND, "pet_home": Step.HOME}
 
 const GUARDIAN := "stone_guardian"
-const COAT := "padded_coat"
+const TUNIC := "padded_tunic"
 ## How near the hero has to be (px): to open the chest, the door with the key, and to scare the pet.
 const CHEST_REACH := 26.0
 const DOOR_REACH := 30.0
@@ -220,11 +220,11 @@ static func _free_spot(w: GameWorld, home: Homestead, from: Vector2i) -> Vector2
 ## The chest is opened: something to wear, and the key.
 func open_chest(w: GameWorld) -> void:
 	step = Step.OPENED
-	if w.gear != null and w.gear.take_armor(COAT):
+	if w.gear != null and w.gear.take_armor(TUNIC):
 		w.gear.give_to(w)
 		w.gear_changed = true
 	w.sound("pickup")
-	w.note("mission", "chest " + (COAT if w.gear != null and w.gear.items().has(COAT) else "nothing"))
+	w.note("mission", "chest " + (TUNIC if w.gear != null and w.gear.items().has(TUNIC) else "nothing"))
 	w.save_wanted = true
 
 

@@ -425,11 +425,11 @@
     "The cross on your map. {ruins}. Go while there's light."
   ],
   "chests": [
-    "Under the dust: a padded coat, folded with care. Somebody meant to come back for it.",
-    "A heavy lid. Inside lies a padded coat, dry and whole, as if it had been waiting.",
-    "The hinges scream. A padded coat, and a name sewn into the collar, too worn to read.",
-    "A traveler's chest. The coat in it is thick and warm. Whoever packed it never got to wear it.",
-    "Old iron, older wood. Inside: a padded coat, stitched for somebody who expected blows."
+    "Under the dust: a padded tunic, folded with care. Somebody meant to come back for it.",
+    "A heavy lid. Inside lies a padded tunic, dry and whole, as if it had been waiting.",
+    "The hinges scream. A padded tunic, and a name sewn into the collar, too worn to read.",
+    "A traveler's chest. The tunic in it is thick and warm. Whoever packed it never got to wear it.",
+    "Old iron, older wood. Inside: a padded tunic, stitched for somebody who expected blows."
   ],
   "keys": [
     "Beneath it, a long iron key. From behind the barred door comes a sound. Something is breathing in there.",
@@ -470,7 +470,7 @@
     "You again. Good. {name} knew your step before I did.",
     "Take care out there. If you learn more about the storm, come and tell me. I'd like to know, before I die.",
     "{He} still won't go near the road. But look at {him} with {child}. I had forgotten the sound of it. That's your doing.",
-    "Wear that coat well. It's been through {ruins}, and so have you."
+    "Wear that tunic well. It's been through {ruins}, and so have you."
   ],
   "farewells": [
     "Go well. The three of us will be here.",

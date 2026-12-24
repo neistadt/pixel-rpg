@@ -89,6 +89,11 @@ func test_every_sex_and_race_rolls_and_composes() -> void:
 	for race: String in ["human", "elf", "orc"]:
 		check(creation.races.has(race), "has race " + race)
 	check(creation.sexes.has("male") and creation.sexes.has("female"), "male and female")
+	# Nothing on, and everything there is to wear.
+	var outfits: Dictionary = {"male": [{}], "female": [{}]}
+	for a: ArmorDef in ArmorDef.parse_all(asset("content/armors.json")):
+		for sex: String in outfits:
+			(outfits[sex] as Array).append({a.slot: a.looks[sex]})
 	for sex: String in creation.sexes.keys():
 		for race: String in creation.races.keys():
 			for seed_value: int in 12:
@@ -97,7 +102,8 @@ func test_every_sex_and_race_rolls_and_composes() -> void:
 					for frame: int in PaperDoll.FRAME_COUNT:
 						check(PaperDoll.compose(part_set, ramps, look, direction, frame) != null,
 							"%s %s %d %s %d (%s)" % [sex, race, seed_value, direction, frame, PaperDoll.last_error])
-						check(PaperDoll.compose(part_set, ramps, PaperDoll.ragged(creation, look), direction, frame) != null, "in torn clothes (%s)" % PaperDoll.last_error)
+						for worn: Dictionary in outfits[sex]:
+							check(PaperDoll.compose(part_set, ramps, PaperDoll.dressed(creation, look, sex, worn), direction, frame) != null, "in %s (%s)" % [worn, PaperDoll.last_error])
 
 
 func test_every_pool_entry_is_a_real_part_or_ramp() -> void:

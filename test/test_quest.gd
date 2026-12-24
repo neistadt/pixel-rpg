@@ -19,7 +19,7 @@ const WOLVES := {
 				{"say": "lie", "when": [{"race": "orc"}, {"not": {"wears": "armor"}}], "do": [{"fact": "lied"}, {"stage": "sent_away"}], "goto": "leave"}]},
 			"good": {"lines": [{"next": "good"}]},
 			"leave": {"lines": ["leave"]},
-			"thanks": {"lines": ["thanks"], "do": [{"stage": "paid"}, {"give": "padded_coat"}, {"xp": 25}]},
+			"thanks": {"lines": ["thanks"], "do": [{"stage": "paid"}, {"give": "padded_tunic"}, {"xp": 25}]},
 			"over": {"lines": ["over"]}}}}}
 
 static var _rules: RunRules = null
@@ -132,10 +132,10 @@ func test_another_quest_plays_without_any_code() -> void:
 	again.open(w, "elder")
 	again.next(w)
 	check(again.is_over() and again.stage == "paid", "paid")
-	eq(w.gear.worn("Coat"), "padded_coat")
+	eq(w.gear.worn("Shirt"), "padded_tunic")
 	eq(w.leveling.total, before + 25, "experience")
 	var rows := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
-	for row: String in ["talk go", "mission marked den", "mission wolves gone", "mission stage paid", "mission armor padded_coat", "mission xp"]:
+	for row: String in ["talk go", "mission marked den", "mission wolves gone", "mission stage paid", "mission armor padded_tunic", "mission xp"]:
 		check(rows.has(row), "logged: " + row)
 
 
@@ -148,7 +148,7 @@ func test_an_answer_only_for_some() -> void:
 	q.choose(w, 1)
 	q.next(w)
 	eq(q.stage, "sent_away", "another ending")
-	w.gear.take_armor("padded_coat")
+	w.gear.take_armor("padded_tunic")
 	q = _quest()
 	q.open(w, "elder")
 	eq(q.talk.ids, ["go"] as Array[String], "not in armor")
@@ -175,11 +175,11 @@ func test_games_from_before_quests_were_data_go_on() -> void:
 func test_what_is_in_the_bag_is_not_given_again() -> void:
 	var w := _game("human")
 	var q := _quest()
-	w.gear.take_armor("padded_coat")
+	w.gear.take_armor("padded_tunic")
 	w.gear.take_shield("tower_shield")
-	w.gear.wear(w, "padded_coat", false)
+	w.gear.wear(w, "padded_tunic", false)
 	w.gear.wear(w, "tower_shield", false)
-	q._give(w, "padded_coat")
+	q._give(w, "padded_tunic")
 	q._give(w, "old_shield")
-	check(w.gear.clothes.is_empty() and not w.gear.shield_equipped(), "left in the bag")
+	check(w.gear.worn("Shirt") == "" and not w.gear.shield_equipped(), "left in the bag")
 	check(not w.gear.items().has("old_shield"), "no second shield")

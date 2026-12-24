@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "name": "ragged_leggings_icon",
+  "width": 14,
+  "height": 13,
+  "palette": {
+    "o": "#1A1C2C",
+    "l": "#7A4E30",
+    "m": "#4E3020",
+    "s": "#4E3020"
+  },
+  "pixels": [
+    "..oooooooooo..",
+    "..ommmmmmmmo..",
+    "..olllmmlllo..",
+    ".ollllmmllllo.",
+    ".olllmoomlllo.",
+    ".olllo..ollmo.",
+    ".ollmo..olllo.",
+    ".omllo..ooslo.",
+    ".olllo..osllo.",
+    ".olllo..olmlo.",
+    ".ollmo..oloo..",
+    ".olllo...o....",
+    ".ooooo........"
+  ]
+}

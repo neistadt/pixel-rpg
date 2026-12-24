@@ -446,7 +446,7 @@ func _unlock(w: GameWorld) -> void:
 	check(w.mission.talk != null and w.mission.talk.who == "chest", "what is in it")
 	_read(w)
 	eq(r.step, Rescue.Step.OPENED)
-	check(w.gear.worn("Coat") != "" and not w.gear.rags, "something to wear")
+	check(w.gear.worn("Shirt") == Rescue.TUNIC, "something to wear")
 	eq(w.player.max_hp, 5, "armor is no health")
 	near(w.defense(), 10.0, 0.001, "but defense")
 	var door := home.den.doorstep().position + Vector2i(0, 2) - w.map.origin

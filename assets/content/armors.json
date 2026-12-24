@@ -1,7 +1,9 @@
 {
   "formatVersion": 1,
-  "notes": "What the hero can wear. slot: Helmet, Amulet, Coat, Shirt, Gloves, Belt, Leggings or Boots. icon: its picture (letters p, q, t, u take the colors of the hero's clothes). defense: added to the hero's, which is held against an enemy's attack (see enemies.json). weight: kg, which tires swimmers.",
+  "notes": "What the hero can wear. slot: Helmet, Amulet, Coat, Shirt, Gloves, Belt, Leggings or Boots. icon: its picture (letters p, q, t, u take the colors of the hero's clothes). looks: the part of characters/parts.json each sex wears it as (left out = not seen). defense: added to the hero's, which is held against an enemy's attack (see enemies.json); 0 = only for its looks. weight: kg, which tires swimmers.",
   "armors": [
-    {"id": "padded_coat", "name": "Padded coat", "slot": "Coat", "icon": "sprites/coat_icon.json", "defense": 10, "weight": 2.0}
+    {"id": "ragged_shirt", "name": "Ragged shirt", "slot": "Shirt", "icon": "sprites/ragged_shirt_icon.json", "looks": {"male": "ragged_shirt_male", "female": "ragged_shirt_female"}, "defense": 0, "weight": 0.2},
+    {"id": "ragged_leggings", "name": "Ragged leggings", "slot": "Leggings", "icon": "sprites/ragged_leggings_icon.json", "looks": {"male": "ragged_leggings", "female": "ragged_leggings"}, "defense": 0, "weight": 0.2},
+    {"id": "padded_tunic", "name": "Padded tunic", "slot": "Shirt", "icon": "sprites/tunic_icon.json", "looks": {"male": "padded_tunic_male", "female": "tunic_female"}, "defense": 10, "weight": 2.0}
   ]
 }

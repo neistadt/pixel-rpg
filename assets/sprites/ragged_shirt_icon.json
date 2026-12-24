@@ -1,0 +1,25 @@
+{
+  "formatVersion": 1,
+  "name": "ragged_shirt_icon",
+  "width": 16,
+  "height": 12,
+  "palette": {
+    "o": "#1A1C2C",
+    "p": "#5A8FE0",
+    "q": "#3B5DC9"
+  },
+  "pixels": [
+    "....ooo..ooo....",
+    "..oopqqooqqpoo..",
+    ".opppqqqqqqpppo.",
+    "oppqqqqqqqqqqppo",
+    "opqoqqqqoqqqoqpo",
+    "oqo.oqqo.oqqo.oo",
+    ".o..oqqqoqqqo...",
+    "....oqqqqqqqo...",
+    "....oqqqqoqqo...",
+    "....oqqqo.oqo...",
+    "....oqoqqoqo....",
+    "....oo.oo.oo...."
+  ]
+}

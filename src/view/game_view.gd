@@ -96,7 +96,7 @@ var _swap_old_atk: Texture2D = null
 var _swap_old_swap: Texture2D = null
 var _textures: Dictionary = {}
 var _hero: HeroSprites
-## What they are drawn from, and both ways they can be dressed (whole or torn clothes -> [HeroSprites]).
+## What they are drawn from, and the ways they were dressed so far (what is worn -> [HeroSprites]).
 var _sex_race_seed: Array = []
 var _dressed: Dictionary = {}
 var _mud_look := MudLook.new()
@@ -342,7 +342,7 @@ func _ready() -> void:
 		race = parts[1] if parts.size() > 1 else race
 		look_seed = int(parts[2]) if parts.size() > 2 else look_seed
 	_sex_race_seed = [sex, race, look_seed]
-	_dress(false)
+	_dress(null)
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
 	_load_texture("wall", "res://assets/sprites/wall.json", {})
 	_load_texture("torch", "res://assets/sprites/torch.json", {})
@@ -529,7 +529,7 @@ func swap_sets() -> void:
 ## holds the same objects; [param reload_art] also rebuilds their sprites after a switch.
 func apply_equipment(reload_art: bool) -> void:
 	_weapon = _equipment.weapon()
-	_dress(_equipment.rags)
+	_dress(_equipment.looks(str(_sex_race_seed[0])))
 	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
 	if not smoke and replay == null:
@@ -555,14 +555,15 @@ func apply_equipment(reload_art: bool) -> void:
 	_load_icon("swap_icon", _equipment.other_weapon())
 
 
-## The hero in whole or torn clothes.
-func _dress(rags: bool) -> void:
+## The hero in what they wear (see [method HeroSprites.roll]).
+func _dress(worn: Variant) -> void:
 	if art_from != null:
 		_hero = art_from._hero
 		return
-	if not _dressed.has(rags):
-		_dressed[rags] = HeroSprites.new(HeroSprites.roll(str(_sex_race_seed[0]), str(_sex_race_seed[1]), int(_sex_race_seed[2]), rags))
-	_hero = _dressed[rags]
+	var key := str(worn)
+	if not _dressed.has(key):
+		_dressed[key] = HeroSprites.new(HeroSprites.roll(str(_sex_race_seed[0]), str(_sex_race_seed[1]), int(_sex_race_seed[2]), worn))
+	_hero = _dressed[key]
 
 
 ## A weapon's button icon (its icon sprite, else its diagonal or upright sprite). Fists take
@@ -4652,8 +4653,8 @@ func _stage_opening() -> void:
 		shot_ready = true
 
 
-## Screenshots of the inventory: "inventory" with the coat on, "inventory=off" without it,
-## "inventory=empty" at the very start, "inventory=full" with many things, "look" and "look_bow" a closer look at one,
+## Screenshots of the inventory: "inventory" with the tunic on, "inventory=off" without it,
+## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
@@ -4670,16 +4671,18 @@ func _stage_inventory() -> void:
 		if what != "empty":
 			_equipment.take("short_sword")
 			_equipment.take_shield(Mission.SHIELD)
-			_equipment.take_armor(Rescue.COAT)
+			_equipment.take_armor(Rescue.TUNIC)
 		apply_equipment(true)
 		_world.stats.apply(_world)
 		_world.player.hp = _world.player.max_hp
-		if what == "off":
-			_equipment.wear(_world, Rescue.COAT, false)
+		if what == "bare":
+			_equipment.wear(_world, "ragged_leggings", false)
+		if what in ["off", "bare"]:
+			_equipment.wear(_world, Rescue.TUNIC, false)
 		open_inventory()
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
-			_inventory.look_at_item(Rescue.COAT if what == "look" else "bow")
+			_inventory.look_at_item(Rescue.TUNIC if what == "look" else "bow")
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
 				_equipment.put_in(_world, "longsword", 15)
@@ -4817,7 +4820,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 	if _smoke_frames == 20:
 		if what != "chest" and what != "chest_read":
 			_equipment.take_shield(Mission.SHIELD)
-			_equipment.take_armor(Rescue.COAT)
+			_equipment.take_armor(Rescue.TUNIC)
 			apply_equipment(true)
 		_world.enemies.clear()
 		r.step = Rescue.Step.BEATEN
