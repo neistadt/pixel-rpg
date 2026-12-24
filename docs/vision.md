@@ -359,7 +359,7 @@ truth; propose changes via PR, don't silently diverge.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
     maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that
-    person's head). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
+    person's head). While that place is off the minimap, an arrow in the color of its mark points there from the edge (David, Dec 24). So the X on the ruins goes away once the pet is found, and the "!" shows its home. Later, people with
     a quest to give get a yellow "?". Claude's suggestions: a new quest is tracked by itself if no other is, the
     player can track none, and the neighbor's home keeps its house on the map.
   - Missions are data (David, Dec 24: later they are to be generated): stages, goals and talks as graphs, with fixed lists of

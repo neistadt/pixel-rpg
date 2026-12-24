@@ -4981,7 +4981,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
-## "yard_news" when it can be turned in;
+## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
 ## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
@@ -4996,9 +4996,10 @@ func _stage_home() -> void:
 	_cinematic.stop()
 	var what := pose.get_slice("=", 1)
 	var back := what.ends_with("_back")
+	var near := what.ends_with("_near")
 	var over := what.ends_with("_done")
 	var news := what.ends_with("_news")
-	what = what.trim_suffix("_back").trim_suffix("_done").trim_suffix("_news")
+	what = what.trim_suffix("_back").trim_suffix("_near").trim_suffix("_done").trim_suffix("_news")
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	if home == null:
@@ -5050,6 +5051,8 @@ func _stage_home() -> void:
 	if back and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.FRIEND
 		_place_hero(Vector2(home.arena() + Vector2i(0, -4) - _world.map.origin))
+	if near and _smoke_frames == 24:
+		_place_hero(Vector2(home.arena() + Vector2i(9, -12) - _world.map.origin))
 	if news and _smoke_frames == 24:
 		m.rescue.step = Rescue.Step.HOME
 		m.quest.stage = "search"

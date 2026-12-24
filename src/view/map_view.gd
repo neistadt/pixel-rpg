@@ -39,6 +39,12 @@ const OPENING := 96.0
 
 ## The surface as a level of the map: above every dungeon's ground floor (0).
 const SURFACE := -1
+## So near the tracked place (tiles) a boss has no mark of its own.
+const BOSS_ROOM := 8.0
+## The arrow to a place off the minimap: half its length and width (icon pixels), and its color for each kind of mark.
+const ARROW := Vector2(3.5, 3.5)
+const OUTLINE := Color("#1a1c2c")
+const ARROW_COLORS: Dictionary[String, Color] = {"quest_spot": Color("#ff6b5a"), "quest_turn_in": Color("#5fe36b")}
 ## How near (HUD pixels) a tap has to be to a symbol or to land that is on the map.
 const NEAR := 6.0
 ## Seconds a notice stays.
@@ -287,24 +293,51 @@ func icon(id: String) -> Texture2D:
 	return _icons.get(id, null)
 
 
-## The marks on the minimap; the one to go to waits at its edge while it is farther off.
+## The marks on the minimap. While the one to go to is farther off, an arrow at the edge points there
+## instead (David, Dec 24).
 func _draw_marks(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 	for m: Array in _marks():
 		var tex := icon(m[0])
 		if tex == null:
 			continue
-		var room := view.grow(-maxf(tex.get_width(), tex.get_height()) * icon_px / 2.0 - icon_px)
 		var spot := _to_screen(Vector2((m[1] as Vector2i) - _world.map.origin) + Vector2(0.5, 0.5), view, at, px)
-		var inside := room.has_point(spot)
-		if not inside and not m[3]:
-			continue
-		if m[3]:
-			var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
-			if not inside:
-				var off := spot - room.get_center()
-				spot = room.get_center() + off * minf(room.size.x / 2.0 / maxf(0.001, absf(off.x)), room.size.y / 2.0 / maxf(0.001, absf(off.y)))
-			draw_arc(spot, icon_px * (3.0 + 3.0 * beat), 0.0, TAU, 24, Color(BORDER, 1.0 - beat), icon_px)
-		_draw_icon(m[0], spot, icon_px, view)
+		var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
+		if view.grow(-maxf(tex.get_width(), tex.get_height()) * icon_px / 2.0 - icon_px).has_point(spot):
+			if m[3]:
+				draw_arc(spot, icon_px * (3.0 + 3.0 * beat), 0.0, TAU, 24, Color(BORDER, 1.0 - beat), icon_px)
+			_draw_icon(m[0], spot, icon_px, view)
+		elif m[3]:
+			# It nudges outward, so that it catches the eye.
+			var room := view.grow(-icon_px * (ARROW.x + 2.0 - sin(beat * PI)))
+			var from := _to_screen(_hero_cell(), view, at, px)
+			_draw_arrow(edge_point(room, from, spot), (spot - from).angle(), icon_px, ARROW_COLORS.get(m[0], BORDER))
+
+
+## Where the way from [param from] straight to [param to] leaves [param room].
+static func edge_point(room: Rect2, from: Vector2, to: Vector2) -> Vector2:
+	var start := from.clamp(room.position, room.end)
+	var way := to - start
+	var part := 1.0
+	for axis: int in 2:
+		if way[axis] != 0.0:
+			part = minf(part, ((room.end if way[axis] > 0.0 else room.position)[axis] - start[axis]) / way[axis])
+	return start + way * part
+
+
+## An arrowhead around [param at], outlined like the icons.
+func _draw_arrow(at: Vector2, angle: float, px: float, color: Color) -> void:
+	var turned := Transform2D(angle, at)
+	var shape := PackedVector2Array([Vector2(ARROW.x, 0.0), Vector2(-ARROW.x, ARROW.y), Vector2(-ARROW.x * 0.6, 0.0), Vector2(-ARROW.x, -ARROW.y)])
+	var points: PackedVector2Array = []
+	for corner: Vector2 in shape:
+		points.append(turned * (corner * px))
+	var around := points.duplicate()
+	around.append(points[0])
+	around.append(points[1])
+	draw_polyline(around, OUTLINE, px * 2.0)
+	# Two halves, because of the notch.
+	draw_colored_polygon(PackedVector2Array([points[0], points[1], points[2]]), color)
+	draw_colored_polygon(PackedVector2Array([points[0], points[2], points[3]]), color)
 
 
 ## The level the hero is on.
@@ -878,7 +911,11 @@ func _draw_map(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 		_draw_names(px)
 	var chart := _chart_of(site)
 	var map := _picture(chart).map
+	var goal := _world.quests.mark(_world) if level == SURFACE and _world.map.windowed else null
 	for m: WorldChart.BossMark in chart.bosses:
+		# The mark of the tracked quest isn't covered by a boss standing there.
+		if goal != null and Vector2(goal.place.tile - _world.map.origin - m.cell).length() < BOSS_ROOM:
+			continue
 		if _level_of(map, m.cell) == level:
 			var spot := _to_screen(_on_plan(map, Vector2(m.cell) + Vector2(0.5, 0.5)), view, at, px)
 			_draw_icon("boss_beaten" if m.beaten else "boss_alive", spot, icon_px, view)
