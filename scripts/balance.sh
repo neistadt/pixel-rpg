@@ -2,7 +2,7 @@
 # Balance runs (docs/bot-runs.md): bots play fights and whole journeys in the real rules, on all
 # cores, and end in a one-page summary with all the data next to it. Needs
 # scripts/setup_godot.sh first.
-#   scripts/balance.sh [--duels=6] [--groups=12] [--bosses=12] [--journeys=2] [--minutes=30]
+#   scripts/balance.sh [--duels=6] [--groups=12] [--bosses=12] [--journeys=6] [--minutes=30]
 #                      [--seed=1] [--set=<tuning key>=<value>,...] [--only=<part of a run's name>]
 # On several machines (.github/workflows/balance.yml): MACHINE=0 MACHINES=6 plays a sixth of it, and
 #   scripts/balance.sh report    sums up once everybody's parts are in OUT
