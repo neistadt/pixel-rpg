@@ -78,7 +78,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	world = GameWorld.new(map, tuning, rules.enemies, order.seed_value)
 	world.pickup_defs = rules.pickups
 	world.stats.defs = rules.stats
-	world.look = {"sex": "female" if order.seed_value % 2 == 0 else "male", "race": ["human", "elf", "orc"][order.seed_value % 3], "seed": order.seed_value}
+	world.look = look_for(order.seed_value)
 	world.play_log.on = true
 	var style := rules.bots.style(order.style)
 	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]), rules.bots.pace)
@@ -103,6 +103,11 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	recording.world_seed = order.seed_value
 	recording.content = rules.texts
 	recording.step_rate = tuning.step_rate
+
+
+## The hero that plays the runs of this seed.
+static func look_for(seed_value: int) -> Dictionary:
+	return {"sex": "female" if seed_value % 2 == 0 else "male", "race": ["human", "elf", "orc"][posmod(seed_value, 3)], "seed": seed_value}
 
 
 ## An open room with a few pillars.

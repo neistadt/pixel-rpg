@@ -147,7 +147,8 @@ never stored, so David's own games stay as they are.
 ## Watch a run
 
 Title screen, BOT RUNS (top right): the newest recordings, played again in the real game with
-the bot's thumbs drawn. Every card says which build it was played on and when. PAUSE, SPEED (x1, x2, x4), and NEXT EVENT jumps to the next fight, place, boss or death.
+the bot's thumbs drawn. The list scrolls, newest build first; a tap picks a run
+and PLAY starts it. Every card shows the hero, how good the bot is (three pips), and the build it was played on. PAUSE, SPEED (x1, x2, x4), and NEXT EVENT jumps to the next fight, place, boss or death.
 
 A recording (`src/bots/run_recording.gd`) holds what the thumbs did in every rule step, a
 snapshot of the whole world every 2 s, and the enemies, weapons, tuning and land it was played with. The

@@ -263,7 +263,7 @@ func test_a_batch_that_is_playing_shows_how_far_it_is() -> void:
 	live.add_results(0, "{\"format\": 1, \"done\": 3, \"won\": 1, \"total\": 20, \"runs\": [{\"file\": \"a.run\"}]}")
 	live.add_results(1, "{\"format\": 1, \"done\": 4, \"won\": 0, \"total\": 20, \"runs\": []}")
 	live.add_results(1, "broken")
-	eq(live.line(), "PLAYING NOW: 7 OF 20 RUNS DONE, 1 BOSS BEATEN", "all machines together")
+	eq(live.line(), "PLAYING 7 OF 20, 1 BOSS BEATEN", "all machines together")
 	eq(live.runs()[0]["release"], "bot-runs-7", "from the batch's own release")
 	live.point_to(pointer, 1010.0)
 	check(over.is_empty() and live.runs().size() == 1, "still playing")
@@ -492,9 +492,22 @@ func test_the_summary_says_which_tips_were_tapped_away() -> void:
 
 
 func test_the_card_of_a_run_says_how_it_went_and_on_which_build() -> void:
-	var c := RunsView.card({"kind": "journey", "skill": "average", "style": "mix", "result": "boss beaten", "seconds": 792.0, "deaths": 1, "level": 4, "dungeon_at": 410.0, "build": 1286, "played": 0})
-	eq(c, {"head": "boss beaten", "time": "13:12", "lines": ["average bot, sword and bow", "level 4, 1 death", "dungeon found at 6:50", "build 1286"]}, "journey")
-	c = RunsView.card({"kind": "group", "skill": "clumsy", "style": "bow", "result": "died", "seconds": 9.0, "foes": "red_slime pip", "level": 1, "hp": 0, "hp_max": 5, "release": "bot-runs-7"})
-	eq(c, {"head": "new: died", "time": "0:09", "lines": ["clumsy bot, bow", "vs red slime + pip", "level 1, health 0 of 5", ""]}, "group, from an older list")
+	var run := {"kind": "journey", "skill": "average", "style": "mix", "result": "boss beaten", "seconds": 792.0, "deaths": 1, "level": 4, "dungeon_at": 410.0, "build": 1286, "played": 0}
+	eq(RunCard.texts(run, false), ["boss beaten", "average", "LV 4, 1 death", "build 1286"], "journey")
+	eq(RunCard.texts(run, true), ["boss beaten", "average", "LV 4, 1 death", "dungeon at 6:50", "build 1286"], "picked: more")
+	run = {"kind": "group", "skill": "clumsy", "style": "bow", "result": "died", "foes": "red_slime pip hopper", "level": 1, "hp": 0, "hp_max": 5}
+	eq(RunCard.texts(run, false), ["died", "clumsy", "red slime + pip +", "hopper"], "group, from an older list")
+	run["build"] = 1300
+	run["played"] = 1798077900
+	var lines := RunCard.texts(run, true)
+	check(lines[-2].begins_with("build 1300 Dec ") and lines[-1].begins_with("at ") and lines[-1].ends_with("M"), str(lines))
+
+
+func test_the_newest_build_comes_first() -> void:
+	var runs: Array[Dictionary] = [{"run": "none", "played": 90}, {"run": "a", "build": 1286, "played": 50}, {"run": "b", "build": 1288, "played": 10}, {"run": "c", "build": 1288, "played": 20}]
+	eq(RunsView.newest_first(runs).map(func(r: Dictionary) -> String: return r["run"]), ["c", "b", "a", "none"], "order")
+
+
+func test_times_read_like_a_clock() -> void:
 	eq(ReplayBar.date({"month": 12, "day": 24, "hour": 0, "minute": 5}), "Dec 24, 12:05 AM", "midnight")
 	eq(ReplayBar.date({"month": 1, "day": 2, "hour": 20, "minute": 30}), "Jan 2, 8:30 PM", "evening")
