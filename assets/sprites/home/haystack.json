@@ -1,0 +1,42 @@
+{
+  "formatVersion": 1,
+  "name": "haystack",
+  "width": 32,
+  "height": 27,
+  "palette": {
+    "a": "#6B4A2A",
+    "b": "#94682F",
+    "c": "#BF8E3C",
+    "d": "#DDB455",
+    "e": "#F1D680"
+  },
+  "pixels": [
+    "...........aeddddccca...........",
+    "..........aeeddeccddca..........",
+    ".........aeedddeccdddba.........",
+    "........aededddeccdccbca........",
+    ".......adddddddeedddcbdba.......",
+    "......aeddddeedeedddcdbcba......",
+    ".....aeedeeeeedeedddcdbcbba.....",
+    "....aededeeeeedccdddcdbcccba....",
+    "...adededeeeddcccdcdcccbccbca...",
+    "..aedededecdddcccdcddccbccbbca..",
+    "..aedeeeddcdddccdccddccbdcbbca..",
+    ".aeeeededdcddcecdccddccbdcbbcba.",
+    ".aedeedddddddcdcdcddcccbdcbbbca.",
+    "adedeeddeddddcddccddcccbcbcbbcca",
+    "adededddedddddddccddccdccbcbbcba",
+    "aeedecdcedcdddccccccccdccbccbbba",
+    "aeddecdeddccddccdbccccccbcccbbba",
+    "dededcdeddccdcccdbcccbbbbcccbbbb",
+    "dddddcdedcdddcccdbcccbbbbcccbbbb",
+    "dcdddcdddccddcccdccccbbbbcccbbbb",
+    "dcdedddddccddddcdcccccccbcccbbcb",
+    "dededddddddcdddcdcdcbbccbccaabbb",
+    "dededddcccdccddccbccbbccbcbaabbb",
+    "ddddecdcccdcdccccbccbcccbcbaabba",
+    "decddcdcccccdbcccbcbcccbbcaababa",
+    "decddcdcccccdbcbcccbcccbbcbababa",
+    "decaeddacaaadacbaccacabcbaaabaaa"
+  ]
+}

@@ -62,6 +62,15 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	if cove != null:
 		cove.stamp(map, trees)
 		map.cove = cove
+		if store.scenery != null and store.scenery.cove != null and store.scenery.cove.reef != null:
+			props.append_array(Reef.of(cove, store.scenery, map))
+	var home := store.start_home()
+	if home != null:
+		home.stamp(map, trees)
+		map.home = home
+		for p: Scenery.Prop in home.props:
+			if area.grow(8).has_point(Vector2i(p.at)):
+				props.append(p)
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
 		for c: Vector2i in p.cells():
@@ -75,6 +84,11 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	if scene.loot != "":
 		# The sword is there to be seen: no tree on it or in front of it.
 		clear.append(Rect2i(Vector2i(scene.loot_at.floor()) - Vector2i(2, 3), Vector2i(5, 6)))
+	if home != null:
+		if area.has_point(home.person):
+			map._solid[(home.person.y - area.position.y) * CELLS + home.person.x - area.position.x] = 1
+		clear.append(home.yard_area())
+		clear.append(home.ruins_area())
 	Woods.lay(map, trees, clear)
 	map.banks = Terrain._banks(store.terrain, map.rise, map.tiers, map.ground, CELLS, CELLS)
 	# No surf in the pond of the first valley.

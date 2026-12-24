@@ -91,7 +91,7 @@ func _start(w: GameWorld) -> void:
 	_next = 0
 	var s := def.scene
 	w.rng().seed = 1
-	for list: Array in [w.enemies, w.pickups, w.slashes, w.waves, w.blasts, w.deaths, w.chunks, w.claws, w.gains, w.spawned]:
+	for list: Array in [w.shots, w.enemies, w.pickups, w.slashes, w.waves, w.blasts, w.deaths, w.chunks, w.claws, w.gains, w.spawned]:
 		list.clear()
 	var p := w.player
 	var at := spot(s.hero)
@@ -119,6 +119,8 @@ func _start(w: GameWorld) -> void:
 		w.gear.ranged_active = false
 		if w.gear.melee_weapon().unarmed:
 			w.gear.take("short_sword")
+	if s.shield and not w.gear.shield_equipped():
+		w.gear.take_shield(Mission.SHIELD)
 	w.gear.give_to(w)
 	w.gear_changed = w.gear_changed or w.weapon.id != had
 	for f: TipDef.Thing in s.foes:
@@ -144,12 +146,12 @@ func before_step(w: GameWorld, _ranged_now: bool, swap: Callable) -> void:
 		e.strike_cooldown = 1.0
 	controls.acts = 0
 	while _next < def.scene.acts.size() and def.scene.acts[_next].at <= age:
-		_do(def.scene.acts[_next], w.tuning().full_speed_distance)
+		_do(w, def.scene.acts[_next], w.tuning().full_speed_distance)
 		_next += 1
 	controls.apply(w, swap)
 
 
-func _do(a: TipDef.Act, full: float) -> void:
+func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 	if a.say != null:
 		saying = str(a.say)
 	match a.what:
@@ -167,6 +169,9 @@ func _do(a: TipDef.Act, full: float) -> void:
 			controls.thumb = Vector2i((a.way * full).round())
 		"stop":
 			controls.thumb = Vector2i.ZERO
+		"throw":
+			var at := Vector2(w.player.x, w.player.y)
+			w.shots.append(Mission.thrown(at + a.way * GridPhysics.TILE, -a.way * GridPhysics.TILE))
 
 
 func after_step(w: GameWorld) -> void:

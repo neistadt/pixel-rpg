@@ -217,6 +217,10 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   outdoors is 192x192 (TUNE Outdoors "Outdoor size") and is built in the background while you
   are in the dungeon (`BackgroundMaker`), with the ground around its door baked ahead.
   Generation itself is still one whole map; per-chunk generation is the next step.
+- First mission, part one (Dec 24): road, signpost, neighbor, talk, shield, lesson and the mark on the map (vision "The
+  first mission"). Next part: the ruins (now only broken stones), boss, chest, den and pet. Claude's suggestions David hasn't
+  weighed in on: the home fits the race, no fierce animals on the road, a neighbor who speaks first (TUNE, off).
+  Pictures: `scripts/screenshot.sh out.png 2400x1080 --pose=home=yard --seed=1 --hero=male,human,7`.
 - Big seamless world (planned Dec 20, in this order): field of view (built), map
   chunks streamed around the hero (built), the dungeon inside the same world with eye
   adaptation at doorways (built: one world map with zones, see vision "Outdoors"), then enemy

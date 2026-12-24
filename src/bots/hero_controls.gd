@@ -13,6 +13,8 @@ const DOUBLE_TAP := 8
 const SWAP := 16
 ## A point into stat number [member stat] of [constant HeroStats.IDS].
 const POINT := 32
+## Taps on while somebody talks; if there are answers, number [member stat].
+const TALK := 64
 ## [member way] counts in this many steps around the circle.
 const WAYS := 256
 
@@ -53,3 +55,8 @@ func apply(w: GameWorld, swap: Callable) -> void:
 			w.dash(swipe_dir(), true)
 	if acts & RELEASE:
 		w.release_attack()
+	if acts & TALK and w.mission.talk != null:
+		if w.mission.talk.is_last() and not w.mission.talk.ids.is_empty():
+			w.mission.choose(w, clampi(stat, 0, w.mission.talk.ids.size() - 1))
+		else:
+			w.mission.next(w)

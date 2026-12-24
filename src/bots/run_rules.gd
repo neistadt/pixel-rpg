@@ -12,6 +12,7 @@ var pickups: Array[PickupDef] = []
 var stats: Array[StatDef] = []
 var bots: BotSkill.Book
 var tips: TipDef.Book
+var mission: MissionBook
 ## Path in assets -> text, for the recordings ([constant RunRecording.CONTENT]).
 var texts: Dictionary = {}
 # The larger world (journeys only).
@@ -36,6 +37,7 @@ func _init(tweaks: Dictionary = {}) -> void:
 	stats = StatDef.parse_all(texts["content/stats.json"])
 	bots = BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
 	tips = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
+	mission = MissionBook.parse(PixelAssets.read_text("res://assets/content/first_mission.json"))
 	world = WorldDef.parse(PixelAssets.read_text("res://assets/content/world.json"))
 	terrain = TerrainDef.parse(PixelAssets.read_text("res://assets/content/terrain.json"))
 	scenery = SceneryDef.parse(PixelAssets.read_text("res://assets/content/scenery.json"))

@@ -218,6 +218,35 @@ func test_the_sea_carries_swimmers_back_until_they_have_been_through_the_mud() -
 			check(farthest > 64.0, "then the sea is open (%.0f)" % farthest)
 		else:
 			check(farthest < 40.0, "no farther (%.0f)" % farthest)
+	w.enter_land(w.land, 1, w.land.home)
+	check(not w.mud.crossed, "a new game starts with the current again")
+
+
+func test_rocks_show_where_the_cliffs_end_in_the_sea() -> void:
+	for seed_value: int in [1, 42]:
+		var store := _store(seed_value)
+		var cove := store.start_cove()
+		var map := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+		var shallow := 0
+		for i: int in cove.cells.size():
+			var c := cove.corner + Vector2i(i % cove.size.x, i / cove.size.x) - map.origin
+			var g := map.ground_at(c.x, c.y)
+			shallow += int(cove.cells[i] == Cove.SEA and g != null and g.wade)
+		var boulders := 0
+		var rocks := 0
+		for p: Scenery.Prop in map.props:
+			if not p.def.id.begins_with("reef"):
+				continue
+			var tile := Vector2i((p.at + (Vector2.ZERO if not p.def.blocks.is_empty() else Vector2(0.5, 0.5))).floor())
+			eq(cove.at(tile), Cove.SEA, "only where the current is")
+			rocks += 1
+			if not p.def.blocks.is_empty():
+				boulders += 1
+				var c := tile - map.origin
+				check(map.is_solid(c.x, c.y) and map.ground_at(c.x, c.y).wade, "boulders stand in the shallows and block them")
+		check(shallow > 10 and rocks > shallow * 0.45 and boulders > 2, "seed %d: %d rocks, %d boulders on %d shallow tiles" % [seed_value, rocks, boulders, shallow])
+		var again := LandWindow.build(store, LandStream.corner_for(store.start_scene().hero))
+		eq(again.props.size(), map.props.size(), "always the same")
 
 
 func test_a_beach_cut_off_from_the_gap_is_joined_again() -> void:

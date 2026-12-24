@@ -95,7 +95,7 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.tuning_overrides[kv[0]] = kv[1].to_float()
 		elif arg.begins_with("--ui-scale="):
 			game.ui_scale_override = arg.trim_prefix("--ui-scale=").to_float()
-	game.smoke_on_beach = args.has("--beach") or game.pose.begins_with("opening") or game.pose.begins_with("cove")
+	game.smoke_on_beach = args.has("--beach") or game.pose.begins_with("opening") or game.pose.begins_with("cove") or game.pose.begins_with("home")
 	game.start_outdoors = args.has("--outdoors")
 	game.open_tune = args.has("--tune")
 	game.open_gear = args.has("--gear")

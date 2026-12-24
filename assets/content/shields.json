@@ -25,6 +25,14 @@
       "sprite": "sprites/shield_tower.json",
       "blockArcDegrees": 170,
       "bounce": 0.5
+    },
+    {
+      "id": "old_shield",
+      "name": "Old Shield",
+      "weight": 3,
+      "sprite": "sprites/shield_old.json",
+      "blockArcDegrees": 110,
+      "bounce": 1.0
     }
   ]
 }

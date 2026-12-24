@@ -50,6 +50,8 @@ var ashore: Dictionary = {}
 ## The tutorial ([method Tips.to_dict]).
 var tips: Dictionary = {}
 var mud: Dictionary = {}
+## The first mission ([method Mission.to_dict]).
+var mission: Dictionary = {}
 ## Killed monsters that stay dead ([method Fallen.to_data]).
 var fallen: Array = []
 
@@ -91,6 +93,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.ashore = w.ashore.beaten.duplicate()
 	g.tips = w.tips.to_dict()
 	g.mud = w.mud.to_dict()
+	g.mission = w.mission.to_dict()
 	g.fallen = w.fallen.to_data()
 	return g
 
@@ -162,7 +165,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission,
 		"fallen": fallen,
 	})
 
@@ -200,6 +203,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.ashore = d.get("ashore", {})
 	g.tips = d.get("tips", {})
 	g.mud = d.get("mud", {})
+	g.mission = d.get("mission", {})
 	g.fallen = d.get("fallen", [])
 	return g
 

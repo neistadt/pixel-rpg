@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "rubble",
+  "width": 32,
+  "height": 20,
+  "palette": {
+    "a": "#45444A",
+    "b": "#5B7F3C",
+    "c": "#6E6A6C",
+    "d": "#918C88",
+    "e": "#D2CDBE"
+  },
+  "pixels": [
+    "................................",
+    "................................",
+    "................................",
+    "..aaa...........................",
+    ".aeedaa.........................",
+    "aeedddeaa.......................",
+    "eeddeeddda......................",
+    "addeedddcca.....................",
+    ".adcdedcca......................",
+    "..aaeddaba......a...........a...",
+    "..aedddca.....aaeaa........aea..",
+    "...addca.....aeeddda......aeeda.",
+    "....acaba...aeedddcca...aaeeddda",
+    ".....a.a.....adddcca...aeeedddcc",
+    ".............aaacebda.aaeedddcca",
+    "............adaaeedddaeeddddccba",
+    "...........adddeedddceedddcccaa.",
+    "............adaadddccadddccca...",
+    ".............aabadccbaaaccbba...",
+    "...............a.acaa...acaa...."
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "formatVersion": 1,
+  "name": "bowl",
+  "width": 16,
+  "height": 11,
+  "palette": {
+    "a": "#2A1B1E",
+    "b": "#4E3027",
+    "c": "#6E4732",
+    "d": "#93643F",
+    "e": "#BF8E3C",
+    "f": "#D9B27A"
+  },
+  "pixels": [
+    "....aaaaaaaa....",
+    "..aaffffffffaa..",
+    ".affbbbbbbbbffa.",
+    "affbbbbbbbbbbffa",
+    "affeeeeeeeeeeffa",
+    "adffeeeeeeeeffca",
+    "adddffffffffccca",
+    "addddddddcccccca",
+    ".adddddddccccca.",
+    "..addddddcccca..",
+    "...aaddddccaa..."
+  ]
+}

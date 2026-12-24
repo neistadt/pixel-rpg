@@ -49,7 +49,8 @@ the beach. They explore like someone with the minimap in the corner
 for a while, head for big dark places nearby, don't like to turn back or wade, and stop now and then to look at
 the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
 (`sights` in `bots.json`), and stroll on over ground they haven't walked on yet, there and in each new part of the land for a while (`curious` in `bots.json`,
-seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet.
+seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet. When they see the signpost they read it, follow the road, take on the first
+mission, stay for the lesson and go to the ruins (`BotGuide._errand`), before anything else they might look for.
 
 They learn (`BotLearning`; David, Dec 23). A new game starts with someone who can move and tap ATK, and
 clumsily: slow, aiming wide, missing tells. Every second of fighting makes them better, up to the numbers in
@@ -141,6 +142,10 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `branches` | chopped, cleared, across cleared (they lay across a way); punch, arrow, shot: in vain | |
 | `tree` | arrow or shot that a trunk stopped, or the enemy that charged into one | |
 | `boss met` | boss | |
+| `sign` | farm, grove, camp: the signpost was read, and what it points to | |
+| `talk` | met none, met asked, met practice, met search: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, bye | met: how many times by now |
+| `mission` | marked home, marked ruins (on the map); shield and which one the hero has on now ("none": both hands are full); search and the pet; reached ruins | |
+| `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |
 | `boss healed` | boss, when the hero died | hit points and shell it got back (0 = untouched) |
 
 ## Watch a bot play live

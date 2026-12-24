@@ -243,6 +243,16 @@ func current(at_px: Vector2) -> Vector2:
 	return (to * GridPhysics.TILE - at_px).normalized() * CURRENT * _out[i]
 
 
+## How many tiles out in the current [param tile] is (0 = not in it).
+func steps_out(tile: Vector2i) -> int:
+	if at(tile) != SEA:
+		return 0
+	if _back.is_empty():
+		_chart_current()
+	var c := tile - corner
+	return _out[c.y * size.x + c.x]
+
+
 func _chart_current() -> void:
 	_back.resize(cells.size())
 	_back.fill(-1)

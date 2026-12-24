@@ -276,9 +276,11 @@ truth; propose changes via PR, don't silently diverge.
   - The hero wakes in torn clothes, barefoot (`Equipment.rags`, "rags" in `creation.json`; until there is something
     to wear), with nothing in hand. A short sword lies by a skeleton beside the wreck and stays
     until it is taken (`WashedAshore`). No bow and no SWAP yet; those are found later.
-  - No rocks stand in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the farther
-    out, carries you back until you have been through the deep mud once. So nobody swims around the crab. Nothing shows
-    the current but the hero drifting. Where the way out runs along the sea it keeps its cliffs.
+  - No rock walls stand out in the sea (David, Dec 23): you can swim out, but a current (`Cove.current`), stronger the
+    farther out, carries you back until you have been through the deep mud once; after that the sea is open, also for
+    who wakes up here again after a death (David, Dec 24: fine once the tutorial is done). Where the cliffs run into the
+    water, half-sunken boulders, low rocks and pebbles (`Reef`, "reef" in `scenery.json`) go on through the shallows and
+    thin out in the deep, to show there is no way past. Where the way out runs along the sea it keeps its cliffs.
   - On land rocks shut the beach in (`Cove`, laid over the land like a dungeon's outside; pieces and foes are
     data, "cove" in `scenery.json`). The beach is wide and has no monsters: room to learn walking. The only way
     out is a narrow gap off to one side where a stubborn crab sits half under the sand: fists bounce off, nobody
@@ -296,7 +298,7 @@ truth; propose changes via PR, don't silently diverge.
   - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
     yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero
     (`TipPlayer` plays it, `TipView` shows it), and a thumb on the button. Take the sword (after wandering off
-    without it), swing, dash, spin, stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
+    without it), swing, dash, spin, block (with the first shield), stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
     by itself; a test checks that every scene still shows its move.
   - Deep mud (`Mud`, ground attribute `mire`): walked into without a hop, then swum through slowly, and it eats
     stamina (`Swimming.MUD_DRAIN`). The first time ever it can't pull anyone under. Whoever comes out is covered in
@@ -305,7 +307,24 @@ truth; propose changes via PR, don't silently diverge.
     spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
   - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
   - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
-    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and missions come here. MENU keeps the testing tools.
+    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and a list of missions come here. MENU keeps the testing tools.
+- The first mission (David, Dec 23), in parts. Built: the road, the neighbor, the shield. To come: the ruins with a simple
+  boss and a chest, the den behind it, and the pet, which charges, bonks into the shield, sniffs the hero and comes home.
+  - Where the beach's way out opens into the land a road begins (`Homestead`, laid over the land like the cove), with a
+    signpost that can be read. It leads to the home of somebody of the hero's own race: a farm, an elf grove or an orc
+    camp (Claude's suggestion; TUNE Worldgen "Home fits the race"). Animals that attack keep off the road (TUNE).
+  - Near a person or sign the ATK button says TALK or READ. The world stands still during a talk (`Mission`, `TalkView`).
+  - The hero asks about the storm out at sea. The neighbor would love to explain but can't think of anything but their
+    lost pet; the hero offers to look for it. They give the hero an old shield before the trip and teach blocking on the
+    spot: three soft throws to face. Whoever walks off keeps the shield. A better shield stays on the arm.
+  - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
+  - Every new game tells it differently (David: "a lot of variety"): written pieces picked by the world's seed
+    (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
+    ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must
+    never settle what the storm really is.
+  - Its tone is serious (David, Dec 23): the first neighbor sets the tone of the world and the stakes. A land shut in by a
+    storm that has taken somebody from everyone; plain words, grief and warmth, no jokes. Funny characters come later.
+  - Worlds from before have no road; the rare new one where none fits goes without.
 - Hero poses outside the walk cycle (lying, sitting, crouching) are recipes in
   `assets/characters/poses.json` put together from any look's own frames (`HeroPoses`). "lie" is
   meant to be reused for death, with blood layered on.
@@ -357,7 +376,7 @@ truth; propose changes via PR, don't silently diverge.
   arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
   through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
-- Steps left: missions and closed zones. The easy zones hold animals (see "Animals"); monsters
+- Steps left: more missions (the first has begun, see above) and closed zones. The easy zones hold animals (see "Animals"); monsters
   picked by difficulty for the harder ones wait: David wants to design them at length first.
 - David adds content through Claude for now; everything being data keeps player-made zones possible.
 

@@ -18,6 +18,9 @@ const LEAVE_BE := 20.0
 const REACH := 40.0
 ## Enough to turn the hero (and the shield) without walking off.
 const TURN := 8.0
+## Reads a page of a talk for about this long (s), and says the first thing that comes to mind this often.
+const READING := 1.6
+const FIRST_ANSWER := 0.7
 ## An average bot tries a button it doesn't know after about this long without a fight (s).
 const CURIOUS := 90.0
 ## Chance that a tap on ATK turns into holding it, or slides off it, while it doesn't know what that does.
@@ -83,6 +86,9 @@ var _ignored: Dictionary = {}
 var _side: float = 1.0
 var _was_at: Vector2 = Vector2.INF
 var _placed: int = 0
+## When it taps on in a talk (0 = it only just began).
+var _read_at: int = 0
+var _knows_sign: bool = false
 var _fight_path: PackedVector2Array = []
 var _fight_path_at: int = -1000
 ## How far off (radians) it aims the next shot.
@@ -106,6 +112,10 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 func decide(w: GameWorld) -> HeroControls:
 	_step += 1
 	_controls.acts = 0
+	if w.mission.talk != null:
+		_talk(w)
+		return _controls
+	_read_at = 0
 	plan.at(w, 1.0 / _rate)
 	var hero := Vector2(w.player.x, w.player.y)
 	if _was_at != Vector2.INF and hero.distance_to(_was_at) > 60.0:
@@ -263,6 +273,8 @@ func _think(w: GameWorld) -> void:
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
 		return
+	if _is_with_neighbor(w):
+		return
 	doing = _guide.aim
 	_let_go(w)
 	if style.bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
@@ -275,6 +287,46 @@ func _think(w: GameWorld) -> void:
 		if w.weapon.ranged and _later.is_empty() and w.player.cooldown <= 0.0:
 			_controls.acts |= HeroControls.SWAP
 		_tap_attack(w)
+
+
+## Reads on, and picks an answer.
+func _talk(w: GameWorld) -> void:
+	doing = "talk"
+	_later.clear()
+	_charge_to = 0
+	_thumb = Vector2.ZERO
+	_want = Vector2.ZERO
+	_controls.thumb = Vector2i.ZERO
+	if _read_at == 0:
+		_read_at = _step + _steps(READING)
+	if _step < _read_at:
+		return
+	_read_at = _step + _steps(READING * _rng.randf_range(0.7, 1.3))
+	_controls.acts = HeroControls.TALK
+	_controls.stat = 0
+	var n := w.mission.talk.ids.size()
+	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
+		_controls.stat = _rng.randi_range(1, n - 1)
+	if w.mission.stage == Mission.Stage.SEARCH and n > 0:
+		# Heard it all.
+		_controls.stat = n - 1
+
+
+## Speaks to a neighbor with something to say, reads the sign, or stands there to block what is thrown.
+func _is_with_neighbor(w: GameWorld) -> bool:
+	if w.mission.stage == Mission.Stage.PRACTICE:
+		var to := w.mission.person_at(w) - Vector2(w.player.x, w.player.y)
+		doing = "lesson"
+		_let_go(w)
+		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
+		return true
+	var near := w.mission.near(w)
+	if near == "" or near == "person" and w.mission.stage == Mission.Stage.SEARCH or near == "sign" and _knows_sign:
+		return false
+	_knows_sign = _knows_sign or near == "sign"
+	_let_go(w)
+	_controls.acts |= HeroControls.PRESS
+	return true
 
 
 ## Do broken branches lie right in front of the hero?
@@ -401,6 +453,8 @@ func _shake_off(w: GameWorld) -> bool:
 ## A shot on its way: turn the shield to it, or step aside. The thumb for that, or zero.
 func _shot_coming(w: GameWorld) -> Vector2:
 	for b: Actors.Shot in w.shots:
+		if b.harmless:
+			continue
 		# Not before it had time to be noticed.
 		if b.age < skill.reaction:
 			continue
