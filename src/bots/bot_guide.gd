@@ -5,6 +5,8 @@ extends RefCounted
 ## deepest floor for the boss's door. What is too hard for now it leaves be ([BotPlan]). It only knows what the hero has seen ([WorldChart]), like
 ## someone looking at the screen and the map.
 
+## This far off its way (tiles) the bot looks for a new one.
+const STRAYED := 20
 const T := GridPhysics.TILE
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Unknown rooms straight ahead are better than behind by this many tiles.
@@ -37,6 +39,9 @@ var _grind_to: Vector2i = Vector2i.MAX
 var _grind_until: float = -1.0
 ## It knows that there is somebody to visit.
 var _saw_sign: bool = false
+## The way to a far mark (world tiles), and when it may look for one again (looking takes time).
+var _way: Array[Vector2i] = []
+var _way_again: float = 0.0
 
 
 ## [param view]: how far it sees from the hero, across and up (px); [param curious], [param sights]: see [BotSkill].
@@ -207,7 +212,7 @@ func _errand(w: GameWorld) -> Vector2i:
 	if w.mission.goal(w) == "ruins":
 		var r := w.mission.rescue
 		var there := (home.arena() if r.step == Rescue.Step.GUARDED else r.chest + Vector2i(0, -1) if r.step == Rescue.Step.BEATEN else home.den.doorstep().position) - origin
-		return there if room.has_point(there) and not w.map.is_solid(there.x, there.y) else _toward(w, cell_of(Vector2(w.player.x, w.player.y)), there)
+		return there if room.has_point(there) and not w.map.is_solid(there.x, there.y) else _along(w, there + origin)
 	_saw_sign = _saw_sign or w.chart.state_at(home.post.x - origin.x, home.post.y - origin.y) == WorldChart.SEEN
 	if not _saw_sign:
 		return Vector2i(-1, -1)
@@ -222,7 +227,25 @@ func _errand(w: GameWorld) -> Vector2i:
 	for i: int in range(home.road.size() - 1, -1, -1):
 		if room.has_point(home.road[i] - origin):
 			return home.road[i] - origin
-	return Vector2i(-1, -1)
+	return _along(w, home.person + Vector2i(0, -2))
+
+
+## The farthest cell still on the map of the way to world tile [param to], or (-1, -1). A player sees the
+## mark and finds the way around what is between; the bot looks it up.
+func _along(w: GameWorld, to: Vector2i) -> Vector2i:
+	var from := cell_of(Vector2(w.player.x, w.player.y)) + w.map.origin
+	var near := func(t: Vector2i) -> bool: return t.distance_squared_to(from) < STRAYED * STRAYED
+	if _way.is_empty() or _way[-1] != to or not _way.any(near):
+		if w.time < _way_again:
+			return _toward(w, from - w.map.origin, to - w.map.origin)
+		_way_again = w.time + 10.0
+		_way = Homestead.way_on_foot(w.land.store, from, to, 3.0)
+	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
+	for i: int in range(_way.size() - 1, -1, -1):
+		var c := _way[i] - w.map.origin
+		if room.has_point(c) and not w.map.is_solid(c.x, c.y):
+			return c
+	return _toward(w, from - w.map.origin, to - w.map.origin)
 
 
 ## Outdoors: into the nearest dungeon it has seen that isn't too hard, or (-1, -1).

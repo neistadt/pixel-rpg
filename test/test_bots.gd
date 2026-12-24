@@ -28,6 +28,8 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 	var w := GameWorld.new(map, Tuning.from_dict(r.tuning), rules.enemies, r.world_seed)
 	w.pickup_defs = rules.pickups
 	w.stats.defs = rules.stats
+	w.look = r.look
+	w.mission.book = rules.mission
 	gear.give_to(w)
 	if not r.land.is_empty():
 		var folder := FOLDER.path_join("watched")
@@ -35,6 +37,9 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 		var store := LandStore.new(LandStore.stored_plan(folder, rules.world), rules.world, rules.terrain, folder)
 		store.scenery = rules.scenery
 		store.homes = rules.homes
+		store.home_kind = Homestead.kind_for(str(r.look["race"]), w.tuning().home_fits_race)
+		store.tree_amount = w.tuning().tree_amount
+		store.branch_amount = w.tuning().branch_amount
 		store.add_dungeons(rules.dungeons)
 		var stream := LandStream.new(store)
 		stream.punctual = true
