@@ -81,6 +81,9 @@ var flies: float = 0.0
 var perches: bool = false
 ## Warns for this long before it attacks (0 = doesn't).
 var warns: float = 0.0
+## Attacks only when the hero is this close (px), and warns them from [member sees] on for as long as
+## they stay in between (0 = attacks as its temper says).
+var attacks: float = 0.0
 ## Loses interest when the hero is this far away, or this far from its home (0 = no home).
 var gives_up: float = 180.0
 var territory: float = 0.0
@@ -130,6 +133,7 @@ static func parse(d: Dictionary) -> WildDef:
 	w.flies = float(d.get("flies", 0.0))
 	w.perches = bool(d.get("perches", false))
 	w.warns = float(d.get("warns", 0.0))
+	w.attacks = float(d.get("attacks", 0.0))
 	w.gives_up = float(d.get("givesUp", w.gives_up))
 	w.territory = float(d.get("territory", 0.0))
 	w.circle = float(d.get("circle", 0.0))
@@ -147,7 +151,7 @@ static func parse(d: Dictionary) -> WildDef:
 		return null
 	if d.has("lives") and not w._parse_lives(d["lives"]):
 		return null
-	return w if w.run_speed > 0.0 and w.refuge in ["", "water", "tall_grass"] else null
+	return w if w.run_speed > 0.0 and w.attacks < w.sees and w.refuge in ["", "water", "tall_grass"] else null
 
 
 func _parse_strike(d: Dictionary) -> bool:

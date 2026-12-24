@@ -518,13 +518,18 @@ truth; propose changes via PR, don't silently diverge.
 - The easy zones (difficulty 1 to 4) are home to 18 kinds of normal animals (David, Dec 22:
   "Build them all!"), later zones get tougher things. Three tempers: shy ones run (rabbit, field
   mouse, deer, grouse, shore crab, frog), others fight back when bothered (buck, mountain goat,
-  badger, goose, wild horse, bees), and some attack (wild boar, wolf, snake, bear, mountain lion,
+  badger, goose, wild boar, wild horse, bees), and some attack (wolf, snake, bear, mountain lion,
   hawk). The nearer the start, the more harmless; wolf packs, mountain lions and the rare bear
   only at difficulty 4.
 - All data: `assets/content/animals.json` (its `notes` explain every key), pictures in
   `assets/sprites/animals/`, sounds in `assets/audio/animals.json`. The rules are `Wildlife`
   (what they do) and `Habitat` (who lives where: land, ground, near water or a ledge, difficulty).
 - Every attack has a tell: antlers down, a hiss, a rattle, a rearing bear, a "!" above those that warn.
+- Boar, buck, goat, badger and goose warn from afar and attack only up close (David, Dec 23: "If you back
+  away they stop deciding to charge you"): a yellow "!" within `sees`, for as long as you stay there; a red one within
+  `attacks`, inside it, and after 0.7 s they go for you. Backing out of that range stops them, even as they
+  get ready to charge. One you hit fights on for 5 s after the last blow. TUNE Enemies: off = as before.
+  Hunters (wolf, bear, snake, mountain lion, hawk) still attack whoever they notice.
 - Four-legged animals walk and gallop as real ones do, each foot landing on its own (David, Dec 22:
   "not two front legs at a time"): 8 pictures a stride, played by the ground covered.
 - Unlike monsters, calm or fleeing animals don't hurt to touch, and auto-aim prefers attackers.

@@ -134,6 +134,11 @@ class Enemy:
 	var mood_time: float = 0.0
 	## Seconds until it is out of the sand it was buried in (INF: nothing has called it).
 	var emerge: float = INF
+	## Seconds the hero has been too close while it warned them, where it stood when its mood last
+	## changed, and how long it won't be calmed after a hit.
+	var roused: float = 0.0
+	var stood: Vector2 = Vector2.ZERO
+	var provoked: float = 0.0
 	## Head down between strolls.
 	var grazing: bool = false
 	## The [member uid] of the leader of its herd or pack (0 = alone), and how many they were.

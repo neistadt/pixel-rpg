@@ -222,11 +222,59 @@ func test_buck_warns_first() -> void:
 	eq(e.mood, Mood.WARN, "lowers its antlers")
 	_run(w, 0.8)
 	eq(w.player.hp, Actors.Player.MAX_HP, "nothing happens yet")
-	w.player.x -= 60.0
+	w.player.x -= 70.0
 	w.update(DT)
 	eq(e.mood, Mood.CALM, "backing off settles it")
-	w.player.x += 60.0
-	check(_until(w, 5.0, func() -> bool: return w.player.hp < Actors.Player.MAX_HP), "staying doesn't")
+	w.player.x += 100.0
+	check(_until(w, 5.0, func() -> bool: return w.player.hp < Actors.Player.MAX_HP), "coming close doesn't")
+
+
+func test_warns_from_afar_and_attacks_only_up_close() -> void:
+	for id: String in ["wild_boar", "buck", "mountain_goat", "badger", "goose"]:
+		var w := _meadow()
+		var d := w.def_by_id(id).wild
+		var e := _add(w, id, (d.sees + d.attacks) / 2.0)
+		_run(w, 6.0)
+		eq(e.mood, Mood.WARN, "%s only warns, however long" % id)
+		eq(Wildlife.mark(w, e), Wildlife.Mark.WARNING, "%s: yellow" % id)
+		w.player.x = e.x - d.attacks + 4.0
+		_run(w, 0.3)
+		eq(Wildlife.mark(w, e), Wildlife.Mark.DANGER, "%s: red up close" % id)
+		eq(e.state, Actors.Enemy.State.IDLE, "%s: with a moment to get away" % id)
+		w.player.x = e.x - d.attacks * 1.3
+		_run(w, 3.0)
+		eq(Wildlife.mark(w, e), Wildlife.Mark.WARNING, "%s: yellow again after backing away" % id)
+		eq(w.player.hp, Actors.Player.MAX_HP, "%s hurt nobody" % id)
+		w.player.x = e.x - d.attacks + 4.0
+		check(_until(w, 5.0, func() -> bool: return w.player.hp < Actors.Player.MAX_HP), "%s attacks who stays" % id)
+
+
+func test_backing_away_stops_a_charge_about_to_start() -> void:
+	var w := _meadow()
+	var e := _add(w, "wild_boar", 40.0)
+	check(_until(w, 3.0, func() -> bool: return e.state == Actors.Enemy.State.WINDUP), "gets ready")
+	eq(Wildlife.mark(w, e), Wildlife.Mark.DANGER, "red")
+	w.player.x -= 30.0
+	_run(w, 2.0)
+	eq(e.mood, Mood.WARN, "and thinks better of it")
+	eq(w.player.hp, Actors.Player.MAX_HP, "no charge")
+
+
+func test_one_that_was_hit_fights_on_for_a_while() -> void:
+	var w := _meadow()
+	var e := _add(w, "wild_boar", 75.0)
+	w._hit(e, Vector2.RIGHT, 1, 1.0)
+	check(_until(w, 3.0, func() -> bool: return e.state == Actors.Enemy.State.DASH), "charges from farther away")
+	e.provoked = 0.0
+	w.player.x = e.x - 100.0
+	check(_until(w, 3.0, func() -> bool: return e.mood == Mood.WARN), "then can be calmed")
+
+
+func test_without_the_ranges_a_boar_charges_on_sight() -> void:
+	var w := _meadow()
+	w.tuning().animals_warn = false
+	var e := _add(w, "wild_boar", 75.0)
+	check(_until(w, 2.0, func() -> bool: return e.state == Actors.Enemy.State.DASH), "as before")
 
 
 func test_hitting_a_calm_animal_makes_it_fight() -> void:
@@ -243,6 +291,7 @@ func test_goose_stays_on_its_patch() -> void:
 	var w := _meadow()
 	var e := _add(w, "goose", 50.0)
 	Wildlife.anger(w, e)
+	e.provoked = 5.0
 	w.player.x -= 90.0
 	_run(w, 0.2)
 	eq(e.mood, Mood.CALM, "it lets the hero go")
@@ -303,7 +352,7 @@ func test_bees_come_out_of_a_hit_nest_and_hate_water() -> void:
 
 func test_boar_charges_straight_and_can_be_dodged() -> void:
 	var w := _meadow()
-	var e := _add(w, "wild_boar", 80.0)
+	var e := _add(w, "wild_boar", 46.0)
 	check(_until(w, 2.0, func() -> bool: return e.state == Actors.Enemy.State.DASH), "it charges")
 	w.player.y += 40.0
 	_run(w, 0.8)

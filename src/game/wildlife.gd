@@ -22,8 +22,18 @@ const EMERGE := 0.7
 ## The hero is in among those buried: this near the middle of their ring, or to one of them (px).
 const AMBUSH := 48.0
 const STEPPED_ON := 24.0
+## This long (s) inside its attack range and an animal goes for the hero.
+const DECIDES := 0.7
+## Out of its attack range by this much and it leaves off.
+const BACKED_OFF := 1.2
+## Whoever was hit doesn't leave off for this long (s).
+const PROVOKED := 5.0
 ## The ways tried when the straight one is blocked, in radians off it.
 const DETOURS: Array[float] = [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, PI]
+
+
+## The "!" above it: a warning, or about to attack.
+enum Mark { NONE, WARNING, DANGER }
 
 
 ## One step of an animal that isn't stunned or in the air.
@@ -32,6 +42,7 @@ static func update(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
 	e.mood_time += dt
 	e.strike_cooldown -= dt
 	e.steer_time -= dt
+	e.provoked -= dt
 	_fly(e, dt)
 	_call(w, e, dt)
 	var to := Vector2(w.player.x - e.x, w.player.y - e.y)
@@ -48,8 +59,10 @@ static func update(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
 					_hide(w, e, to)
 			Actors.Enemy.Mood.WARN:
 				_stand(e, to)
-				if to.length() > d.sees * 1.3:
+				if to.length() > d.sees * 1.3 or has_ranges(w, e) and _lets_be(w, e):
 					_feel(e, Actors.Enemy.Mood.CALM)
+				elif has_ranges(w, e):
+					_decide(w, e, to.length(), dt)
 				elif e.mood_time >= d.warns:
 					anger(w, e)
 			Actors.Enemy.Mood.FLEE:
@@ -68,6 +81,25 @@ static func harmless(e: Actors.Enemy) -> bool:
 	return e.mood != Actors.Enemy.Mood.ANGRY and e.mood != Actors.Enemy.Mood.WARN
 
 
+## Warns the hero off as long as they are near, and attacks only once they come closer still
+## (David, Dec 23), instead of attacking on sight or after a while.
+static func has_ranges(w: GameWorld, e: Actors.Enemy) -> bool:
+	return e.def.wild != null and e.def.wild.attacks > 0.0 and w.tuning().animals_warn
+
+
+static func mark(w: GameWorld, e: Actors.Enemy) -> Mark:
+	var d := e.def.wild
+	if d == null or (d.warns <= 0.0 and not has_ranges(w, e)) or is_hidden(e):
+		return Mark.NONE
+	if e.state == Actors.Enemy.State.WINDUP or e.mood == Actors.Enemy.Mood.WARN and e.roused > 0.0:
+		return Mark.DANGER
+	if e.state != Actors.Enemy.State.IDLE:
+		return Mark.NONE
+	if e.mood == Actors.Enemy.Mood.ANGRY and has_ranges(w, e):
+		return Mark.DANGER
+	return Mark.WARNING if e.mood == Actors.Enemy.Mood.WARN else Mark.NONE
+
+
 static func is_hidden(e: Actors.Enemy) -> bool:
 	return e.mood == Actors.Enemy.Mood.HIDDEN
 
@@ -83,6 +115,7 @@ static func is_charging(e: Actors.Enemy) -> bool:
 static func hurt(w: GameWorld, e: Actors.Enemy) -> void:
 	var d := e.def.wild
 	voice(w, e, "death" if e.hp <= 0 else "hurt")
+	e.provoked = PROVOKED
 	if d.spill_count > 0 and not e.spilled:
 		_spill(w, e)
 	if d.wakes_as != "" and e.hp > 0:
@@ -161,7 +194,7 @@ static func anger(w: GameWorld, e: Actors.Enemy) -> void:
 			_feel(other, Actors.Enemy.Mood.ANGRY)
 			# Not all of them at once.
 			other.strike_cooldown = 0.0 if other == e else w.rng().randf_range(0.4, 1.4)
-	if e.def.wild.warns <= 0.0:
+	if e.def.wild.warns <= 0.0 and not has_ranges(w, e):
 		voice(w, e, "warn")
 
 
@@ -183,6 +216,8 @@ static func _feel(e: Actors.Enemy, mood: Actors.Enemy.Mood) -> void:
 	e.steer_time = 0.0
 	e.grazing = false
 	e.wander_timer = 0.0
+	e.roused = 0.0
+	e.stood = Vector2(e.x, e.y)
 
 
 ## Stands still, facing the hero.
@@ -203,7 +238,7 @@ static func _calm(w: GameWorld, e: Actors.Enemy, to: Vector2, dt: float) -> void
 	if d.temper != WildDef.Temper.STEADY and dist < d.sees and not _lets_be(w, e):
 		if d.temper == WildDef.Temper.SHY:
 			startle(w, e)
-		elif d.warns > 0.0:
+		elif d.warns > 0.0 or has_ranges(w, e):
 			_warn(w, e)
 		else:
 			anger(w, e)
@@ -240,6 +275,33 @@ static func _lets_be(w: GameWorld, e: Actors.Enemy) -> bool:
 static func _warn(w: GameWorld, e: Actors.Enemy) -> void:
 	_feel(e, Actors.Enemy.Mood.WARN)
 	voice(w, e, "warn")
+	w.note("warned", e.def.id)
+
+
+## Warning the hero, [param dist] px away: attacks once they have been too close for a moment.
+static func _decide(w: GameWorld, e: Actors.Enemy, dist: float, dt: float) -> void:
+	if dist > e.def.wild.attacks * (BACKED_OFF if e.roused > 0.0 else 1.0):
+		if e.roused > 0.0:
+			w.note("backed off", e.def.id)
+		e.roused = 0.0
+		return
+	e.roused += dt
+	if e.roused >= DECIDES:
+		w.note("roused", e.def.id)
+		anger(w, e)
+
+
+## The hero got away from it, or from where it made up its mind: it goes back to warning them.
+static func _leaves_off(w: GameWorld, e: Actors.Enemy, to: Vector2) -> bool:
+	if e.provoked > 0.0 or not has_ranges(w, e):
+		return false
+	var hero := Vector2(e.x, e.y) + to
+	if maxf(to.length(), hero.distance_to(e.stood)) <= e.def.wild.attacks * BACKED_OFF:
+		return false
+	e.state = Actors.Enemy.State.IDLE
+	w.note("backed off", e.def.id)
+	_warn(w, e)
+	return true
 
 
 static func _hide(w: GameWorld, e: Actors.Enemy, to: Vector2) -> void:
@@ -364,6 +426,8 @@ static func _hunt(w: GameWorld, e: Actors.Enemy, to: Vector2, dt: float) -> void
 	if dist > d.gives_up or _lets_be(w, e):
 		_feel(e, Actors.Enemy.Mood.CALM)
 		return
+	if _leaves_off(w, e, to):
+		return
 	var gap := dist - e.radius - p.radius
 	if d.strike != null and d.strike.kind == WildDef.Attack.POUNCE:
 		var was := e.leap_state
@@ -436,6 +500,8 @@ static func _strike(w: GameWorld, e: Actors.Enemy, to: Vector2, dt: float) -> vo
 	e.timer -= dt
 	match e.state:
 		Actors.Enemy.State.WINDUP:
+			if _leaves_off(w, e, to):
+				return
 			if s.kind == WildDef.Attack.KICK:
 				e.vx = 0.0
 				e.vy = 0.0
