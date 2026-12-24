@@ -213,3 +213,24 @@ func test_switching_the_tutorial_keeps_the_moves_to_watch_again() -> void:
 	check(again.knows("swing") and again.knows("dash"), "saved")
 	again.restart(true)
 	check(not again.knows("swing"), "a new game starts with none")
+
+
+func test_the_first_shield_from_anywhere_brings_the_tip_about_blocking() -> void:
+	var w := _game(false)
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "no shield, no tip")
+	var foe := _foe(w, "boar" if w.def_by_id("boar") != null else "wild_boar", Vector2(4.0, 0.0))
+	w.tips.seen["dash"] = true
+	w.tips.seen["swing"] = true
+	check(w.gear.find(w, "tower_shield") and w.has_shield(), "found, on the arm")
+	_run(w, 0.3)
+	check(w.tips.wanted != "block", "not in a fight")
+	w.tips.read(w)
+	w.enemies.erase(foe)
+	_run(w, 6.0)
+	eq(w.tips.wanted, "block")
+	w.tips.read(w)
+	_run(w, 6.0)
+	w.gear.find(w, "old_shield")
+	_run(w, 6.0)
+	check(w.tips.wanted != "block", "only once")

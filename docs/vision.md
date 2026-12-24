@@ -353,7 +353,9 @@ truth; propose changes via PR, don't silently diverge.
   - Nobody there lives alone: no line may sound childless (David, Dec 24). Once the pet is home the child runs about the yard with it.
   - The hero asks about the storm out at sea. The neighbor would love to explain but can't think of anything but their
     lost pet; the hero offers to look for it. They give the hero an old shield before the trip and teach blocking on the
-    spot: three soft throws to face. Whoever walks off keeps the shield. A better shield stays on the arm.
+    spot: three soft throws to face. Whoever walks off keeps the shield.
+  - Whoever has a shield already, on the arm or in the bag, gets none; the neighbor asks if they want to train instead (David, Dec 24).
+    Either answer goes on. In the bag, or with both hands full, they are told to put it on first and come back.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
     maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that

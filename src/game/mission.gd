@@ -1,7 +1,7 @@
 class_name Mission
 extends RefCounted
 ## The first mission (David, Dec 23): a neighbor of the hero's own people knows
-## something about the storm, but their pet is gone. The hero offers help, gets a shield and learns to
+## something about the storm, but their pet is gone. The hero offers help, gets a shield (or, with one of their own, an offer to train) and learns to
 ## block with it, and has the ruins the pet ran to marked on the map ([Rescue]). With the pet back home
 ## they hear everything the neighbor knows. How it goes on and who answers what is data ([Quest],
 ## [QuestDef]), what is said is the story of this game ([MissionBook]); here is only what happens in the
@@ -238,6 +238,8 @@ func _start_lesson(w: GameWorld) -> void:
 	_throw_in = FIRST_THROW
 	# Nothing to learn with both hands on something else, or with shields switched off.
 	lesson = w.has_shield()
+	if not lesson:
+		_bark(quest.next_line("put_on"))
 
 
 func _update_lesson(w: GameWorld, dt: float) -> void:
