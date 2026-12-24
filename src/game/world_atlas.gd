@@ -32,6 +32,8 @@ var entrances: Dictionary = {}
 ## What was seen in the halls of dungeons: plan cell -> 1 per cell of [method DungeonSite.inside]
 ## that was, row by row.
 var insides: Dictionary = {}
+## Has somebody told the hero whose land is whose? Only then the map can show it.
+var knows_owners: bool = false
 var _zone: int = WorldPlan.NO_ZONE
 var _next: int = WorldPlan.NO_ZONE
 var _next_time: float = 0.0
@@ -170,11 +172,11 @@ func forget_place() -> void:
 
 ## What is stored: safe to turn into bytes on another thread.
 func snapshot() -> Array:
-	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(true), insides.duplicate(true)]
+	return [FORMAT, size, visited.keys(), spots.duplicate(), entrances.duplicate(true), insides.duplicate(true), knows_owners]
 
 
 static func pack(shot: Array) -> PackedByteArray:
-	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD), shot[4], shot[5]])
+	return var_to_bytes([shot[0], shot[1], shot[2], (shot[3] as PackedByteArray).compress(FileAccess.COMPRESSION_ZSTD), shot[4], shot[5], shot[6]])
 
 
 ## Takes over what was stored by [method pack] for the same world (anything else is ignored).
@@ -206,6 +208,9 @@ func restore(bytes: PackedByteArray) -> void:
 	# Added when the map got an inside for them.
 	if d.size() > 5:
 		insides = d[5]
+	# Added with the lands of the peoples.
+	if d.size() > 6:
+		knows_owners = d[6]
 	for z: int in d[2]:
 		if z >= 0 and z < plan.zones.size():
 			visited[z] = true
