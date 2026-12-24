@@ -18,8 +18,9 @@ var _world: GameWorld
 var _talk: Quest.Talk = null
 var _page: int = -1
 var _age: float = 0.0
-## The neighbor's head, and what the sign points along (world, y up).
+## What the sign points along (world, y up).
 var _chest: ImageTexture = null
+## The head of whoever speaks.
 var _face: Texture2D = null
 var way: Vector2 = Vector2.ZERO
 ## Letters shown so far.
@@ -34,7 +35,8 @@ func _init(font: PixelAssets.PixelFont) -> void:
 
 
 ## Each frame: opens and closes with the talk in the rules.
-func follow(world: GameWorld, person: HeroSprites, dt: float) -> void:
+## [param face]: the head of whoever speaks.
+func follow(world: GameWorld, face: Texture2D, dt: float) -> void:
 	_world = world
 	var talk := world.mission.talk
 	if talk == null:
@@ -46,11 +48,7 @@ func follow(world: GameWorld, person: HeroSprites, dt: float) -> void:
 		_talk = talk
 		_page = talk.page
 		_age = 0.0
-		if person != null:
-			var face := AtlasTexture.new()
-			face.atlas = person.texture("down", 0)
-			face.region = Rect2(4, 0, 16, 16)
-			_face = face
+		_face = face
 		way = Vector2(world.map.home.yard_area().get_center() - world.map.home.post) if world.map.home != null else Vector2.ZERO
 		_open()
 	_age += dt
@@ -137,7 +135,7 @@ func _draw() -> void:
 	elif _face != null:
 		draw_texture_rect(_face, face.grow(-u), false)
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)
-	_text("Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["npc"]), at, u, c_gold)
+	_text("Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"]), at, u, c_gold)
 	at.y += 14.0 * u
 	var left := _shown
 	for line: String in lines:

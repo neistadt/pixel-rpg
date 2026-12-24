@@ -378,7 +378,7 @@ func test_a_bot_does_the_first_mission() -> void:
 		run.advance()
 	run.clean_up()
 	var did := run.world.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
-	for what: String in ["talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins",
+	for what: String in ["child met", "child home", "talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins",
 			"mission guardian beaten", "mission chest padded_coat", "mission den open", "pet friend", "mission stage done"]:
 		check(did.has(what), what)
 

@@ -1,0 +1,14 @@
+{
+  "formatVersion": 1,
+  "notes": "A small child, made from the grown-up picture of the same look (ChildSprites): the pixel rows and columns left out of it, so the pixels keep their size. Rows above neck are the head. swap: parts replaced, by the start of their name. gladly: the mouth once the pet is home. never: hair ramps no child has, and what it gets instead.",
+  "neck": 14,
+  "rows": [3, 6, 17, 18, 20],
+  "columns": {
+    "down": {"head": [7, 16], "body": [5, 6, 17, 18]},
+    "up": {"head": [7, 16], "body": [5, 6, 17, 18]},
+    "side": {"head": [9, 11], "body": [9, 11]}
+  },
+  "swap": {"eyes_": "eyes_round", "brows_": "brows_thin", "tusks_": "tusks_small", "mouth_": "mouth_frown"},
+  "gladly": {"mouth_": "mouth_smile"},
+  "never": {"human_grey": "human_brown", "orc_grey": "orc_brown", "orc_bone": "orc_brown"}
+}

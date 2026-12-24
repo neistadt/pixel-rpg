@@ -153,6 +153,7 @@
   "homeFitsRace": true,
   "quietRoad": true,
   "talkByItself": false,
+  "childLeash": 7,
   "stayDead": true,
   "stayDeadTiles": 200,
   "worldTiles": 2048,

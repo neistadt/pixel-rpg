@@ -333,6 +333,8 @@ func test_nobody_chats_in_a_fight() -> void:
 func test_the_sign_can_be_read() -> void:
 	var store := _store(911)
 	var w := _game(store, "human", store.start_home().post - store.start_home().person + Vector2i(1, 0))
+	# The child is right there, and speaks first.
+	_follow(w)
 	eq(w.mission.near(w), "sign")
 	_tap(w)
 	check(w.mission.talk.who == "sign" and w.mission.talk.text().contains(str(w.mission.story["npc"])), "says whose home it is")
@@ -564,3 +566,149 @@ func test_the_storm_is_two_years_old_and_older_games_hear_so_too() -> void:
 	w.mission.story["lines"] = 0
 	w.mission.settle(w)
 	eq(w.mission.story, now, "same people, new words")
+
+
+# ------------------------------------------------------------------ the child
+
+## The hero as they come from the beach, a few steps from the signpost.
+func _at_the_road(race: String = "human") -> GameWorld:
+	var store := _store(911)
+	return _game(store, race, store.start_home().road[0] - store.start_home().person)
+
+
+## Until [param done] says so, at most [param seconds]; steering [param at] px on the map if it gives one.
+func _until(w: GameWorld, seconds: float, done: Callable, steer: Callable = Callable()) -> bool:
+	for _i: int in roundi(seconds / DT):
+		if bool(done.call()):
+			return true
+		w.has_move_target = steer.is_valid()
+		if steer.is_valid():
+			w.move_target = steer.call()
+		w.update(DT)
+	return false
+
+
+func _follow(w: GameWorld) -> void:
+	check(_until(w, 8.0, func() -> bool: return w.mission.near(w) == "child"), "the child comes")
+	_tap(w)
+	_answer(w, "lead")
+	_read(w)
+
+
+func _logged(w: GameWorld, row: String) -> bool:
+	return w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return (r.kind + " " + r.what) == row)
+
+
+func test_a_child_leads_the_hero_home() -> void:
+	var w := _at_the_road()
+	check(_until(w, 8.0, func() -> bool: return w.mission.near(w) == "child"), "comes by itself")
+	_run(w, 3.0)
+	check(w.mission.talk == null and w.mission.bark_left > 0.0, "but waits to be spoken to")
+	_tap(w)
+	check(w.slashes.is_empty(), "talks instead of swinging")
+	eq(w.mission.talk.who, "child")
+	_answer(w, "tell")
+	eq(w.mission.talk.ids, ["lead"] as Array[String], "nobody says no to a child")
+	_answer(w, "lead")
+	_read(w)
+	eq(w.mission.child.step, MissionChild.Step.LEADING)
+	var kid := w.mission.child
+	check(_until(w, 60.0, func() -> bool: return w.mission.talk != null, func() -> Vector2: return kid.on_map(w)), "all the way home")
+	check(not _logged(w, "child called back"), "whoever follows isn't called")
+	eq(w.mission.talk.id, "lead", "tells them at home")
+	_read(w)
+	check(_until(w, 1.0, func() -> bool: return w.mission.talk != null), "then the neighbor speaks")
+	eq(w.mission.talk.node, "hello_led", "to the child first")
+	eq(kid.step, MissionChild.Step.HOME)
+	check(_logged(w, "child met") and _logged(w, "child home") and _logged(w, "mission child home"), "logged")
+	check(kid.on_map(w).distance_to(w.mission.person_at(w)) < 40.0, "beside the neighbor")
+
+
+func test_whoever_strays_from_the_child_turns_back() -> void:
+	var w := _at_the_road()
+	_follow(w)
+	var kid := w.mission.child
+	# Away from the road, back to the sea.
+	var way := (Vector2(w.map.home.road[0]) - Vector2(w.map.home.road[12])).normalized() * 400.0
+	var off := func() -> Vector2: return Vector2(w.player.x, w.player.y) + way
+	check(_until(w, 12.0, func() -> bool: return kid.is_calling, off), "is called")
+	check(w.mission.bark_left > 0.0 and w.mission.barker == "child", "calls out loud")
+	var far := kid.on_map(w).distance_to(Vector2(w.player.x, w.player.y))
+	w.press_attack()
+	check(not w.player.holding and not w.dash(Vector2.RIGHT, false), "nothing else to do now")
+	check(_until(w, 4.0, func() -> bool: return not kid.is_calling, off), "and let go again")
+	check(kid.on_map(w).distance_to(Vector2(w.player.x, w.player.y)) < far - 30.0, "closer to the child")
+	check(_logged(w, "child called back"), "logged")
+
+
+func test_nobody_walks_away_from_the_child() -> void:
+	var w := _at_the_road()
+	var kid := w.mission.child
+	check(_until(w, 8.0, func() -> bool: return w.mission.near(w) == "child"), "it comes")
+	for _k: int in 3:
+		var off := func() -> Vector2: return Vector2(w.player.x, w.player.y) + Vector2(300.0, -100.0)
+		check(_until(w, 5.0, func() -> bool: return kid.is_calling, off), "calls whoever leaves")
+		check(_until(w, 8.0, func() -> bool: return w.mission.near(w) == "child"), "and they are face to face again")
+	check(w.mission.talk == null, "still up to them")
+	_tap(w)
+	eq(w.mission.talk.who, "child")
+
+
+func test_the_child_fetches_a_hero_who_is_stuck() -> void:
+	var w := _at_the_road()
+	_follow(w)
+	var kid := w.mission.child
+	var place := w.map.home.post - w.map.origin
+	check(_until(w, 20.0, func() -> bool: return kid._errand == MissionChild.Errand.FETCHING or kid.is_calling, func() -> Vector2: return (Vector2(place) + Vector2(-20.0, -20.0)) * GridPhysics.TILE), "called")
+	for _i: int in 200:
+		# Something holds them.
+		var held := Vector2(w.player.x, w.player.y)
+		w.update(DT)
+		w.player.x = held.x
+		w.player.y = held.y
+		if not kid.is_calling:
+			break
+	eq(kid._errand, MissionChild.Errand.FETCHING, "comes itself")
+	check(_until(w, 5.0, func() -> bool: return kid._errand == MissionChild.Errand.NONE), "back to the road")
+
+
+func test_the_child_is_saved_where_it_was() -> void:
+	var w := _at_the_road()
+	_follow(w)
+	var kid := w.mission.child
+	_until(w, 4.0, func() -> bool: return false, func() -> Vector2: return kid.on_map(w))
+	var other := MissionChild.new()
+	other.apply_dict(JSON.parse_string(JSON.stringify(kid.to_dict())), false)
+	eq(other.step, MissionChild.Step.LEADING)
+	near(other._along, kid._along, 0.01)
+	other.apply_dict({}, true)
+	eq(other.step, MissionChild.Step.HOME, "at home in games that are further")
+	other.apply_dict({}, false)
+	eq(other.step, MissionChild.Step.WAITING)
+
+
+func test_the_child_plays_with_the_pet() -> void:
+	var w := _game(_store(911))
+	_accept(w)
+	w.mission.lesson = false
+	w.mission.rescue.step = Rescue.Step.HOME
+	var r := w.mission.rescue
+	var kid := w.mission.child
+	var pet_places: Dictionary = {}
+	var met := 0
+	for i: int in roundi(60.0 / DT):
+		w.update(DT)
+		if i % 30 == 0:
+			pet_places[Vector2i((Vector2(r.x, r.y) / 40.0).round())] = true
+			met += 1 if kid.on_map(w).distance_to(Vector2(r.x, r.y)) < MissionChild.BESIDE + 6.0 else 0
+			check(kid.on_map(w).distance_to(w.mission.person_at(w)) < 150.0, "stays near home")
+	check(pet_places.size() >= 5, "runs about: %d places" % pet_places.size())
+	check(met > 20, "together: %d" % met)
+
+
+func test_nobody_is_childless() -> void:
+	for race: String in RACES:
+		for s: int in 20:
+			var story := _shared().mission.roll(race, str(Homestead.KINDS[race]), hash([race, s]))
+			check(str(story["led"]).contains(str(story["child"])), "calls the child by its name")
+			check(story["sign"] is String and not str(story["sign"]).contains(str(story["name"])), "the sign only points the way")

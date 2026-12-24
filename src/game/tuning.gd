@@ -31,7 +31,7 @@ const FIELDS: Array[String] = [
 	"animals", "animalsWarn", "animalCount", "monsterShare", "animalVolume",
 	"warpMap", "minimap", "minimapSize", "minimapTiles", "mapTiles",
 	"dungeonDifficulty", "dungeonFloors", "stairsPerFloor", "respawnOnFloor", "bossHeals", "stayDead", "stayDeadTiles",
-	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "worldsKept",
+	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "childLeash", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers",
 	"pointsPerLevel", "pointStrength", "critDamage",
 ]
@@ -155,6 +155,8 @@ var home_fits_race: bool = true
 var quiet_road: bool = true
 ## They speak up when the hero comes near, without a tap.
 var talk_by_itself: bool = false
+## How far the hero may stray from the child who leads them (tiles).
+var child_leash: float = 7.0
 ## Killed monsters stay dead until the hero is [member stay_dead_tiles] tiles away (see [Fallen];
 ## off = a new one appears somewhere near after 3 s).
 var stay_dead: bool = true

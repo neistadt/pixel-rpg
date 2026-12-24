@@ -4,12 +4,15 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 2
+const LINES := 3
 ## Lists of lines everybody shares, and those every temper has of its own.
-const SHARED: Array[String] = ["scribbles", "sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells"]
+const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
+	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led"]
+## What the neighbor's child says.
+const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
 const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
+const HERO_TO_CHILD: Array[String] = ["lead", "tell"]
 
 var _data: Dictionary = {}
 ## How it goes on, and who answers what.
@@ -31,9 +34,12 @@ static func parse(json: String) -> MissionBook:
 	for key: String in SHARED:
 		if _lines(d, key).is_empty():
 			missing.append(key)
-	for key: String in HERO:
+	for key: String in HERO + HERO_TO_CHILD:
 		if _lines(d.get("hero", {}) as Dictionary, key).is_empty():
 			missing.append("hero." + key)
+	for key: String in CHILD:
+		if _lines(d.get("child", {}) as Dictionary, key).is_empty():
+			missing.append("child." + key)
 	for temper: Dictionary in d.get("tempers", []):
 		for key: String in OWN:
 			if _lines(temper, key).is_empty():
@@ -41,7 +47,7 @@ static func parse(json: String) -> MissionBook:
 	for belief: Dictionary in d.get("beliefs", []):
 		if _lines(belief, "say").is_empty() or _lines(belief, "more").is_empty():
 			missing.append("belief " + str(belief.get("id", "?")))
-	for key: String in ["tempers", "beliefs", "pets", "names", "signs", "toss", "places"]:
+	for key: String in ["tempers", "beliefs", "pets", "names", "child_names", "signs", "toss", "places"]:
 		if not d.has(key):
 			missing.append(key)
 	if not missing.is_empty():
@@ -78,6 +84,14 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 		"He": "He" if male else "She", "His": "His" if male else "Her",
 		"toss": str(_pick(rng, (_data["toss"] as Dictionary)[kind])),
 	}
+	# Their child, picked apart from the rest, so that games from before it keep their people.
+	var young := RandomNumberGenerator.new()
+	young.seed = hash([seed_value, "child"])
+	var girl := young.randf() < 0.5
+	says["child"] = str(_pick(young, ((_data["child_names"] as Dictionary)[race if names.has(race) else "human"] as Dictionary)["female" if girl else "male"]))
+	says["kid"] = "daughter" if girl else "son"
+	says["parent"] = "mother" if sex == "female" else "father"
+	says["Parent"] = "Mother" if sex == "female" else "Father"
 	var tell := func(from: Variant) -> String: return _said(str(from), says)
 	var some := func(from: Dictionary, key: String) -> String: return _said(str(_pick(rng, from[key])), says)
 	var hero: Dictionary = _data["hero"]
@@ -86,7 +100,9 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	for key: String in ["hello", "fine", "thanks", "praise", "no", "bye"]:
 		story[key] = some.call(temper, key)
 	var sign_lines: Dictionary = {"signs": (_data["signs"] as Dictionary)[kind]}
-	story["sign"] = [some.call(sign_lines, "signs"), some.call(_data, "scribbles")]
+	story["sign"] = some.call(sign_lines, "signs")
+	# A second line was picked here once; what comes after it stays the same.
+	rng.randi()
 	story["storm"] = [some.call(belief, "say"), some.call(temper, "broken")]
 	if not bool(belief.get("bare", false)):
 		(story["storm"] as Array).push_front(some.call(_data, "sources"))
@@ -115,6 +131,15 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	story["truth"] = more.slice(0, 2).map(tell) + [some.call(_data, "changes"), some.call(_data, "truths")]
 	story["after"] = _shuffled(rng, _data["afters"]).map(tell)
 	story["glad"] = _shuffled(rng, _data["glads"]).map(tell)
+	story["child"] = says["child"]
+	story["child_sex"] = "female" if girl else "male"
+	story["child_look"] = young.randi_range(1, 1 << 30)
+	story["led"] = _said(str(_pick(young, _data["led"])), says)
+	var small: Dictionary = _data["child"]
+	for key: String in CHILD:
+		story["child_" + key] = _said(str(_pick(young, small[key])), says) if key in ["hello", "plea", "tells", "follow", "arrives"] else _shuffled(young, small[key]).map(tell)
+	for key: String in HERO_TO_CHILD:
+		story["hero_" + key] = _said(str(_pick(young, hero[key])), says)
 	story["farewell"] = _shuffled(rng, _data["farewells"]).map(tell)
 	return story
 

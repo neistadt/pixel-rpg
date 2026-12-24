@@ -339,6 +339,7 @@ func _tab_worldgen() -> void:
 	_toggle("First neighbor's home fits the race: farm, elf grove, orc camp (off = always a farm)", "home_fits_race")
 	_toggle("No tough animals along the road to the first neighbor", "quiet_road")
 	_toggle("The first neighbor speaks up when you walk up (off = tap TALK)", "talk_by_itself")
+	_slider("How far you may stray from the child before she calls you back (tiles)", 4.0, 20.0, 1.0, "child_leash")
 	_slider("Saved worlds to keep (now %d). 0 = all; else a new game deletes the ones played longest ago, for good" % LandStore.worlds().size(), 0.0, 10.0, 1.0, "worlds_kept")
 	_col.add_child(_button("Show the world preview", func() -> void: _game.open_world_preview()))
 	_toggle("Debug map (also a button on the full map): shows all zones, tap to go there", "warp_map")
