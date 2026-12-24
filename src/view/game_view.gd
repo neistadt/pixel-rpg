@@ -173,8 +173,11 @@ const GLARE_LEFT := 0.45
 const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
 var _near_props: Array[Scenery.Prop] = []
+## Prop id -> the colors of its shards.
+var _shard_colors: Dictionary = {}
 var _trees: TreeLook = null
 ## Wood, bark and leaves of struck branches.
+const DUST: Array[Color] = [Color("a29d94"), Color("c4beae"), Color("7f7b78"), Color("5b7f3c")]
 const SPLINTERS: Array[Color] = [Color(0.82, 0.65, 0.42), Color(0.43, 0.28, 0.2), Color(0.4, 0.65, 0.27), Color(0.31, 0.19, 0.15)]
 ## Trees don't hide enemies this close to the hero (px).
 const SHOW_FOES := 110.0
@@ -403,6 +406,9 @@ func _ready() -> void:
 		if def.shell != null:
 			for i: int in def.shell.sprites.size():
 				_load_texture(_shell_key(def, i), "res://assets/" + def.shell.sprites[i], def.palette_override)
+		if def.sits != null:
+			for i: int in def.sits.sprites.size():
+				_load_texture("enemy:%s/sits%d" % [def.id, i], "res://assets/" + def.sits.sprites[i], def.palette_override)
 		if def.corpse_path != "":
 			_load_texture("corpse:" + def.id, "res://assets/" + def.corpse_path, def.palette_override)
 	for what: String in ["person", "sign", "chest"]:
@@ -1416,7 +1422,7 @@ func _update_cinematic(dt: float) -> void:
 			_cinematic.subtitle = "%d points to spend" % left if left > 1 else "1 point to spend"
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
-	_cinematic.darkness = _opening.darkness() if _opening != null else 0.0
+	_cinematic.darkness = _opening.darkness() if _opening != null else _world.mission.recovery.darkness()
 	if _storm != null:
 		_cinematic.darkness = _storm.storm.darkness()
 	if _opening != null and _opening.take_title():
@@ -2026,6 +2032,7 @@ func _draw_world() -> void:
 	_draw_splashes()
 	_draw_mud()
 	_draw_splinters()
+	_draw_shards()
 	_draw_deaths(origin, s)
 	_draw_pickups()
 	_draw_entities(origin, s)
@@ -2239,7 +2246,7 @@ func _draw_standing(low: float, high: float) -> void:
 			if y < low or y >= top:
 				continue
 			_draw_props(y, top, false)
-			if person.y >= y and person.y < top:
+			if person.y >= y and person.y < top and _shows_neighbor():
 				_draw_neighbor(person)
 			if child.y >= y and child.y < top:
 				_draw_child(child)
@@ -2257,6 +2264,8 @@ func _draw_standing(low: float, high: float) -> void:
 func _draw_props(low: float, high: float, flat: bool) -> void:
 	const T := GridPhysics.TILE
 	for prop: Scenery.Prop in _near_props:
+		if prop.def.breaks and _world.pots.is_broken(Vector2i(prop.at)):
+			continue
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
 		var piece := prop.def as FortDef.Piece
@@ -2270,6 +2279,14 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
 		if piece != null and piece.glow > 0.0:
 			_draw_fire(prop, piece)
+		if piece != null and piece.pillow != Vector2i.ZERO and _world.mission.recovery.in_bed and Vector2i(prop.at) == _world.map.home.house.corner + Recovery.bed(_world.map.home).at:
+			var rest := "in_bed_awake" if _world.mission.recovery.age > Recovery.EYES_OPEN else "in_bed"
+			draw_texture(_hero.pose(rest), Vector2(left, -at.y - tex.get_height()).round() + Vector2(piece.pillow - _hero.pose_feet(rest)))
+
+
+## Not through the roof of their house.
+func _shows_neighbor() -> bool:
+	return not _world.mission.recovery.nursing or _in_fort != null
 
 
 ## They look at the hero once that one is near.
@@ -2323,7 +2340,7 @@ func _draw_child(at: Vector2) -> void:
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
 	var at := m.barker_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Mission.HEAR_REACH * 1.2):
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
@@ -2332,7 +2349,8 @@ func _draw_bark(u: float) -> void:
 	for line: String in lines:
 		wide = maxi(wide, PixelText.width(_font, line))
 	var box := Rect2(top - Vector2(wide / 2.0 + 4.0, lines.size() * 9.0 + 6.0) * u, Vector2(wide + 8.0, lines.size() * 9.0 + 5.0) * u)
-	box.position.y = maxf(box.position.y, _safe.position.y + 4.0 * u)
+	# At the edge when they are out of sight.
+	box.position.y = clampf(box.position.y, _safe.position.y + 4.0 * u, maxf(_safe.end.y - 4.0 * u - box.size.y, _safe.position.y + 4.0 * u))
 	box.position.x = clampf(box.position.x, _safe.position.x + 4.0 * u, maxf(_safe.end.x - 4.0 * u - box.size.x, _safe.position.x + 4.0 * u))
 	_hud.draw_rect(box, Color(c_outline, 0.8 * fade))
 	for i: int in lines.size():
@@ -2436,6 +2454,8 @@ func _draw_player(origin: Vector2, s: float) -> void:
 
 func _draw_player_body(origin: Vector2, s: float) -> void:
 	var p := _world.player
+	if _world.mission.recovery.in_bed:
+		return
 	if _opening != null and _opening.pose() != "":
 		_draw_pose(_opening.pose(), Vector2(p.x, p.y - p.radius - 1.0), origin, s)
 		return
@@ -2659,6 +2679,40 @@ func _draw_mud() -> void:
 			var k := fmod(_world.time * 0.9 + i * 0.37, 1.0)
 			var drop := feet + Vector2(float((i * 5 + int(_world.time * 0.9 + i * 0.37) * 3) % 13) - 6.0, -12.0 + 12.0 * k * k)
 			draw_rect(Rect2(drop.floor(), Vector2(1.0, 2.0 if k < 0.9 else 1.0)), MudLook.MIDDLE)
+
+
+## A broken pot: its shards fly up and out, and lie there.
+func _draw_shards() -> void:
+	for tile: Vector2i in _world.pots.broken:
+		if not _world.map.pots.has(tile):
+			continue
+		var id := _world.map.pots[tile].def.id
+		if not _shard_colors.has(id):
+			_shard_colors[id] = _shards_of(id)
+		var colors: PackedColorArray = _shard_colors[id]
+		var since: float = _world.time - _world.pots.broken[tile]
+		var k := clampf(since / 0.45, 0.0, 1.0)
+		var from := (Vector2(tile - _world.map.origin) + Vector2(0.5, 0.5)) * GridPhysics.TILE
+		if absf(from.x - _world.player.x) > SHOW_FOES or absf(from.y - _world.player.y) > SHOW_FOES:
+			continue
+		for i: int in 11:
+			var a := i * 2.4 + tile.x
+			var out := Vector2(cos(a), sin(a) * 0.55) * (3.0 + (i % 4) * 2.6) * (0.35 + 0.65 * k)
+			var at := (Vector2(from.x, -from.y + 4.0) + out - Vector2(0.0, sin(PI * k) * (6.0 + i % 3 * 4.0))).floor()
+			var size := Vector2(3.0, 2.0) if i % 3 == 0 else Vector2(2.0, 2.0) if i % 3 == 1 else Vector2(2.0, 1.0)
+			draw_rect(Rect2(at + Vector2(0.0, 1.0), size), Color(c_outline, 0.6))
+			draw_rect(Rect2(at, size), colors[i % colors.size()])
+
+
+## The colors a thing's shards have: some of its own.
+func _shards_of(id: String) -> PackedColorArray:
+	var out := PackedColorArray()
+	var image := (_textures["prop:" + id] as Texture2D).get_image()
+	for i: int in 40:
+		var c := image.get_pixel((i * 7) % image.get_width(), (i * 5 + 3) % image.get_height())
+		if c.a > 0.5 and c.get_luminance() > 0.25:
+			out.append(c)
+	return out if not out.is_empty() else PackedColorArray([c_white])
 
 
 ## Struck branches: bits of wood and a few leaves fly up and fall.
@@ -3113,6 +3167,9 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var key := "enemy:" + e.def.id
 	if e.shelled():
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	var rising := e.sitting() and e.risen > 0.0
+	if e.sitting():
+		key += "/sits%d" % e.def.sits.stage(e.risen)
 	if e.def.wild != null:
 		if Wildlife.is_hidden(e):
 			if e.def.wild.buried:
@@ -3128,6 +3185,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	if e.shaking > 0.0 and not e.held:
 		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
 		flash = flash or int(_world.time * 12.0) % 3 == 0
+	if rising:
+		jitter = 1.0 if int(_world.time * 24.0) % 2 == 0 else 0.0
 	var status := ""
 	var remaining := 0.0
 	if e.element_timer > 0.0 and e.element != "fire":
@@ -3188,6 +3247,8 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	_draw_sprite(key, e.x + jitter + lean.x, e.y + lift + feet + lean.y, e.facing_left, flash, origin, s, e.def.scale, tint)
 	if arms:
 		_arm_look.draw(self, e, _world.time, false)
+	if rising:
+		_draw_falling_dust(e)
 	if e.def.armor != null and not e.fusing() and not plate_behind:
 		_draw_armor_plate(e)
 	if shape != null and status != "":
@@ -3197,6 +3258,15 @@ func _draw_enemy(e: Actors.Enemy, origin: Vector2, s: float) -> void:
 	var mark := Wildlife.mark(_world, e)
 	if mark != Wildlife.Mark.NONE and shape != null:
 		_draw_mark(Vector2((shape.x0 + shape.x1) / 2.0, shape.y1 + 3.0), mark == Wildlife.Mark.DANGER)
+
+
+## Dust and pebbles that lay on it trickle off a statue that gets up.
+func _draw_falling_dust(e: Actors.Enemy) -> void:
+	for i: int in 16:
+		var k := fmod(e.risen * 3.0 + i * 0.37, 1.0)
+		var at := Vector2(e.x + float((i * 23) % 50) - 25.0, -e.y - 8.0 + (i % 5) * 3.0 + k * k * 26.0).floor()
+		var big := 2.0 if i % 4 == 0 else 1.0
+		draw_rect(Rect2(at, Vector2(big, big)), Color(DUST[i % DUST.size()], (1.0 - k) * minf(1.0, (1.0 - e.risen) * 4.0)))
 
 
 ## Where an enemy's sprite lands (the same rounding as [method _draw_sprite]), for effects.
@@ -4620,7 +4690,7 @@ func _draw_meter(r: Rect2, frac: float, fill: Color, u: float, frame: Color = c_
 func _draw_boss_bar(u: float) -> void:
 	var boss: Actors.Enemy = null
 	for e: Actors.Enemy in _world.enemies:
-		if e.def.boss and e.hp > 0:
+		if e.def.boss and e.hp > 0 and (e.woken or not e.sitting()):
 			boss = e
 	if boss == null:
 		return
@@ -4977,6 +5047,36 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 				p.aim = Vector2.RIGHT
 				_frozen = true
 		return
+	if what == "sits" or what.begins_with("rise_"):
+		# Sitting there, or that many hundredths of the way up.
+		for e: Actors.Enemy in _world.enemies:
+			if e.def.id == Rescue.GUARDIAN:
+				e.woken = what != "sits"
+				e.risen = 0.0 if what == "sits" else int(what.get_slice("_", 1)) / 100.0
+				e.x = p.x + 40.0
+				e.y = p.y + 6.0
+				if _smoke_frames > 20:
+					_frozen = true
+		return
+	if what == "pots":
+		# Two of them just struck.
+		if not _world.map.pots.is_empty() and _world.pots.broken.is_empty():
+			var there := _world.map.pots.keys()
+			there.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return Vector2(a).distance_to(home.arena()) < Vector2(b).distance_to(home.arena()))
+			p.hp = 1
+			r.step = Rescue.Step.UNLOCKED
+			_world.enemies.clear()
+			for tile: Vector2i in [there[0], there[1]]:
+				_world.pots.smash(_world, tile)
+			var at := Mission._spot(_world, there[0])
+			p.x = at.x + 20.0
+			p.y = at.y - 4.0
+			_world.camera = Vector2(p.x, p.y)
+		for tile: Vector2i in _world.pots.broken:
+			# The shards still about, the heart up.
+			shot_ready = shot_ready or _world.time - float(_world.pots.broken[tile]) > 0.25
+		_frozen = shot_ready
+		return
 	if what.begins_with("fall_"):
 		# The guardian that many hundredths of the way through falling apart; from 100 on the chest flying out.
 		var part := int(what.get_slice("_", 1)) / 100.0
@@ -5037,6 +5137,9 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		return
 	r.step = Rescue.Step.BEATEN if what == "gate" else Rescue.Step.UNLOCKED
 	r._placed = true
+	if what == "gate":
+		shot_ready = _smoke_frames > 60 and r.called > 0.3 and r.called < 1.5
+		_frozen = shot_ready
 	var moods: Dictionary = {"warn": Rescue.Mood.WARNING, "charge": Rescue.Mood.CHARGING, "dazed": Rescue.Mood.DAZED, "sniff": Rescue.Mood.SNIFFING, "friend": Rescue.Mood.HAPPY, "follow": Rescue.Mood.WITH_HERO}
 	if what == "reunion":
 		r.step = Rescue.Step.HOME
@@ -5067,7 +5170,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "kid_..." for [method _pose_child].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5095,7 +5198,7 @@ func _stage_home() -> void:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
 		apply_equipment(true)
-		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what == "guardian" or what.begins_with("fall_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
@@ -5108,8 +5211,21 @@ func _stage_home() -> void:
 		m.child.reset()
 		m.child.step = MissionChild.Step.HOME
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("pet_") or what in ["guardian", "chest", "chest_read", "gate", "reunion"]:
+	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
+		return
+	if what in ["wake", "wake_talk", "wake_up"]:
+		if m.quest.stage == "new" and _smoke_frames == 20:
+			m.quest.stage = "search"
+			m.quest.marked.assign(["home", "ruins"])
+			_world.respawn.died(_world)
+		var bed := m.recovery
+		if what == "wake_up" and _talk.open:
+			m.next(_world)
+		if _talk.open:
+			_talk.hurry()
+		shot_ready = bed.in_bed and bed.age > Recovery.DARK.y if what == "wake" else m.talk != null and _smoke_frames > 60 and bed.age >= Recovery.SLEEPS and _talk.top < INF if what == "wake_talk" else bed.nursing and not bed.in_bed and _smoke_frames > 200
+		_frozen = shot_ready and what == "wake"
 		return
 	if _smoke_frames == 20 and what not in ["yard", "ruins", "sign", "inside", "door"]:
 		m.start(_world)
@@ -5807,11 +5923,12 @@ func _draw_drop_shadows() -> void:
 	if not tuning().drop_shadows:
 		return
 	var p := _world.player
-	if not _world.swim.active and (_opening == null or _opening.pose() == ""):
+	if not _world.swim.active and not _world.mission.recovery.in_bed and (_opening == null or _opening.pose() == ""):
 		_draw_drop_shadow(p.x, floorf(p.y - p.radius - 1.0), 12.0)
 	var person := _world.mission.person_at(_world)
 	if person != Vector2.INF:
-		_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
+		if _shows_neighbor():
+			_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
 		var child := _world.mission.child_at(_world)
 		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):

@@ -64,6 +64,8 @@
         {"from": "side", "rect": [0, 0, 24, 21], "to": [5, 3]}
       ]
     },
+    "in_bed": {"size": [24, 15], "eyes": "closed", "feet": [12, 14], "steps": [{"from": "down", "rect": [0, 0, 24, 15], "to": [0, 0]}]},
+    "in_bed_awake": {"size": [24, 15], "eyes": "open", "feet": [12, 14], "steps": [{"from": "down", "rect": [0, 0, 24, 15], "to": [0, 0]}]},
     "crouch": {
       "size": [24, 24],
       "eyes": "open",

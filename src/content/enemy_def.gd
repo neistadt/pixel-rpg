@@ -38,6 +38,25 @@ class Swarm:
 	var max_count: int = 8
 
 
+## Sits like a statue until the hero is near, then rises (David, Dec 24). Until it is up nothing hurts it and it hurts nobody.
+class Sits:
+	extends RefCounted
+	## Its pictures from sitting to nearly up, how long each lasts (as a share of rising), and how much lower its shoulders are (px).
+	var sprites: Array[String] = []
+	var until: Array[float] = []
+	var drops: Array[float] = []
+	## How near the hero comes before it stirs (px), and how long it takes to get up (s).
+	var wakes: float = 96.0
+	var time: float = 1.8
+
+	## Which picture shows it [param risen] (0-1) of the way up.
+	func stage(risen: float) -> int:
+		for i: int in until.size():
+			if risen < until[i]:
+				return i
+		return until.size() - 1
+
+
 ## A breakable shell: it takes the damage until its own hp runs out, cracking more and more
 ## (one sprite per stage, intact first), then bursts off. Slower while it holds.
 class Shell:
@@ -158,6 +177,7 @@ var attack: float = 10.0
 var leap: Leap = null
 var explode: Explode = null
 var shell: Shell = null
+var sits: Sits = null
 var cling: Cling = null
 var swarm: Swarm = null
 ## A boss waits in the dungeon's boss room and never spawns at random.
@@ -227,6 +247,8 @@ static func parse_all(text: String) -> Array[EnemyDef]:
 			valid = false
 		if e.shell != null and (e.shell.hp <= 0 or e.shell.sprites.is_empty()):
 			valid = false
+		if e.sits != null and (e.sits.sprites.is_empty() or e.sits.until.size() != e.sits.sprites.size() or e.sits.drops.size() != e.sits.sprites.size() or e.sits.time <= 0.0 or e.sits.wakes <= 0.0):
+			valid = false
 		if e.swarm != null and (e.swarm.min_count < 1 or e.swarm.max_count < e.swarm.min_count):
 			valid = false
 		if e.burst != null and (e.burst.minions.is_empty() or e.burst.max_count < e.burst.min_count):
@@ -265,12 +287,22 @@ func all_sprites() -> Array[String]:
 	var paths: Array[String] = [sprite_path]
 	if shell != null:
 		paths.append_array(shell.sprites)
+	if sits != null:
+		paths.append_array(sits.sprites)
 	if corpse_path != "":
 		paths.append(corpse_path)
 	return paths
 
 
 static func _parse_traits(e: EnemyDef, item: Dictionary) -> void:
+	if item.has("sits"):
+		var d: Dictionary = item["sits"]
+		e.sits = Sits.new()
+		e.sits.sprites.assign(d.get("sprites", []))
+		e.sits.until.assign(d.get("until", []))
+		e.sits.drops.assign(d.get("drops", []))
+		e.sits.wakes = float(d.get("wakes", 96.0))
+		e.sits.time = float(d.get("time", 1.8))
 	if item.has("armor"):
 		var d: Dictionary = item["armor"]
 		e.armor = Armor.new()

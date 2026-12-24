@@ -12,6 +12,10 @@ class PropDef:
 	var blocks: Array[Vector2i] = []
 	## Its size in tiles, if it stands on any; without, it lies flat and is walked over.
 	var size: Vector2i = Vector2i.ZERO
+	## A blow breaks it ([Pots]); then it drops [member drops] at this chance (raised by how much the hero needs it).
+	var breaks: bool = false
+	var drops: String = ""
+	var drop_chance: float = 0.0
 
 
 class Item:
@@ -92,7 +96,11 @@ static func parse(text: String) -> SceneryDef:
 			for x: int in row.length():
 				if row[x] == "#":
 					p.blocks.append(Vector2i(x, rows.size() - 1 - r))
-		if p.id == "" or p.sprite_path == "":
+		p.breaks = bool(entry.get("breaks", false))
+		var drops: Dictionary = entry.get("drops", {})
+		p.drops = str(drops.get("only", ""))
+		p.drop_chance = float(drops.get("chance", 0.0))
+		if p.id == "" or p.sprite_path == "" or (p.breaks and p.blocks.size() != 1):
 			PixelAssets.last_error = "Prop '%s' is invalid" % p.id
 			return null
 		by_id[p.id] = p

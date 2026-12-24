@@ -4,7 +4,7 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 5
+const LINES := 6
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
 	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts"]
@@ -153,6 +153,8 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	story["trusts"] = some.call(_data, "trusts")
 	for key: String in HERO_WITH_SHIELD:
 		story["hero_" + key] = some.call(hero, key)
+	for key: String in ["found", "found_both", "rest"]:
+		story[key] = _shuffled(rng, _data[key]).map(tell)
 	for key: String in LOG:
 		story[key] = _said(str(_data["log"][key]), says)
 	return story

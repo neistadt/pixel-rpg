@@ -96,13 +96,19 @@ func strike(w: GameWorld, dir: Vector2, arc: float, reach: float, blows: int) ->
 		for x: int in range(floori((at.x - reach) / T), floori((at.x + reach) / T) + 1):
 			if not map.branches_at(x, y):
 				continue
-			var near := at.clamp(Vector2(x, y) * T, Vector2(x + 1, y + 1) * T)
-			var to := (Vector2(x, y) + Vector2(0.5, 0.5)) * T - at
-			if at.distance_to(near) > reach or (arc < 360.0 and not Movement.in_arc(dir, to, arc) and not Movement.in_arc(dir, near - at, arc)):
+			if not reaches(at, Vector2i(x, y), dir, arc, reach):
 				continue
 			_hit(w, Vector2i(x, y), blows)
 			hit = true
 	return hit
+
+
+## Does a swing from [param at] (px) catch the tile [param cell]?
+static func reaches(at: Vector2, cell: Vector2i, dir: Vector2, arc: float, reach: float) -> bool:
+	const T := GridPhysics.TILE
+	var near := at.clamp(Vector2(cell) * T, Vector2(cell + Vector2i.ONE) * T)
+	var to := (Vector2(cell) + Vector2(0.5, 0.5)) * T - at
+	return at.distance_to(near) <= reach and (arc >= 360.0 or Movement.in_arc(dir, to, arc) or Movement.in_arc(dir, near - at, arc))
 
 
 ## A dash attack through whatever it runs into. True if that was branches.
