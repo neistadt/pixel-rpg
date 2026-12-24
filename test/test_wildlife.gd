@@ -511,3 +511,75 @@ func test_animals_only_drop_hearts() -> void:
 	for _i: int in 200:
 		for got: PickupDef in Loot.roll(_defs().filter(func(d: EnemyDef) -> bool: return d.id == "bear")[0], Loot.Need.new(1, 5, 0, 20), pickups, 1.0, 1.0, rng):
 			eq(got.id, "heart", "drop")
+
+
+func test_slow_animals_never_run() -> void:
+	for id: String in ["giant_snail", "old_toad", "tortoise", "hedgehog"]:
+		var w := _meadow()
+		var e := _add(w, id, 24.0)
+		e.hp = 50
+		var from := Vector2(e.x, e.y)
+		for _i: int in 5:
+			w._hit(e, Vector2.ZERO, 1, 0.0)
+			_run(w, 2.0)
+			check(e.mood != Mood.FLEE and e.mood != Mood.ANGRY, "%s stays" % id)
+		check(Vector2(e.x, e.y).distance_to(from) < 160.0, "%s is still about (%.0f px)" % [id, Vector2(e.x, e.y).distance_to(from)])
+		eq(w.player.hp, Actors.Player.MAX_HP, "%s hurts nobody" % id)
+
+
+func test_a_tortoise_is_safe_in_its_shell_until_it_looks_out() -> void:
+	var w := _meadow()
+	var e := _add(w, "tortoise", 60.0)
+	w._hit(e, Vector2.RIGHT, 1, 0.0)
+	eq(e.hp, 2, "the first blow hurts")
+	_run(w, 0.5)
+	w._hit(e, Vector2.RIGHT, 1, 0.0)
+	w._punch_hit(e, Vector2.RIGHT, 0.0, "punch")
+	eq(e.hp, 2, "not in there")
+	check(_until(w, 3.0, func() -> bool: return Wildlife.is_peeking(e)), "it looks out")
+	w._hit(e, Vector2.RIGHT, 1, 0.0)
+	eq(e.hp, 1, "now it does")
+	_run(w, e.def.wild.tucks + e.def.wild.peeks + 0.6)
+	eq(e.mood, Mood.CALM, "and it goes on")
+
+
+func test_a_hedgehog_rolls_up_and_stings_whoever_bumps_into_it() -> void:
+	var w := _meadow()
+	var e := _add(w, "hedgehog", 60.0)
+	_run(w, 0.5)
+	eq(e.mood, Mood.CALM, "from afar it doesn't mind")
+	w.player.x = e.x - 26.0
+	_run(w, 3.0)
+	eq(e.mood, Mood.TUCKED, "rolled up as long as the hero is near")
+	eq(w.player.hp, Actors.Player.MAX_HP, "and does nothing by itself")
+	w._hit(e, Vector2.ZERO, 1, 0.0)
+	eq(e.hp, 1, "a sword gets through")
+	w.player.x = e.x - 8.0
+	w.update(DT)
+	check(w.player.hp < Actors.Player.MAX_HP, "bumping into it stings")
+
+
+func test_a_toad_makes_one_hop_and_sits_again() -> void:
+	var w := _meadow()
+	var e := _add(w, "old_toad", 100.0)
+	check(_until(w, 8.0, func() -> bool: return Vector2(e.vx, e.vy).length() > 3.0), "it hops")
+	var from := Vector2(e.x, e.y)
+	_run(w, 1.5)
+	near(Vector2(e.x, e.y).distance_to(from), AnimalLook.HOP, 3.0, "one hop")
+	check(e.grazing, "and sits")
+
+
+func test_slow_animals_are_on_the_way_to_the_ruins() -> void:
+	var home := Homestead.new()
+	home.yard = Vector2i(0, 0)
+	home.ruins = Vector2i(180, 0)
+	var spots := home.along_the_way()
+	check(spots.size() >= 4, "enough of them (%d)" % spots.size())
+	for at: Vector2i in spots:
+		check(not home.yard_area().grow(8).has_point(at) and not home.ruins_area().grow(8).has_point(at), "%s is on the way" % at)
+	home.road = [Vector2i.ZERO]
+	home.stops = [Vector2i(50, 9), Vector2i(90, 4)]
+	eq(Homestead.from_bytes(home.to_bytes()).along_the_way(), home.stops, "kept with the world")
+	for def: EnemyDef in _animals():
+		if def.wild.placid:
+			check(def.wild.lives.on_the_way and def.drop_chance >= 0.5, "%s: there, with a heart more often" % def.id)

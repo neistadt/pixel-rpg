@@ -69,6 +69,13 @@ static func update(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
 				_flee(w, e, to)
 			Actors.Enemy.Mood.ANGRY:
 				_hunt(w, e, to, dt)
+			Actors.Enemy.Mood.TUCKED:
+				e.vx = 0.0
+				e.vy = 0.0
+				if to.length() < d.curls * 1.3:
+					e.mood_time = minf(e.mood_time, d.tucks * 0.5)
+				if e.mood_time >= d.tucks + d.peeks:
+					_feel(e, Actors.Enemy.Mood.CALM)
 	e.stride += Vector2(e.vx, e.vy).length() * dt
 
 
@@ -77,6 +84,8 @@ static func update(w: GameWorld, e: Actors.Enemy, dt: float) -> void:
 ## Means the hero no harm right now: touching it doesn't hurt, and auto-aim prefers others.
 static func harmless(e: Actors.Enemy) -> bool:
 	if e.def.wild == null or e.state == Actors.Enemy.State.DASH:
+		return false
+	if e.def.wild.curls > 0.0 and e.mood == Actors.Enemy.Mood.TUCKED and not is_peeking(e):
 		return false
 	return e.mood != Actors.Enemy.Mood.ANGRY and e.mood != Actors.Enemy.Mood.WARN
 
@@ -104,6 +113,16 @@ static func is_hidden(e: Actors.Enemy) -> bool:
 	return e.mood == Actors.Enemy.Mood.HIDDEN
 
 
+## In its shell, where nothing hurts it.
+static func is_guarded(e: Actors.Enemy) -> bool:
+	return e.def.wild != null and e.def.wild.hard_shell and e.mood == Actors.Enemy.Mood.TUCKED and not is_peeking(e)
+
+
+## Looking out of its shell again.
+static func is_peeking(e: Actors.Enemy) -> bool:
+	return e.mood == Actors.Enemy.Mood.TUCKED and e.mood_time >= e.def.wild.tucks
+
+
 ## An animal in the middle of its attack.
 static func is_charging(e: Actors.Enemy) -> bool:
 	return e.def.wild != null and e.def.wild.strike != null and e.state == Actors.Enemy.State.DASH
@@ -111,8 +130,8 @@ static func is_charging(e: Actors.Enemy) -> bool:
 
 # ------------------------------------------------------------------ what happens to them
 
-## The hero hit it.
-static func hurt(w: GameWorld, e: Actors.Enemy) -> void:
+## The hero hit it. [param grazed]: too weakly to take off a hit point yet.
+static func hurt(w: GameWorld, e: Actors.Enemy, grazed: bool = false) -> void:
 	var d := e.def.wild
 	voice(w, e, "death" if e.hp <= 0 else "hurt")
 	e.provoked = PROVOKED
@@ -122,6 +141,14 @@ static func hurt(w: GameWorld, e: Actors.Enemy) -> void:
 		_wake(w, e)
 		return
 	if e.def.immovable:
+		return
+	if d.placid:
+		if d.tucks > 0.0:
+			if not grazed:
+				_feel(e, Actors.Enemy.Mood.TUCKED)
+		elif e.grazing:
+			# One hop is all it does about it.
+			_move_on(w, e, Vector2(e.x - w.player.x, e.y - w.player.y))
 		return
 	match d.temper:
 		WildDef.Temper.SHY, WildDef.Temper.STEADY:
@@ -144,7 +171,7 @@ static func touched(w: GameWorld, e: Actors.Enemy, n: Vector2, charging: bool, s
 		if d.butts and stung:
 			_butt(w, n)
 		return
-	if not harmless(e) or e.def.immovable:
+	if not harmless(e) or e.def.immovable or d.placid:
 		return
 	if d.temper == WildDef.Temper.SHY or d.temper == WildDef.Temper.STEADY:
 		if e.mood != Actors.Enemy.Mood.FLEE:
@@ -169,7 +196,7 @@ static func ran_into(w: GameWorld, e: Actors.Enemy) -> void:
 ## Makes it run, and with it the others that notice.
 static func startle(w: GameWorld, e: Actors.Enemy, alarms: bool = true) -> void:
 	var d := e.def.wild
-	if e.mood == Actors.Enemy.Mood.FLEE:
+	if e.mood == Actors.Enemy.Mood.FLEE or d.placid:
 		return
 	_feel(e, Actors.Enemy.Mood.FLEE)
 	e.state = Actors.Enemy.State.IDLE
@@ -243,6 +270,10 @@ static func _calm(w: GameWorld, e: Actors.Enemy, to: Vector2, dt: float) -> void
 		else:
 			anger(w, e)
 		return
+	if dist < d.curls:
+		_feel(e, Actors.Enemy.Mood.TUCKED)
+		voice(w, e, "warn")
+		return
 	if d.hides > 0.0 and e.mood_time > 1.5 and dist > d.hides * 1.5 and _in_tall_grass(w, e):
 		_feel(e, Actors.Enemy.Mood.HIDDEN)
 		return
@@ -252,14 +283,30 @@ static func _calm(w: GameWorld, e: Actors.Enemy, to: Vector2, dt: float) -> void
 	e.wander_timer -= dt
 	if e.wander_timer <= 0.0:
 		var rng := w.rng()
-		e.grazing = not e.grazing or rng.randf() < 0.4
-		e.wander_timer = rng.randf_range(1.5, 4.5) if e.grazing else rng.randf_range(0.8, 2.0)
 		var home := _home(w, e) - Vector2(e.x, e.y)
 		var way := home.normalized() if home.length() > ROAM else Vector2.from_angle(rng.randf() * TAU)
-		e.dir = _open_way(w, e, way)
+		if d.sits != Vector2.ZERO:
+			if e.grazing:
+				_move_on(w, e, way)
+			else:
+				e.grazing = true
+				e.wander_timer = rng.randf_range(d.sits.x, d.sits.y)
+		else:
+			e.grazing = not e.grazing or rng.randf() < 0.4
+			e.wander_timer = rng.randf_range(1.5, 4.5) if e.grazing else rng.randf_range(0.8, 2.0)
+			e.dir = _open_way(w, e, way)
 	var speed := 0.0 if e.grazing else e.def.speed
 	e.vx = e.dir.x * speed
 	e.vy = e.dir.y * speed
+
+
+## Gets up and goes toward [param way] for a moment: whole hops, if that is how it moves.
+static func _move_on(w: GameWorld, e: Actors.Enemy, way: Vector2) -> void:
+	var d := e.def.wild
+	e.grazing = false
+	e.stride = 0.0
+	e.dir = _open_way(w, e, way)
+	e.wander_timer = AnimalLook.HOP / e.def.speed if d.hops else w.rng().randf_range(d.moves.x, d.moves.y)
 
 
 ## No reason to go after the hero: they swim, or are off its patch.
