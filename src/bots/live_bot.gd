@@ -29,7 +29,7 @@ func _init(skill: BotSkill, style: BotSkill.Style, view: Vector2, seed_value: in
 	var about := RunRecording.new()
 	about.info = {"kind": BotRun.JOURNEY, "skill": skill.id, "style": style.id}
 	about.world_seed = seed_value
-	about.look = {"sex": "female" if seed_value % 2 == 0 else "male", "race": ["human", "elf", "orc"][posmod(seed_value, 3)], "seed": seed_value}
+	about.look = BotRun.look_for(seed_value)
 	if style.melee and not style.bow:
 		# As everybody starts; there is no bow to be found yet.
 		about.gear = Equipment.NOTHING

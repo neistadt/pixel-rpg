@@ -95,7 +95,7 @@ func runs() -> Array[Dictionary]:
 	return out
 
 
-## "PLAYING NOW: 340 OF 1350 RUNS DONE, 5 BOSSES BEATEN", or "" if nothing plays.
+## "PLAYING 340 OF 1350, 5 BOSSES BEATEN", or "" if nothing plays.
 func line() -> String:
 	if batch.is_empty():
 		return ""
@@ -108,7 +108,7 @@ func line() -> String:
 		total = maxi(total, int(m.get("total", 0)))
 	if total == 0:
 		return "A NEW BATCH IS STARTING"
-	return "PLAYING NOW: %d OF %d RUNS DONE, %d BOSS%s BEATEN" % [done, total, won, "" if won == 1 else "ES"]
+	return "PLAYING %d OF %d, %d BOSS%s BEATEN" % [done, total, won, "" if won == 1 else "ES"]
 
 
 ## Dev screenshots: {"live": what live.json says, "machines": [results]}.

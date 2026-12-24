@@ -12,12 +12,9 @@ signal live_requested(bot: LiveBot)
 
 const RELEASE := "bot-runs"
 const LIST := "runs.json"
-const LIVE := "live"
+const LIVE := RunCard.LIVE
 const TABS: Dictionary = {LIVE: "WATCH LIVE", "journey": "JOURNEYS", "boss": "BOSS", "group": "GROUPS", "duel": "DUELS"}
 
-var c_good := Color.html("#a7f070")
-var c_bad := Color.html("#ef7d57")
-var c_faint := Color.html("#94b0c2")
 ## Dev screenshots: read the list from this file instead, and open this tab.
 var tab_override: String = ""
 var list_override: String = ""
@@ -29,16 +26,28 @@ var _live: LiveBatch
 ## The bots that can play live.
 var _bots: BotSkill.Book
 var _live_choices: Array[Dictionary] = []
-## The runs on the screen, as last drawn.
-var _rows: Array[Dictionary] = []
+var _scroll: ScrollContainer
+var _cards: GridContainer
+## What the list was last laid out for.
+var _laid_out: Array = []
+## The run that PLAY starts, if any.
+var _picked: Dictionary = {}
 var _loading: Dictionary = {}
 var _message: String = "LOADING..."
 var _tab: String = "journey"
-var _page: int = 0
 
 
 func _ready() -> void:
 	super()
+	# A drag scrolls the list and never starts anything.
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_scroll.scroll_deadzone = int(8.0 * maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
+	add_child(_scroll)
+	_cards = GridContainer.new()
+	_cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll.add_child(_cards)
 	_http = HTTPRequest.new()
 	_http.body_size_limit = RunRecording.MOST_BYTES
 	add_child(_http)
@@ -46,7 +55,7 @@ func _ready() -> void:
 	_bots = BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
 	for skill: BotSkill in _bots.skills:
 		for style: BotSkill.Style in _bots.styles:
-			_live_choices.append({"kind": LIVE, "skill": skill.id, "style": style.id})
+			_live_choices.append({"kind": LIVE, "skill": skill.id, "style": style.id, "seed": _live_choices.size() + 1})
 	_live = LiveBatch.new()
 	# Its last runs are in the list now.
 	_live.over.connect(func() -> void:
@@ -110,58 +119,90 @@ func _read_list(text: String) -> void:
 	_message = "" if not _runs.is_empty() else "NO RUNS YET"
 
 
-## What the card of a run says: "head" (how it ended) and "time" in large letters, then its "lines"; the last
-## says when and on which build it was played.
-static func card(info: Dictionary) -> Dictionary:
-	var bot := "%s bot" % info.get("skill", "")
-	var style := ReplayBar.style_name(str(info.get("style", "")))
-	if str(info.get("kind", "")) == LIVE:
-		return {"head": bot, "time": "", "lines": [style]}
-	var level := int(info.get("level", 1))
-	var lines: Array[String] = ["%s, %s" % [bot, style]]
-	var foes := str(info.get("foes", ""))
-	if foes != "":
-		lines.append("vs " + foes.replace(" ", " + ").replace("_", " "))
-	if str(info.get("kind", "")) == BotRun.JOURNEY:
-		var deaths := int(info.get("deaths", 0))
-		lines.append("level %d, %d death%s" % [level, deaths, "" if deaths == 1 else "s"])
-		var found := float(info.get("dungeon_at", -1.0))
-		lines.append("no dungeon found" if found < 0.0 else "dungeon found at " + ReplayBar.clock(found))
-	else:
-		lines.append("level %d, health %d of %d" % [level, int(info.get("hp", 0)), int(info.get("hp_max", 0))])
-	lines.append(ReplayBar.made(info))
-	return {"head": ("new: " if info.has("release") else "") + str(info.get("result", "")), "time": ReplayBar.clock(float(info.get("seconds", 0.0))), "lines": lines}
-
-
 ## A bot for a new game of its own.
 func live_bot(skill: String, style: String) -> LiveBot:
 	return LiveBot.new(_bots.skill(skill), _bots.style(style), _bots.view, randi_range(1, 999999), _bots.pace)
 
 
-## The batch that is playing first.
+## The runs of the open tab: the newest build first, and its newest run.
 func _shown() -> Array[Dictionary]:
 	if _tab == LIVE:
 		return _live_choices
-	return (_live.runs() + _runs).filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == _tab)
+	return newest_first((_live.runs() + _runs).filter(func(r: Dictionary) -> bool: return str(r.get("kind", "")) == _tab))
+
+
+static func newest_first(list: Array[Dictionary]) -> Array[Dictionary]:
+	var out := list.duplicate()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var build := int(a.get("build", 0)) - int(b.get("build", 0))
+		return build > 0 if build != 0 else int(a.get("played", 0)) > int(b.get("played", 0))
+	)
+	return out
+
+
+## Tells runs apart, also those of two batches.
+static func key_of(info: Dictionary) -> String:
+	return "%s %s %s %s %s" % [info.get("run", ""), info.get("skill", ""), info.get("style", ""), info.get("build", 0), info.get("played", 0)]
 
 
 func _choose(key: String) -> void:
 	if key == "back":
 		back_requested.emit()
-	elif key == "more":
-		_page += 1
-	elif key == "less":
-		_page -= 1
-	elif key.begins_with("tab:"):
+	elif key.begins_with("tab:") and key != "tab:" + _tab:
 		_tab = key.trim_prefix("tab:")
-		_page = 0
-	elif key.begins_with("run:") and _loading.is_empty():
-		var picked := _rows[int(key.trim_prefix("run:"))]
+		_picked = {}
+		_scroll.scroll_vertical = 0
+	elif key == "play" and _loading.is_empty() and not _picked.is_empty():
 		if _tab == LIVE:
-			live_requested.emit(live_bot(str(picked["skill"]), str(picked["style"])))
+			live_requested.emit(live_bot(str(_picked["skill"]), str(_picked["style"])))
 			return
-		_loading = picked
+		_loading = _picked
 		_fetch(str(_loading.get("file", "")).uri_encode(), str(_loading.get("release", RELEASE)))
+
+
+## A tap on a card only picks it; PLAY starts it.
+func _tapped(at: Vector2) -> void:
+	if not _scroll.get_global_rect().has_point(at) or not _loading.is_empty():
+		return
+	for card: RunCard in _cards.get_children():
+		if card.get_global_rect().grow(_cards.get_theme_constant("v_separation") / 2.0).has_point(at):
+			_picked = card.info
+	for card: RunCard in _cards.get_children():
+		card.picked = key_of(card.info) == key_of(_picked)
+
+
+## Puts the cards of the open tab on the list, in [param area], if anything changed.
+func _lay_out(area: Rect2, columns: int, gap: float) -> void:
+	_scroll.position = area.position
+	_scroll.size = area.size
+	var list := _shown()
+	var now := [list.map(key_of), area.size, columns]
+	if now == _laid_out:
+		return
+	_laid_out = now
+	for card: Node in _cards.get_children():
+		_cards.remove_child(card)
+		card.queue_free()
+	_cards.columns = columns
+	_cards.add_theme_constant_override("h_separation", int(gap))
+	_cards.add_theme_constant_override("v_separation", int(gap))
+	var width := floorf((area.size.x - (columns - 1) * gap) / columns)
+	var unit := maxf(1.0, floorf(width / RunCard.units()))
+	for info: Dictionary in list:
+		var card := RunCard.new(info, _font)
+		card.fit(width, unit)
+		card.picked = not _picked.is_empty() and key_of(info) == key_of(_picked)
+		_cards.add_child(card)
+
+
+## The rows of tab buttons: all in one if the screen is wide.
+func _tab_rows(wide: bool) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = [{}]
+	for id: String in TABS:
+		if not wide and rows[-1].size() == (2 if rows.size() == 1 else 3):
+			rows.append({})
+		rows[-1]["tab:" + id] = TABS[id]
+	return rows
 
 
 func _draw() -> void:
@@ -169,81 +210,41 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), c_background)
 	if _font == null:
 		return
-	var widest := {}
-	for id: String in TABS:
-		widest["tab:" + id] = TABS[id]
-	var unit := maxf(1.0, floorf(minf(size.x * 0.88 / _row_units(widest), size.y / 130.0)))
-	var y := maxf(size.y * 0.04, 6.0 * unit)
+	var wide := size.x > size.y
+	var rows := _tab_rows(wide)
+	var unit := 9.0
+	for row: Dictionary in rows:
+		unit = minf(unit, floorf(size.x * 0.94 / _row_units(row)))
+	unit = maxf(1.0, minf(unit, floorf(minf(size.x, size.y) / 130.0)))
+	# Taps don't count closer to the edges ([PixelScreen]).
+	var edge := maxf(size.y * 0.04, 36.0 * maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
+	var y := edge
 	var progress := _live.line()
 	if progress != "":
-		var fit := clampf(floorf(size.x * 0.9 / PixelText.width(_font, progress)), 1.0, maxf(1.0, floorf(unit * 0.65)))
-		PixelText.draw(self, _font, progress, Vector2(floorf((size.x - PixelText.width(_font, progress) * fit) / 2.0), y - 2.0 * unit), fit, c_white)
-		y += (_font.height + 4.0) * fit
+		var small := maxf(1.0, unit - 1.0)
+		if PixelText.width(_font, progress) * small > size.x * 0.94:
+			progress = progress.replace(", ", "\n")
+		for text: String in progress.split("\n"):
+			_draw_centered(text, y, small)
+			y += (_font.height + 3.0) * small
+		y += 2.0 * unit
 	_choice_rects.clear()
-	y = _draw_button_row(y, unit, widest, "tab:" + _tab) + 2.0 * unit
-	var list := _shown()
-	_rows = list
-	var bottom := size.y - (_font.height + 6.0) * unit - maxf(size.y * 0.03, 4.0 * unit)
-	# Few large cards at a time, so that they can be read on a phone.
-	var columns := 3 if _tab == LIVE else 2
-	var rows := 3 if _tab == LIVE else 2
-	var room := columns * rows
-	var pages := maxi(1, ceili(float(list.size()) / room))
-	_page = posmod(_page, pages)
-	if _message != "" and (list.is_empty() or not _loading.is_empty()):
-		PixelText.draw(self, _font, _message, Vector2(floorf((size.x - PixelText.width(_font, _message) * unit) / 2.0), floorf((y + bottom) / 2.0)), unit, c_white)
-	else:
-		var gap := 3.0 * unit
-		var area := Rect2(size.x * 0.05, y, size.x * 0.9, bottom - gap - y)
-		var box := ((area.size - Vector2(columns - 1, rows - 1) * gap) / Vector2(columns, rows)).floor()
-		# All in letters of the same size, small enough for the longest line on any page.
-		var fit := 100.0
-		for r: Dictionary in list:
-			fit = minf(fit, _card_fit(card(r), box))
-		for i: int in range(_page * room, mini(list.size(), (_page + 1) * room)):
-			var at := i - _page * room
-			var rect := Rect2((area.position + Vector2(at % columns, at / columns) * (box + Vector2(gap, gap))).floor(), box)
-			_draw_card(card(list[i]), rect, fit, _color_of(list[i]))
-			_choice_rects["run:%d" % i] = rect
-	var last := {"back": "BACK"}
-	if pages > 1:
-		last["less"] = "PREVIOUS"
-		last["more"] = "NEXT %d/%d" % [_page + 1, pages]
-	_draw_button_row(bottom, unit, last, "")
+	for row: Dictionary in rows:
+		y = _draw_button_row(y, unit, row, "tab:" + _tab) + unit
+	var bottom := size.y - (_font.height + 6.0) * unit - edge
+	var end := bottom - 3.0 * unit
+	var empty := _shown().is_empty()
+	if _message != "" and not empty and _loading.is_empty():
+		end -= (_font.height + 3.0) * unit
+		_draw_centered(_message, end + 3.0 * unit, unit)
+	_lay_out(Rect2(floorf(size.x * 0.03), y, floorf(size.x * 0.94), end - y), 2 if wide else 1, 2.0 * unit)
+	if _message != "" and empty:
+		_draw_centered(_message, floorf((y + end) / 2.0), unit)
+	var play := "PLAY" if not _picked.is_empty() else "PICK ONE"
+	if not _loading.is_empty():
+		play = _message
+	_draw_button_row(bottom, unit, {"back": "BACK", "play": play}, "play" if not _picked.is_empty() else "")
 
 
-## How large the letters of [param c] can be in [param box]. Its head is half as large again.
-func _card_fit(c: Dictionary, box: Vector2) -> float:
-	var lines: Array = c["lines"]
-	var widest := (PixelText.width(_font, str(c["head"]) + " " + str(c["time"]))) * 1.5
-	for text: String in lines:
-		widest = maxf(widest, PixelText.width(_font, text))
-	# In between: 3 units, and 3 above and below.
-	var high := _font.height * (1.5 + lines.size()) + 3.0 * lines.size() + 6.0
-	return maxf(1.0, floorf(minf(box.x / (widest + 12.0), box.y / high)))
-
-
-func _draw_card(c: Dictionary, rect: Rect2, fit: float, color: Color) -> void:
-	draw_rect(rect, c_outline)
-	draw_rect(Rect2(rect.position, Vector2(2.0 * fit, rect.size.y)), color)
-	var lines: Array = c["lines"]
-	var big := maxf(1.0, floorf(fit * 1.5))
-	var high := _font.height * (big + fit * lines.size()) + 3.0 * fit * lines.size()
-	var x := rect.position.x + 6.0 * fit
-	var y := floorf(rect.get_center().y - high / 2.0)
-	PixelText.draw(self, _font, str(c["head"]), Vector2(x, y), big, color)
-	var time := str(c["time"])
-	PixelText.draw(self, _font, time, Vector2(rect.end.x - 5.0 * fit - PixelText.width(_font, time) * big, y), big, c_white)
-	y += _font.height * big + 3.0 * fit
-	for i: int in lines.size():
-		PixelText.draw(self, _font, str(lines[i]), Vector2(x, y), fit, c_white if i < lines.size() - 1 or lines.size() == 1 else c_faint)
-		y += (_font.height + 3.0) * fit
-
-
-func _color_of(info: Dictionary) -> Color:
-	match str(info.get("result", "")):
-		"boss beaten", "won":
-			return c_good
-		"died":
-			return c_bad
-	return c_gold
+func _draw_centered(text: String, top: float, unit: float) -> void:
+	PixelText.draw(self, _font, text, Vector2(floorf((get_viewport_rect().size.x - PixelText.width(_font, text) * unit) / 2.0), top), unit, c_white)
