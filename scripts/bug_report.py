@@ -52,13 +52,13 @@ def send(method, path, **body):
 
 def stored(path):
     """A file on the reports' branch, or None if there is none."""
-    got = subprocess.run(["gh", "api", f"repos/{REPO}/contents/{path}?ref={BRANCH}", "-H", "Accept: application/vnd.github.raw+json"],
-                         capture_output=True)
-    if got.returncode == 0:
-        return got.stdout
-    if b"HTTP 404" in got.stderr:
+    got = subprocess.run(["gh", "api", f"repos/{REPO}/contents/{path}?ref={BRANCH}", "--jq", ".sha"], capture_output=True, text=True)
+    if "HTTP 404" in got.stderr:
         return None
-    sys.exit(got.stderr.decode())
+    if got.returncode != 0:
+        sys.exit(got.stderr)
+    # As text: gh changes or refuses bytes that aren't.
+    return base64.b64decode(api(f"git/blobs/{got.stdout.strip()}")["content"])
 
 
 def store(path, data):
