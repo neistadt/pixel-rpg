@@ -311,6 +311,8 @@ func _dress() -> void:
 			if _is_free(at, Vector2i(2, 1), false):
 				_add(_def.flowers, at)
 				break
+	# In the order they are drawn: whatever stands further north is behind.
+	props.sort_custom(func(a: Scenery.Prop, b: Scenery.Prop) -> bool: return a.at.y > b.at.y if a.at.y != b.at.y else a.at.x < b.at.x)
 
 
 ## Beside the door, on the side with more wall.
@@ -330,8 +332,9 @@ func _put_town_signs() -> void:
 	var edge := Vector2i(size.x - 1, size.y - 1)
 	for side: int in 4:
 		var found := false
-		for off: int in range(3, 20):
-			for deep: int in range(1, 5 if side < 2 else 16):
+		# Clear of the posts at the gate.
+		for off: int in range(5 if side < 2 else 3, 20):
+			for deep: int in range(1 if side < 2 else 2, 5 if side < 2 else 16):
 				for turn: int in [1, -1]:
 					var across := off if turn > 0 else -off - 2
 					var at := Vector2i(35 + across, deep if side == 0 else edge.y - deep) if side < 2 else Vector2i(deep if side == 2 else edge.x - deep - 2, 31 + (off if turn > 0 else -off))

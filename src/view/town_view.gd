@@ -93,8 +93,16 @@ static func draw_sign(on: CanvasItem, world: GameWorld, font: PixelAssets.PixelF
 		return
 	var fade := clampf((READS - least) / FADES, 0.0, 1.0)
 	var at := spot(world, nearest)
-	var wide := maxi(PixelText.width(font, nearest.title), PixelText.width(font, nearest.below))
-	var high := 13.0 + (10.0 if nearest.below != "" else 0.0)
+	var most := safe.size.x / u - 16.0
+	var lines: Array = []
+	for line: String in lines_for(font, nearest.title, most):
+		lines.append([line, C_INK])
+	for line: String in lines_for(font, nearest.below, most):
+		lines.append([line, C_SMALL])
+	var wide := 0
+	for line: Array in lines:
+		wide = maxi(wide, PixelText.width(font, str(line[0])))
+	var high := 3.0 + 10.0 * lines.size()
 	var box := Rect2(origin + Vector2(at.x, -at.y - 34.0) * zoom - Vector2(wide / 2.0 + 6.0, high) * u, Vector2(wide + 12.0, high) * u)
 	box.position.x = clampf(box.position.x, safe.position.x + 2.0 * u, maxf(safe.end.x - 2.0 * u - box.size.x, safe.position.x + 2.0 * u))
 	box.position.y = maxf(box.position.y, safe.position.y + 2.0 * u)
@@ -102,10 +110,24 @@ static func draw_sign(on: CanvasItem, world: GameWorld, font: PixelAssets.PixelF
 	on.draw_rect(box, Color(C_OUTLINE, fade))
 	on.draw_rect(box.grow(-u), Color(C_PAPER, fade))
 	var y := box.position.y + 3.0 * u
-	for line: Array in [[nearest.title, C_INK], [nearest.below, C_SMALL]]:
+	for line: Array in lines:
 		var x := box.get_center().x - PixelText.width(font, str(line[0])) * u / 2.0
 		PixelText.draw(on, font, str(line[0]), Vector2(x, y).round(), u, Color(line[1] as Color, fade))
 		y += 10.0 * u
+
+
+## [param text] in as many lines as it takes to stay within [param most] font px, about equally long.
+static func lines_for(font: PixelAssets.PixelFont, text: String, most: float) -> PackedStringArray:
+	var longest := 1
+	for word: String in text.split(" "):
+		longest = maxi(longest, word.length())
+	var chars := maxi(1, floori((most + 1.0) / (font.width + 1)))
+	var lines := PixelText.wrap(text, chars)
+	# As narrow as that many lines allow.
+	while chars > longest and PixelText.wrap(text, chars - 1).size() == lines.size():
+		chars -= 1
+		lines = PixelText.wrap(text, chars)
+	return lines
 
 
 ## Its middle (px on the map).
