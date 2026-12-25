@@ -3,7 +3,6 @@ extends TestCase
 
 const ROOT := "user://test_crash_report"
 const Reports := preload("res://test/test_bug_report.gd")
-const Bots := preload("res://test/test_bots.gd")
 const AppReports := preload("res://test/test_app_report.gd")
 
 
@@ -27,7 +26,7 @@ func _trace(_index: int) -> PackedByteArray:
 
 func test_a_crash_brings_the_last_half_minute_to_play_again() -> void:
 	_clear()
-	var shared := Bots.new()
+	var shared := BotTestCase.new()
 	var run := BotRun.new(shared._order(BotRun.JOURNEY, [], 5), shared._shared(), ROOT)
 	run.world.play_log.on = true
 	var recorder := PlayRecorder.new()
