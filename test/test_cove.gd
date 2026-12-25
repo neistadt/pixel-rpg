@@ -213,17 +213,20 @@ func test_the_sea_carries_swimmers_back_until_they_have_been_through_the_mud() -
 			w.mud.crossed = true
 		w.has_move_target = true
 		var farthest := 0.0
+		# In the world, since the window may move along.
+		var began := at + Vector2(w.map.origin) * 16.0
 		for i: int in 120 * 3:
 			w.stamina.value = 100.0
 			w.move_target = Vector2(w.player.x, w.player.y) + away * 200.0
 			if i % 60 == 0:
 				w.dash(away, false)
 			w.update(1.0 / 120.0)
-			farthest = maxf(farthest, (Vector2(w.player.x, w.player.y) - at).dot(away))
+			farthest = maxf(farthest, (Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * 16.0 - began).dot(away))
 		if gone:
 			check(farthest > 64.0, "then the sea is open (%.0f)" % farthest)
 		else:
-			check(farthest < 40.0, "no farther (%.0f)" % farthest)
+			# Three tiles out it is stronger than anybody (Cove.CURRENT).
+			check(farthest < 48.0, "no farther (%.0f)" % farthest)
 	w.enter_land(w.land, 1, w.land.home)
 	check(not w.mud.crossed, "a new game starts with the current again")
 
@@ -402,7 +405,9 @@ func test_no_monsters_on_the_beach() -> void:
 
 
 func test_trees_grow_in_the_valley_and_leave_the_way_and_the_crabs_alone() -> void:
-	var w := _game(_store(42))
+	var store := _store(42)
+	store.cove_kind = "meadow,wooded"
+	var w := _game(store)
 	var cove := w.map.cove
 	var grown: Dictionary[String, int] = {}
 	for y: int in w.map.height:
@@ -587,3 +592,57 @@ func test_every_shape_of_the_way_out_can_be_walked() -> void:
 							queue.append(c)
 					k += 1
 				check(seen.has(cove.exit), "%d%% of the valley, gap at %d, turning %d" % [roundi(part * 100.0), gate, turn])
+
+
+## Variety in the starting area too (David, Dec 24).
+func test_worlds_have_different_kinds_of_beach_and_valley() -> void:
+	_store(42)
+	var def := _scenery.cove
+	var seen: Dictionary[String, bool] = {}
+	for pick: int in 60:
+		var kind := def.varied(pick).kind()
+		eq(def.varied(pick).kind(), kind, "the same each time")
+		for part: String in kind.split(","):
+			seen[part] = true
+	for k: String in _valleys(def) + _shores(def):
+		check(seen.has(k), "there is one: " + k)
+	eq(def.varied(3, "lake,rocky").kind(), "lake,rocky", "asked for")
+	eq(def.varied(3).smaller(0.7).kind(), def.varied(3).kind(), "a smaller one is of the same kind")
+
+
+func test_every_kind_of_beach_and_valley_can_be_walked() -> void:
+	var valleys := _valleys(_store(42).scenery.cove)
+	var shores := _shores(_scenery.cove)
+	for n: int in valleys.size():
+		var store := _store(42)
+		store.cove_kind = valleys[n] + "," + shores[n % shores.size()]
+		var cove := store.start_cove()
+		eq(cove.kind, store.cove_kind, "its kind")
+		var scene := store.start_scene()
+		var map := LandWindow.build(store, LandStream.corner_for((scene.hero + cove.exit) / 2))
+		var reached := _reached(map, scene.hero - map.origin)
+		check(reached.has(cove.exit - map.origin), cove.kind + ": there is a way out")
+		for i: int in cove.posts.size():
+			check(reached.has(Vector2i(cove.posts[i].floor()) - map.origin), "%s: one can get to %s %d" % [cove.kind, cove.foes[i], i])
+		for t: Vector2i in cove.strewn:
+			check(cove.at(t) == Cove.BEACH and not cove.landing.has(t), cove.kind + ": on the beach, off the gap")
+			check(not scene.views.any(func(v: Rect2) -> bool: return v.has_point(Vector2(t) + Vector2(0.5, 0.5))), cove.kind + ": not in view while the hero wakes up")
+		var again := Cove.from_bytes(cove.to_bytes())
+		eq([again.kind, again.strewn, again.lying], [cove.kind, cove.strewn, cove.lying], "stored and read")
+
+
+func _valleys(def: CoveDef) -> Array[String]:
+	var out: Array[String] = []
+	for p: CoveDef.Piece in def.way:
+		if p.open:
+			out.append(p.look)
+			for q: CoveDef.Piece in p.looks:
+				out.append(q.look)
+	return out
+
+
+func _shores(def: CoveDef) -> Array[String]:
+	var out: Array[String] = []
+	for s: CoveDef.Shore in def.shores:
+		out.append(s.id)
+	return out

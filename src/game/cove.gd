@@ -66,6 +66,12 @@ var _out: PackedByteArray = []
 var exit: Vector2i = Vector2i.ZERO
 ## Tiles of the world in front of the gap that are sand even where the sea was.
 var landing: Dictionary[Vector2i, bool] = {}
+## What lies here and there on the beach: tile of the world -> which of [member lying], an array of [ground, trees, how much
+## grows there].
+var strewn: Dictionary[Vector2i, int] = {}
+var lying: Array[Array] = []
+## What kind of beach and valley it is ([method CoveDef.kind]).
+var kind: String = ""
 ## Which way it leads off the beach. Known only when just laid.
 var inland: Vector2i = Vector2i.ZERO
 
@@ -387,6 +393,8 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 		open[c] = BEACH
 		cove.landing[c + land.corner] = true
 	cove.inland = o.inland
+	cove.kind = def.kind()
+	cove._strew(land, open, def, o, center, scene)
 	var shift := 0
 	# Where each piece begins that has a wandering edge: [its first row, its code].
 	var edges: Array[Vector2i] = []
@@ -427,16 +435,33 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 		var base := Vector2(center) + Vector2(0.5, 0.5) + Vector2(o.inland) * (u0 - 0.5) + Vector2(side) * (left + (p.width - 1) / 2.0)
 		cove._add_foes(p.foes, base, o.inland, side * hand, land.corner)
 		for spot: CoveDef.Spot in p.spots:
-			var there := cove._add_piece(spot.id, spot.ground, spot.trees, spot.grown)
+			var there := NOTHING if spot.rock else cove._add_piece(spot.id, spot.ground, spot.trees, spot.grown)
 			var at := base + Vector2(o.inland) * spot.at.x + Vector2(side * hand) * spot.at.y
+			if spot.roam > 0.0:
+				var n := cove.pieces.size() * 10 + p.spots.find(spot)
+				at += Vector2(int(rough.call(n, 61)) % 201 - 100, int(rough.call(n, 62)) % 201 - 100) / 100.0 * spot.roam
 			var far_off := ceili(maxf(spot.reach.x, spot.reach.y)) + 1
 			for dy: int in range(-far_off, far_off + 1):
 				for dx: int in range(-far_off, far_off + 1):
 					var c := Vector2i(at.floor()) + Vector2i(dx, dy)
 					var off := Vector2(c) + Vector2(0.5, 0.5) - at
 					var ragged := int(rough.call(c.x / 2, c.y / 2)) % 4 * 0.05
-					if int(open.get(c, NOTHING)) >= code and Vector2(off.dot(o.inland) / spot.reach.x, off.dot(side) / spot.reach.y).length() < 1.0 - ragged:
-						open[c] = there
+					var across := off.dot(side)
+					var along := off.dot(o.inland)
+					if spot.wind > 0.0:
+						# From the middle of the piece, so that what winds alike stays together.
+						var far_out := (Vector2(c) - base).dot(side) if spot.reach.y > spot.reach.x else (Vector2(c) - base).dot(o.inland)
+						var bend := sin(far_out * 0.32 + int(rough.call(k, 77)) % 63 / 10.0) * spot.wind
+						if spot.reach.y > spot.reach.x:
+							along -= bend
+						else:
+							across -= bend
+						ragged *= 0.3
+					if int(open.get(c, NOTHING)) >= code and Vector2(along / spot.reach.x, across / spot.reach.y).length() < 1.0 - ragged:
+						if spot.rock:
+							open.erase(c)
+						else:
+							open[c] = there
 			cove._add_foes(spot.foes, at, o.inland, side * hand, land.corner)
 		u0 += length
 	_wander(open, def, edges, center, o, rough)
@@ -471,6 +496,74 @@ static func _lay(land: DungeonSite.Around, ocean: PackedByteArray, def: CoveDef,
 	return cove
 
 
+## Puts outcrops, pools, grass and trees on the beach, as its kind has them ([CoveDef.Shore]): only on dry level sand, and clear of
+## the wreck, the sword, the gap and all that is seen while the hero wakes up. There is always a way around each.
+func _strew(land: DungeonSite.Around, open: Dictionary, def: CoveDef, o: Option, center: Vector2i, scene: Scenery.Placed) -> void:
+	if def.shore == null:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([land.corner, def.shore.id])
+	var side := _across(o.inland)
+	var u0 := ceili(def.beach.y)
+	var here := land.tier[center.y * land.side + center.x]
+	# Tiles nothing may lie on.
+	var off_limits: Dictionary[Vector2i, bool] = {}
+	for t: Vector2i in scene.kept:
+		_keep_clear(off_limits, Rect2i(t - land.corner, Vector2i.ONE).grow(1))
+	_keep_clear(off_limits, Rect2i(Vector2i(scene.loot_at.floor()) - land.corner, Vector2i.ONE).grow(3))
+	for v: Rect2 in scene.views:
+		_keep_clear(off_limits, Rect2i(Vector2i(v.position.floor()) - land.corner, Vector2i(v.size.ceil()) + Vector2i.ONE).grow_individual(1, 4, 1, 0))
+	for t: Vector2i in landing:
+		_keep_clear(off_limits, Rect2i(t - land.corner, Vector2i.ONE).grow(1))
+	for u: int in range(0, u0):
+		_keep_clear(off_limits, Rect2i(center + o.inland * u + side * o.shifts[0], Vector2i.ONE).grow(1))
+	for patch: CoveDef.Patch in def.shore.patches:
+		var one := -1
+		if not patch.rock:
+			one = lying.size()
+			lying.append([patch.ground, patch.trees, patch.grown])
+		for _n: int in patch.count:
+			for _try: int in 60:
+				var at := Vector2(center) + Vector2(0.5, 0.5) + Vector2(side) * rng.randf_range(-1.0, 1.0) * def.beach.x + Vector2(o.inland) * rng.randf_range(-0.6, 1.0) * def.beach.y
+				var reach := patch.reach * rng.randf_range(0.75, 1.2)
+				var cells_of: Array[Vector2i] = []
+				var far := ceili(maxf(reach.x, reach.y)) + 1
+				for dy: int in range(-far, far + 1):
+					for dx: int in range(-far, far + 1):
+						var c := Vector2i(at.floor()) + Vector2i(dx, dy)
+						var off := Vector2(c) + Vector2(0.5, 0.5) - at
+						if Vector2(off.dot(side) / reach.x, off.dot(o.inland) / reach.y).length() < 1.0 - rng.randf() * 0.12:
+							cells_of.append(c)
+				if not cells_of.all(func(c: Vector2i) -> bool: return _is_free(land, open, off_limits, c, here)):
+					continue
+				for c: Vector2i in cells_of:
+					if patch.rock:
+						open.erase(c)
+					else:
+						strewn[c + land.corner] = one
+				for c: Vector2i in cells_of:
+					_keep_clear(off_limits, Rect2i(c, Vector2i.ONE).grow(2 if patch.rock else 1))
+				break
+
+
+static func _keep_clear(off_limits: Dictionary[Vector2i, bool], room: Rect2i) -> void:
+	for y: int in range(room.position.y, room.end.y):
+		for x: int in range(room.position.x, room.end.x):
+			off_limits[Vector2i(x, y)] = true
+
+
+## Dry level beach all around [param c], where nothing is yet?
+static func _is_free(land: DungeonSite.Around, open: Dictionary, off_limits: Dictionary[Vector2i, bool], c: Vector2i, here: int) -> bool:
+	if off_limits.has(c):
+		return false
+	for d: Vector2i in Terrain.N8 + [Vector2i.ZERO]:
+		var n := c + d
+		var i := n.y * land.side + n.x
+		if int(open.get(n, NOTHING)) != BEACH or land.open[i] == 0 or land.water[i] == 1 or land.tier[i] != here:
+			return false
+	return true
+
+
 ## No straight lines across the way: where pieces that wander begin, their edges wind, each a bit differently, so that
 ## a rim is wide here and gone there. None is ever thinner than half of what it should be, so what lies
 ## across the way still does.
@@ -482,7 +575,7 @@ static func _wander(open: Dictionary, def: CoveDef, edges: Array[Vector2i], cent
 	var code := WAY
 	for k: int in def.way.size():
 		codes[k] = code
-		code += 1 + def.way[k].spots.size()
+		code += 1 + def.way[k].spots.filter(func(at: CoveDef.Spot) -> bool: return not at.rock).size()
 	var reach := 0
 	for e: Vector2i in edges:
 		reach = maxi(reach, def.way[e.y].width / 2 + 1)
@@ -576,6 +669,11 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 	var plants: Array[Array] = []
 	for ids: String in trees:
 		plants.append(Array(ids.split(",", false)).map(func(id: String) -> int: return def.tree_index(id) + 1))
+	var strewn_on: Array[int] = []
+	var strewn_trees: Array[Array] = []
+	for l: Array in lying:
+		strewn_on.append(def.ground_index(str(l[0])))
+		strewn_trees.append(Array(str(l[1]).split(",", false)).map(func(id: String) -> int: return def.tree_index(id) + 1))
 	var sand := def.role("beach")
 	# Nothing in the way right outside.
 	for d: Vector2i in Terrain.N8 + [Vector2i.ZERO]:
@@ -615,6 +713,10 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 				if g.wade or g.swim or window._solid[i] == 1 or window.tiers[i] != level:
 					window.ground[i] = sand
 					growing[i] = 0
+				var one: int = strewn.get(corner + Vector2i(x, y), -1)
+				if one >= 0:
+					window.ground[i] = strewn_on[one]
+					growing[i] = _plant(strewn_trees[one], float(lying[one][2]), corner + Vector2i(x, y))
 			else:
 				var some := kinds[k - WAY]
 				window.ground[i] = int(some[absi(hash([corner, (x + y / 2) / 3, (y + x / 3) / 3])) % some.size()])
@@ -673,7 +775,7 @@ func _rock(def: TerrainDef, deep: PackedByteArray, x: int, y: int, up: int) -> i
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit, trees, grown, landing.keys()])
+	return var_to_bytes([FORMAT, corner, size, cells, level, foes, posts, pieces, grounds, exit, trees, grown, landing.keys(), strewn, lying, kind])
 
 
 ## Null if [param bytes] isn't one.
@@ -701,4 +803,8 @@ static func from_bytes(bytes: PackedByteArray) -> Cove:
 	if d.size() > 12:
 		for t: Vector2i in d[12]:
 			c.landing[t] = true
+	if d.size() > 15:
+		c.strewn.assign(d[13])
+		c.lying.assign(d[14])
+		c.kind = str(d[15])
 	return c if c.cells.size() == c.size.x * c.size.y else null
