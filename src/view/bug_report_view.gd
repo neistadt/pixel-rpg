@@ -14,7 +14,7 @@ const NOTHING_TO_SHOW := "There is no game to include from here."
 
 var _ui_scale: float
 var _frame: PanelContainer
-var _style := StyleBoxFlat.new()
+var _style: StyleBoxFlat
 var _box: BoxContainer
 var _side: VBoxContainer
 var _title: LineEdit
@@ -42,10 +42,7 @@ func _init(ui_scale: float) -> void:
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	_frame = PanelContainer.new()
-	_style.bg_color = Color.html("#1a1c2c")
-	_style.border_color = Color.html("#ffcd75")
-	_style.set_border_width_all(int(2 * ui_scale))
-	_style.set_content_margin_all(12 * ui_scale)
+	_style = frame_style(ui_scale)
 	_frame.add_theme_stylebox_override("panel", _style)
 	_frame.theme = Theme.new()
 	_frame.theme.default_font_size = int(16 * ui_scale)
@@ -85,9 +82,9 @@ func _init(ui_scale: float) -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", int(8 * ui_scale))
 	_side.add_child(buttons)
-	_cancel = _button("Cancel", Color.html("#333c57"), Color.html("#f4f4f4"), close)
+	_cancel = button("Cancel", Color.html("#333c57"), Color.html("#f4f4f4"), ui_scale, close)
 	buttons.add_child(_cancel)
-	_done = _button("Send", Color.html("#ffcd75"), Color.html("#1a1c2c"), func() -> void:
+	_done = button("Send", Color.html("#ffcd75"), Color.html("#1a1c2c"), ui_scale, func() -> void:
 		close()
 		written.emit(_title.text, _words.text, _with_play)
 	)
@@ -105,12 +102,21 @@ func _ready() -> void:
 	add_sibling.call_deferred(_told)
 
 
-func _button(text: String, fill: Color, ink: Color, pressed: Callable) -> Button:
+static func frame_style(ui_scale: float) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.html("#1a1c2c")
+	style.border_color = Color.html("#ffcd75")
+	style.set_border_width_all(int(2 * ui_scale))
+	style.set_content_margin_all(12 * ui_scale)
+	return style
+
+
+static func button(text: String, fill: Color, ink: Color, ui_scale: float, pressed: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(90, 44) * _ui_scale
+	b.custom_minimum_size = Vector2(90, 44) * ui_scale
 	for look: Array in [["normal", fill], ["hover", fill], ["pressed", fill.darkened(0.2)], ["disabled", Color.html("#29304a")]]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = look[1]
