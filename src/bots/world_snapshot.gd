@@ -19,17 +19,20 @@ const SKIP: Array[String] = ["def", "hits", "dash_hits", "splashes"]
 static var _names: Dictionary = {}
 
 
-static func take(w: GameWorld, ranged: bool) -> Dictionary:
+## [param asleep] (uid -> what was stored) is for taking many while somebody plays: enemies that were too far away to
+## move then and now aren't looked at again. It is kept up to date here.
+static func take(w: GameWorld, ranged: bool, asleep: Dictionary = {}) -> Dictionary:
 	var s: Dictionary = {
 		"origin": w.map.origin, "below": w.below != null, "ranged": ranged, "rng": w._rng.state, "uid": Actors.Enemy.next_uid,
 		"door": w.map.door_locked, "met": w._boss_introduced.has(w.map),
+		"fort": _storey(w), "food": _pack_food(w.provisions), "keys": w.keyring.to_data(),
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
 		"stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
 		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
 		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(), "quests": w.quests.to_dict(),
 		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "waypoints": w.waypoints.to_dict(), "found": w.discoveries.to_dict(), "pots": w.pots.to_data(), "entrances": w.respawn._entrances.duplicate(),
 		"waiting": w._pending_spawns.duplicate(), "waitingZones": w._pending_zones.duplicate(),
-		"enemies": _pack_enemies(w.enemies), "spawned": _pack_enemies(w.spawned),
+		"enemies": _pack_enemies(w, w.enemies, asleep), "spawned": _pack_enemies(w, w.spawned, asleep),
 		"arrows": _pack_hitters(w.arrows, _new_arrow()), "waves": _pack_hitters(w.waves, _new_wave()),
 		"shots": _pack_all(w.shots, _new_shot()), "pickups": _pack_defs(w.pickups), "corpses": _pack_defs(w.corpses),
 	}
@@ -44,7 +47,37 @@ static func take(w: GameWorld, ranged: bool) -> Dictionary:
 
 ## Is [param w] in the place [param s] was taken in (so that [method put] can bring it back)?
 static func fits(w: GameWorld, s: Dictionary) -> bool:
-	return bool(s["below"]) == (w.below != null) and w.map.fort == null
+	if bool(s["below"]) != (w.below != null) or s.get("fort", Vector3i.ZERO) != _storey(w):
+		return false
+	# Not after they went far away.
+	var moved := ((s["origin"] as Vector2i) - w.map.origin).abs()
+	return maxi(moved.x, moved.y) < LandWindow.CELLS
+
+
+## Which storey the hero is on above the ground: its site's plan cell and number (zero = none).
+static func _storey(w: GameWorld) -> Vector3i:
+	return Vector3i(w.map.fort.cell.x, w.map.fort.cell.y, w.map.storey) if w.map.fort != null else Vector3i.ZERO
+
+
+## What the hero has or wears isn't the same (tweaks to it don't count: another build has others).
+static func _is_other_gear(a: Dictionary, b: Dictionary) -> bool:
+	return ["found", "melee", "ranged", "shield", "arrows", "clothes"].any(func(key: String) -> bool: return a.has(key) and a[key] != b[key])
+
+
+static func _pack_food(p: Provisions) -> Dictionary:
+	return {"held": p.to_data(), "tipsy": p.tipsy, "bite": p._bite, "mending": p._mending, "every": p._every, "next": p._next, "time": p._time}
+
+
+static func _put_food(w: GameWorld, d: Dictionary) -> void:
+	var p := w.provisions
+	if w.land != null:
+		p.apply_data(d["held"], w.land.store.foods)
+	p.tipsy = d["tipsy"]
+	p._bite = d["bite"]
+	p._mending = d["mending"]
+	p._every = d["every"]
+	p._next = d["next"]
+	p._time = d["time"]
 
 
 ## Brings [param w] to [param s]. What is only for show (slashes, blasts) stays as it is.
@@ -66,8 +99,12 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 		w.mission.apply_snapshot(s["mission"])
 	if s.has("quests"):
 		w.quests.apply_dict(s["quests"])
+	if s.has("food"):
+		_put_food(w, s["food"])
+	if s.has("keys"):
+		w.keyring.apply_data(s["keys"])
 	var gear: Dictionary = s.get("gear", {})
-	if w.gear != null and not gear.is_empty() and (str(gear["melee"]) != w.gear.melee_weapon().id or (str(gear.get("shield", "")) != "") != w.gear.shield_equipped() or (gear.has("clothes") and gear["clothes"] != w.gear.clothes_ids())):
+	if w.gear != null and not gear.is_empty() and _is_other_gear(gear, w.gear.to_dict()):
 		# Something was picked up in between.
 		w.gear.apply_dict(gear)
 		w.gear.give_to(w)
@@ -165,19 +202,29 @@ static func _new_shot() -> Actors.Shot:
 
 # ------------------------------------------------------------------ enemies
 
-static func _pack_enemies(list: Array[Actors.Enemy]) -> Array[Dictionary]:
+static func _pack_enemies(w: GameWorld, list: Array[Actors.Enemy], asleep: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var next := Actors.Enemy.next_uid
 	var plain: Dictionary = {}
 	for e: Actors.Enemy in list:
+		var is_awake := w.awake(e)
+		if not is_awake and asleep.has(e.uid):
+			var before: Dictionary = asleep[e.uid]
+			if before.get("x", 0.0) == e.x and before.get("y", 0.0) == e.y:
+				out.append(before)
+				continue
 		if not plain.has(e.def):
-			plain[e.def] = Actors.Enemy.new(e.def, 0.0, 0.0)
-		var d := _pack(e, plain[e.def])
+			plain[e.def] = _values(Actors.Enemy.new(e.def, 0.0, 0.0))
+		var d := _pack_against(e, plain[e.def])
 		d["id"] = e.def.id
 		d["uid"] = e.uid
 		# A new one's goes by its number, so it is no yardstick.
 		d["spin"] = e.spin
 		out.append(d)
+		if is_awake:
+			asleep.erase(e.uid)
+		else:
+			asleep[e.uid] = d
 	Actors.Enemy.next_uid = next
 	return out
 
@@ -230,6 +277,21 @@ static func _pack(thing: Object, plain: Object) -> Dictionary:
 		var value: Variant = thing.get(key)
 		if plain == null or value != plain.get(key):
 			d[key] = value
+	return d
+
+
+static func _values(thing: Object) -> Array:
+	return names_of(thing).map(func(key: String) -> Variant: return thing.get(key))
+
+
+## Like [method _pack], against the [method _values] of a new one.
+static func _pack_against(thing: Object, plain: Array) -> Dictionary:
+	var d: Dictionary = {}
+	var names := names_of(thing)
+	for i: int in names.size():
+		var value: Variant = thing.get(names[i])
+		if value != plain[i]:
+			d[names[i]] = value
 	return d
 
 

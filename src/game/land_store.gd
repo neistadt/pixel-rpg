@@ -135,6 +135,10 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 			_write(_own(BEGUN_FILE), PackedByteArray([1]))
 
 
+func folder() -> String:
+	return _folder
+
+
 ## The name of a file about the start, which each people has its own of.
 func _own(file: String) -> String:
 	return file if _people == "" else "%s_%s" % [_people, file]

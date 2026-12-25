@@ -246,6 +246,8 @@ var replay: RunRecording = null
 ## RunPlayer.run]), else null.
 var live_bot: LiveBot = null
 var _replayer: RunPlayer = null
+## The last half minute, in case the player reports a bug. Null when nobody plays.
+var _recorder: PlayRecorder = null
 ## The little scene of a tip, which this view then shows and nothing else (see [TipView]).
 var demo: TipPlayer = null
 ## A view that has loaded all pictures already, to share them (for [member demo]).
@@ -496,6 +498,9 @@ func _ready() -> void:
 		_plan_world(seed_value)
 	else:
 		_start_world()
+	if _replayer == null and not smoke:
+		_recorder = PlayRecorder.new()
+		_world.play_log.on = true
 	_world.pickup_defs = _pickup_defs
 	_world.tips.book = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
 	if _world.tips.book == null:
@@ -545,7 +550,12 @@ func _walk_recorded_land() -> void:
 		push_error("The recorded run has no land")
 		return
 	plan.begin(str(replay.look.get("race", "")))
-	walk_world(plan, _world_def, REPLAY_FOLDER, plan.tile_of(plan.start))
+	if replay.is_report():
+		# In the middle of a game, not at its start.
+		var game := SavedGame.from_bytes(replay.frames[0][2])
+		walk_world(plan, _world_def, REPLAY_FOLDER, game.tile(), game)
+	else:
+		walk_world(plan, _world_def, REPLAY_FOLDER, plan.tile_of(plan.start))
 	_world.land.punctual = true
 
 
@@ -583,6 +593,7 @@ func _touch_food(at: Vector2) -> bool:
 		for i: int in held.size():
 			if _layout.food_row(i, held.size(), _layout.food_scale(_unit())).has_point(at) and _world.provisions.can_eat(_world):
 				_food_open_until = 0
+				_note_act(HeroControls.EAT, i)
 				_world.provisions.eat(_world, held[i])
 				break
 		return true
@@ -593,6 +604,7 @@ func _touch_food(at: Vector2) -> bool:
 	elif held.size() > 1:
 		_food_open_until = Time.get_ticks_msec() + FOOD_OPEN_MS
 	else:
+		_note_act(HeroControls.EAT)
 		_world.provisions.eat(_world, held[0])
 	return true
 
@@ -830,6 +842,7 @@ func _build_ui() -> void:
 	_lesson.z_index = 10
 	_ui_layer.add_child(_lesson)
 	_talk = TalkView.new(_font)
+	_talk.answering = func(number: int) -> void: _note_act(HeroControls.TALK, number)
 	_ui_layer.add_child(_talk)
 	_log = EventLogView.new(ui_scale)
 	_ui_layer.add_child(_log)
@@ -872,6 +885,8 @@ func _release_controls() -> void:
 	_points_index = -1
 	if _replayer == null:
 		_world.cancel_charge()
+	if _recorder != null:
+		_recorder.pause()
 
 
 ## The full-screen world map.
@@ -964,6 +979,8 @@ func _start_when_planned() -> void:
 ## [param tutorial] a new game starts past the first beach, sword in hand.
 func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, game: SavedGame = null, tutorial: bool = true) -> void:
 	save_land()
+	if _recorder != null:
+		_recorder.reset()
 	_window = null
 	_shown_place = null
 	_world_layout = null
@@ -1778,10 +1795,6 @@ func _process(delta: float) -> void:
 	if _world.gear_changed:
 		_world.gear_changed = false
 		apply_equipment(true)
-	if _world.swap_requested:
-		_world.swap_requested = false
-		if _equipment.ranged_active:
-			swap_sets()
 	_log.refresh(_world.events, tuning().show_debug_overlay)
 	_update_camera_base()
 	_update_ground()
@@ -1853,12 +1866,82 @@ func _step_world(dt: float) -> void:
 	if _replayer != null:
 		_step_replay(dt)
 		return
-	if not tune.fixed_step or _world.paused:
+	if _world.paused:
 		_stepper.reset()
 		_world.update(dt)
+		if _recorder != null:
+			_recorder.pause()
+		return
+	if not tune.fixed_step:
+		_stepper.reset()
+		_play_own_step(dt)
 		return
 	for _i: int in _stepper.steps_for(dt, tune.step_rate):
-		_world.update(_stepper.step)
+		_update_move_target()
+		_play_own_step(_stepper.step)
+
+
+func _play_own_step(dt: float) -> void:
+	if _recorder != null:
+		_recorder.step_rate = tuning().step_rate
+		_recorder.before_step(_world, _equipment.ranged_active)
+	_update_rules(dt)
+	if _recorder != null:
+		_recorder.after_step(dt)
+
+
+func _update_rules(dt: float) -> void:
+	_world.update(dt)
+	if _world.swap_requested:
+		_world.swap_requested = false
+		if _equipment.ranged_active:
+			swap_sets()
+
+
+## The last half minute of this game to send with a bug, or null (see [PlayRecorder]).
+func recent_play() -> RunRecording:
+	if _recorder == null or _world.land == null:
+		return null
+	save_land()
+	return _recorder.recording(_world, _equipment.ranged_active, _world.land.store.folder())
+
+
+## Is there anything for [method recent_play]? Without making it.
+func has_recent_play() -> bool:
+	return _recorder != null and _world.land != null and not _recorder.is_empty()
+
+
+## Something covers the game: fingers on the controls let go.
+func let_go() -> void:
+	_release_controls()
+
+
+## Where the hero is and how the game is set up, for a bug report.
+func report_facts() -> Dictionary:
+	var tile := Vector2i((Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE).floor()) + _world.map.origin
+	var tuned := _store.current.overrides(_store.defaults)
+	var changed: Array[String] = []
+	for key: String in tuned:
+		changed.append("%s=%s" % [key, tuned[key]["value"]])
+	return {
+		"World": "seed %d" % _world.world_seed(), "Hero": "%s %s, level %d, %d/%d hp" % [_world.look.get("sex", ""), _world.look.get("race", ""), _world.leveling.level, _world.player.hp, _world.player.max_hp],
+		"Place": "%s, tile %d,%d" % [PlayLog.place_of(_world), tile.x, tile.y], "TUNE changes": ", ".join(changed) if not changed.is_empty() else "none",
+	}
+
+
+## Notes what the player's thumbs do now ([member HeroControls.acts]).
+func _note_act(act: int, number: int = 0) -> void:
+	if _recorder != null:
+		_recorder.controls.acts |= act
+		_recorder.controls.stat = number
+
+
+## The same for a swipe. Returns the direction as it is written down, so that it comes out the same.
+func _note_swipe(dir: Vector2) -> Vector2:
+	if _recorder == null:
+		return dir
+	_recorder.controls.swipe(dir)
+	return _recorder.controls.swipe_dir()
 
 
 ## Goes to a moment of the recorded run (seconds). A live bot plays on until then.
@@ -1886,18 +1969,14 @@ func _step_replay(dt: float) -> void:
 
 func _play_step(dt: float) -> void:
 	_replayer.before_step(_world, _equipment.ranged_active, swap_sets)
-	_world.update(dt)
-	if _world.swap_requested:
-		_world.swap_requested = false
-		if _equipment.ranged_active:
-			swap_sets()
+	_update_rules(dt)
 	_replayer.after_step(_world)
 
 
 ## Where the bot's steering thumb is on this screen.
 func _show_thumbs() -> void:
-	var off := _replayer.controls.thumb
-	_move_index = 0 if off != Vector2i.ZERO else -1
+	var off := _replayer.controls.offset()
+	_move_index = 0 if off != Vector2.ZERO else -1
 	_anchor = Vector2(_layout.home_x, _layout.home_y)
 	_move_pos = _anchor + Vector2(off.x, -off.y) / tuning().full_speed_distance * tuning().drag_size * minf(_size.x, _size.y)
 	_button_index = 1 if _replayer.pressing else -1
@@ -2060,6 +2139,7 @@ func _input(event: InputEvent) -> void:
 			if _touch_food(touch.position):
 				return
 			if _equipment.can_swap() and _layout.hits_swap(touch.position) and not _layout.hits_button(touch.position):
+				_note_act(HeroControls.SWAP)
 				swap_sets()
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
@@ -2074,6 +2154,7 @@ func _input(event: InputEvent) -> void:
 				_double_tap.up(_now())
 			if touch.index == _button_index:
 				_button_index = -1
+				_note_act(HeroControls.RELEASE)
 				_world.release_attack()
 			if touch.index == _points_index:
 				_points_index = -1
@@ -2091,7 +2172,7 @@ func _input(event: InputEvent) -> void:
 			# With a bow a swipe off the button aims the shot instead of dashing.
 			var aim := _swipe.move(drag.position)
 			if aim != Vector2.ZERO:
-				_world.aim_shot(Vector2(aim.x, -aim.y))
+				_world.aim_shot(_note_swipe(Vector2(aim.x, -aim.y)))
 		elif drag.index == _button_index and _swipe != null and tuning().swipe_dash_attack:
 			var dir := _swipe.move(drag.position)
 			if dir != Vector2.ZERO:
@@ -2104,14 +2185,17 @@ func _input(event: InputEvent) -> void:
 			if key.pressed:
 				_press_attack()
 			else:
+				_note_act(HeroControls.RELEASE)
 				_world.release_attack()
 		elif key.pressed and key.keycode == KEY_K:
 			_dash(_world.player.aim, true)
 		elif key.pressed and key.keycode == KEY_L:
 			_dash(_world.player.aim, false)
 		elif key.pressed and key.keycode == KEY_Q:
+			_note_act(HeroControls.SWAP)
 			swap_sets()
 		elif key.pressed and key.keycode == KEY_E and not _world.provisions.held.is_empty():
+			_note_act(HeroControls.EAT)
 			_world.provisions.eat(_world, _world.provisions.held[0])
 
 
@@ -2128,12 +2212,17 @@ func _now() -> float:
 
 
 func _press_attack() -> void:
+	_note_act(HeroControls.PRESS)
 	_world.press_attack()
 	if _settings.haptics:
 		Input.vibrate_handheld(12)
 
 
 func _dash(dir: Vector2, strike: bool) -> void:
+	if strike:
+		dir = _note_swipe(dir)
+	else:
+		_note_act(HeroControls.DOUBLE_TAP)
 	if _world.dash(dir, strike) and _settings.haptics:
 		Input.vibrate_handheld(25)
 

@@ -81,6 +81,8 @@ class Settings:
 	var world_folder: String = ""
 	## New games start with the tutorial (else past it, sword in hand).
 	var tutorial: bool = true
+	## How hard the phone has to be shaken to report a bug (in g, on top of gravity; 0 = never).
+	var shake_force: float = ShakeDetector.USUAL
 	## When the newest crash already copied from the title screen happened (unix msec).
 	var crash_seen: int = 0
 
@@ -100,6 +102,7 @@ class Settings:
 			same_world = bool(d.get("sameWorld", false))
 			world_folder = str(d.get("worldFolder", ""))
 			tutorial = bool(d.get("tutorial", true))
+			shake_force = float(d.get("shakeForce", ShakeDetector.USUAL))
 			crash_seen = int(d.get("crashSeen", 0))
 
 	func save() -> void:
@@ -107,5 +110,5 @@ class Settings:
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "crashSeen": crash_seen}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen}))
 		f.close()

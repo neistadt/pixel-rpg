@@ -28,6 +28,8 @@ window/stretch/mode="disabled"
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+; Shaking the phone reports a bug (src/report/shake_detector.gd).
+sensors/enable_accelerometer=true
 
 [rendering]
 

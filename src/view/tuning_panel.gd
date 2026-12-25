@@ -437,6 +437,7 @@ func _tab_settings() -> void:
 			_game.play_sound("pickup")
 			return "%s: %s" % [volume_title, _format(v, 0.05)],
 		"%s: %s" % [volume_title, _format(settings.sfx_volume, 0.05)]))
+	_bug_settings()
 	var margin_title := "Screen edge margin (curved corners)"
 	_col.add_child(TouchControls.TuneSlider.new(0.0, 0.1, 0.01, settings.edge_margin, _ui_scale,
 		func(v: float) -> String:
@@ -445,6 +446,46 @@ func _tab_settings() -> void:
 			_game.relayout()
 			return "%s: %s" % [margin_title, _format(v, 0.01)],
 		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
+
+
+## The key that sends bug reports, and how hard to shake for one. Without a key there is no shaking.
+func _bug_settings() -> void:
+	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
+	if bugs == null:
+		return
+	var state := Label.new()
+	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_key() else "Bug reports: off, they need your GitHub key. On GitHub choose Only select repositories, pixel-rpg, then Generate token and copy it"
+	_col.add_child(state)
+	if bugs.has_key():
+		var settings := _game.settings()
+		var shake_title := "Shake the phone this hard to report a bug (g; 0 = off)"
+		_col.add_child(TouchControls.TuneSlider.new(0.0, 4.0, 0.25, settings.shake_force, _ui_scale,
+			func(v: float) -> String:
+				settings.shake_force = v
+				settings.save()
+				return "%s: %s" % [shake_title, _format(v, 0.25)],
+			"%s: %s" % [shake_title, _format(settings.shake_force, 0.25)]))
+		_col.add_child(_button("Remove the GitHub key from this phone", func() -> void:
+			bugs.forget_key()
+			_show_tab(_tab)
+		))
+		return
+	_col.add_child(_button("1. Make a key on GitHub", func() -> void: OS.shell_open(GitHubKey.PAGE)))
+	_col.add_child(_button("2. Paste the key", func() -> void:
+		state.text = "Checking the key..."
+		var problem := await bugs.take_key(DisplayServer.clipboard_get())
+		if problem == "":
+			# It needn't lie about for other apps.
+			DisplayServer.clipboard_set("")
+		if not is_instance_valid(state):
+			return
+		if problem == "":
+			_show_tab(_tab)
+		else:
+			state.text = problem
+	))
+
 
 func _mode_picker() -> void:
 	var t := _game.tuning()
