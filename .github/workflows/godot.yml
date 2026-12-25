@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: write
+  # To find out whether a pull request has tested the same code already.
+  actions: read
 
 env:
   GODOT_VERSION: "4.8"
@@ -59,13 +61,46 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
           sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
 
-      # Same script agents run locally before pushing: import, unit tests, smoke run.
+      # A pull request leaves a mark named after the exact files it tested (their git tree). When main
+      # gets just those files, the tests don't run a second time. If anything is unclear, they do.
+      - name: Has a pull request tested this already?
+        id: tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          marks=0
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            # Not from forks, which could leave any mark.
+            marks=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree" \
+              --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)] | length') || marks=0
+          fi
+          if [[ "$marks" =~ ^[1-9][0-9]*$ ]]; then
+            echo "options=--no-tests" >> "$GITHUB_OUTPUT"
+            echo "::notice::A pull request has tested exactly this code; skipping the unit tests."
+          fi
+
+      # Same script agents run locally before pushing: import, unit tests, smoke run. How bots behave is
+      # tested in bot-tests.yml, which merging doesn't wait for.
       - name: Import, unit tests, smoke run
-        run: CHECK_LOG_DIR=logs scripts/check.sh
+        run: CHECK_LOG_DIR=logs scripts/check.sh ${{ steps.tested.outputs.options }}
 
       - name: Show check logs
         if: failure()
         run: tail -n 100 logs/*.log
+
+      - name: Write down what was tested
+        if: github.event_name == 'pull_request'
+        run: echo "${{ steps.tested.outputs.tree }}" > "$RUNNER_TEMP/tested.txt"
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: tested-${{ steps.tested.outputs.tree }}
+          path: ${{ runner.temp }}/tested.txt
+          retention-days: 14
+          overwrite: true
 
       - uses: actions/setup-java@v4
         if: env.BUILD_APK == 'true'

@@ -1,0 +1,38 @@
+name: Bot tests
+
+# How bots behave (test/test_bots.gd). They take minutes to play, so they have a check of their own that
+# merging doesn't wait for, and don't run on main. If they fail after a merge, fix them in a new pull request.
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8"
+
+jobs:
+  bots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-stable
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: scripts/setup_godot.sh --templates
+
+      - name: Import, bot tests
+        run: CHECK_LOG_DIR=logs scripts/check.sh --bots

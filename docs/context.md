@@ -172,10 +172,15 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 
 ## How work flows (the "software factory")
 
-- Agents work on a branch, open a PR, and CI must pass before merging to `main`.
+- Agents work on a branch, open a PR, and CI ("Godot build") must pass before merging to `main`.
 - CI (`.github/workflows/godot.yml`, Godot 4.8 on ubuntu-latest): import (fails on any
   script error), unit tests (`test/run_tests.gd`), a scripted headless smoke run, build of
   the native updater plugin (Kotlin AAR), then a signed Gradle-based Android export.
+- Faster builds (Dec 25): the tests had grown to 8.5-13 minutes of a 10-16 minute build. `scripts/check.sh` now runs
+  the files of `test/` side by side, one per core. How bots behave (`test/test_bots.gd`) is a check of its own on
+  PRs (`bot-tests.yml`) that merging doesn't wait for (David, Dec 25); the first mission and replays
+  (`test/test_bot_replays.gd`) are still waited for. `main` skips the unit tests when a PR has tested exactly
+  the same files: the PR's run leaves an artifact named `tested-<git tree>`.
 - Every push to `main` publishes release `build-N` (N = 1000 + run number) with the APK.
 - On the phone: the title screen's update button finds the newer `build-N` and installs it
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
@@ -201,7 +206,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   `adb shell am start -f 0x10008000 -n com.neistadt.pixelrpg/com.godot.game.GodotAppLauncher`.
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
-  `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before
+  `scripts/check.sh` runs import, unit tests and the smoke run in ~3 min. Agents run it before
   every push; CI runs the same script. PRs skip the slow APK export (~2.5 min of a ~3 min run)
   unless `plugins/`, `addons/`, `export_presets.cfg`, `project.godot` or `.github/` changed;
   `main` always builds and publishes it.
