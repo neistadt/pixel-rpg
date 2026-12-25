@@ -398,6 +398,7 @@ func show_level(to: int) -> void:
 	level = clampi(to, highest(), deepest())
 	var on_land := _world.land != null and level == SURFACE
 	if on_land and not land.visible:
+		land.roads = _world.land.store.road_lines()
 		land.open(_world.land.atlas, _land_tile())
 		if site != null:
 			land.center = Vector2(site.front())

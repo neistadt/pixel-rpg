@@ -5,6 +5,10 @@ extends RefCounted
 ## So near a sign can be read, and from where on its words come in (px).
 const READS := 46.0
 const FADES := 14.0
+## Signposts beside a road can be read from this much further, so also in passing.
+const ROADSIDE := 34.0
+## The words stay clear of a hero this close to the left or right of the sign.
+const BESIDE := 60.0
 ## People's looks made per frame at most: each takes a moment.
 const PER_FRAME := 1
 
@@ -78,21 +82,26 @@ func draw(on: CanvasItem, p: Townsfolk.Person, at: Vector2) -> void:
 ## The words of the sign nearest to the hero, above it. [param origin], [param zoom]: where the map's lower left is on
 ## the screen, and how large its pixels are there.
 static func draw_sign(on: CanvasItem, world: GameWorld, font: PixelAssets.PixelFont, origin: Vector2, zoom: float, u: float, safe: Rect2) -> void:
-	if world.map.towns.is_empty() or world._in_fort != null or world.below != null or world.mission.talk != null:
+	if (world.map.towns.is_empty() and world.map.road_signs.is_empty()) or world._in_fort != null or world.below != null or world.mission.talk != null:
 		return
 	var hero := Vector2(world.player.x, world.player.y)
 	var nearest: TownSite.Sign = null
 	var least := READS
+	var signs := world.map.road_signs.duplicate()
 	for town: TownSite in world.map.towns:
-		for s: TownSite.Sign in town.signs:
-			var d := hero.distance_to(spot(world, s))
-			if d < least:
-				least = d
-				nearest = s
+		signs.append_array(town.signs)
+	for s: TownSite.Sign in signs:
+		var d := hero.distance_to(spot(world, s)) - (ROADSIDE if world.map.road_signs.has(s) else 0.0)
+		if d < least:
+			least = d
+			nearest = s
 	if nearest == null:
 		return
 	var fade := clampf((READS - least) / FADES, 0.0, 1.0)
 	var at := spot(world, nearest)
+	# Not over the hero, when they stand behind it.
+	if absf(hero.x - at.x) < BESIDE:
+		at.y = maxf(at.y, hero.y - 4.0)
 	var most := safe.size.x / u - 16.0
 	var lines: Array = []
 	for line: String in lines_for(font, nearest.title, most):

@@ -1,15 +1,15 @@
 class_name HeroView
 extends PixelScreen
 ## The step between NEW GAME (or REPLAY) on the title and the game: make the hero. Pick
-## MALE/FEMALE and a race, REROLL the rolled features, play or skip the tutorial, then START, or BACK to the title. The
+## MALE/FEMALE and a race, REROLL the rolled features, with or without the tutorial, then START, or BACK to the title. The
 ## picks are saved as they are made, so the last hero made is the one offered next time.
 
 signal start_requested
 signal back_requested
 
 const HEADING := "YOUR HERO"
-## Start with the tutorial, or past it (David, Dec 23).
-const TUTORIAL: Dictionary = {"tutorial:on": "TUTORIAL", "tutorial:off": "SKIP IT"}
+## With the tutorial's tips along the way, or without: the beginning is the same (David, Dec 25).
+const TUTORIAL: Dictionary = {"tutorial:on": "TUTORIAL", "tutorial:off": "NO TUTORIAL"}
 ## The hero's and the heading's size, in button pixels.
 const HERO_SCALE := 3.0
 const HEADING_SCALE := 2.0

@@ -30,7 +30,7 @@
       "You'll find {town} in the {way}. My family came from there. The road is old, but it holds. Here, I'll mark it."
     ],
     "about": [
-      "There's an inn on the square, and a smith, and more people than I've seen in two years. The sign as you come in says: \"{known}\". They're proud of that.",
+      "There's an inn on the square, and a smith, and more people than I've seen in years. The sign as you come in says: \"{known}\". They're proud of that.",
       "\"{known}\". That's what the sign says when you come in. Go to the inn first. Whoever keeps it knows everybody's business.",
       "A square with an inn, and houses all around it. Somebody is always awake there. They have a sign: \"{known}\". Ask them about it, if you want to make a friend.",
       "It's safe inside. Nothing from the wild comes near the houses. You'll know you're there when you see the sign: \"{known}\".",

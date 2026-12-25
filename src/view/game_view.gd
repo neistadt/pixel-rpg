@@ -976,7 +976,7 @@ func _start_when_planned() -> void:
 
 ## Walks in the larger world [param plan], from [param tile]. Its land is made as you go and
 ## stored in [param folder] (see [LandStore]). With [param game] the hero goes on as saved. Without
-## [param tutorial] a new game starts past the first beach, sword in hand.
+## [param tutorial] a new game begins the same, but no tips come up along the way (David, Dec 25).
 func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, game: SavedGame = null, tutorial: bool = true) -> void:
 	save_land()
 	if _recorder != null:
@@ -1008,18 +1008,15 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 	if game != null:
 		_world.resume(stream, game)
 	else:
-		var cove := stream.store.start_cove() if not tutorial and tuning().bare_start else null
-		_world.enter_land(stream, plan.world_seed, cove.exit if cove != null else tile)
+		_world.enter_land(stream, plan.world_seed, tile)
 		_world.tips.restart(tutorial and tile == stream.home and tuning().bare_start)
 	_panel.visible = false
 	_end_opening()
 	_save_in = SAVE_EVERY
 	if game == null and tile == stream.home and replay == null and tuning().bare_start and weapon_override == "" and shield_override == "":
 		_equipment.apply_dict(Equipment.NOTHING)
-		if not tutorial:
-			_equipment.take("short_sword")
 		apply_equipment(true)
-	if game == null and tuning().opening_scene and tile == stream.home and tutorial:
+	if game == null and tuning().opening_scene and tile == stream.home:
 		play_opening()
 
 
@@ -1573,7 +1570,7 @@ func _update_cinematic(dt: float) -> void:
 		_cinematic.start(_level_cue, _level_cue.trim_prefix("level:"))
 		var left := _world.stats.left(_world.leveling.level, tuning())
 		if left > 0:
-			_cinematic.subtitle = "%d points to spend" % left if left > 1 else "1 point to spend"
+			_cinematic.subtitle = "Spend your %s!" % ("%d points" % left if left > 1 else "new point")
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
 	_cinematic.darkness = _opening.darkness() if _opening != null else _world.mission.recovery.darkness()
@@ -4807,7 +4804,7 @@ func _draw_points_button(x: float, y: float, u: float) -> void:
 	# Not in a boss fight: its health bar is there.
 	if left <= 0 or replay != null or _world.stats.defs.is_empty() or _world.map.door_locked:
 		return
-	var label := "+%d %s" % [left, "POINT" if left == 1 else "POINTS"]
+	var label := "SPEND %d %s!" % [left, "POINT" if left == 1 else "POINTS"]
 	var r := Rect2(x - u, y, (PixelText.width(_font, label) + 8) * u, u * 13.0)
 	_hud.draw_rect(r, c_outline)
 	_hud.draw_rect(r.grow(-u), c_gold.lightened(0.25 + 0.25 * sin(_world.time * 4.0)))
@@ -5150,6 +5147,10 @@ func _stage_land() -> void:
 		var road := plan.road_to(town)
 		var at := int(pose.get_slice("=", 1))
 		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
+	elif pose.begins_with("land_sign") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var signs := _world.land.store.road_signs()
+		warp_to(Vector2i(signs.all[int(pose.get_slice("=", 1)) % signs.all.size()].spots[0]))
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan

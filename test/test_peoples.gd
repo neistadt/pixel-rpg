@@ -169,6 +169,60 @@ func test_a_road_on_level_land_leads_to_the_first_town() -> void:
 		eq(terrain.grounds[at.ground[posmod(gate.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(gate.x, LandChunk.SIZE)]].id, _def.borders.trail, "the road is there")
 
 
+func test_roads_join_all_towns() -> void:
+	for s: int in [1, 42]:
+		var p := _plan(s)
+		var joined: Dictionary[int, int] = {}
+		var towns: Array[int] = []
+		for f: WorldPlan.Placed in p.features:
+			if f.site != Vector2i.ZERO:
+				towns.append(p.index(f.cell))
+				joined[p.index(f.cell)] = p.index(f.cell)
+		check(towns.size() > 3, "there are some")
+		for road: PackedInt32Array in p.roads:
+			for k: int in range(1, road.size() - 1):
+				check(not towns.has(road[k]), "seed %d: through no town" % s)
+			if joined.has(road[0]):
+				var was := joined[road[-1]]
+				for t: int in towns:
+					if joined[t] == was:
+						joined[t] = joined[road[0]]
+		for t: int in towns:
+			eq(joined[t], joined[towns[0]], "seed %d: a way from every town to every other" % s)
+
+
+func test_the_road_shows_in_play_and_on_the_map() -> void:
+	var p := _plan(42)
+	p.begin("human")
+	var terrain := TerrainDef.parse(asset("content/terrain.json"))
+	var store := LandStore.new(p, _def, terrain)
+	var road := p.road_to(p.first_town("human"))
+	var tile := p.tile_of(p.cell_at(road[road.size() / 2]))
+	var map := LandWindow.build(store, LandStream.corner_for(tile))
+	var paved := terrain.ground_index("road")
+	check(map.ground.count(paved) > 100, "a long stretch of it: %d" % map.ground.count(paved))
+	var lines := store.road_lines()
+	var on := 0
+	var all := 0
+	for k: int in range(0, lines.size(), 2):
+		var c := Vector2i(((lines[k] + lines[k + 1]) / 2.0).floor()) - map.origin
+		if Rect2i(0, 0, map.width, map.height).has_point(c):
+			var g := map.ground_at(c.x, c.y)
+			all += 1
+			on += int(g.id == "road" or not LandMaker.can_pave(g) or map.is_solid(c.x, c.y))
+	check(all > 5, "on the map too")
+	store.scenery = RunRules.new().scenery
+	var signs := store.road_signs_in(Rect2i(Vector2i.ZERO, Vector2i.ONE * p.size * p.cell_tiles))
+	var town := p.first_town("human")
+	check(signs.size() > p.roads.size(), "signposts along the roads")
+	check(signs.any(func(s: TownSite.Sign) -> bool: return s.title.begins_with(town.name + ": ")), "to the first town too")
+	map = LandWindow.build(store, LandStream.corner_for(signs[0].at))
+	var post := signs[0].at - map.origin
+	check(map.road_signs.any(func(s: TownSite.Sign) -> bool: return s.at == signs[0].at) and map.is_solid(post.x, post.y), "it stands there")
+	check(map.ground_at(post.x, post.y).id != "road", "beside the road, not on it")
+	eq(on, all, "just where it is")
+
+
 func test_nobody_owns_land_when_turned_off() -> void:
 	var o := WorldPlanner.Options.from_tuning(defaults())
 	o.world_tiles = 2048

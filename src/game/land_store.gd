@@ -55,6 +55,7 @@ var _home_known: bool = false
 ## Found along with the beach ([method _cove_with_home]), not arranged yet.
 var _new_home: Homestead = null
 var _waypoints: WaypointSites = null
+var _signs: RoadSigns = null
 ## Whose hero walks here, where everybody starts somewhere else ([member WorldPlan.origins]; "" = all
 ## start in one place). The first beach and the neighbor are theirs alone, and stored under their name.
 var _people: String = ""
@@ -161,6 +162,29 @@ func chunk(at: Vector2i) -> LandChunk:
 	return c
 
 
+## See [method LandMaker.lay_roads].
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray) -> void:
+	_maker.lay_roads(area, ground, solid)
+
+
+## Every road there is, also the one to the first neighbor's: pairs of points (tiles).
+func road_lines() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var cove := start_cove()
+	var lines := _maker.road_lines()
+	for k: int in range(0, lines.size(), 2):
+		# None on the first beach and its way out.
+		if cove == null or cove.at(Vector2i(lines[k])) == Cove.NOTHING:
+			out.append_array([lines[k], lines[k + 1]])
+	var home := start_home()
+	if home != null:
+		for way: Array[Vector2i] in [home.road, home.branch, home.path]:
+			for k: int in range(1, way.size()):
+				# They are two wide, from these tiles on.
+				out.append_array([Vector2(way[k - 1] + Vector2i.ONE), Vector2(way[k] + Vector2i.ONE)])
+	return out
+
+
 ## Where the hero washed ashore: the wreck and the tile beside it.
 func start_scene() -> Scenery.Placed:
 	if _start_scene == null:
@@ -257,6 +281,17 @@ func waypoints_in(area: Rect2i) -> Array[WaypointSites.Site]:
 	if settled[0] and _folder != "":
 		_write(_own(WAYPOINT_FILE), _waypoints.to_bytes())
 	return out
+
+
+## The signposts along the roads in [param area] (tiles).
+func road_signs_in(area: Rect2i) -> Array[TownSite.Sign]:
+	return road_signs().within(self, area) if scenery != null else ([] as Array[TownSite.Sign])
+
+
+func road_signs() -> RoadSigns:
+	if _signs == null:
+		_signs = RoadSigns.of(plan, _maker.traced, start_home())
+	return _signs
 
 
 ## The towns that reach into [param area] (tiles).

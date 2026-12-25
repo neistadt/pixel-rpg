@@ -49,7 +49,7 @@ func _draw() -> void:
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total_h) / 2.0))
 	_centered("Level %d" % _world.leveling.level, y, u * 2.0, c_gold)
 	var free := _world.stats.left(_world.leveling.level, _world.tuning())
-	var line := "%d %s to spend" % [free, "point" if free == 1 else "points"]
+	var line := "Spend your %d %s" % [free, "point" if free == 1 else "points"]
 	if free == 0:
 		line = "No points left"
 	_centered(line, y + 21.0 * u, u, c_white if free > 0 else c_muted)

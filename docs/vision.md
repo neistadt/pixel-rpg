@@ -280,6 +280,10 @@ truth; propose changes via PR, don't silently diverge.
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
+  - Roads across the map (David, Dec 25): new worlds have a road from every town to the next, whoever's they are
+    (`PeoplePlanner.lay_roads`). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`), so worlds from before
+    show the roads they have. Signposts stand along them (`RoadSigns`): which town, and which way the road goes from there. The
+    player's map draws the roads the hero has seen.
   - The first neighbor sends the hero there once their pet is home (quest `first_town`, see docs/quests.md; David, Dec 24): what they say is
     different in every game, the town is marked on the map, and walking in completes it for a little XP.
   - Otherwise the player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
@@ -288,7 +292,7 @@ truth; propose changes via PR, don't silently diverge.
     preview has a view of who owns what.
   - The hero is a stranger here (David, Dec 24): only once somebody in a town has told them whose land is whose
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
-    discovered by who owns it. The first innkeeper they speak to tells them. TUNE Worldgen turns the button on for testing.
+    discovered by who owns it, and outlines all of each people's land with their name in it, but nothing of what is there (David, Dec 25). The first innkeeper they speak to tells them. TUNE Worldgen turns the button on for testing.
   - Worlds from before keep their size and have no territories.
 - Set places (David, Dec 24): what is built by hand and has to be in every world is a `places` entry in `world.json`, and
   the world is planned around it. The planner picks the best spot, mends the few cells that are wrong with it and
@@ -370,7 +374,8 @@ truth; propose changes via PR, don't silently diverge.
     it and slower (TUNE Stamina: how much, how long) until it wears off, or a spin flings it off. Water washes it off
     too; players are to find that out alone, so no tip, hint or update note may say it (David, Dec 23). It lies in the wettest
     spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
-  - The step that makes the hero offers to skip the tutorial: then the game starts past the beach, sword in hand.
+  - The step that makes the hero offers to go without the tutorial: the opening and the beach
+    stay, only the tips along the way don't come up (David, Dec 25).
   - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
     (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and the list of quests open from here. MENU keeps the testing tools.
 - The first mission (David, Dec 23): the road, the neighbor, the shield, the ruins with a simple boss and a chest, the den
@@ -402,7 +407,8 @@ truth; propose changes via PR, don't silently diverge.
     (`MissionBook`, `assets/content/first_mission.json`): who it is, their temper, the pet, how it got lost, the
     ruins, and what they believe the storm is. **Beliefs are guesses, differ, and may be wrong**; new ones must
     never settle what the storm really is.
-  - The storm is new (David, Dec 24): it began about two years ago, in one night. No legends, rhymes or family stories
+  - The storm is new (David, Dec 24): it began some years ago, in one night. Nobody says how many
+    (David, Dec 25: it must not tie us down), only that it is recent. No legends, rhymes or family stories
     about it; everybody remembers the time before.
   - The ruins lie a trip away (David, Dec 24: "further away but in the same zone"; Claude picked the distance): about 180
     tiles from the home in the home's zone, some 30 to 35 seconds on foot, with a way there on dry land. Home, road and ruins

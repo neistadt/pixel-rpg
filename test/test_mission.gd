@@ -741,11 +741,11 @@ func test_a_boss_of_stone_falls_into_its_rubble() -> void:
 	check(look.pieces.any(func(p: CrumbleLook.Piece) -> bool: return look.above(p, 0.5) > 0.0), "but not at once")
 
 
-func test_the_storm_is_two_years_old_and_older_games_hear_so_too() -> void:
+func test_the_storm_came_some_years_ago_and_older_games_hear_so_too() -> void:
 	for race: String in RACES:
 		for s: int in 60:
 			var told := " ".join(_shared().mission.roll(race, str(Homestead.KINDS[race]), hash([race, s]))["storm"] as Array)
-			check(told.to_lower().contains("two years"), told)
+			check(told.to_lower().contains("years") and not told.to_lower().contains("two years"), told)
 	var w := _game(_store(911))
 	var now := w.mission.story.duplicate(true)
 	w.mission.story["storm"] = ["An old legend."]
