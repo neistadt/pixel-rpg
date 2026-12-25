@@ -1,0 +1,38 @@
+name: Bug reports
+
+# A bug reported from the game (docs/bug-reports.md) brings its recording as text in comments, because GitHub's API
+# takes no files. This puts it in a file on the branch "bug-reports", shows the picture of the screen in the issue
+# and removes those comments. By hand for one issue: Actions, Bug reports, Run workflow.
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: "Number of the issue"
+        required: true
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  tidy:
+    # Only reports from the game have the label, and only those who may write here can give it.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (contains(github.event.issue.labels.*.name, 'in-game bug')
+      && github.event.comment.user.login == github.event.issue.user.login
+      && startsWith(github.event.comment.body, '<!-- pixel-rpg recording '))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Every part of a recording starts one. Those in between needn't run: the last has them all.
+    concurrency: bug-report-${{ github.event.issue.number || inputs.issue }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tidy it up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number || inputs.issue }}
+        run: scripts/bug_report.py tidy "$ISSUE"

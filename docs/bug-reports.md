@@ -15,6 +15,15 @@ in the repo, the app, a report or a log.
 `user://bug_reports` while there is no connection or the key has expired, and go out with the next report, or when the app is opened or
 comes back. For players who aren't testers a small server could take its place later; the reports stay the same.
 
+### Tidied up on GitHub
+
+David wants to see the screenshot and no walls of text (Dec 25). GitHub's API takes no files with the Issues permission, and
+the way its website uploads them is undocumented, takes pictures only and gives addresses the cloud workspace can't open. So the phone
+still sends comments, and `.github/workflows/bug-reports.yml` turns them, within a minute or so, into files on the branch
+`bug-reports` (`<issue>/bug.run`, `<issue>/screen.webp`), shows the picture in the issue, links the recording, and removes the comments. It only
+touches issues with the label, which only somebody who may write to this repository can give. If it fails, the comments stay and
+everything still works; Actions, Bug reports, Run workflow does it again. The picture shows only while the repository is public.
+
 ## Go through them
 
 1. `scripts/bug_report.py` lists the open ones, `scripts/bug_report.py 123` gets number 123 into `build/bug-reports/123/`.
@@ -31,8 +40,8 @@ comes back. For players who aren't testers a small server could take its place l
 A [RunRecording], the format of the bot runs, with `info.kind` "report", made by [PlayRecorder] (`src/bots/play_recorder.gd`). While
 somebody plays it keeps, only in memory: what their thumbs do in every rule step, and a [WorldSnapshot] every 2 s, after every
 menu, and at the moment of the report. On the same machine it plays back exactly; elsewhere the snapshots put it right. With it go the land around the
-hero, the plan of the world (flat outside that land, to be small), and the screen when the phone was shaken. About 120-160 KB, three
-or four comments: GitHub's API takes no files in issues.
+hero, the plan of the world (flat outside that land, to be small), and the screen when the phone was shaken. About 120-200 KB, three
+to five comments until it is tidied up.
 
 - What a player can do is in `HeroControls`. A new button in play needs an act there, noted in `GameView` (`_note_act`). What happens in menus isn't
   written down; the snapshot after it has the result.

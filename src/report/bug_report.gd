@@ -2,7 +2,7 @@ class_name BugReport
 extends RefCounted
 ## A bug a player reports from the game, as a GitHub issue: their words, what they were playing on, what happened last and,
 ## unless they say no, a [RunRecording] of the last half minute. The recording is text in comments under the
-## issue, because the API takes no files; `scripts/bug_report.py` puts it together again (docs/bug-reports.md).
+## issue, because the API takes no files; `scripts/bug_report.py` makes a file of it again, on GitHub too (docs/bug-reports.md).
 ##
 ## This only writes it and keeps it on the device; [BugSender] sends it.
 
