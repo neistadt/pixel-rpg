@@ -134,6 +134,7 @@ func _style_tab(b: Button) -> void:
 
 func _tab_steering() -> void:
 	_mode_picker()
+	_toggle("Show the joystick", "show_joystick")
 	_slider("Trackpad size", 0.05, 0.3, 0.01, "trackpad_size")
 	_slider("Drag distance for full speed", 0.03, 0.2, 0.01, "drag_size")
 	_slider("Camera offset (hero away from thumbs)", 0.0, 0.35, 0.01, "camera_offset")

@@ -7,7 +7,7 @@ extends RefCounted
 const FIELDS: Array[String] = [
 	"moveSpeed", "acceleration", "deadZone", "fullSpeedDistance", "proportionalSpeed",
 	"attackCooldown", "attackRange", "attackArcDegrees", "autoAim", "hitstop", "screenShake",
-	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "trackpadSize", "dragSize",
+	"knockback", "enemyCount", "showDebugOverlay", "steeringMode", "showJoystick", "trackpadSize", "dragSize",
 	"cameraOffset", "shieldEnabled", "bumpRestitution",
 	"playerMass", "aggressionSpeed", "touchAlwaysHurts", "touchKnockback", "staggerTime", "enemyCollisions", "viewTiles",
 	"chargeMoveFactor", "swipeDashAttack", "steerDoubleTapDash", "dashSpeed",
@@ -180,6 +180,8 @@ var trackpad_size: float = 0.0
 var drag_size: float = 0.0
 ## Shifts the hero up the screen, away from the thumbs, as a fraction of screen height.
 var camera_offset: float = 0.0
+## A see-through joystick shows where to steer (David, Dec 24: children dragged across the whole screen).
+var show_joystick: bool = true
 ## How much the view and the feet sway after too much to drink (0 = not at all).
 var drunk_sway: float = 1.0
 ## Roughly how many tiles fit the screen's short side. Snaps to a whole-number pixel scale.
