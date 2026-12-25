@@ -508,9 +508,12 @@ truth; propose changes via PR, don't silently diverge.
   floor or in a back room, and every town has an inn with a guest or two. Every house has real space inside that matches
   its outside. Pictures approved by David ("Looks really good").
 - Three looks: human (timber houses, cobble), elf (hollow trees, a grove), orc (hides and poles behind a palisade).
-- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
-  it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
-  world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): an inn, four shops and two or three homes around the
+  square. All doors face south. The world's seed picks who lives where, the furniture's variant, gardens and trees. A street
+  leads in from the middle of each side, always at the same place, because roads and waypoints of the land rely on it.
+- Towns are laid out differently too (David, Dec 24): six ground plans per people (`plans`), dealt out in turn like the looks
+  and mirrored half the time. The inn heads the square, stands at its side or by the south gate; there is a terrace of four
+  shops, a long row, a crescent, and for orcs a ring around the square.
 - Every town looks different (David, Dec 24): each people has six looks (`looks` in `towns.json`), enough for five towns
   and a capital, dealt out in turn from a start the seed picks. A look has its own roof or crown colors, paving, square,
   trees and gardens, and may be crooked, or have a wall or not. What stands on the square always leaves the waypoint free.

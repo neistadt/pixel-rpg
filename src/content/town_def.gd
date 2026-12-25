@@ -11,9 +11,36 @@ class Item:
 	var at: Vector2 = Vector2.ZERO
 
 
+## Room for one house of a [Plan].
+class Slot:
+	extends RefCounted
+	## "inn", "shop", "home", "any" or "far".
+	var who: String = ""
+	## Where it starts (-1: next to the one before) and which way it grows from there: 1 east, -1 west, 0 both.
+	var x: int = -1
+	var grows: int = 1
+	var y: Vector2i = Vector2i.ZERO
+	var top: int = 99
+	var lane: float = 0.0
+	## The path goes on from there to this x (-1: it ends).
+	var along: float = -1.0
+
+
+## Where the houses and streets of a town go.
+class Plan:
+	extends RefCounted
+	var id: String = ""
+	## "straight", "around" or "both".
+	var north: String = ""
+	var lanes: Array[PackedVector2Array] = []
+	var slots: Array[Slot] = []
+
+
 class People:
 	extends RefCounted
 	var id: String = ""
+	## The ways its towns may be laid out.
+	var plans: Array[Plan] = []
 	## The ways its towns differ: each is all of this over again, with something of its own (none in those).
 	var looks: Array[People] = []
 	## What that way is called, for the log.
@@ -67,12 +94,23 @@ static func parse(text: String, scenery: SceneryDef, home_def: HomeDef, terrain:
 	t.size = Vector2i(_pair(d.get("size", [0, 0])))
 	t.flowers = scenery.by_id("flowers")
 	var wrong: Array[String] = []
+	var plans: Dictionary[String, Plan] = {}
+	for from: Dictionary in d.get("plans", []):
+		var plan := _plan(from)
+		plans[plan.id] = plan
 	var towns: Dictionary = d.get("towns", {})
 	for id: String in towns:
 		var shared: Dictionary = towns[id]
 		var p := t._people(id, shared, scenery, terrain, wrong)
 		for look: Dictionary in shared.get("looks", []):
 			p.looks.append(t._people(id, _over(shared, look), scenery, terrain, wrong))
+		for plan: String in shared.get("plans", []):
+			if plans.has(plan):
+				p.plans.append(plans[plan])
+			else:
+				wrong.append(plan)
+		if p.plans.is_empty():
+			wrong.append("plans of " + id)
 		if p.looks.is_empty():
 			wrong.append("looks of " + id)
 		for role: String in ["inn", "town"] + p.shops.keys():
@@ -149,6 +187,28 @@ func _people(id: String, from: Dictionary, scenery: SceneryDef, terrain: Terrain
 		p.wall_along = _prop(scenery, wall.get("along", ""), wrong)
 		p.wall_up = _prop(scenery, wall.get("up", ""), wrong)
 		p.wall_post = _prop(scenery, wall.get("post", ""), wrong)
+	return p
+
+
+static func _plan(from: Dictionary) -> Plan:
+	var p := Plan.new()
+	p.id = str(from.get("id", ""))
+	p.north = str(from.get("north", "straight"))
+	for lane: Array in from.get("lanes", []):
+		var points := PackedVector2Array()
+		for point: Array in lane:
+			points.append(_pair(point))
+		p.lanes.append(points)
+	for house: Dictionary in from.get("houses", []):
+		var s := Slot.new()
+		s.who = str(house.get("as", "any"))
+		s.x = int(house.get("x", -1))
+		s.grows = {"east": 1, "west": -1}.get(str(house.get("grow", "east")), 0)
+		s.y = Vector2i(_pair(house["y"]))
+		s.top = int(house.get("top", s.top))
+		s.lane = float(house.get("lane", 0.0))
+		s.along = float(house.get("along", s.along))
+		p.slots.append(s)
 	return p
 
 
