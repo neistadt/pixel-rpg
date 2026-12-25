@@ -23,6 +23,20 @@ there is no connection or the pass doesn't count, and go out with the next repor
 The server keeps the files and files one issue that shows the picture and links the rest (David, Dec 25: hosted there, no walls of text and no
 action to tidy up). Anybody who can see the issue can open them. If Netlify pauses the server, they can't be read until it is back.
 
+## Crashes
+
+When the app is opened after a crash it asks once, with one button to send a report (David, Dec 25); later the title's "CRASHED - SEND REPORT"
+does the same. Only signed in, like shaking. Nobody has to describe or paste anything.
+
+- While somebody plays, [PlayBackup] writes what [PlayRecorder] keeps to `user://last_play`: a snapshot every 2 s, and the thumbs of every step
+  before it is played. Two files take turns (a few hundred KB each). They go away when the game is left; after a crash they count only
+  for the process that Android says crashed.
+- [CrashReport] puts them together with Android's trace. `bug.run` ends a quarter of a second after the last sign of life, so playing it
+  can crash the same way. There is no picture of the screen. The issue names the build that crashed, not the one that sent it.
+- The log of every process begins with its build and number, and says which screen came on. A native trace has no names for the calls inside the engine;
+  `crash.txt` has their addresses, the libraries' build ids and what every thread did.
+- `scripts/screenshot.sh /tmp/crash.png 1080x2404 --title --crashed` shows the question. On a device: `adb shell kill -SEGV <pid>` crashes it.
+
 ## Go through them
 
 1. `scripts/bug_report.py` lists the open ones, `scripts/bug_report.py 123` gets number 123 and its files into `build/bug-reports/123/`.
@@ -44,11 +58,12 @@ action to tidy up). Anybody who can see the issue can open them. If Netlify paus
 | `state.json` | the game at that moment, to read: `saved` ([SavedGame]), `now` ([WorldSnapshot]) and all TUNE values |
 | `history.txt` | what happened in the last 10 minutes ([PlayLog]) |
 | `log.txt` | what the engine wrote since the app was opened, errors above all |
+| `crash.txt` | after a crash, instead of the picture: Android's trace of it with every thread, and the app report |
 
 Another file is one more line in `BugReporter.write`; the server takes up to 8 (`.webp`, `.run`, `.json`, `.txt`).
 
 `bug.run` is a [RunRecording], the format of the bot runs, with `info.kind` "report", made by [PlayRecorder] (`src/bots/play_recorder.gd`). While
-somebody plays it keeps, only in memory: what their thumbs do in every rule step, and a [WorldSnapshot] every 2 s, after every
+somebody plays it keeps, never sent unless they report something: what their thumbs do in every rule step, and a [WorldSnapshot] every 2 s, after every
 menu, and at the moment of the report. On the same machine it plays back exactly; elsewhere the snapshots put it right.
 
 - What a player can do is in `HeroControls`. A new button in play needs an act there, noted in `GameView` (`_note_act`). What happens in menus isn't
@@ -59,5 +74,5 @@ menu, and at the moment of the report. On the same machine it plays back exactly
 
 ## Code
 
-`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `BugSender` and `ReportPass`, in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
+`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `CrashReport`, `BugSender` and `ReportPass`, in `src/report/`; `BugReporter`, `BugReportView` and `CrashReportView` in `src/view/`.
 `scripts/screenshot.sh ... --report-bug=900` shows the popup over a keyboard 900 px high.

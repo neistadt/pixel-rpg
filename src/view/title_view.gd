@@ -8,7 +8,7 @@ extends PixelScreen
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
 ## On the phone the top left corner copies a report of how the app last ended (see
-## [AppCrashReport]); it turns gold after a crash that wasn't copied yet.
+## [AppCrashReport]); it turns gold after a crash that wasn't copied yet, and sends it if the player signed in ([BugReporter]).
 
 signal continue_requested(game: SavedGame)
 ## The hero step comes next. Whether it is a REPLAY is in [member Stores.Settings.same_world].
@@ -49,6 +49,8 @@ var _game: int = 0
 ## How the app last ended (null off the phone), and until when (msec) it shows as copied.
 var _report: AppCrashReport = null
 var _report_copied_until: int = 0
+## Nothing was written of its newest crash that could be sent ([CrashReport]).
+var _is_news: bool = false
 
 
 func _ready() -> void:
@@ -71,18 +73,20 @@ func _ready() -> void:
 func _load_report() -> void:
 	if report_override != "":
 		_report = AppCrashReport.parse(PixelAssets.read_text(report_override))
-	elif Engine.has_singleton(UPDATER):
-		_report = AppCrashReport.parse(str(Engine.get_singleton(UPDATER).call("appReport")))
+	else:
+		_report = AppCrashReport.from_phone()
+	_is_news = _report != null and CrashReport.is_new(_report)
+
+
+## Is there a crash that can be sent from here ([BugReporter])?
+func _has_crash() -> bool:
+	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
+	return bugs != null and bugs.has_crash()
 
 
 ## Puts the report on the clipboard, to paste in a chat.
 func _copy_report() -> void:
-	var trace_of := func(index: int) -> PackedByteArray:
-		if not Engine.has_singleton(UPDATER):
-			return PackedByteArray()
-		var bytes: Variant = Engine.get_singleton(UPDATER).call("exitTrace", index)
-		return bytes if bytes is PackedByteArray else PackedByteArray()
-	DisplayServer.clipboard_set(_report.text(_build_number, trace_of))
+	DisplayServer.clipboard_set(_report.text(_build_number, AppCrashReport.phone_trace))
 	_settings.crash_seen = maxi(_settings.crash_seen, _report.latest_crash())
 	_settings.save()
 	_report_copied_until = Time.get_ticks_msec() + 1500
@@ -305,8 +309,11 @@ func _note_lines(max_chars: int) -> Array[Array]:
 func _draw_report_button(size: Vector2) -> void:
 	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
-	var crashed := _report.latest_crash() > _settings.crash_seen
+	var crashed := _is_news and _report.latest_crash() > _settings.crash_seen
 	var label := "CRASHED - COPY REPORT" if crashed else "APP REPORT"
+	if _has_crash():
+		crashed = true
+		label = "CRASHED - SEND REPORT"
 	if Time.get_ticks_msec() < _report_copied_until:
 		label = "COPIED"
 	var safe := DisplayServer.get_display_safe_area().position if OS.has_feature("mobile") else Vector2i.ZERO
@@ -359,7 +366,10 @@ func _choose(key: String) -> void:
 		"runs":
 			runs_requested.emit()
 		"report":
-			_copy_report()
+			if _has_crash():
+				(get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter).ask_about_crash()
+			else:
+				_copy_report()
 
 
 ## CONTINUE, which goes on right away, and OTHER to look through the games when there are more.
