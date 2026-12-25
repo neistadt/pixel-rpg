@@ -88,6 +88,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			game.safe_override = Rect2i(int(n[0]), int(n[1]), int(n[2]), int(n[3]))
 		elif arg.begins_with("--seed="):
 			game.map_seed = arg.trim_prefix("--seed=").to_int()
+		elif arg.begins_with("--cove="):
+			game.cove_kind = arg.trim_prefix("--cove=")
 		elif arg.begins_with("--face="):
 			game.face_override = arg.trim_prefix("--face=")
 		elif arg.begins_with("--shield="):

@@ -347,12 +347,16 @@ truth; propose changes via PR, don't silently diverge.
     in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on; its banks
     wind and its rim is wide here and gone there (`wander`; David, Dec 23: not a rectangle).
     So only two things have to be passed, the stubborn crab and the mud.
+    Every world has its own version of it (David, Dec 24: he wants variety, also here): one of seven kinds of valley
+    (meadow, lake with an island, woods with a trail, dunes, brook, marsh, crags) with one of five kinds of beach (bare, rocky,
+    grassy, tide pools, wooded), either way round, and what is in them moves about a little (`CoveDef.varied`). What
+    teaches something is in all of them: the wreck, the sword, the crab in the gap, the hollow, the mud.
     The way out leads where there is land beyond it and the first home with its road has room (David, Dec 24: one
     ended at the shore, with neither); if they have none there, it is laid in another direction.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.
-  - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so
-    does the rare new one where no cove fits; the sword is there all the same.
+  - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach; the
+    sword is there all the same.
   - TUNE Worldgen "Start with nothing" turns the bare hands off.
   - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
     yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero
@@ -505,6 +509,9 @@ truth; propose changes via PR, don't silently diverge.
 - As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
   it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
   world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- Every town looks different (David, Dec 24): each people has six looks (`looks` in `towns.json`), enough for five towns
+  and a capital, dealt out in turn from a start the seed picks. A look has its own roof or crown colors, paving, square,
+  trees and gardens, and may be crooked, or have a wall or not. What stands on the square always leaves the waypoint free.
 - Kept free for later: the middle of the square (`TownSite.heart`, 7x7 tiles) for a waypoint, and a round stone floor
   in the inn (`stash()`) for the magic stash.
 - Tiny bits of character (David: "a wide variety"): every shop has a sign with its own name, every way in a sign with the

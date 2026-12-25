@@ -61,7 +61,7 @@ func refresh(world: GameWorld) -> void:
 
 
 func _paint() -> void:
-	_painted = _painter.outside(_painting.plan) if _painting_storey == OUTSIDE else _painter.storey(_painting.plan, _painting_storey)
+	_painted = _painter.outside(_painting.plan, (_painting as HomeSite).colors if _painting is HomeSite else ({} as Dictionary[int, Color])) if _painting_storey == OUTSIDE else _painter.storey(_painting.plan, _painting_storey)
 
 
 func _finish() -> void:

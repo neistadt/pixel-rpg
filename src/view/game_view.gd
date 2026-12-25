@@ -32,6 +32,8 @@ var open_log: String = ""
 ## Dev screenshots: "swing", "charge", "spin", "wave" or "dash" stages that moment, then sets
 ## [member shot_ready] so the screenshot catches it.
 var pose: String = ""
+## Which kind of first beach and valley ("lake,rocky"; screenshots only, "" = as the world has it).
+var cove_kind: String = ""
 var shot_ready: bool = false
 ## Dev screenshots: the weapon id to equip instead of the default.
 var weapon_override: String = ""
@@ -986,6 +988,7 @@ func walk_world(plan: WorldPlan, def: WorldDef, folder: String, tile: Vector2i, 
 		_outdoor_builder.finish()
 	var stream := LandStream.new(LandStore.new(plan, def, _terrain, "" if smoke else folder))
 	stream.store.scenery = _scenery
+	stream.store.cove_kind = cove_kind
 	stream.store.homes = _homes
 	stream.store.towns = _towns
 	stream.store.tales = _tales
@@ -1094,7 +1097,7 @@ func _update_opening(dt: float) -> void:
 func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
 	# The HUD says that the world is being made.
-	hidden = hidden or pose.begins_with("land_animals")
+	hidden = hidden or pose.begins_with("land_animals") or pose == "cove=above"
 	_hud.visible = _starting or not hidden and not _talk.open
 	_ui_layer.visible = not _starting and not hidden and _world.waypoints.step == Waypoints.Step.NONE
 	if demo != null:
@@ -5724,6 +5727,9 @@ func _stage_cove() -> void:
 						middle += Vector2(cove.corner) + Vector2(x + 0.5, y + 0.5)
 						n += 1
 			middle /= maxi(1, n)
+			if what == "above":
+				# Between the beach and the way out, to see it all (2400x2400 with --set=viewTiles=76 --set=sightOutdoors=0).
+				middle = (Vector2(_world.land.store.start_scene().center) + Vector2(cove.exit)) / 2.0
 			if what == "gate":
 				# On the beach in front of it.
 				for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
@@ -5791,7 +5797,7 @@ func _stage_land_dungeon() -> void:
 	shot_ready = _smoke_frames > 480
 
 
-## Screenshots of a town, "land_town=<people>,<where>": square, sign, shop, south, or a
+## Screenshots of a town, "land_town=<people>,<where>" (or "<people>:<n>", their nth town from 0): square, sign, shop, south, or a
 ## role with a storey ("inn1") or with whoever is there talking ("inn_talk"). A third word "food" or "drunk": what the hero carries.
 func _stage_town() -> void:
 	if _world.land == null:
@@ -5804,7 +5810,11 @@ func _stage_town() -> void:
 	var where := parts[1] if parts.size() > 1 else "square"
 	var store := _world.land.store
 	if _smoke_frames == 60:
-		warp_to(store.plan.site_of(store.plan.first_town(parts[0])).position + Vector2i(36, 30))
+		var who := parts[0].get_slice(":", 0)
+		var theirs := store.plan.features.filter(func(f: WorldPlan.Placed) -> bool: return f.people == who and f.site == store.towns.size)
+		var nth := int(parts[0].get_slice(":", 1)) if ":" in parts[0] else 0
+		var chosen: WorldPlan.Placed = theirs[mini(nth, theirs.size() - 1)]
+		warp_to(store.plan.site_of(chosen).position + Vector2i(36, 30))
 	if _smoke_frames < 200 or _world.land.loading:
 		return
 	_world.clear_enemies()

@@ -137,7 +137,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, home (inside a house), inn, shop (of a town), den (where the pet is), dungeon, dungeon B2 | |
 | `zone` | its name | its difficulty |
-| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle), mud, deep_mud, bank, exit, out; or `current`: so far out that the sea carried them back | |
+| `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle and others, see `scenery.json`), mud, deep_mud, bank, exit, out; `kind lake,rocky` first: which kind of valley and beach it is; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
 | `key` | found, used and which key (`keys.json`); looked: the keyring was opened | |
 | `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; on, off = the player switched it | |
@@ -153,7 +153,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `waypoint` | the zone or town whose waypoint the hero woke | how many are awake now |
 | `travel` | the zone or town they went to from another waypoint (bots don't travel yet) | tiles between the two |
 | `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
-| `town` | came into a town: its people, its name and the id of what it is known for (`town_tales.json`) | |
+| `town` | came into a town: its people, its name, the id of what it is known for (`town_tales.json`) and its look (`towns.json`) | |
 | `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
 | `food` | given or had, and what (`foods.json`); drunk, sobered up. Bots don't eat yet | given: portions carried; had: hit points it gives back |
 | `lands` | an innkeeper told the hero whose land is whose (the map can show it now), and that innkeeper's people | |

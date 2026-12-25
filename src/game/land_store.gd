@@ -36,6 +36,8 @@ var _start_scene: Scenery.Placed = null
 ## The rock around the start ([method start_cove]), and whether it was looked for yet.
 var _cove: Cove = null
 var _cove_known: bool = false
+## Which kind it is, instead of what the world has ([method CoveDef.varied]; tests and pictures).
+var cove_kind: String = ""
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
 var homes: HomeDef = null
@@ -198,13 +200,15 @@ func start_cove() -> Cove:
 func _cove_with_home() -> Cove:
 	var best: Cove = null
 	var but: Array[Vector2i] = []
+	# Each start of each world has its own kind of beach and valley.
+	var def := scenery.cove.varied(hash([plan.world_seed, plan.people]), cove_kind)
 	# The world is planned around it, with land kept for it this way. In worlds planned before that it has to look for some.
 	var kept := plan.place_of(FIRST_BEACH, plan.people)
 	if kept != null:
 		but = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 		but.erase(kept.inland)
 	while but.size() < 4:
-		var c := Cove.around(self, start_scene(), scenery.cove, but, kept != null)
+		var c := Cove.around(self, start_scene(), def, but, kept != null)
 		if c == null:
 			break
 		if best == null:
@@ -260,19 +264,22 @@ func towns_in(area: Rect2i) -> Array[TownSite]:
 	var out: Array[TownSite] = []
 	if towns == null or tales == null:
 		return out
+	var before: Dictionary[String, int] = {}
 	for f: WorldPlan.Placed in plan.features:
 		if towns.peoples.has(f.people) and f.site == towns.size:
-			_add_town(out, area, f.people, plan.site_of(f).position, f.name)
+			var nth: int = before.get(f.people, 0)
+			before[f.people] = nth + 1
+			_add_town(out, area, f.people, plan.site_of(f).position, f.name, nth)
 	for one: Array in extra_towns:
-		_add_town(out, area, str(one[0]), one[1], "")
+		_add_town(out, area, str(one[0]), one[1], "", int(one[2]) if one.size() > 2 else 0)
 	return out
 
 
-func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String) -> void:
+func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String, nth: int) -> void:
 	if not Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
 		return
 	if not _towns.has(at):
-		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called)
+		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called, nth)
 	to.append(_towns[at])
 
 

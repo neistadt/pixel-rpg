@@ -11,11 +11,10 @@ extends RefCounted
 const EDGE := 2
 ## Nothing fierce settles this close to it (tiles).
 const QUIET := 14
-## The middle of the square (tiles from the lower left corner), and how far it reaches.
+## The middle of the square (tiles from the lower left corner).
 const SQUARE := Vector2(36.0, 35.5)
 ## Nothing stands and nobody strolls this close to [member heart] (tiles).
 const HEART_FREE := 3
-const REACH := Vector2(13.0, 6.3)
 ## Half the width of a street, and of a path to a door.
 const STREET := 1.5
 const PATH := 1.0
@@ -37,6 +36,8 @@ var people: String = ""
 var corner: Vector2i = Vector2i.ZERO
 var size: Vector2i = Vector2i.ZERO
 var story: TownTales.Story = null
+## Which of its people's looks it has ([member TownDef.People.look]).
+var look: String = ""
 ## The furthest north first.
 var houses: Array[HomeSite] = []
 var props: Array[Scenery.Prop] = []
@@ -57,11 +58,14 @@ var _trees: Dictionary[Vector2i, int] = {}
 
 
 ## The town of [param who] whose lower left tile is [param at]. The same world always gives the same one.
-## [param called]: its name, if the world's plan has one.
-static func build(def: TownDef, tales: TownTales, who: String, at: Vector2i, world_seed: int, called: String = "") -> TownSite:
+## [param called]: its name, if the world's plan has one. [param nth]: how many towns of theirs come before
+## it; as long as they have looks left, no two are alike.
+static func build(def: TownDef, tales: TownTales, who: String, at: Vector2i, world_seed: int, called: String = "", nth: int = 0) -> TownSite:
 	var t := TownSite.new()
 	t._def = def
-	t._own = def.peoples[who]
+	var looks := def.peoples[who].looks
+	t._own = looks[posmod(hash([world_seed, who, "look"]) + nth, looks.size())]
+	t.look = t._own.look
 	t.people = who
 	t.corner = at
 	t.size = def.size
@@ -162,6 +166,7 @@ func _put(kind: String, role: String, x: int, y: int) -> HomeSite:
 	var h := HomeSite.build(layouts[_rng.randi_range(0, layouts.size() - 1)], corner + Vector2i(x, y))
 	h.kind = kind
 	h.role = role
+	h.colors = _own.colors
 	houses.append(h)
 	for c: Vector2i in _cells(Rect2i(x - 1, y, h.plan.size.x + 2, h.plan.size.y + h.plan.face_hides)):
 		_taken[c] = true
@@ -211,8 +216,10 @@ func _line(points: Array[Vector2], half: float, wobble: float) -> void:
 						_street[Vector2i(x, y)] = true
 
 
-static func _on_square(c: Vector2, more: float = 0.0) -> bool:
-	var d := (c + Vector2(0.5, 0.5) - SQUARE) / (REACH + Vector2.ONE * more)
+func _on_square(c: Vector2, more: float = 0.0) -> bool:
+	var d := (c + Vector2(0.5, 0.5) - SQUARE) / (_own.reach + Vector2.ONE * more)
+	if _own.is_box:
+		return absf(d.x) < 1.0 and absf(d.y) < 1.0
 	return d.length_squared() < 1.0
 
 

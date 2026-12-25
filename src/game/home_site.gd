@@ -9,6 +9,8 @@ extends FortSite
 var kind: String = ""
 ## In a town: "inn", what is sold there ("smith", "food"...), or "home".
 var role: String = ""
+## Colors of its picture from outside (RGBA32) -> what they are on this one.
+var colors: Dictionary[int, Color] = {}
 
 
 static func build(layout: HomeDef.Layout, at: Vector2i) -> HomeSite:

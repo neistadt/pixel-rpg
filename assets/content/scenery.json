@@ -59,6 +59,10 @@
     {"id": "town_square_human", "sprite": "sprites/town/square_human.json"},
     {"id": "town_square_elf", "sprite": "sprites/town/square_elf.json"},
     {"id": "town_square_orc", "sprite": "sprites/town/square_orc.json"},
+    {"id": "town_square_slate", "sprite": "sprites/town/square_slate.json"},
+    {"id": "town_square_brick", "sprite": "sprites/town/square_brick.json"},
+    {"id": "town_square_pale", "sprite": "sprites/town/square_pale.json"},
+    {"id": "town_square_ash", "sprite": "sprites/town/square_ash.json"},
     {"id": "town_sign_inn", "sprite": "sprites/town/sign_inn.json", "blocks": ["#"]},
     {"id": "town_sign_smith", "sprite": "sprites/town/sign_smith.json", "blocks": ["#"]},
     {"id": "town_sign_food", "sprite": "sprites/town/sign_food.json", "blocks": ["#"]},
@@ -128,29 +132,335 @@
     ]}
   },
   "cove": {
-    "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. reef: half-sunken rocks where the cliffs run into the sea (boulders block the way, rocks and pebbles don't), in thick = this part of the shallow tiles the current covers, and fewer and fewer up to reach tiles into deep water. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. landing: open beach in front of it, tiles to both sides and out from it. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). wander: how far the edge where a piece begins winds to and fro. An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones.",
-    "beach": [19, 11], "reef": {"boulders": ["reef_boulder_a", "reef_boulder_b"], "rocks": ["reef_rocks_a", "reef_rocks_b"], "pebbles": ["reef_pebbles_a", "reef_pebbles_b"], "reach": 3, "thick": 0.6}, "sea": 9, "wall": 5, "gate": 14, "landing": [5, 6],
+    "notes": "The beach a new world starts on, shut in by rock on land, with one way out (Cove). beach: how far it reaches from the wreck, along the shore and inland, in tiles. sea: how much farther out one can swim before the current carries them back. reef: half-sunken rocks where the cliffs run into the sea (boulders block the way, rocks and pebbles don't), in thick = this part of the shallow tiles the current covers, and fewer and fewer up to reach tiles into deep water. wall: how thick the rock (or the current) is. gate: how far to one side the opening is, if it fits. landing: open beach in front of it, tiles to both sides and out from it. way: the pieces of the way out, one after the other going inland: length and width in tiles, the ground (several: in patches), the trees, how much of it they cover (grown), and who is there (at = tiles along it and off its middle). wander: how far the edge where a piece begins winds to and fro. An open piece is wide country with ragged edges, made smaller where the land has no room for all. Its spots are places in it (at = their middle, reach = how far they go along and across); later ones cover earlier ones. looks: other kinds of country an open piece can be instead of its own look, one per world. A spot with rock is an outcrop; wind = how far it winds to and fro (brooks, paths); roam = it lies up to so far from its place, differently in every world. shores: the kinds of beach, one per world, with patches that lie here and there on it (count, reach along the shore and inland).",
+    "beach": [19, 11],
+    "reef": {
+      "boulders": ["reef_boulder_a", "reef_boulder_b"],
+      "rocks": ["reef_rocks_a", "reef_rocks_b"],
+      "pebbles": ["reef_pebbles_a", "reef_pebbles_b"],
+      "reach": 3,
+      "thick": 0.6
+    },
+    "sea": 9,
+    "wall": 5,
+    "gate": 14,
+    "landing": [5, 6],
     "way": [
       {"id": "gate", "length": 4, "width": 1, "ground": "sand", "foes": [{"enemy": "stubborn_crab", "at": [2, 0]}]},
-      {"id": "valley", "length": 32, "width": 34, "open": true, "ground": "grass,short_grass,grass,grass", "trees": "oak,birch,bush,berry_bush,bush", "grown": 0.05,
-       "foes": [{"enemy": "rabbit", "at": [6, -6]}, {"enemy": "rabbit", "at": [9, 5]}, {"enemy": "rabbit", "at": [25, -9]}, {"enemy": "rabbit", "at": [24, 3]}],
-       "spots": [
-         {"id": "hollow", "at": [16, 0], "reach": [7.5, 7.5], "ground": "sand", "foes": [{"enemy": "beach_crab", "at": [0, -5.5]}, {"enemy": "beach_crab", "at": [4.5, -3]}, {"enemy": "beach_crab", "at": [4.5, 3]}, {"enemy": "beach_crab", "at": [0, 5.5]}, {"enemy": "beach_crab", "at": [-4.5, 3]}, {"enemy": "beach_crab", "at": [-4.5, -3]}]},
-         {"id": "shore", "at": [8, 14], "reach": [7.5, 7.5], "ground": "sand"},
-         {"id": "shallows", "at": [8, 14.5], "reach": [6.5, 6.2], "ground": "shallow_water"},
-         {"id": "pond", "at": [8, 15], "reach": [5, 4.6], "ground": "deep_water"},
-         {"id": "thicket", "at": [14, -14], "reach": [11, 5], "ground": "forest_floor", "trees": "oak,oak,birch,pine", "grown": 0.7},
-         {"id": "grove", "at": [25, 14], "reach": [6, 6], "ground": "forest_floor", "trees": "oak,birch,oak,bush", "grown": 0.7},
-         {"id": "copse", "at": [29, -14], "reach": [5, 6], "ground": "forest_floor", "trees": "pine,pine,oak", "grown": 0.7},
-         {"id": "puddle", "at": [28, -6], "reach": [2.1, 3.2], "ground": "mud"},
-         {"id": "puddle", "at": [27, 5], "reach": [3.0, 2.2], "ground": "mud"},
-         {"id": "high_grass", "at": [25, -8], "reach": [4, 5], "ground": "tall_grass"},
-         {"id": "flats", "at": [5, -5], "reach": [2.5, 4], "ground": "tall_grass"}
-       ]},
+      {
+        "id": "valley",
+        "length": 32,
+        "width": 34,
+        "open": true,
+        "ground": "grass,short_grass,grass,grass",
+        "trees": "oak,birch,bush,berry_bush,bush",
+        "grown": 0.05,
+        "foes": [
+          {"enemy": "rabbit", "at": [6, -6]},
+          {"enemy": "rabbit", "at": [9, 5]},
+          {"enemy": "rabbit", "at": [25, -9]},
+          {"enemy": "rabbit", "at": [24, 3]}
+        ],
+        "spots": [
+          {
+            "id": "hollow",
+            "at": [16, 0],
+            "reach": [7.5, 7.5],
+            "ground": "sand",
+            "foes": [
+              {"enemy": "beach_crab", "at": [0, -5.5]},
+              {"enemy": "beach_crab", "at": [4.5, -3]},
+              {"enemy": "beach_crab", "at": [4.5, 3]},
+              {"enemy": "beach_crab", "at": [0, 5.5]},
+              {"enemy": "beach_crab", "at": [-4.5, 3]},
+              {"enemy": "beach_crab", "at": [-4.5, -3]}
+            ]
+          },
+          {"id": "shore", "at": [8, 14], "reach": [7.5, 7.5], "ground": "sand"},
+          {"id": "shallows", "at": [8, 14.5], "reach": [6.5, 6.2], "ground": "shallow_water"},
+          {"id": "pond", "at": [8, 15], "reach": [5, 4.6], "ground": "deep_water"},
+          {"id": "thicket", "at": [14, -14], "reach": [11, 5], "ground": "forest_floor", "trees": "oak,oak,birch,pine", "grown": 0.7},
+          {"id": "grove", "at": [25, 14], "reach": [6, 6], "ground": "forest_floor", "trees": "oak,birch,oak,bush", "grown": 0.7},
+          {"id": "copse", "at": [29, -14], "reach": [5, 6], "ground": "forest_floor", "trees": "pine,pine,oak", "grown": 0.7},
+          {"id": "puddle", "at": [28, -6], "reach": [2.1, 3.2], "ground": "mud"},
+          {"id": "puddle", "at": [27, 5], "reach": [3.0, 2.2], "ground": "mud"},
+          {"id": "high_grass", "at": [25, -8], "reach": [4, 5], "ground": "tall_grass"},
+          {"id": "flats", "at": [5, -5], "reach": [2.5, 4], "ground": "tall_grass"}
+        ],
+        "look": "meadow",
+        "looks": [
+          {
+            "look": "lake",
+            "length": 34,
+            "width": 40,
+            "ground": "grass,short_grass,grass,grass",
+            "trees": "birch,bush,berry_bush",
+            "grown": 0.04,
+            "foes": [{"enemy": "rabbit", "at": [8, -6]}, {"enemy": "rabbit", "at": [27, -4]}, {"enemy": "rabbit", "at": [4, 6]}],
+            "spots": [
+              {"id": "shore", "at": [18, 9], "reach": [13, 11.4], "ground": "sand,sand,short_grass"},
+              {"id": "shallows", "at": [18, 9.5], "reach": [11.6, 10], "ground": "shallow_water"},
+              {"id": "pond", "at": [18, 10], "reach": [9.6, 8.4], "ground": "deep_water"},
+              {"id": "island", "at": [18, 10], "reach": [3.4, 3.8], "ground": "short_grass", "trees": "birch,bush,berry_bush", "grown": 0.4},
+              {
+                "id": "hollow",
+                "at": [17, -9],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {
+                "id": "thicket",
+                "at": [5, -14],
+                "reach": [4.5, 5.5],
+                "ground": "forest_floor",
+                "trees": "birch,birch,oak,bush",
+                "grown": 0.65,
+                "roam": 1
+              },
+              {"id": "copse", "at": [30, -12], "reach": [4, 6], "ground": "forest_floor", "trees": "birch,birch,pine", "grown": 0.65, "roam": 1},
+              {"id": "high_grass", "at": [7, 3], "reach": [3, 4], "ground": "tall_grass", "roam": 1.5},
+              {"id": "high_grass", "at": [30, 5], "reach": [2.6, 4.5], "ground": "tall_grass", "roam": 1},
+              {"id": "puddle", "at": [28, -3], "reach": [2.2, 3], "ground": "mud", "roam": 1}
+            ]
+          },
+          {
+            "look": "woods",
+            "length": 34,
+            "width": 36,
+            "ground": "forest_floor,forest_floor,forest_floor,short_grass",
+            "trees": "pine,pine,oak,pine,bush,stump",
+            "grown": 0.42,
+            "foes": [{"enemy": "rabbit", "at": [9, -9]}, {"enemy": "rabbit", "at": [26, 10]}],
+            "spots": [
+              {"id": "trail", "at": [17, 0], "reach": [30, 2.6], "ground": "dirt,dirt,short_grass", "wind": 3.0},
+              {
+                "id": "glade",
+                "at": [9, -10],
+                "reach": [5.5, 5],
+                "ground": "short_grass,grass",
+                "trees": "berry_bush,bush",
+                "grown": 0.06,
+                "roam": 1.5
+              },
+              {"id": "glade", "at": [27, 10], "reach": [5, 5], "ground": "short_grass,grass", "trees": "berry_bush,bush", "grown": 0.06, "roam": 1.5},
+              {
+                "id": "hollow",
+                "at": [17, 8],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {"id": "shallows", "at": [24, -11], "reach": [4.6, 4.4], "ground": "shallow_water", "roam": 0},
+              {"id": "pond", "at": [24, -11], "reach": [3, 2.8], "ground": "deep_water"},
+              {"id": "outcrop", "at": [17, -13.5], "reach": [2.2, 2.6], "rock": true, "roam": 1},
+              {"id": "puddle", "at": [30, -1], "reach": [2, 3], "ground": "mud", "roam": 0.5}
+            ]
+          },
+          {
+            "look": "dunes",
+            "length": 30,
+            "width": 40,
+            "ground": "sand,sand,sand,sand,pebbles",
+            "trees": "dead,bush",
+            "grown": 0.012,
+            "foes": [{"enemy": "rabbit", "at": [25, -10]}, {"enemy": "rabbit", "at": [6, 10]}],
+            "spots": [
+              {"id": "high_grass", "at": [6, -13], "reach": [2.4, 5], "ground": "tall_grass", "roam": 2},
+              {"id": "high_grass", "at": [9, 13], "reach": [3.2, 4], "ground": "tall_grass", "roam": 2},
+              {"id": "high_grass", "at": [24, 14], "reach": [2.4, 4.6], "ground": "tall_grass", "roam": 2},
+              {"id": "high_grass", "at": [26, -3], "reach": [1.8, 4], "ground": "tall_grass", "roam": 1.5},
+              {"id": "high_grass", "at": [18, -15], "reach": [4, 2.4], "ground": "tall_grass", "roam": 1},
+              {
+                "id": "scrub",
+                "at": [25, -13],
+                "reach": [4.5, 4],
+                "ground": "grass,short_grass",
+                "trees": "bush,berry_bush,dead",
+                "grown": 0.2,
+                "roam": 1.5
+              },
+              {
+                "id": "hollow",
+                "at": [15, 2],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {"id": "outcrop", "at": [7, -6.5], "reach": [2.2, 3], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [23, 8], "reach": [2.6, 2.2], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [14, -11], "reach": [2.4, 2], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [15, 15], "reach": [2.2, 2.4], "rock": true, "roam": 1},
+              {"id": "puddle", "at": [26, 4], "reach": [2.2, 2.6], "ground": "mud", "roam": 0.5}
+            ]
+          },
+          {
+            "look": "brook",
+            "length": 34,
+            "width": 34,
+            "ground": "grass,grass,short_grass,grass",
+            "trees": "oak,bush,berry_bush,birch",
+            "grown": 0.05,
+            "foes": [{"enemy": "rabbit", "at": [5, -7]}, {"enemy": "rabbit", "at": [5, 7]}, {"enemy": "rabbit", "at": [28, 10]}],
+            "spots": [
+              {"id": "shore", "at": [11, 0], "reach": [4.6, 40], "ground": "sand,short_grass,pebbles", "wind": 2.2},
+              {"id": "shallows", "at": [11, 0], "reach": [3.3, 40], "ground": "shallow_water", "wind": 2.2},
+              {"id": "pond", "at": [11, -15.5], "reach": [1.9, 11.5], "ground": "deep_water", "wind": 2.2},
+              {"id": "pond", "at": [11, 15.5], "reach": [1.9, 11.5], "ground": "deep_water", "wind": 2.2},
+              {
+                "id": "hollow",
+                "at": [23, -6],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {"id": "grove", "at": [26, 12], "reach": [6, 5], "ground": "forest_floor", "trees": "oak,birch,oak,bush", "grown": 0.7, "roam": 1},
+              {"id": "thicket", "at": [4, -13], "reach": [3, 4], "ground": "forest_floor", "trees": "oak,pine,birch", "grown": 0.7},
+              {"id": "copse", "at": [4, 13], "reach": [3, 3.4], "ground": "forest_floor", "trees": "pine,pine,oak", "grown": 0.7},
+              {"id": "high_grass", "at": [20, 5], "reach": [3.4, 3], "ground": "tall_grass", "roam": 1.5},
+              {"id": "puddle", "at": [30, 3], "reach": [1.9, 3], "ground": "mud", "roam": 1}
+            ]
+          },
+          {
+            "look": "marsh",
+            "length": 34,
+            "width": 38,
+            "ground": "grass,tall_grass,short_grass,grass",
+            "trees": "dead,bush,birch,stump",
+            "grown": 0.05,
+            "foes": [{"enemy": "rabbit", "at": [4, 3]}, {"enemy": "rabbit", "at": [29, -2]}],
+            "spots": [
+              {"id": "shallows", "at": [9, -13], "reach": [7, 4.6], "ground": "shallow_water", "roam": 1},
+              {"id": "shallows", "at": [4, 9], "reach": [2.4, 3.4], "ground": "shallow_water", "roam": 1},
+              {"id": "shallows", "at": [22, 13], "reach": [9.5, 5], "ground": "shallow_water"},
+              {"id": "shallows", "at": [14, 9.5], "reach": [4, 3], "ground": "shallow_water"},
+              {"id": "pond", "at": [23, 14], "reach": [5.4, 2.6], "ground": "deep_water"},
+              {"id": "shallows", "at": [29, -14], "reach": [2.6, 3], "ground": "shallow_water", "roam": 1},
+              {"id": "shallows", "at": [22, -11], "reach": [2, 2.4], "ground": "shallow_water", "roam": 1},
+              {"id": "puddle", "at": [4, -4], "reach": [1.8, 2.6], "ground": "mud", "roam": 1},
+              {"id": "puddle", "at": [11, 16], "reach": [2.4, 2], "ground": "mud", "roam": 1},
+              {"id": "puddle", "at": [18, -15], "reach": [3, 2.4], "ground": "mud", "roam": 1},
+              {"id": "puddle", "at": [28, -3], "reach": [2.4, 3.2], "ground": "mud", "roam": 1},
+              {"id": "puddle", "at": [28, 4], "reach": [2, 2.4], "ground": "mud", "roam": 1},
+              {
+                "id": "hollow",
+                "at": [17, -2],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {"id": "copse", "at": [4, 15], "reach": [3, 3], "ground": "forest_floor", "trees": "dead,birch,stump", "grown": 0.5}
+            ]
+          },
+          {
+            "look": "crags",
+            "length": 36,
+            "width": 34,
+            "ground": "short_grass,pebbles,grass,short_grass",
+            "trees": "pine,bush,dead",
+            "grown": 0.035,
+            "foes": [{"enemy": "rabbit", "at": [6, 8]}, {"enemy": "rabbit", "at": [30, -9]}],
+            "spots": [
+              {"id": "outcrop", "at": [8, 0], "reach": [2.8, 4], "rock": true, "roam": 1.5},
+              {"id": "outcrop", "at": [14, -11], "reach": [3.4, 3], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [20, 13], "reach": [3, 2.6], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [29, -3], "reach": [2.4, 3.6], "rock": true, "roam": 1},
+              {"id": "outcrop", "at": [6, 12], "reach": [2.2, 2.4], "rock": true, "roam": 1},
+              {
+                "id": "hollow",
+                "at": [19, 2],
+                "reach": [7.5, 7.5],
+                "ground": "sand",
+                "foes": [
+                  {"enemy": "beach_crab", "at": [0, -5.5]},
+                  {"enemy": "beach_crab", "at": [4.5, -3]},
+                  {"enemy": "beach_crab", "at": [4.5, 3]},
+                  {"enemy": "beach_crab", "at": [0, 5.5]},
+                  {"enemy": "beach_crab", "at": [-4.5, 3]},
+                  {"enemy": "beach_crab", "at": [-4.5, -3]}
+                ]
+              },
+              {"id": "copse", "at": [27, 10], "reach": [4, 3.6], "ground": "forest_floor", "trees": "pine,pine,bush", "grown": 0.6, "roam": 1},
+              {"id": "copse", "at": [6, -12], "reach": [3.4, 3.4], "ground": "forest_floor", "trees": "pine,pine,oak", "grown": 0.6, "roam": 1},
+              {"id": "shallows", "at": [25, -12], "reach": [4, 3.6], "ground": "shallow_water"},
+              {"id": "pond", "at": [25, -12.4], "reach": [2.4, 2.2], "ground": "deep_water"},
+              {"id": "puddle", "at": [32, 4], "reach": [1.8, 2.8], "ground": "mud"}
+            ]
+          }
+        ]
+      },
       {"id": "mud", "length": 2, "width": 16, "wander": 2.4, "ground": "mud"},
       {"id": "deep_mud", "length": 5, "width": 16, "wander": 1.6, "ground": "deep_mud"},
       {"id": "bank", "length": 3, "width": 14, "wander": 1.6, "ground": "mud,mud,dirt"},
       {"id": "exit", "length": 4, "width": 6, "wander": 1.2, "ground": "dirt,short_grass,dirt,grass"}
+    ],
+    "shores": [
+      {"id": "bare", "beach": [19, 11], "patches": []},
+      {
+        "id": "rocky",
+        "beach": [27, 11],
+        "patches": [
+          {"count": 3, "reach": [2.4, 1.9], "rock": true},
+          {"count": 5, "reach": [1.6, 1.4], "rock": true},
+          {"count": 3, "reach": [2.6, 1.8], "ground": "pebbles"}
+        ]
+      },
+      {
+        "id": "grassy",
+        "beach": [26, 12],
+        "patches": [
+          {"count": 6, "reach": [3, 2], "ground": "tall_grass"},
+          {"count": 5, "reach": [2.6, 2], "ground": "short_grass", "trees": "bush,berry_bush", "grown": 0.1}
+        ]
+      },
+      {
+        "id": "pools",
+        "beach": [25, 12],
+        "patches": [{"count": 5, "reach": [2.8, 2], "ground": "shallow_water"}, {"count": 4, "reach": [2.2, 1.6], "ground": "pebbles"}]
+      },
+      {
+        "id": "wooded",
+        "beach": [25, 13],
+        "patches": [
+          {"count": 5, "reach": [3.2, 2.4], "ground": "forest_floor", "trees": "oak,birch,pine,bush", "grown": 0.5},
+          {"count": 3, "reach": [2.4, 1.8], "ground": "short_grass", "trees": "bush,stump", "grown": 0.12}
+        ]
+      }
     ]
   }
 }
