@@ -103,6 +103,8 @@ func update(w: GameWorld) -> void:
 	if piece == "" and _reached.has(cove.pieces[-1]) and not _reached.has("out"):
 		piece = "out"
 	if piece != "" and not _reached.has(piece):
+		if _reached.is_empty() and cove.kind != "":
+			w.note("cove", "kind " + cove.kind)
 		_reached[piece] = true
 		w.note("cove", piece)
 

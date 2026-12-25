@@ -347,12 +347,16 @@ truth; propose changes via PR, don't silently diverge.
     in and close in slowly; you can walk around them. Deep mud lies across the far end, the only way on; its banks
     wind and its rim is wide here and gone there (`wander`; David, Dec 23: not a rectangle).
     So only two things have to be passed, the stubborn crab and the mud.
+    Every world has its own version of it (David, Dec 24: he wants variety, also here): one of seven kinds of valley
+    (meadow, lake with an island, woods with a trail, dunes, brook, marsh, crags) with one of five kinds of beach (bare, rocky,
+    grassy, tide pools, wooded), either way round, and what is in them moves about a little (`CoveDef.varied`). What
+    teaches something is in all of them: the wreck, the sword, the crab in the gap, the hollow, the mud.
     The way out leads where there is land beyond it and the first home with its road has room (David, Dec 24: one
     ended at the shore, with neither); if they have none there, it is laid in another direction.
   - Both crabs also live on other beaches (`lives` in `animals.json`; David, Dec 23). A pack like that hides in a
     ring in the sand (`buried`) until the hero walks in among them.
-  - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach, and so
-    does the rare new one where no cove fits; the sword is there all the same.
+  - Whoever is beaten there stays beaten (saved). Worlds from before keep their open beach; the
+    sword is there all the same.
   - TUNE Worldgen "Start with nothing" turns the bare hands off.
   - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
     yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero

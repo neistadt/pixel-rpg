@@ -36,6 +36,8 @@ var _start_scene: Scenery.Placed = null
 ## The rock around the start ([method start_cove]), and whether it was looked for yet.
 var _cove: Cove = null
 var _cove_known: bool = false
+## Which kind it is, instead of what the world has ([method CoveDef.varied]; tests and pictures).
+var cove_kind: String = ""
 ## The home at the end of the road from there ([method start_home]), and what it looks like.
 var home_kind: String = "farm"
 var homes: HomeDef = null
@@ -194,13 +196,15 @@ func start_cove() -> Cove:
 func _cove_with_home() -> Cove:
 	var best: Cove = null
 	var but: Array[Vector2i] = []
+	# Each start of each world has its own kind of beach and valley.
+	var def := scenery.cove.varied(hash([plan.world_seed, plan.people]), cove_kind)
 	# The world is planned around it, with land kept for it this way. In worlds planned before that it has to look for some.
 	var kept := plan.place_of(FIRST_BEACH, plan.people)
 	if kept != null:
 		but = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 		but.erase(kept.inland)
 	while but.size() < 4:
-		var c := Cove.around(self, start_scene(), scenery.cove, but, kept != null)
+		var c := Cove.around(self, start_scene(), def, but, kept != null)
 		if c == null:
 			break
 		if best == null:
