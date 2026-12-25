@@ -1,0 +1,83 @@
+{
+  "formatVersion": 1,
+  "notes": "What is said in the quest first_town (QuestBook). Every game picks one line of each list and keeps it; of lists that are told line by line it keeps all, in its own order. Every line has to go with every other one it can meet. In braces: town, way (which way it lies from the neighbor's home: north, south-east...), known (what its sign says), npc, child and place, as in first_mission.json.",
+  "lines": {
+    "title": [
+      "Find {town}"
+    ],
+    "goal_go": [
+      "Find {town}, {way} of {npc}'s {place}. A road leads there."
+    ],
+    "outcome": [
+      "You found {town}."
+    ],
+    "lead": [
+      "If you want to know more than I can tell you, don't stay out here. Go where people meet.",
+      "I'm one voice at the end of a long road. There's a place where you'll hear a hundred.",
+      "I've thought about who else you could ask. Nobody out here. But there is a town.",
+      "You can't sleep on beaches forever. There are people inland, our own people. They should hear what you've seen.",
+      "You came through that storm alive. They'll want to know that in town. And they may know things I don't.",
+      "There's one more thing I can do for you. I can tell you where to go next.",
+      "Nobody finds answers alone. When I needed help, that first winter, I took the road inland.",
+      "Everything I know, I've told you. But travelers bring news to the town, and some of it is true."
+    ],
+    "where_to": [
+      "{town}. It lies {way} of here. Stay on the road and it takes you there. I'll put it on your map.",
+      "The town is called {town}. Take the road {way}. It's a long way, so rest when you can. Here, on your map.",
+      "Go {way}, to {town}. The road leads all the way. Give me your map. There. That's the place.",
+      "{town}, it's called. It lies {way} of here, a long way past anything you've seen. I've marked it. Don't leave the road without a reason.",
+      "It's called {town}. Follow the road {way}, over the hills and through the fords. I'll mark it for you.",
+      "You'll find {town} in the {way}. My family came from there. The road is old, but it holds. Here, I'll mark it."
+    ],
+    "about": [
+      "There's an inn on the square, and a smith, and more people than I've seen in two years. The sign as you come in says: \"{known}\". They're proud of that.",
+      "\"{known}\". That's what the sign says when you come in. Go to the inn first. Whoever keeps it knows everybody's business.",
+      "A square with an inn, and houses all around it. Somebody is always awake there. They have a sign: \"{known}\". Ask them about it, if you want to make a friend.",
+      "It's safe inside. Nothing from the wild comes near the houses. You'll know you're there when you see the sign: \"{known}\".",
+      "It's not large, but after this place you'll think it is. \"{known}\", says the sign. When I was small I believed that was the most important thing in the world.",
+      "People there buy and make and argue. They have an inn with real beds. And a sign that says \"{known}\". You'll hear the story whether you ask or not."
+    ],
+    "send_off": [
+      "Good. Talk to the innkeeper when you get there. Every traveler ends up at that table sooner or later.",
+      "Then go while there's light. And if somebody asks who sent you, tell them {npc} is still here.",
+      "Watch the edges of the road. What lives out there gets worse the further you go. Come back and tell me what you find.",
+      "Take your time. The town has stood there longer than any of us. It will still be there when you arrive.",
+      "I'd come with you, if I could leave this place. Go well. {child} will ask about you every day.",
+      "Keep to the road, and turn back if you're hurt. There's no shame in it. You know where our door is."
+    ],
+    "way": [
+      "You're still here? {town} lies {way}. The road starts right outside.",
+      "Follow the road {way}. You can't miss {town}, once you see the first roofs.",
+      "It's a long walk to {town}. Eat something first. Then go, and don't hurry.",
+      "If you lose the road, look at your map. I marked {town} on it.",
+      "{child} keeps asking whether you've been to {town} yet. I said you'd go when you're ready.",
+      "When you reach {town}, go to the inn. If you're tired, rest. If you're not, listen."
+    ],
+    "been": [
+      "You've been to {town}? Then you've seen more of this land than most of us do these days.",
+      "So the road to {town} still holds. That's good to know. I haven't dared to walk it since the storm.",
+      "You came all the way back from {town}. {child} will want to hear about every single house.",
+      "Did they tell you about the sign? \"{known}\". Of course they did."
+    ],
+    "been_already": [
+      "I was going to send you to {town}, {way} of here. But I can see the dust of that road on you. You've been there. Good. Then you know where to ask.",
+      "I wanted to tell you about {town}. You know it already? Then you've done by yourself what I would have asked of you.",
+      "There's a town, {town}... You've been there. I should have known. Whoever walks out of that storm doesn't wait to be shown the way.",
+      "I'd have marked {town} on your map. But you found it without me. Then listen to the people there. They know things I don't."
+    ],
+    "hero_go": [
+      "I'll go there.",
+      "Then that's where I'm going.",
+      "I'll find it.",
+      "Thank you. I'll take the road.",
+      "I'll ask them what they know."
+    ],
+    "hero_about": [
+      "What kind of place is it?",
+      "Tell me about the town.",
+      "What will I find there?",
+      "Is it safe there?",
+      "Who lives there?"
+    ]
+  }
+}

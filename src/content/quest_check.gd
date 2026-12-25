@@ -71,6 +71,8 @@ func _conditions() -> Array[QuestDef.Term]:
 	for s: QuestDef.Stage in _def.stages.values():
 		for g: QuestDef.Goal in s.goals:
 			out.append_array(g.until)
+		for o: QuestDef.Step in s.once:
+			out.append_array(o.when)
 	for t: QuestDef.Talk in _def.talks.values():
 		for e: QuestDef.Entry in t.entries:
 			out.append_array(e.when)
@@ -133,6 +135,11 @@ func _onward(from: Spot) -> Array[Spot]:
 				_run(to, c.effects)
 				out.append(to)
 		return out
+	for o: QuestDef.Step in _def.stages[from.stage].once:
+		if _holds(from, o.when):
+			var to := from.copy()
+			_run(to, o.effects)
+			return [to]
 	for fact: String in _asked:
 		if not from.facts.has(fact) and not _is_told(fact):
 			var to := from.copy()
@@ -156,6 +163,9 @@ func _effects() -> Array[QuestDef.Term]:
 	for t: QuestDef.Talk in _def.talks.values():
 		for n: QuestDef.TalkNode in t.nodes.values():
 			out.append_array(QuestDef._effects_of(n))
+	for s: QuestDef.Stage in _def.stages.values():
+		for o: QuestDef.Step in s.once:
+			out.append_array(o.effects)
 	return out
 
 

@@ -83,6 +83,11 @@ static func pages_of(count: int, rows: int) -> int:
 	return 1 if count <= rows else ceili(float(count) / (rows - 1))
 
 
+## What fits of [param title]; all of it stands beside the list.
+static func shortened(title: String, chars: int) -> String:
+	return title if title.length() <= chars else title.left(chars - 2).strip_edges() + ".."
+
+
 func _draw_list(all: Array[Quest], rows: int, at: Vector2, w: float) -> void:
 	var u := _unit
 	var pages := pages_of(all.size(), rows) if rows > 1 else 1
@@ -100,7 +105,7 @@ func _draw_list(all: Array[Quest], rows: int, at: Vector2, w: float) -> void:
 		elif q.def.id == _world.quests.tracked:
 			draw_rect(Rect2(mid + Vector2(0.0, -3.0) * u, Vector2.ONE * 6.0 * u), c_outline)
 			draw_rect(Rect2(mid + Vector2(1.0, -2.0) * u, Vector2.ONE * 4.0 * u), c_gold)
-		_text(q.title(), mid + Vector2(11.0, -3.0) * u, u, c_dim if q.is_over() else c_white)
+		_text(shortened(q.title(), int((w / u - 20.0) / (_font.width + 1))), mid + Vector2(11.0, -3.0) * u, u, c_dim if q.is_over() else c_white)
 	if pages > 1:
 		_button("more", "...", Rect2(at + Vector2(0.0, (rows - 1) * ROW * u), Vector2(w, BUTTON * u)), true, c_box)
 

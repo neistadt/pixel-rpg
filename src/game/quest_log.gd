@@ -52,6 +52,8 @@ func track(w: GameWorld, id: String) -> void:
 
 ## A new quest is tracked if no other is; when the tracked one is over, the next one is.
 func update(w: GameWorld) -> void:
+	for q: Quest in quests:
+		q.update(w)
 	var now := by_id(tracked)
 	if tracked != "" and (now == null or not now.is_known() or now.is_over()):
 		var open := known().filter(func(q: Quest) -> bool: return not q.is_over())
