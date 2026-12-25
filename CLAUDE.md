@@ -29,7 +29,7 @@
 - The prototype is offline: no network calls from the game, except the dev-only update
   check and the recorded bot runs, both from this repo's GitHub releases (`src/update/`, title
   screen, `plugins/pixel_updater_android`; `src/view/runs_view.gd`), and the bug reports a player sends
-  with their own GitHub key (`src/report/`).
+  after signing in with GitHub (`src/report/`), through the server in `neistadt/pixel-rpg-server`.
 - Content and sprites are data (JSON in `assets/`). Don't hardcode content in GDScript.
 - Never commit secrets, keystores or API keys.
 - Change `LICENSE.md` only when David asks for it.

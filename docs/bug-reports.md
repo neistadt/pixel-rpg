@@ -6,20 +6,25 @@ label `in-game bug`.
 
 ## Sending
 
-David's choice (Dec 24): each phone sends with its player's own GitHub key, and **without a key shaking does nothing**. TUNE,
-Settings opens GitHub's page to make one (fine-grained, this repository only, Issues read and write) and takes it from the
-clipboard, after asking GitHub whether it works. The key is only in the app's private storage (`user://github_key`): never
-in the repo, the app, a report or a log.
+Players sign in with GitHub, and **without that shaking does nothing** (David, Dec 24 and 25). The small server in
+[`pixel-rpg-server`](https://github.com/neistadt/pixel-rpg-server) files the reports with a GitHub token that may only write issues. David approves,
+blocks and signs out players on its page, with his own GitHub login.
 
-`BugSender` makes the issue, then posts the recording as comments, one a second, and writes down how far it came. Reports wait in
-`user://bug_reports` while there is no connection or the key has expired, and go out with the next report, or when the app is opened or
-comes back. For players who aren't testers a small server could take its place later; the reports stay the same.
+1. TUNE, Settings, "Sign in with GitHub": the phone makes up its pass and shows four letters. The browser opens with the pass's fingerprint only.
+2. The player signs in there and says that the letters are the same, so that nobody approves somebody else's phone.
+3. Back in the game it asks the server whether the pass counts now. A new player waits for David; their reports wait on the phone.
+
+The pass (`ReportPass`) is only in the app's private storage (`user://report_pass`): never in the repo, the app, a report or a log. It ends after
+90 days without use, or when David blocks the player or signs their phones out.
+
+`BugSender` sends a report whole, with an id that stays the same, so trying again files nothing twice. Reports wait in `user://bug_reports` while
+there is no connection or the pass doesn't count, and go out with the next report, or when the app is opened or comes back.
 
 ### Tidied up on GitHub
 
 David wants to see the screenshot and no walls of text (Dec 25). GitHub's API takes no files with the Issues permission, and
-the way its website uploads them is undocumented, takes pictures only and gives addresses the cloud workspace can't open. So the phone
-still sends comments, and `.github/workflows/bug-reports.yml` turns them, within a minute or so, into files on the branch
+the way its website uploads them is undocumented, takes pictures only and gives addresses the cloud workspace can't open. So the recording
+still goes there as comments, and `.github/workflows/bug-reports.yml` turns them, within a minute or so, into files on the branch
 `bug-reports` (`<issue>/bug.run`, `<issue>/screen.webp`), shows the picture in the issue, links the recording, and removes the comments. It only
 touches issues with the label, which only somebody who may write to this repository can give. If it fails, the comments stay and
 everything still works; Actions, Bug reports, Run workflow does it again. The picture shows only while the repository is public.
@@ -51,5 +56,5 @@ to five comments until it is tidied up.
 
 ## Code
 
-`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `BugSender` and `GitHubKey`, in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
+`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `BugSender` and `ReportPass`, in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
 `scripts/screenshot.sh ... --report-bug=900` shows the popup over a keyboard 900 px high.

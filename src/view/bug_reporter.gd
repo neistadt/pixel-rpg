@@ -1,12 +1,15 @@
 class_name BugReporter
 extends Node
 ## Waits for the phone to be shaken, lets the player say what is wrong ([BugReportView]) while everything stands still,
-## and has the finished [BugReport] sent ([BugSender]). Without a [GitHubKey] shaking does nothing at all (David, Dec 24).
+## and has the finished [BugReport] sent ([BugSender]). Without a [ReportPass] shaking does nothing at all (David, Dec 24).
 
 const GROUP := "bug_reporter"
 
 ## The longest side of the picture that goes along (px).
 const PICTURE := 1200
+
+## Somebody signed in, or that is known to have failed.
+signal signed_in
 
 ## What is on now: a [GameView] or one of the screens before it. func() -> Node.
 var screen: Callable
@@ -16,7 +19,8 @@ var _settings := Stores.Settings.new()
 ## What was on the screen when the phone was shaken.
 var _picture: Image = null
 var sender := BugSender.new()
-var _has_key: bool = GitHubKey.read() != ""
+var _has_pass: bool = ReportPass.read() != ""
+var _checking: bool = false
 ## Dev screenshots.
 var ui_scale: float = 0.0
 
@@ -30,45 +34,69 @@ func _init() -> void:
 
 
 func _ready() -> void:
+	# The GitHub key that was pasted here before there was a sign-in (Dec 25).
+	ReportPass.forget("user://github_key")
 	# What is left from last time.
+	finish_sign_in()
 	sender.send_all()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		finish_sign_in()
 		sender.send_all()
 
 
-func has_key() -> bool:
-	return _has_key
+func has_pass() -> bool:
+	return _has_pass
 
 
-## Checks [param pasted] and keeps it if it works. Returns "" or what is wrong with it.
-func take_key(pasted: String) -> String:
-	var problem := GitHubKey.problem(pasted)
-	if problem == "":
-		problem = await sender.check(pasted.strip_edges())
-	if problem != "":
-		return problem
-	if not GitHubKey.keep(pasted.strip_edges()):
-		return "The key could not be stored"
-	_has_key = true
-	sender.send_all()
-	return ""
+## Begins to sign in, or goes on with what was begun. Returns the letters that the page in the browser will ask about.
+func begin_sign_in() -> String:
+	var new_pass := ReportPass.unfinished()
+	if new_pass == "":
+		new_pass = ReportPass.make()
+	# Also when it is there already: the time counts from now.
+	return ReportPass.code(new_pass) if ReportPass.keep(new_pass, ReportPass.NEW_PATH) else ""
 
 
-func forget_key() -> void:
-	GitHubKey.forget()
-	_has_key = false
+func open_sign_in_page() -> void:
+	OS.shell_open("%s/login?game=%s" % [sender.server, ReportPass.fingerprint(ReportPass.unfinished())])
+
+
+## Did somebody sign in meanwhile? Nothing happens if nobody was about to.
+func finish_sign_in() -> void:
+	var new_pass := ReportPass.unfinished()
+	if new_pass == "" or _checking:
+		return
+	_checking = true
+	var why := await sender.check(new_pass)
+	_checking = false
+	# Back from the browser without having signed in, or offline: next time, then.
+	if why != "" and why != BugSender.WAITING and why != BugSender.BLOCKED:
+		return
+	ReportPass.forget(ReportPass.NEW_PATH)
+	if why == BugSender.BLOCKED:
+		_say("Signed in, but you can't send bug reports")
+	elif ReportPass.keep(new_pass):
+		_has_pass = true
+		_say("Signed in. Shake the phone to report a bug" if why == "" else "Signed in. Bug reports are sent once you are approved")
+		sender.send_all()
+	signed_in.emit()
+
+
+func sign_out() -> void:
+	ReportPass.forget()
+	_has_pass = false
 
 
 func _process(delta: float) -> void:
-	if _has_key and _shake.update(Input.get_accelerometer(), _force(), delta):
+	if _has_pass and _shake.update(Input.get_accelerometer(), _force(), delta):
 		open()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if _has_key and (event as InputEventKey).keycode == KEY_F8 and event.is_pressed() and not event.is_echo():
+	if _has_pass and (event as InputEventKey).keycode == KEY_F8 and event.is_pressed() and not event.is_echo():
 		open()
 
 
@@ -101,6 +129,9 @@ func _make_view() -> void:
 
 
 func _say(line: String) -> void:
+	# Tests have no screen to say it on.
+	if not is_inside_tree():
+		return
 	_make_view()
 	_view.say(line)
 

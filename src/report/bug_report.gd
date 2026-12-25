@@ -7,8 +7,6 @@ extends RefCounted
 ## This only writes it and keeps it on the device; [BugSender] sends it.
 
 const TITLE_PREFIX := "[Bug] "
-## Only reports from the game have it.
-const LABEL := "in-game bug"
 const FOLDER := "user://bug_reports"
 const NO_TITLE := "No title"
 ## GitHub takes 256 and 65536 characters.
@@ -20,12 +18,8 @@ const PART_MARK := "<!-- pixel-rpg recording %d/%d -->"
 
 var title: String = ""
 var body: String = ""
-var labels: Array[String] = [LABEL]
 ## Comments with the recording, in order.
 var comments: Array[String] = []
-## The issue it became (0 = none yet), and how many of the comments are there.
-var number: int = 0
-var commented: int = 0
 
 
 ## [param facts]: name -> text, for the table. [param rows]: what happened lately. [param run]: null if the player keeps it to
@@ -76,7 +70,7 @@ static func _cell(text: String) -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"title": title, "body": body, "labels": labels, "comments": comments, "number": number, "commented": commented}
+	return {"title": title, "body": body, "comments": comments}
 
 
 ## Null if [param d] isn't a report.
@@ -86,10 +80,7 @@ static func from_dict(d: Dictionary) -> BugReport:
 	var r := BugReport.new()
 	r.title = str(d["title"])
 	r.body = str(d["body"])
-	r.labels.assign(d.get("labels", []))
 	r.comments.assign(d.get("comments", []))
-	r.number = int(d.get("number", 0))
-	r.commented = int(d.get("commented", 0))
 	return r
 
 

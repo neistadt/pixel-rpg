@@ -26,8 +26,9 @@ Keep it current when something important changes.
 
 ## Timeline of key decisions
 
-1. **Backend plan:** Cloudflare (Workers + D1 + Pages) over Netlify, because agents deploy
-   autonomously and Netlify charges credits per production deploy. Not built yet; the
+1. **Backend plan:** at first Cloudflare over Netlify, because Netlify charges credits per production
+   deploy. Dec 25, 2026: David chose Netlify, where he has a subscription, for a first small server in its own
+   repository, `pixel-rpg-server` (bug reports). It is released apart from the game. The rest of the
    prototype is offline.
 2. **Pixel art as data:** sprites are palettes + indexed pixels in JSON, rendered by the
    client with nearest filtering and whole-number scaling. Palette swaps make variants.
