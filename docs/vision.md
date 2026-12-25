@@ -512,7 +512,21 @@ truth; propose changes via PR, don't silently diverge.
   signature drink. All of it is words that combine in `town_tales.json`; more can be added there without code.
 - Townsfolk (`Townsfolk`): shopkeepers behind the counter, guests and families at home, others stroll, children run.
   Speak to them with the action button. Nothing fierce comes into a town.
-- Not yet: food and drink (hogmead gives back a few hearts, too much sways the view), gold, buying and selling, the stash.
+- Not yet: gold, buying and selling, the stash.
+
+## Food and drink (Dec 24, David)
+
+- Hogmead and the like give back a few hearts in the wild; too much of it sways the screen for a while. Other foods too;
+  "start with some fun ideas and we can expand later". They are data (`foods.json`, `Provisions`).
+- So far (Claude's picks): the inn's brew (2 hearts, at once), the food shop's pie (3, over 6 s), the herbalist's tea (1, full
+  stamina, sobers up), the hunter's jerky (2, over 2 s), the smith's anvil biscuit (1). Each town has its own name for them; one
+  known for its drink or dish hands out that.
+- Until there is gold, shopkeepers give one to whoever speaks to them, up to 2 of a kind and 8 in all (Claude's calls).
+- A button eats: in the place of SWAP until there is something to swap, then above it. Both are in line with the outer edge of
+  the attack button (David, Dec 24); with more than one kind it opens a panel to pick from, a row each with
+  name and effect (David, Dec 24: they shouldn't just hover over the game). Buying gets its own screen, with gold. 1.5 s between bites.
+- One drink does nothing. From the second within 45 s on the view sways and the feet stray; it wears off by itself.
+  TUNE Movement: how much it sways, 0 = not at all.
 
 ## Map (Dec 22, David)
 

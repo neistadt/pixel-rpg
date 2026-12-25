@@ -135,7 +135,7 @@ Keep it current when something important changes.
   `--seed=42 --beach --pose=land_mountain=1` shows a mountain dungeon's second cave, `land_mountain_in=1` inside it.
 - Towns (Dec 24): see vision "Towns". `scripts/screenshot.sh ... --seed=42 --hero=female,human,7
   --pose=land_town=human,square` (also elf, orc; instead of square: sign, shop, south, inn, smith, home..., inn1 = upstairs,
-  inn_talk). Claude's choices David hasn't weighed in on: what the four shops are, no fierce animals near towns, sizes.
+  inn_talk; a third word `food` or `drunk` fills the pouch). Claude's choices David hasn't weighed in on: what the four shops are, no fierce animals near towns, sizes.
 - Set places (Dec 24): see vision "Set places". To add one: an entry in `places` (`world.json`), a value for `where` in
   `WorldDef.parse` and `WorldPlanner` (only "start" is known so far), then lay it over the land like `Cove`. Old worlds have
   none, so whatever uses one has to cope without.

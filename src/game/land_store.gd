@@ -42,6 +42,8 @@ var homes: HomeDef = null
 ## What towns are made of, and what is told in them. Null: there are none.
 var towns: TownDef = null
 var tales: TownTales = null
+## What its shops have to eat and drink.
+var foods: Array[FoodDef] = []
 ## Lower left tile -> [TownSite].
 var _towns: Dictionary[Vector2i, TownSite] = {}
 ## Towns besides those in the plan: [people, lower left tile] (tests and pictures).

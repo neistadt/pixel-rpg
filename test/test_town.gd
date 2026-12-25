@@ -175,6 +175,7 @@ func _game(people: String, to: Callable) -> GameWorld:
 		_store = LandStore.new(plan, r.world, r.terrain)
 	_store.towns = r.towns
 	_store.tales = r.tales
+	_store.foods = []
 	var at := _store.plan.tile_of(_store.plan.start) + Vector2i(20, 10)
 	_store.extra_towns = [[people, at]]
 	_store._towns.clear()
@@ -221,6 +222,20 @@ func test_you_can_talk_to_the_innkeeper() -> void:
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "town"), "coming to a town is noted")
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "place" and r.what == "inn"), "and the inn")
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "folk" and r.what == "inn"), "and who they spoke to")
+
+
+func test_the_innkeeper_hands_out_a_drink() -> void:
+	var w := _game("human", func(town: TownSite) -> Vector2i: return town.house_of("inn").corner + town.house_of("inn").plan.people[0].at + Vector2i(0, -2))
+	w.land.store.foods = _shared().foods
+	_run(w, 0.1)
+	for k: int in 4:
+		check(w.mission.start(w), "a word")
+		var given := w.mission.talk.pages[-1].to_lower().contains(w.provisions.held[0].name)
+		eq(given, k < Provisions.SAME, "the %dth time" % (k + 1))
+		while w.mission.talk != null:
+			w.mission.next(w)
+	eq(w.provisions.held[0].def.id, "brew", "their drink")
+	eq(w.provisions.portions(), Provisions.SAME, "not more than that")
 
 
 func test_you_can_climb_to_the_guest_rooms() -> void:

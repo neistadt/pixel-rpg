@@ -80,6 +80,7 @@
   "swimDrainPerKg": 0.5,
   "mudSlow": 0.6,
   "mudLasts": 14,
+  "drunkSway": 1.0,
   "quiverSize": 20,
   "weaponSwapTime": 0.25,
   "emptyQuiverSwaps": false,

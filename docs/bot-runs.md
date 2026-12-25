@@ -154,6 +154,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
 | `town` | came into a town: its people, its name and the id of what it is known for (`town_tales.json`) | |
 | `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
+| `food` | given or had, and what (`foods.json`); drunk, sobered up. Bots don't eat yet | given: portions carried; had: hit points it gives back |
 | `lands` | an innkeeper told the hero whose land is whose (the map can show it now), and that innkeeper's people | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
 | `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, train or no_training (the offer to whoever has a shield already), truth (what they know about the storm, at the end), bye | met: how many times by now |
