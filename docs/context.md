@@ -190,6 +190,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - App report (Dec 22): the title screen's top left button copies how the app last ended
   (Android's exit list with native crash traces, a diary of the app being opened, hidden and
   closed, the last Java crash) for David to paste in a thread; it turns gold after a crash.
+  Signed in, it sends a whole crash report instead (Dec 25, `docs/bug-reports.md`).
   `AppReport.kt` in the updater plugin collects, `AppCrashReport` and `Tombstone` format.
   Built to find a crash when reopening after standby. `scripts/screenshot.sh ... --title
   --report=<json>` stages it.

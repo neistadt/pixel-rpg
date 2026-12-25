@@ -500,6 +500,8 @@ func _ready() -> void:
 		_start_world()
 	if _replayer == null and not smoke:
 		_recorder = PlayRecorder.new()
+		_recorder.backup = PlayBackup.new()
+		_recorder.backup.facts = report_facts
 		_world.play_log.on = true
 	_world.pickup_defs = _pickup_defs
 	_world.tips.book = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
@@ -1721,6 +1723,8 @@ func _exit_tree() -> void:
 		_forts.close()
 	_finish_plan()
 	save_land()
+	if _recorder != null:
+		_recorder.reset()
 	if _world != null:
 		_world.sight.reset()
 	if _outdoor_builder != null:
@@ -1865,9 +1869,9 @@ func _step_world(dt: float) -> void:
 		return
 	if _world.paused:
 		_stepper.reset()
-		_world.update(dt)
 		if _recorder != null:
-			_recorder.pause()
+			_recorder.pause(_menu_name())
+		_world.update(dt)
 		return
 	if not tune.fixed_step:
 		_stepper.reset()
@@ -1876,6 +1880,16 @@ func _step_world(dt: float) -> void:
 	for _i: int in _stepper.steps_for(dt, tune.step_rate):
 		_update_move_target()
 		_play_own_step(_stepper.step)
+
+
+## What makes the game stand still, for a crash report.
+func _menu_name() -> String:
+	var menus := {"map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "travel": _travel.open,
+		"tip": _tip.open, "lesson": _lesson.open, "TUNE": _panel.visible, "gear": _gear.visible, "log": _log.expanded}
+	for menu: String in menus:
+		if bool(menus[menu]):
+			return menu
+	return "a pause"
 
 
 func _play_own_step(dt: float) -> void:

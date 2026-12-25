@@ -9,6 +9,7 @@ const REASONS: Array[String] = ["unknown", "closed itself", "killed by a signal"
 	"CRASH (Java)", "CRASH (native)", "CRASH (not responding)", "CRASH (failed to start)", "permission change",
 	"killed: too much resource use", "closed by the user", "user stopped", "dependency died", "other",
 	"killed: frozen app", "app package changed", "app updated"]
+const PLUGIN := "PixelUpdater"
 const FIRST_CRASH := 4
 const LAST_CRASH := 7
 const NATIVE_CRASH := 5
@@ -67,13 +68,30 @@ static func parse(json: String) -> AppCrashReport:
 	return report
 
 
-## When the newest crash happened (unix msec), 0 if Android remembers none.
-func latest_crash() -> int:
-	var newest := 0
+## The newest crash, null if Android remembers none.
+func last_crash() -> Ending:
+	var newest: Ending = null
 	for e: Ending in endings:
-		if e.is_crash():
-			newest = maxi(newest, e.time)
+		if e.is_crash() and (newest == null or e.time > newest.time):
+			newest = e
 	return newest
+
+
+## When that happened (unix msec), or 0.
+func latest_crash() -> int:
+	var newest := last_crash()
+	return newest.time if newest != null else 0
+
+
+## What the updater plugin knows, or null off the phone.
+static func from_phone() -> AppCrashReport:
+	return parse(str(Engine.get_singleton(PLUGIN).call("appReport"))) if Engine.has_singleton(PLUGIN) else null
+
+
+## Android's trace for the ending [param index], empty if there is none.
+static func phone_trace(index: int) -> PackedByteArray:
+	var bytes: Variant = Engine.get_singleton(PLUGIN).call("exitTrace", index) if Engine.has_singleton(PLUGIN) else null
+	return bytes if bytes is PackedByteArray else PackedByteArray()
 
 
 ## The whole report. [param trace_of]: func(index: int) -> PackedByteArray, Android's trace
