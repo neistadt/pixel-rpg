@@ -192,6 +192,11 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   `AppReport.kt` in the updater plugin collects, `AppCrashReport` and `Tombstone` format.
   Built to find a crash when reopening after standby. `scripts/screenshot.sh ... --title
   --report=<json>` stages it.
+- Reopening after standby (Dec 25): Android can replace the idle screen with a new one in the same
+  process. Godot can't start twice in a process, so it killed the app as it opened. `Reopener.kt`
+  in the updater plugin restarts the app instead. Play builds (issue #1) must keep this part.
+  Reproduce on a device or emulator: start the game, press Home, then
+  `adb shell am start -f 0x10008000 -n com.neistadt.pixelrpg/com.godot.game.GodotAppLauncher`.
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
   `scripts/check.sh` runs import, unit tests and the smoke run in ~15 s. Agents run it before

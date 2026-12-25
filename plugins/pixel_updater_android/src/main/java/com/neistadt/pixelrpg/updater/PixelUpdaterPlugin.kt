@@ -37,7 +37,12 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
 
     override fun getPluginName() = "PixelUpdater"
 
-    override fun onGodotTerminating() = report.note("game engine ending")
+    private val reopener = Reopener(report).apply { start(godot.context) }
+
+    override fun onGodotTerminating() {
+        report.note("game engine ending")
+        reopener.engineEnded()
+    }
 
     /** How the app last ended, as JSON (see [AppReport.toJson]). */
     @UsedByGodot
