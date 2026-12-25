@@ -2558,6 +2558,9 @@ func _draw_neighbor(at: Vector2) -> void:
 	var m := _world.mission
 	if m.has_news(_world) and m.talk == null and m.bark_left <= 0.0:
 		_draw_news(Vector2(roundf(at.x), feet - 29.0 - bob), c_turn_in if m.can_turn_in(_world) else c_gold)
+	elif m.offers(_world) and m.talk == null and m.bark_left <= 0.0:
+		var ask := _map.icon("quest_offer")
+		draw_texture(ask, Vector2(roundf(at.x - ask.get_width() / 2.0), feet - 35.0 - bob))
 
 
 ## The mark over the head of somebody with something to say; green when a quest can be turned in there.
@@ -5558,7 +5561,7 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "kid_..." for [method _pose_child].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests" for the way to town; "kid_..." for [method _pose_child].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5601,6 +5604,27 @@ func _stage_home() -> void:
 	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
 	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
+		return
+	if what.begins_with("trip"):
+		# The quest to the first big town: offered ("trip", "trip_talk"), and taken on ("trip_map", "trip_mini", "trip_quests").
+		if _smoke_frames == 20:
+			m.child.step = MissionChild.Step.HOME
+			m.rescue.step = Rescue.Step.HOME
+			m.quest.stage = "done"
+			m.quest.marked.assign(["home", "ruins"])
+		m.bark_left = 0.0
+		if _smoke_frames == 30 and what != "trip":
+			m.start(_world)
+			for k: int in 3 if what != "trip_talk" else 0:
+				m.next(_world)
+				m.choose(_world, 0)
+		if _talk.open:
+			_talk.hurry()
+		if _smoke_frames == 45 and what == "trip_map":
+			open_map()
+		if _smoke_frames == 45 and what == "trip_quests":
+			open_quests()
+		shot_ready = _smoke_frames > 80
 		return
 	if what in ["wake", "wake_talk", "wake_up"]:
 		if m.quest.stage == "new" and _smoke_frames == 20:

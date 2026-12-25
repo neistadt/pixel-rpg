@@ -30,9 +30,11 @@ classDiagram
     start stage
     places[]
     facts[]
+    after quest id
   }
   class Stage {
     final bool
+    once Condition[] and Effect[]
     text word key, how it ended
   }
   class Goal {
@@ -48,6 +50,7 @@ classDiagram
     when Condition[]
     goto node
     news bool
+    offers bool
   }
   class Node {
     lines word keys[]
@@ -69,10 +72,13 @@ classDiagram
   `text` of each goal reached so far and of the next one, and in the end the `text` of its final stage.
 - **Tracked** is one quest at a time; the map shows where that one goes on. A new quest is tracked by itself if no other
   is, and when the tracked one is over the next one is. The player can also track none.
+- **By itself**: a stage can have `once`: `{"when": conditions, "do": effects}`, done as soon as the conditions hold, without a talk. It has to
+  lead to another stage. Its XP shows over the hero with the quest's title.
+- **After**: a quest with `after` is only spoken of once the quest of that id is over.
 - **Facts**: what happened, in any order and at any time, also before the quest was even offered. Game code reports
   them (`Quest.learn`, or `Quest.happened` for what is kept elsewhere, like `Rescue.FACTS`), and so can an effect.
 - **Talks** begin at the first entry whose conditions hold; the last one has none, so somebody always has something to say.
-  `news` shows the "!" over their head.
+  `news` shows the "!" over their head, `offers` a yellow "?": a quest to take on. A giver the hero knows has that "?" on the map as well.
 - **Nodes** say their lines, a page each. Then the hero answers, or the talk ends and `do` happens. `choices` can
   name another node to share its answers. The same answer can be there more than once: the first whose conditions hold counts.
 - **Lines** are keys into the words of this game (`Quest.words`; the first mission's come from `MissionBook`). A list is
@@ -103,8 +109,6 @@ classDiagram
 | `spot` (if none is given) | a red X: a place to go to |
 | `turn_in` | a green "!": it can be turned in there. Whoever takes it has one over their head too, once they have something to say |
 
-Yellow "?" for people with a quest to give comes with the first of them (David, Dec 24).
-
 A new kind goes in both lists in `QuestDef`, in `Quest`, and in `QuestCheck` if it changes where one can go. Only
 add one when a quest needs it.
 
@@ -122,9 +126,17 @@ stateDiagram-v2
 
 Its fight, its pet, the lesson and the child who leads the hero home are code (`Rescue`, `Mission`, `MissionChild`). `Mission` also says where the neighbor stands.
 
+## The way to the first big town
+
+`first_town` (David, Dec 24): right after the neighbor has told all they know about the storm, they say where the first big town of the hero's
+people is and mark it on the map. It is done, for 25 XP on top of what finding a town gives, as soon as the hero walks in. In a game where the pet was home
+before this quest existed the neighbor has a "?"; whoever found the town first hears something else and gets the same XP. Until the hero is there, and a few times after, the neighbor
+talks about the town and about everything else in turns.
+
+Its words are in `assets/content/quest_words/first_town.json`: `QuestBook` picks them for each game and can do so for any quest with a file there. What
+is specific to it is in `Mission` (whose town, which way, whether it was found).
+
 ## Not there yet
 
-- A second quest. The list, the map and saved games can hold several; it needs its own people and places in the land, like
-  `Mission` for the first one.
-- Quest givers with a yellow "?", standing with the races.
+- People other than the neighbor who give quests, standing with the races.
 - The generator. A generated quest must be saved whole with its game, like generated land.

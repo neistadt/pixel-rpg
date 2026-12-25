@@ -80,6 +80,7 @@ func test_the_first_mission_has_all_its_words() -> void:
 		var story := book.roll(race, str(Homestead.KINDS[race]), 7)
 		for key: String in book.quest.words():
 			check(story.has(key), "%s: no words for '%s'" % [race, key])
+	check(book.trip.quest.id == "first_town", "and those of the next one")
 	for fact: String in Rescue.FACTS:
 		check(book.quest.facts.has(fact), "knows the fact " + fact)
 
@@ -238,3 +239,45 @@ func test_one_of_several_quests_is_tracked() -> void:
 func test_a_long_list_of_quests_has_pages() -> void:
 	eq([QuestsView.pages_of(0, 5), QuestsView.pages_of(5, 5)], [1, 1], "all of it fits")
 	eq([QuestsView.pages_of(6, 5), QuestsView.pages_of(8, 5), QuestsView.pages_of(9, 5)], [2, 2, 3], "4 on each")
+
+
+func test_words_of_a_quest_are_picked_once() -> void:
+	var book := QuestBook.read("first_town")
+	check(book != null, PixelAssets.last_error)
+	var names := {"town": "Oakham", "known": "Home of plum pie", "way": "north-east", "npc": "Ada", "child": "Will", "place": "farm"}
+	var different: Dictionary = {}
+	for n: int in 40:
+		var words := book.roll(names, n)
+		eq(words, book.roll(names, n), "the same seed, the same words")
+		different[str(words["lead"]) + str(words["where_to"])] = true
+		for key: String in book.quest.words():
+			for line: Variant in words[key] if words[key] is Array else [words[key]]:
+				check(not str(line).contains("{"), "all filled in: " + str(line))
+	check(different.size() > 15, "many ways to say it")
+	eq((book.roll(names, 1)["way"] as Array).size(), 6, "all of a list that is told line by line")
+	check(QuestBook.from(book.quest, {"lines": {"title": ["x"]}}) == null and PixelAssets.last_error.contains("without words"), "missing words are found")
+
+
+func test_something_happens_by_itself() -> void:
+	var w := _game("human")
+	var d := _wolves()
+	d["stages"]["open"]["once"] = [{"when": [{"fact": "wolves_gone"}], "do": [{"stage": "paid"}, {"xp": 10}]}]
+	var q := _quest()
+	q.def = QuestDef.from_dict(d)
+	check(q.def != null, PixelAssets.last_error)
+	q.update(w)
+	eq(q.stage, "open", "not yet")
+	var before := w.leveling.total
+	q.learn(w, "wolves_gone")
+	q.update(w)
+	q.update(w)
+	eq([q.stage, w.leveling.total - before], ["paid", 10], "once")
+	check(w.gains.any(func(g: Actors.Gain) -> bool: return g.text == "Wolves: +10 XP"), "and it shows")
+	_rejected(func(o: Dictionary) -> void: o["stages"]["open"]["once"] = [{"when": [], "do": [{"stage": "paid"}]}], "at once")
+	_rejected(func(o: Dictionary) -> void: o["stages"]["open"]["once"] = [{"when": [{"fact": "lied"}], "do": [{"xp": 5}]}], "lead to another stage")
+	_rejected(func(o: Dictionary) -> void: o["stages"]["open"]["once"] = [{"when": [{"fact": "sheep"}], "do": [{"stage": "paid"}]}], "no fact 'sheep'")
+
+
+func test_a_long_title_stays_in_its_row() -> void:
+	eq(QuestsView.shortened("Find Oakham", 19), "Find Oakham")
+	eq(QuestsView.shortened("The road to Stonedale", 14), "The road to..")

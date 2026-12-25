@@ -1001,3 +1001,109 @@ func test_a_run_can_start_in_the_bed() -> void:
 	check(other.mission.recovery.in_bed and other.mission.recovery.nursing, "still in bed")
 	other.mission.apply_dict(w.mission.to_dict())
 	check(not other.mission.recovery.in_bed and other.mission.recovery.nursing, "a saved game begins beside it")
+
+
+# ------------------------------------------------------------------ the way to town
+
+## Beside the neighbor, with the pet home again, in a land with towns.
+func _pet_is_home() -> GameWorld:
+	var store := _store(911)
+	store.towns = _shared().towns
+	store.tales = _shared().tales
+	var w := _game(store)
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "home")
+	w.mission.rescue.step = Rescue.Step.HOME
+	return w
+
+
+func _to_town(w: GameWorld) -> WorldPlan.Placed:
+	var plan := w.land.atlas.plan
+	var town := plan.first_town(plan.people)
+	w.land.go_to(plan.site_of(town).get_center())
+	while w.land.loading:
+		w.update(0.0)
+	return town
+
+
+func test_the_neighbor_sends_the_hero_to_town() -> void:
+	var w := _pet_is_home()
+	var m := w.mission
+	check(not m.offers(w), "not before the pet is home and thanked for")
+	_tap(w)
+	_answer(w, "truth")
+	_read(w)
+	check(m.quest.is_over() and m.trip.talk != null and m.talk == m.trip.talk, "goes on in the same breath")
+	_answer(w, "about")
+	_answer(w, "go")
+	_read(w)
+	eq(m.trip.stage, "going")
+	_run(w, 0.1)
+	eq(w.quests.tracked, "first_town", "the map shows the way")
+	var plan := w.land.atlas.plan
+	var town := plan.first_town(plan.people)
+	check(plan.site_of(town).has_point(w.quests.mark(w).place.tile), "to the town")
+	eq(w.quests.mark(w).place.name, town.name)
+	check(m.trip.title().contains(town.name), m.trip.title())
+	var kept: Dictionary = bytes_to_var(var_to_bytes(m.to_dict()))
+	# They take turns.
+	_tap(w)
+	check(m.quest.talk != null, "about everything else")
+	_answer(w, "bye")
+	_read(w)
+	_tap(w)
+	check(m.trip.talk != null and m.trip.talk.node == "way", "about the way")
+	_read(w)
+	check(m.talk == null, "no more")
+	var before := w.leveling.total
+	_to_town(w)
+	_run(w, 1.0)
+	check(m.trip.is_over(), "found")
+	check(w.leveling.total >= before + 25, "a little experience")
+	eq(w.quests.tracked, "", "nothing left to do")
+	for row: String in ["mission marked town", "mission town found", "mission stage going", "mission stage arrived", "quest tracks first_town"]:
+		check(_logged(w, row), "logged: " + row)
+	var again := Mission.new()
+	again.book = _shared().mission
+	again.apply_dict(kept)
+	eq([again.trip.stage, again.trip.words], ["going", m.trip.words], "saved")
+
+
+func test_a_game_from_before_gets_the_quest_too() -> void:
+	var w := _pet_is_home()
+	w.mission.quest.stage = "done"
+	check(w.mission.offers(w) and not w.mission.has_news(w), "a question mark")
+	_tap(w)
+	eq(w.mission.talk.node, "offer")
+	_answer(w, "go")
+	_read(w)
+	check(not w.mission.offers(w), "taken")
+
+
+func test_whoever_knows_the_town_is_not_sent_there() -> void:
+	var w := _pet_is_home()
+	w.mission.quest.stage = "done"
+	var plan := w.land.atlas.plan
+	w.discoveries.places[plan.first_town(plan.people).cell] = true
+	check(w.mission.offers(w), "they don't know yet")
+	_run(w, 0.1)
+	check(not w.mission.offers(w) and w.mission.has_news(w), "something else to say")
+	_tap(w)
+	eq(w.mission.talk.node, "been_already")
+	_read(w)
+	check(w.mission.trip.is_over(), "done")
+
+
+func test_without_a_town_nobody_speaks_of_one() -> void:
+	var store := _store(911)
+	store.towns = null
+	var w := _game(store)
+	w.mission.quest.stage = "done"
+	check(not w.mission.offers(w), "no town stands there")
+	_tap(w)
+	check(w.mission.quest.talk != null, "the usual")
+
+
+func test_ways_have_names() -> void:
+	eq([Mission.way_to(Vector2i.ZERO, Vector2i(9, 1)), Mission.way_to(Vector2i.ZERO, Vector2i(-5, 5)), Mission.way_to(Vector2i.ZERO, Vector2i(0, -5)), Mission.way_to(Vector2i.ZERO, Vector2i(6, -5))],
+		["east", "north-west", "south", "south-east"])

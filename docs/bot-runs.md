@@ -153,14 +153,14 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `waypoint` | the zone or town whose waypoint the hero woke | how many are awake now |
 | `travel` | the zone or town they went to from another waypoint (bots don't travel yet) | tiles between the two |
 | `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
-| `town` | came into a town: its people, its name, the id of what it is known for (`town_tales.json`) and its look (`towns.json`) | |
+| `town` | came into a town: its people, its name, the id of what it is known for (`town_tales.json`) its look and its ground plan (`towns.json`) | |
 | `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
 | `food` | given or had, and what (`foods.json`); drunk, sobered up. Bots don't eat yet | given: portions carried; had: hit points it gives back |
 | `lands` | an innkeeper told the hero whose land is whose (the map can show it now), and that innkeeper's people | |
 | `sign` | farm, grove, camp: the signpost was read, and what it points to | |
 | `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, train or no_training (the offer to whoever has a shield already), truth (what they know about the storm, at the end), bye | met: how many times by now |
-| `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
-| `quest` | tracks and the id of the quest (`first_mission`), or none: which one the map shows from now on, by itself or by the player's choice | |
+| `mission` | marked home, marked ruins (on the map); pet and which one is lost; stage asked, search, done, and of the quest to town going, arrived; marked town, town found; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
+| `quest` | tracks and the id of the quest (`first_mission`, `first_town`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
 | `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |

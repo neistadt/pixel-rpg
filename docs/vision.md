@@ -280,7 +280,9 @@ truth; propose changes via PR, don't silently diverge.
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
-  - The player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
+  - The first neighbor sends the hero there once their pet is home (quest `first_town`, see docs/quests.md; David, Dec 24): what they say is
+    different in every game, the town is marked on the map, and walking in completes it for a little XP.
+  - Otherwise the player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its
     name once the hero has walked in (`WorldAtlas.towns`, stored with the world), and the
     gem beside it once its waypoint is awake (David, Dec 24: beside, not instead). The debug map shows the towns, and the
     preview has a view of who owns what.
@@ -506,9 +508,12 @@ truth; propose changes via PR, don't silently diverge.
   floor or in a back room, and every town has an inn with a guest or two. Every house has real space inside that matches
   its outside. Pictures approved by David ("Looks really good").
 - Three looks: human (timber houses, cobble), elf (hollow trees, a grove), orc (hides and poles behind a palisade).
-- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
-  it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
-  world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- As built (`TownSite`, data in `towns.json`, houses in `homes.json`): an inn, four shops and two or three homes around the
+  square. All doors face south. The world's seed picks who lives where, the furniture's variant, gardens and trees. A street
+  leads in from the middle of each side, always at the same place, because roads and waypoints of the land rely on it.
+- Towns are laid out differently too (David, Dec 24): six ground plans per people (`plans`), dealt out in turn like the looks
+  and mirrored half the time. The inn heads the square, stands at its side or by the south gate; there is a terrace of four
+  shops, a long row, a crescent, and for orcs a ring around the square.
 - Every town looks different (David, Dec 24): each people has six looks (`looks` in `towns.json`), enough for five towns
   and a capital, dealt out in turn from a start the seed picks. A look has its own roof or crown colors, paving, square,
   trees and gardens, and may be crooked, or have a wall or not. What stands on the square always leaves the waypoint free.

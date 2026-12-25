@@ -32,14 +32,19 @@ var book: MissionBook = null:
 	set(value):
 		book = value
 		quest.def = book.quest if book != null else null
+		trip.def = book.trip.quest if book != null and book.trip != null else null
 var quest: Quest = Quest.new()
+## Afterwards the neighbor tells them where the first big town is (David, Dec 24). No words: there is none in this world.
+var trip: Quest = Quest.new()
+## They spoke of that town the last time.
+var _spoke_of_trip: bool = false
 ## Empty: nobody lives here (an older world, or a dungeon by itself).
 var story: Dictionary:
 	get:
 		return quest.words
 var talk: Quest.Talk:
 	get:
-		return quest.talk
+		return quest.talk if quest.talk != null else trip.talk
 var rescue: Rescue = Rescue.new()
 var child: MissionChild = MissionChild.new()
 var recovery: Recovery = Recovery.new()
@@ -63,10 +68,13 @@ var _spoke: bool = false
 func _init() -> void:
 	quest.happened = rescue.has_happened
 	quest.find = find
+	trip.find = find_town
 
 
 func reset() -> void:
 	quest.reset()
+	trip.reset()
+	_spoke_of_trip = false
 	rescue.reset()
 	child.reset()
 	recovery.reset()
@@ -149,7 +157,18 @@ func _near_home(w: GameWorld) -> String:
 ## The neighbor has something new to say.
 func has_news(w: GameWorld) -> bool:
 	var e := quest.entry(w, "person")
-	return e != null and e.news
+
+
+	if e != null and e.news:
+		return true
+	var t := _trip_entry(w)
+	return t != null and t.news
+
+
+## The neighbor has a quest to give ("?").
+func offers(w: GameWorld) -> bool:
+	var t := _trip_entry(w)
+	return t != null and t.offers
 
 
 ## What they have to say ends the errand: the hero can turn it in.
@@ -173,6 +192,16 @@ func find(w: GameWorld, id: String) -> Quest.Site:
 	if id == "home":
 		return Quest.Site.new(_person_tile(home), "%s's %s" % [story["npc"], story["place"]])
 	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
+
+
+## The first big town: the middle of its square, where its waypoint is.
+func find_town(w: GameWorld, _id: String) -> Quest.Site:
+	var town := _town(w)
+	return Quest.Site.new(w.land.atlas.plan.site_of(town).position + Vector2i(TownSite.SQUARE.floor()), town.name) if town != null else null
+
+
+static func _town(w: GameWorld) -> WorldPlan.Placed:
+	return w.land.atlas.plan.first_town(w.land.atlas.plan.people) if w.land != null else null
 
 
 ## The neighbor's home, once the hero knows them: it stays on the map whatever they are after. Or null.
@@ -217,7 +246,10 @@ func meet(w: GameWorld) -> void:
 	_met += 1
 	w.note("talk", "met " + quest.stage, _met)
 	quest.mark(w, "home")
-	quest.open(w, "person")
+	# They take turns: about the town, and about everything else.
+	var about := _trip_entry(w)
+	_spoke_of_trip = about != null and (about.offers or about.news or not _spoke_of_trip)
+	(trip if _spoke_of_trip else quest).open(w, "person")
 
 
 ## The hero stops and turns to somebody at [param at] (px on the map).
@@ -235,12 +267,23 @@ func face(w: GameWorld, at: Vector2) -> void:
 
 ## The next page, or the end of the talk if there is nothing to answer.
 func next(w: GameWorld) -> void:
+	if quest.talk == null:
+		trip.next(w)
+		return
+	var was_over := quest.is_over()
 	quest.next(w)
 	_do_as_told(w)
+	if quest.is_over() and not was_over and _trip_entry(w) != null:
+		# In the same breath.
+		_spoke_of_trip = true
+		trip.open(w, "person")
 
 
 ## The hero gives answer number [param index].
 func choose(w: GameWorld, index: int) -> void:
+	if quest.talk == null:
+		trip.choose(w, index)
+		return
 	quest.choose(w, index)
 	_do_as_told(w)
 
@@ -251,6 +294,39 @@ func _do_as_told(w: GameWorld) -> void:
 	elif quest.to_start == "lead":
 		child.lead(w)
 	quest.to_start = ""
+
+
+# ------------------------------------------------------------------ the way to town
+
+## What the neighbor would say about the town now, or null if there is nothing to say (any more).
+func _trip_entry(w: GameWorld) -> QuestDef.Entry:
+	if trip.def == null or not quest.is_over():
+		return null
+	if trip.words.is_empty():
+		_plan_trip(w)
+	if trip.words.is_empty() or (trip.is_over() and not trip._is_so(w, "left", "been")):
+		return null
+	return trip.entry(w, "person")
+
+
+## Settles what they say about it, if there is a town.
+func _plan_trip(w: GameWorld) -> void:
+	var home := _home(w)
+	var town := _town(w)
+	if home == null or town == null or book == null:
+		return
+	var site := w.land.atlas.plan.site_of(town)
+	var built := w.land.store.towns_in(site)
+	if built.is_empty():
+		return
+	var names := {"town": town.name, "known": built[0].story.known, "way": way_to(home.person, site.get_center()), "npc": story["npc"], "child": story["child"], "place": story["place"]}
+	trip.words = book.trip.roll(names, hash([w.world_seed(), int(w.look.get("seed", 0)), "first town"]))
+
+
+## "north", "south-east"... from [param from] to [param to] (tiles, y up).
+static func way_to(from: Vector2i, to: Vector2i) -> String:
+	const WAYS: Array[String] = ["east", "north-east", "north", "north-west", "west", "south-west", "south", "south-east"]
+	return WAYS[posmod(roundi(Vector2(to - from).angle() / (PI / 4.0)), 8)]
 
 
 # ------------------------------------------------------------------ the lesson
@@ -331,6 +407,10 @@ func barker_at(w: GameWorld) -> Vector2:
 
 func update(w: GameWorld, dt: float) -> void:
 	bark_left -= dt
+	if not trip.words.is_empty() and not trip.is_over() and not trip.has_fact("town_found"):
+		var town := _town(w)
+		if town != null and w.discoveries.places.has(town.cell):
+			trip.learn(w, "town_found")
 	var from := person_at(w)
 	if from == Vector2.INF:
 		recovery.reset()
@@ -369,6 +449,8 @@ func update(w: GameWorld, dt: float) -> void:
 func to_dict() -> Dictionary:
 	var d := quest.to_dict()
 	d["met"] = _met
+	d["trip"] = trip.to_dict()
+	d["spokeOfTrip"] = _spoke_of_trip
 	d["rescue"] = rescue.to_dict()
 	d["child"] = child.to_dict()
 	d["nursing"] = recovery.nursing
@@ -380,6 +462,8 @@ func apply_dict(d: Dictionary) -> void:
 	reset()
 	quest.apply_dict(_now(d))
 	_met = int(d.get("met", 0))
+	trip.apply_dict(d.get("trip", {}))
+	_spoke_of_trip = bool(d.get("spokeOfTrip", false))
 	rescue.apply_dict(d.get("rescue", {}))
 	child.apply_dict(d.get("child", {}), quest.stage not in ["", "new"])
 	recovery.nursing = bool(d.get("nursing", false))
@@ -406,6 +490,7 @@ func to_snapshot() -> Dictionary:
 	s["barker"] = barker
 	s["bark"] = [bark, bark_left, _bark_in, _spoke]
 	s["talk"] = quest.talk_to_data()
+	s["tripTalk"] = trip.talk_to_data()
 	return s
 
 
@@ -428,3 +513,4 @@ func apply_snapshot(s: Dictionary) -> void:
 	_bark_in = float(mutters[2])
 	_spoke = bool(mutters[-1])
 	quest.talk_from_data(s.get("talk", []))
+	trip.talk_from_data(s.get("tripTalk", []))

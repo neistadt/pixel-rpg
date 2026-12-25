@@ -41,10 +41,18 @@ class Goal:
 	var mark: String = "spot"
 
 
+## Something that happens by itself as soon as its conditions hold, without a talk.
+class Step:
+	extends RefCounted
+	var when: Array[Term] = []
+	var effects: Array[Term] = []
+
+
 class Stage:
 	extends RefCounted
 	## The first one not reached yet is the one to go for.
 	var goals: Array[Goal] = []
+	var once: Array[Step] = []
 	## The quest is over, and how it ended (word key).
 	var final: bool = false
 	var text: String = ""
@@ -57,6 +65,8 @@ class Entry:
 	var goto: String = ""
 	## Worth telling the player about ("!").
 	var news: bool = false
+	## A new quest to take on ("?").
+	var offers: bool = false
 
 
 class Line:
@@ -93,6 +103,8 @@ class Talk:
 var id: String = ""
 ## Its name in the list of quests (word key).
 var title: String = ""
+## The quest that has to be over before anybody speaks of this one ("" = none).
+var after: String = ""
 var start: String = ""
 var places: Array[String] = []
 var facts: Array[String] = []
@@ -132,9 +144,21 @@ func words() -> Array[String]:
 	return out.keys()
 
 
+## The keys of the lists that are told one line at a time.
+func told_one_by_one() -> Array[String]:
+	var out: Dictionary[String, bool] = {}
+	for t: Talk in talks.values():
+		for n: TalkNode in t.nodes.values():
+			for l: Line in n.lines:
+				if l.next:
+					out[l.key] = true
+	return out.keys()
+
+
 func _read(d: Dictionary) -> void:
 	id = str(d.get("id", ""))
 	title = str(d.get("title", ""))
+	after = str(d.get("after", ""))
 	start = str(d.get("start", ""))
 	places.assign(d.get("places", []))
 	facts.assign(d.get("facts", []))
@@ -157,6 +181,14 @@ func _read(d: Dictionary) -> void:
 			_need(MARKS.has(goal.mark), "stage %s: no mark '%s'" % [key, goal.mark])
 			_need(places.has(goal.at), "stage %s: no place '%s'" % [key, goal.at])
 			stages[key].goals.append(goal)
+		for o: Dictionary in from.get("once", []):
+			var step := Step.new()
+			step.when = _conditions(o.get("when", []), "stage " + key)
+			step.effects = _effects(o.get("do", []), "stage " + key)
+			_need(not step.when.is_empty(), "stage %s: something happens at once" % key)
+			_need(step.effects.any(func(e: Term) -> bool: return e.kind == "stage" and e.id() != key), "stage %s: what happens by itself has to lead to another stage" % key)
+			_need(not step.effects.any(func(e: Term) -> bool: return e.kind == "start"), "stage %s: only a talk can start something" % key)
+			stages[key].once.append(step)
 	_need(id != "", "no id")
 	_need(title != "", "no title")
 	_need(stages.has(start), "no stage '%s' to start in" % start)
@@ -187,6 +219,7 @@ func _talk(d: Dictionary, where: String) -> Talk:
 		entry.when = _conditions(e.get("when", []), where)
 		entry.goto = str(e.get("goto", ""))
 		entry.news = bool(e.get("news", false))
+		entry.offers = bool(e.get("offers", false))
 		_need(nodes.has(entry.goto), "%s: no node '%s'" % [where, entry.goto])
 		t.entries.append(entry)
 	_need(not t.entries.is_empty() and t.entries[-1].when.is_empty(), where + ": the last entry must always fit")

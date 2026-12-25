@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "notes": "The neighbor of the first mission sends the hero to the first big town (QuestDef; docs/quests.md explains every field). It is done as soon as the town is found. The words are in quest_words/first_town.json.",
+  "id": "first_town",
+  "title": "title",
+  "after": "first_mission",
+  "start": "new",
+  "places": ["town"],
+  "facts": ["town_found"],
+  "stages": {
+    "new": {},
+    "going": {
+      "goals": [{"at": "town", "text": "goal_go", "until": [{"fact": "town_found"}]}],
+      "once": [{"when": [{"fact": "town_found"}], "do": [{"stage": "arrived"}, {"xp": 25}]}]
+    },
+    "arrived": {"final": true, "text": "outcome"}
+  },
+  "talks": {
+    "person": {
+      "speaker": "person",
+      "entries": [
+        {"when": [{"stage": "new"}, {"fact": "town_found"}], "goto": "been_already", "news": true},
+        {"when": [{"stage": "new"}], "goto": "offer", "offers": true},
+        {"when": [{"stage": "arrived"}, {"left": "been"}], "goto": "been"},
+        {"goto": "way"}
+      ],
+      "nodes": {
+        "offer": {"lines": ["lead", "where_to"], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}, {"say": "about", "goto": "about"}]},
+        "about": {"lines": ["about"], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}]},
+        "send_off": {"lines": ["send_off"]},
+        "way": {"lines": [{"next": "way"}]},
+        "been": {"lines": [{"next": "been"}]},
+        "been_already": {"lines": ["been_already"], "do": [{"mark": "town"}, {"stage": "arrived"}, {"xp": 25}]}
+      }
+    }
+  }
+}

@@ -157,7 +157,7 @@ func _init(font: PixelAssets.PixelFont, terrain: TerrainDef, moments: Cinematic,
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_font = font
 	_moments = moments
-	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "town", "capital", "waypoint"]:
+	for id: String in ["hero", "boss_alive", "boss_beaten", "stairs_up", "stairs_down", "pass", "entrance", "exit", "home", "quest_spot", "quest_turn_in", "quest_offer", "town", "capital", "waypoint"]:
 		var sprite := PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/map/%s.json" % id))
 		if sprite == null:
 			push_error("Bad map icon %s: %s" % [id, PixelAssets.last_error])
@@ -285,7 +285,7 @@ func _land_tile() -> Vector2:
 
 
 ## The marks on the map: [icon, tile of the world, name, is it where to go]. Where the tracked quest goes
-## on, and the neighbor's home.
+## on, and the neighbor's home (a yellow "?" while they have a quest to give).
 func _marks() -> Array[Array]:
 	var out: Array[Array] = []
 	if _world.land == null:
@@ -293,7 +293,7 @@ func _marks() -> Array[Array]:
 	var to := _world.quests.mark(_world)
 	var home := _world.mission.known_home(_world)
 	if home != null and (to == null or to.place.tile != home.tile):
-		out.append(["home", home.tile, home.name, false])
+		out.append(["quest_offer" if _world.mission.offers(_world) else "home", home.tile, home.name, false])
 	if to != null:
 		out.append(["quest_" + to.kind, to.place.tile, to.place.name, true])
 	return out
