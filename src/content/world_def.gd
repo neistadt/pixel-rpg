@@ -161,6 +161,20 @@ class Territories:
 	var road: int = 3
 
 
+## A set place (David, Dec 24): something built by hand that the world is planned around, so that there is always
+## room for it. The planner reserves the best spot and mends what is wrong with it, the land is leveled there.
+class SetPlace:
+	extends RefCounted
+	var id: String = ""
+	## Where it is: "start" = on the coast every hero of a people begins on, one for each of them.
+	var where: String = ""
+	## Level room (tiles): across, and inland from the shore; the sea stays as it is this far in.
+	var room: Vector2i = Vector2i.ZERO
+	var shore: int = 0
+	## Further inland there has to be open land, but as the world makes it: across, and on (tiles).
+	var beyond: Vector2i = Vector2i.ZERO
+
+
 ## Lands shut off from all others by rock, but for a few passes.
 class Borders:
 	extends RefCounted
@@ -199,6 +213,7 @@ var edge_share: float = 0.0
 var rim_cells: int = 1
 var start_land: String = ""
 var walk: Walk = null
+var places: Array[SetPlace] = []
 var difficulty_levels: int = 1
 var pocket_extra: int = 0
 ## XP for coming to a new zone, and how much more each level of difficulty adds (a share of it).
@@ -319,6 +334,18 @@ static func parse(text: String) -> WorldDef:
 		r.nearest = float(span[0])
 		r.farthest = float(span[1])
 		w.required.append(r)
+	for item: Dictionary in d.get("places", []):
+		var p := SetPlace.new()
+		p.id = str(item.get("id", ""))
+		p.where = str(item.get("where", ""))
+		var room: Array = item.get("room", [0, 0])
+		var beyond: Array = item.get("beyond", [0, 0])
+		p.room = Vector2i(int(room[0]), int(room[1]))
+		p.beyond = Vector2i(int(beyond[0]), int(beyond[1]))
+		p.shore = int(item.get("shore", 0))
+		if p.id == "" or p.where != "start" or p.room.x < 1 or p.room.y < 1:
+			return _bad("place '%s' needs an id, where it is and room" % p.id)
+		w.places.append(p)
 	return w if _parse_peoples(w, d.get("peoples", {})) else null
 
 

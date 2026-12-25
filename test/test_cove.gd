@@ -8,14 +8,14 @@ var _terrain: TerrainDef = null
 var _scenery: SceneryDef = null
 
 
-func _store(seed_value: int, folder: String = "", race: String = "human") -> LandStore:
+func _store(seed_value: int, folder: String = "", race: String = "human", tiles: int = 2048) -> LandStore:
 	_world = WorldDef.parse(asset("content/world.json"))
 	_terrain = TerrainDef.parse(asset("content/terrain.json"))
 	_scenery = SceneryDef.parse(asset("content/scenery.json"))
 	check(_scenery != null and _scenery.cove != null, "data: " + PixelAssets.last_error)
 	# Smaller than a real world: that makes no difference around the start.
 	var o := WorldPlanner.Options.from_tuning(defaults())
-	o.world_tiles = 2048
+	o.world_tiles = tiles
 	var plan := LandStore.plan_for(folder, _world, o, seed_value, race)
 	var store := LandStore.new(plan, _world, _terrain, folder)
 	store.scenery = _scenery
@@ -288,10 +288,7 @@ func test_the_mud_has_no_straight_edges() -> void:
 	for seed_value: int in [42, 81]:
 		var cove := _store(seed_value).start_cove()
 		# How far along the way the deep mud begins and ends, from side to side.
-		var way := Vector2i.ZERO
-		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-			if cove.piece_at(Vector2i(cove.posts[0].floor()) + d) == "gate" and cove.piece_at(Vector2i(cove.posts[0].floor()) + d * 5) == "valley":
-				way = d
+		var way := cove.inland
 		var near: Dictionary[int, int] = {}
 		var far: Dictionary[int, int] = {}
 		for y: int in cove.size.y:
@@ -543,6 +540,23 @@ func test_the_way_out_leads_to_where_a_road_has_room() -> void:
 		var home := store.start_home()
 		check(home != null and home.road.size() >= Homestead.SHORTEST, "seed %d: a road" % seed_value)
 		check(home != null and home.road[0].distance_to(store.start_cove().exit) < 3.0, "seed %d: from the end of the mud" % seed_value)
+
+
+## The world is planned around it (David, Dec 24).
+func test_the_whole_first_beach_is_where_land_is_kept_for_it() -> void:
+	# On 30 the hero wakes up on a spit, which the rocks cut in two.
+	for at: Array in [[30, "human", 4096], [5, "orc", 2048], [22, "elf", 2048]]:
+		var store := _store(at[0], "", at[1], at[2])
+		var kept := store.plan.place_of(LandStore.FIRST_BEACH, at[1])
+		var cove := store.start_cove()
+		check(kept != null and cove != null, "%s: there is one" % str(at))
+		if cove == null:
+			continue
+		eq(cove.inland, kept.inland, "%s: the way kept for it" % str(at))
+		var way := 0
+		for k: int in cove.cells:
+			way += int(k >= Cove.WAY and k != Cove.SEA)
+		check(way > 950, "%s: a valley of full size: %d" % [str(at), way])
 
 
 func test_every_shape_of_the_way_out_can_be_walked() -> void:

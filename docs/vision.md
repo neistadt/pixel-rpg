@@ -288,6 +288,10 @@ truth; propose changes via PR, don't silently diverge.
     (`WorldAtlas.knows_owners`, stored with the world) does the full map get a LANDS button. It colors the land already
     discovered by who owns it. The first innkeeper they speak to tells them. TUNE Worldgen turns the button on for testing.
   - Worlds from before keep their size and have no territories.
+- Set places (David, Dec 24): what is built by hand and has to be in every world is a `places` entry in `world.json`, and
+  the world is planned around it. The planner picks the best spot, mends the few cells that are wrong with it and
+  keeps rivers, cliffs, towns, dungeons and forts off (`WorldPlan.reserved`); the land there is made level. The first
+  one is the first beach with its valley, one for each race. How a place looks still varies from world to world.
 - While a new world is made, a bar shows how far it is; an existing one says "Returning to your world" (David, Dec 24).
 - Edges: one or two are ocean, the rest impassable mountains. Every river ends in the ocean.
 - Rivers (David, Dec 22: the first ones looked unnatural): a few rounds of running water carve

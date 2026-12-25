@@ -136,6 +136,9 @@ Keep it current when something important changes.
 - Towns (Dec 24): see vision "Towns". `scripts/screenshot.sh ... --seed=42 --hero=female,human,7
   --pose=land_town=human,square` (also elf, orc; instead of square: sign, shop, south, inn, smith, home..., inn1 = upstairs,
   inn_talk; a third word `food` or `drunk` fills the pouch). Claude's choices David hasn't weighed in on: what the four shops are, no fierce animals near towns, sizes.
+- Set places (Dec 24): see vision "Set places". To add one: an entry in `places` (`world.json`), a value for `where` in
+  `WorldDef.parse` and `WorldPlanner` (only "start" is known so far), then lay it over the land like `Cove`. Old worlds have
+  none, so whatever uses one has to cope without.
 - Territories, towns and the road (Dec 24): see vision "The larger world". `scripts/screenshot.sh ... --seed=42
   --pose=worldgen_owners` shows who owns what, `--pose=land_road=20` the road, `land_road=999` where the first town will
   stand. Planning a 4096-tile world takes about 2 s on the build machine (a 2048 one 0.6 s); tests use smaller worlds.

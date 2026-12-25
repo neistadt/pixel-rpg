@@ -55,6 +55,18 @@ class Placed:
 	var site: Vector2i = Vector2i.ZERO
 
 
+## Land kept for a set place ([WorldDef.SetPlace]).
+class Reserved:
+	extends RefCounted
+	var place: String = ""
+	## Whose heroes it is for ("" = everybody's).
+	var people: String = ""
+	## The level room (tiles of the world), which way inland is, and how far in from there the sea stays.
+	var room: Rect2i = Rect2i()
+	var inland: Vector2i = Vector2i.ZERO
+	var shore: int = 0
+
+
 var world_seed: int = 0
 ## Cells per side.
 var size: int = 0
@@ -76,6 +88,8 @@ var features: Array[Placed] = []
 ## Where a hero starts, by their people. In a world without territories: one, under "". Empty in
 ## worlds from before there were any.
 var origins: Dictionary[String, Origin] = {}
+## Set places. Worlds from before there were any have none.
+var reserved: Array[Reserved] = []
 ## Roads, as the plan cells (indices) they run through, to the middle of a side of a town's site.
 var roads: Array[PackedInt32Array] = []
 ## The beach the hero washes up on (see [method begin]).
@@ -106,6 +120,14 @@ func begin(race: String) -> void:
 ## The room of the town [param town] in tiles of the world.
 func site_of(town: Placed) -> Rect2i:
 	return Rect2i(tile_of(town.cell) - town.site / 2, town.site)
+
+
+## Where the set place [param id] is for heroes of [param race], or null.
+func place_of(id: String, race: String) -> Reserved:
+	for r: Reserved in reserved:
+		if r.place == id and r.people == race:
+			return r
+	return null
 
 
 ## Does any people own land here? Not in worlds from before that.
@@ -142,7 +164,10 @@ func to_bytes(def: WorldDef) -> PackedByteArray:
 	for id: String in origins:
 		var o: Origin = origins[id]
 		starts.append([id, o.start, o.distances, o.difficulties, o.pockets])
-	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list, side, passes, starts, roads])
+	var places: Array = []
+	for r: Reserved in reserved:
+		places.append([r.place, r.people, r.room, r.inland, r.shore])
+	var raw := var_to_bytes([world_seed, size, cell_tiles, kind, height, zone, down, flow, river_flow, river_point, start, zone_list, feature_list, side, passes, starts, roads, places])
 	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 
 
@@ -206,6 +231,15 @@ static func from_bytes(bytes: PackedByteArray, def: WorldDef) -> WorldPlan:
 			p.origins[str(item[0])] = o
 		p.roads.assign(d[16])
 		p.begin("")
+	if d.size() > 17:
+		for item: Array in d[17]:
+			var r := Reserved.new()
+			r.place = str(item[0])
+			r.people = str(item[1])
+			r.room = item[2]
+			r.inland = item[3]
+			r.shore = int(item[4])
+			p.reserved.append(r)
 	return p
 
 

@@ -111,8 +111,9 @@ class Option:
 
 
 ## Shuts in the beach around the wreck [param scene], or null if that would close off other land.
-## The same land always gives the same one. The way out leads in none of the directions [param but].
-static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef, but: Array[Vector2i] = []) -> Cove:
+## The same land always gives the same one. The way out leads in none of the directions [param but]. Where land is [param kept]
+## for it, it is always there: what it closes off then is a spit behind the beach, which you can swim to.
+static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef, but: Array[Vector2i] = [], kept: bool = false) -> Cove:
 	if scene.props.is_empty():
 		return null
 	var middle := scene.center
@@ -120,14 +121,14 @@ static func around(store: LandStore, scene: Scenery.Placed, def: CoveDef, but: A
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach, reach * 2 + 1)
 	var ocean := _ocean(store, land)
 	for part: float in PARTS:
-		var cove := _find(land, ocean, scene, def.smaller(part), reach, but)
+		var cove := _find(land, ocean, scene, def.smaller(part), reach, but, kept)
 		if cove != null:
 			cove.open_sea(store)
 			return cove
 	return null
 
 
-static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scenery.Placed, def: CoveDef, reach: int, but: Array[Vector2i]) -> Cove:
+static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scenery.Placed, def: CoveDef, reach: int, but: Array[Vector2i], kept: bool) -> Cove:
 	var hero := scene.hero - land.corner
 	var level := land.tier[hero.y * land.side + hero.x]
 	var options: Array[Option] = []
@@ -152,14 +153,17 @@ static func _find(land: DungeonSite.Around, ocean: PackedByteArray, scene: Scene
 	options.sort_custom(func(a: Option, b: Option) -> bool: return a.cost < b.cost)
 	# The best ones, then some of all the others: neighbors often fail for the same reason.
 	var skip := maxi(1, ceili(float(options.size() - TRIES / 4) / (TRIES * 3 / 4)))
+	var first: Cove = null
 	var k := 0
-	while k < options.size():
+	while k < options.size() and (k < TRIES / 4 or not kept):
 		var cove := _lay(land, ocean, def, options[k], reach, scene)
+		cove.level = level
 		k += 1 if k < TRIES / 4 else skip
 		if cove._keeps_ways(land):
-			cove.level = level
 			return cove
-	return null
+		if first == null:
+			first = cove
+	return first if kept else null
 
 
 ## 1 for each cell of [param land] with water of the ocean.
