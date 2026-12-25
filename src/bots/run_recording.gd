@@ -16,6 +16,8 @@ const MOST_BYTES := 64 * 1024 * 1024
 const CONTENT: Array[String] = ["content/enemies.json", "content/animals.json", "content/weapons.json",
 	"content/shields.json", "content/arrows.json", "content/pickups.json", "content/stats.json"]
 const INTS_PER_CHANGE := 6
+## What [member info] says "kind" is for the last moments of a player's game, sent with a bug ([PlayRecorder]).
+const REPORT := "report"
 
 ## What it shows, for lists: id, bot, style, goal, result, seconds... (see [method BotRun.info]).
 var info: Dictionary = {}
@@ -32,12 +34,16 @@ var arena: Dictionary = {}
 ## Rule steps, and how many of them make a second.
 var steps: int = 0
 var step_rate: int = 120
+## See [member HeroControls.fine].
+var fine: int = 1
 ## Every change of the thumbs: step, thumb x, thumb y, acts, way, stat.
 var changes: PackedInt32Array = []
 ## [step, [WorldSnapshot], bytes of a [SavedGame] (empty in an arena)], in order.
 var frames: Array[Array] = []
 ## Moments worth jumping to: [step, what].
 var marks: Array[Array] = []
+## What was on the screen when a bug was reported (WebP), or empty.
+var picture: PackedByteArray = []
 var _last: Vector2i = Vector2i.ZERO
 var _known: Dictionary = {}
 
@@ -52,7 +58,11 @@ func note_controls(step: int, c: HeroControls) -> void:
 ## Adds how [param w] is before step [param step]. Enemies that did nothing since the last one take
 ## no room.
 func add_frame(step: int, w: GameWorld, ranged: bool) -> void:
-	var s := WorldSnapshot.take(w, ranged)
+	add_snapshot(step, WorldSnapshot.take(w, ranged), SavedGame.of(w))
+
+
+## The same with a [param s] from [method WorldSnapshot.take], which it changes.
+func add_snapshot(step: int, s: Dictionary, game: SavedGame) -> void:
 	var known: Dictionary = {}
 	var list: Array = []
 	for d: Dictionary in s["enemies"]:
@@ -61,14 +71,13 @@ func add_frame(step: int, w: GameWorld, ranged: bool) -> void:
 		known[uid] = d
 	_known = known
 	s["enemies"] = list
-	var game := SavedGame.of(w)
 	frames.append([step, s, game.to_bytes() if game != null else PackedByteArray()])
 
 
 func to_bytes() -> PackedByteArray:
 	var raw := var_to_bytes({
 		"info": info, "tuning": tuning, "gear": gear, "look": look, "seed": world_seed, "content": content, "land": land, "arena": arena,
-		"steps": steps, "rate": step_rate, "changes": changes, "frames": frames, "marks": marks,
+		"steps": steps, "rate": step_rate, "changes": changes, "frames": frames, "marks": marks, "fine": fine, "picture": picture,
 	})
 	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 
@@ -103,6 +112,8 @@ static func from_bytes(bytes: PackedByteArray) -> RunRecording:
 	r.changes = d["changes"]
 	r.frames.assign(d["frames"])
 	r.marks.assign(d["marks"])
+	r.fine = maxi(1, int(d.get("fine", 1)))
+	r.picture = d.get("picture", PackedByteArray())
 	var known: Dictionary = {}
 	for f: Array in r.frames:
 		var s: Dictionary = f[1]
@@ -115,6 +126,11 @@ static func from_bytes(bytes: PackedByteArray) -> RunRecording:
 		s["enemies"] = list
 		known = now
 	return r
+
+
+## The last moments of a player's game, not a bot's run.
+func is_report() -> bool:
+	return str(info.get("kind", "")) == REPORT
 
 
 func seconds() -> float:
@@ -169,6 +185,43 @@ func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 				var none := PackedByteArray()
 				none.resize(site.map.width * site.map.height)
 				land[file] = site.to_bytes(none)
+
+
+## Takes along the part of the world in [param folder] that was in play while the hero was on [param tiles], as it is now.
+func pack_land_near(folder: String, def: WorldDef, tiles: Array[Vector2i]) -> void:
+	var plan := LandStore.stored_plan(folder, def)
+	var chunks: Dictionary[Vector2i, bool] = {}
+	var around := Rect2i(tiles[0], Vector2i.ONE)
+	for tile: Vector2i in tiles:
+		# One more on each side: the window in play moves with the hero.
+		var corner := LandStream.corner_for(tile) - Vector2i.ONE
+		for y: int in LandWindow.CHUNKS + 2:
+			for x: int in LandWindow.CHUNKS + 2:
+				chunks[corner + Vector2i(x, y)] = true
+		around = around.merge(Rect2i(corner * LandChunk.SIZE, Vector2i.ONE * (LandWindow.CHUNKS + 2) * LandChunk.SIZE))
+	for file: String in DirAccess.get_files_at(folder):
+		if not file.ends_with(".bin") or file == SavedGame.FILE:
+			continue
+		var bytes := FileAccess.get_file_as_bytes(folder.path_join(file))
+		var name := file.get_basename().split("_")
+		if name[0] == "land":
+			var group := Vector2i(int(name[1]), int(name[2]))
+			var stored: Variant = bytes_to_var(bytes) if around.intersects(Rect2i(group * LandStore.GROUP * LandChunk.SIZE, Vector2i.ONE * LandStore.GROUP * LandChunk.SIZE)) else null
+			var near: Dictionary = {}
+			for at: Vector2i in stored if stored is Dictionary else {}:
+				if chunks.has(at):
+					near[at] = stored[at]
+			if near.is_empty():
+				continue
+			bytes = var_to_bytes(near)
+		elif name[0] == "dungeon" and not around.grow(FortSite.FAR + FortPlan.MOST).has_point(plan.tile_of(Vector2i(int(name[1]), int(name[2])))):
+			continue
+		elif file == LandStore.PLAN_FILE:
+			# Rivers and slopes look a little further than the land they are on.
+			var from := around.position / plan.cell_tiles
+			plan.keep_only(Rect2i(from, around.end / plan.cell_tiles - from).grow(12))
+			bytes = plan.to_bytes(def)
+		land[file] = bytes
 
 
 ## The arena [param map] as data, and back.

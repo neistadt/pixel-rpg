@@ -28,6 +28,7 @@ var _handed: bool = false
 
 func _init(recording: RunRecording) -> void:
 	run = recording
+	controls.fine = run.fine
 
 
 func done() -> bool:
@@ -152,6 +153,7 @@ func _arrive(w: GameWorld, ranged_now: bool, swap: Callable) -> void:
 	# The thumbs as they were left before.
 	_change = 0
 	controls = HeroControls.new()
+	controls.fine = run.fine
 	pressing = false
 	if step > 0:
 		_read(step - 1)
