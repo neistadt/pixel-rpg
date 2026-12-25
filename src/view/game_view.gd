@@ -5708,7 +5708,7 @@ func _stage_land_dungeon() -> void:
 	shot_ready = _smoke_frames > 480
 
 
-## Screenshots of a town, "land_town=<people>,<where>": square, sign, shop, south, or a
+## Screenshots of a town, "land_town=<people>,<where>" (or "<people>:<n>", their nth town from 0): square, sign, shop, south, or a
 ## role with a storey ("inn1") or with whoever is there talking ("inn_talk"). A third word "food" or "drunk": what the hero carries.
 func _stage_town() -> void:
 	if _world.land == null:
@@ -5721,7 +5721,11 @@ func _stage_town() -> void:
 	var where := parts[1] if parts.size() > 1 else "square"
 	var store := _world.land.store
 	if _smoke_frames == 60:
-		warp_to(store.plan.site_of(store.plan.first_town(parts[0])).position + Vector2i(36, 30))
+		var who := parts[0].get_slice(":", 0)
+		var theirs := store.plan.features.filter(func(f: WorldPlan.Placed) -> bool: return f.people == who and f.site == store.towns.size)
+		var nth := int(parts[0].get_slice(":", 1)) if ":" in parts[0] else 0
+		var chosen: WorldPlan.Placed = theirs[mini(nth, theirs.size() - 1)]
+		warp_to(store.plan.site_of(chosen).position + Vector2i(36, 30))
 	if _smoke_frames < 200 or _world.land.loading:
 		return
 	_world.clear_enemies()
