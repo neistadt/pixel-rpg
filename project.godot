@@ -16,6 +16,7 @@ driver/mix_rate=48000
 
 [debug]
 
+file_logging/enable_file_logging=true
 gdscript/warnings/untyped_declaration=2
 
 [display]

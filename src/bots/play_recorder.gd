@@ -1,11 +1,13 @@
 class_name PlayRecorder
 extends RefCounted
-## Keeps the last half minute of a player's game while they play, as a [RunRecording]: what their thumbs
+## Keeps the last half minute of a player's game while they play, as a [RunRecording], and longer what happened: what their thumbs
 ## did in every step ([HeroControls]) and a [WorldSnapshot] every few seconds. It is only in memory, and thrown away
 ## unless they report a bug ([BugReport]). Only games in the larger world are kept.
 
 ## Seconds of play to go back.
 const KEEP := 30.0
+## Seconds to go back for what happened ([PlayLog]).
+const HISTORY := 600.0
 
 
 ## The game from one snapshot to the next.
@@ -92,7 +94,7 @@ func _start_piece(w: GameWorld, ranged: bool) -> void:
 		_pieces.pop_front()
 	var old := 0
 	var rows := w.play_log.rows
-	while old < rows.size() and rows[old].t < w.time - KEEP:
+	while old < rows.size() and rows[old].t < w.time - HISTORY:
 		old += 1
 	w.play_log.rows = rows.slice(old)
 

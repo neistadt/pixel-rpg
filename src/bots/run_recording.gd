@@ -42,8 +42,6 @@ var changes: PackedInt32Array = []
 var frames: Array[Array] = []
 ## Moments worth jumping to: [step, what].
 var marks: Array[Array] = []
-## What was on the screen when a bug was reported (WebP), or empty.
-var picture: PackedByteArray = []
 var _last: Vector2i = Vector2i.ZERO
 var _known: Dictionary = {}
 
@@ -77,7 +75,7 @@ func add_snapshot(step: int, s: Dictionary, game: SavedGame) -> void:
 func to_bytes() -> PackedByteArray:
 	var raw := var_to_bytes({
 		"info": info, "tuning": tuning, "gear": gear, "look": look, "seed": world_seed, "content": content, "land": land, "arena": arena,
-		"steps": steps, "rate": step_rate, "changes": changes, "frames": frames, "marks": marks, "fine": fine, "picture": picture,
+		"steps": steps, "rate": step_rate, "changes": changes, "frames": frames, "marks": marks, "fine": fine,
 	})
 	return var_to_bytes([FORMAT, raw.size(), raw.compress(FileAccess.COMPRESSION_ZSTD)])
 
@@ -113,7 +111,6 @@ static func from_bytes(bytes: PackedByteArray) -> RunRecording:
 	r.frames.assign(d["frames"])
 	r.marks.assign(d["marks"])
 	r.fine = maxi(1, int(d.get("fine", 1)))
-	r.picture = d.get("picture", PackedByteArray())
 	var known: Dictionary = {}
 	for f: Array in r.frames:
 		var s: Dictionary = f[1]
@@ -187,7 +184,7 @@ func pack_land(folder: String, terrain: TerrainDef, fort: FortDef) -> void:
 				land[file] = site.to_bytes(none)
 
 
-## Takes along the part of the world in [param folder] that was in play while the hero was on [param tiles], as it is now.
+## Takes along the plan of the world in [param folder] and the land that was in play while the hero was on [param tiles], as it is now.
 func pack_land_near(folder: String, def: WorldDef, tiles: Array[Vector2i]) -> void:
 	var plan := LandStore.stored_plan(folder, def)
 	var chunks: Dictionary[Vector2i, bool] = {}
@@ -216,11 +213,6 @@ func pack_land_near(folder: String, def: WorldDef, tiles: Array[Vector2i]) -> vo
 			bytes = var_to_bytes(near)
 		elif name[0] == "dungeon" and not around.grow(FortSite.FAR + FortPlan.MOST).has_point(plan.tile_of(Vector2i(int(name[1]), int(name[2])))):
 			continue
-		elif file == LandStore.PLAN_FILE:
-			# Rivers and slopes look a little further than the land they are on.
-			var from := around.position / plan.cell_tiles
-			plan.keep_only(Rect2i(from, around.end / plan.cell_tiles - from).grow(12))
-			bytes = plan.to_bytes(def)
 		land[file] = bytes
 
 

@@ -243,17 +243,6 @@ static func from_bytes(bytes: PackedByteArray, def: WorldDef) -> WorldPlan:
 	return p
 
 
-## Forgets the lie of the land outside [param area] (cells): what is left is small enough to send along with a bug
-## report, and land inside it is made as before. Zones, coasts and features stay everywhere.
-func keep_only(area: Rect2i) -> void:
-	for i: int in kind.size():
-		if not area.has_point(cell_at(i)):
-			height[i] = 0.0
-			down[i] = -1
-			flow[i] = 0
-			river_point[i] = Vector2.ZERO
-
-
 ## The tile in the middle of plan cell [param cell].
 func tile_of(cell: Vector2i) -> Vector2i:
 	return cell * cell_tiles + Vector2i.ONE * (cell_tiles / 2)

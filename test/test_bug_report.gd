@@ -37,7 +37,7 @@ func test_the_last_half_minute_can_be_played_again() -> void:
 	run.world.save_land()
 	var bytes := recorder.recording(run.world, run.gear.ranged_active, run._folder).to_bytes()
 	run.clean_up()
-	check(bytes.size() < 250000, "small enough for a few comments, not %d bytes" % bytes.size())
+	check(bytes.size() < 1500000, "small enough to send, not %d bytes" % bytes.size())
 	var r := RunRecording.from_bytes(bytes)
 	check(r.is_report() and r.seconds() >= 30.0 and r.seconds() <= 33.0, "goes back half a minute, not %.1f s" % r.seconds())
 	var gear := shared._gear()
@@ -100,33 +100,30 @@ func test_every_title_starts_the_same() -> void:
 	eq(BugReport.title_of("[bug] Hero stuck", ""), "Hero stuck", "not twice")
 	eq(BugReport.title_of("", "He fell\nand fell"), "He fell", "from the description")
 	eq(BugReport.title_of("", " "), BugReport.NO_TITLE, "nothing")
-	check(BugReport.write("Stuck", "", {}, [], null).title == "[Bug] Stuck", "prefix")
+	check(BugReport.write("Stuck", "", {}, [], {}).title == "[Bug] Stuck", "prefix")
 
 
-func test_a_report_brings_its_recording_unless_the_player_says_no() -> void:
+func _row(t: float, what: String) -> PlayLog.Row:
 	var row := PlayLog.Row.new()
+	row.t = t
 	row.kind = "hurt"
-	row.what = "boar bump"
-	var none := BugReport.write("Stuck", "Help", {"Build": 1300}, [row], null, "the player left it out")
-	check(none.comments.is_empty() and not none.body.contains("boar bump") and none.body.contains("left it out"), "nothing goes along")
-	var run := RunRecording.new()
-	run.info = {"kind": RunRecording.REPORT}
+	row.what = what
+	return row
+
+
+func test_a_report_brings_its_files_unless_the_player_says_no() -> void:
+	var rows: Array[PlayLog.Row] = [_row(10.0, "old crab"), _row(100.0, "boar bump")]
+	var none := BugReport.write("Stuck", "Help", {"Build": 1300}, rows, {}, "the player left it out")
+	check(none.files.is_empty() and not none.body.contains("boar bump") and none.body.contains("left it out") and not none.body.contains(BugReport.FILES), "nothing goes along")
 	var noise := PackedByteArray()
 	for i: int in 120000:
 		noise.append(randi() % 256)
-	run.picture = noise
-	var full := BugReport.write("Stuck", "x".repeat(100000), {"Build": 1300}, [row], run)
-	check(full.body.contains("boar bump"), "says what happened")
-	check(full.body.contains("seconds and the world around the hero are in the comments below") and full.body.contains("\n| | |\n|---|---|\n"), "what scripts/bug_report.py looks for to tidy it up")
-	check(full.comments.size() == 3 and full.body.length() < 65536, "in pieces GitHub takes")
+	var full := BugReport.write("Stuck", "x".repeat(100000), {"Build": 1300}, rows, {"bug.run": noise, "log.txt": "hello".to_utf8_buffer()})
+	check(full.body.contains("boar bump") and not full.body.contains("old crab"), "says what happened in the last half minute")
+	check(full.body.contains("\n%s\n" % BugReport.FILES) and full.body.length() < 60000, "what the server takes")
 	var path := full.save(FOLDER)
 	eq(Array(BugReport.waiting(FOLDER)), [path], "waits on the device")
-	var back := BugReport.read(path)
-	var code := ""
-	for c: String in back.comments:
-		check(c.length() < 65536, "a comment GitHub takes")
-		code += c.get_slice("```\n", 1).get_slice("\n```", 0)
-	eq(RunRecording.from_bytes(Marshalls.base64_to_raw(code)).picture, noise, "comes back whole")
+	eq(BugReport.read(path).files, full.files, "comes back whole")
 	DirAccess.remove_absolute(path)
 
 
@@ -150,7 +147,7 @@ func _waiting_report() -> BugReport:
 	var r := BugReport.new()
 	r.title = "[Bug] Stuck"
 	r.body = "Help"
-	r.comments = ["one", "two"]
+	r.files = {"log.txt": "hello".to_utf8_buffer()}
 	r.save(FOLDER.path_join("waiting"))
 	return r
 
@@ -177,7 +174,7 @@ func test_a_report_is_sent_whole_and_waits_until_it_can_be() -> void:
 	eq(s.asked[0], s.asked[3], "the same id every time")
 	eq([s.asked[0][0], s.asked[0][2]], ["/api/bug-reports", mine], "with the pass")
 	var whole: Dictionary = s.asked[0][1]
-	eq([whole["title"], whole["body"], whole["comments"]], ["[Bug] Stuck", "Help", ["one", "two"]], "all of it")
+	eq([whole["title"], whole["body"], whole["files"]], ["[Bug] Stuck", "Help", {"log.txt": "aGVsbG8="}], "all of it")
 	check(RegEx.create_from_string("^[A-Za-z0-9-]{8,64}$").search(str(whole["id"])) != null, "an id the server takes")
 	s.answers = [[400, {}]]
 	s.send_all()

@@ -1,8 +1,8 @@
 class_name BugReport
 extends RefCounted
 ## A bug a player reports from the game, as a GitHub issue: their words, what they were playing on, what happened last and,
-## unless they say no, a [RunRecording] of the last half minute. The recording is text in comments under the
-## issue, because the API takes no files; `scripts/bug_report.py` makes a file of it again, on GitHub too (docs/bug-reports.md).
+## unless they say no, files with what is needed to see it again. The server keeps those and links them in the issue;
+## `scripts/bug_report.py` gets them (docs/bug-reports.md).
 ##
 ## This only writes it and keeps it on the device; [BugSender] sends it.
 
@@ -12,36 +12,28 @@ const NO_TITLE := "No title"
 ## GitHub takes 256 and 65536 characters.
 const MOST_TITLE := 200
 const MOST_WORDS := 20000
-const PART := 60000
-## Begins every comment with a part of the recording: number, and how many there are.
-const PART_MARK := "<!-- pixel-rpg recording %d/%d -->"
+## The server puts the picture and the links to the files here.
+const FILES := "<!-- files -->"
 
 var title: String = ""
 var body: String = ""
-## Comments with the recording, in order.
-var comments: Array[String] = []
+## Name (.webp, .run, .json or .txt) -> bytes.
+var files: Dictionary[String, PackedByteArray] = {}
 
 
-## [param facts]: name -> text, for the table. [param rows]: what happened lately. [param run]: null if the player keeps it to
-## themselves or there is none ([param why_not] says which).
-static func write(typed_title: String, words: String, facts: Dictionary, rows: Array[PlayLog.Row], run: RunRecording, why_not: String = "") -> BugReport:
+## [param facts]: name -> text, for the table. [param rows]: what happened lately. [param along]: what goes along, empty if the player
+## keeps it to themselves or there is nothing ([param why_not] says which).
+static func write(typed_title: String, words: String, facts: Dictionary, rows: Array[PlayLog.Row], along: Dictionary[String, PackedByteArray], why_not: String = "") -> BugReport:
 	var r := BugReport.new()
 	r.title = TITLE_PREFIX + title_of(typed_title, words)
+	r.files = along
 	var text := words.strip_edges().left(MOST_WORDS)
-	var out: Array[String] = [text if text != "" else "_No description._", "", "| | |", "|---|---|"]
+	var out: Array[String] = [text if text != "" else "_No description._", "", FILES if not along.is_empty() else "No recording: %s." % why_not, "", "| | |", "|---|---|"]
 	for key: String in facts:
 		out.append("| %s | %s |" % [key, _cell(str(facts[key]))])
-	if run != null:
-		var code := Marshalls.raw_to_base64(run.to_bytes())
-		var many := ceili(float(code.length()) / PART)
-		for i: int in many:
-			r.comments.append("%s\n<details><summary>Recording, part %d of %d</summary>\n\n```\n%s\n```\n\n</details>" % [PART_MARK % [i + 1, many], i + 1, many, code.substr(i * PART, PART)])
-		out.append_array(["", "The last %d seconds and the world around the hero are in the comments below (%d). `scripts/bug_report.py <number of this issue>` gets them." % [roundi(run.seconds()), many]])
-	else:
-		out.append_array(["", "No recording: %s." % why_not])
-	if run != null and not rows.is_empty():
+	if not along.is_empty() and not rows.is_empty():
 		out.append_array(["", "<details><summary>What happened last</summary>", "", "```"])
-		out.append_array(history(rows))
+		out.append_array(history(rows.filter(func(row: PlayLog.Row) -> bool: return row.t >= rows[-1].t - PlayRecorder.KEEP)).slice(-150))
 		out.append_array(["```", "", "</details>"])
 	r.body = "\n".join(out)
 	return r
@@ -60,7 +52,7 @@ static func title_of(typed: String, words: String) -> String:
 ## [param rows] as lines, the times counted back from the last one: "-12.3 s  hurt  boar bump  2  (hp 7/10, outdoors 812,340)".
 static func history(rows: Array[PlayLog.Row]) -> Array[String]:
 	var out: Array[String] = []
-	for row: PlayLog.Row in rows.slice(-150):
+	for row: PlayLog.Row in rows:
 		out.append("%6.1f s  %s  %s  %s  (hp %d/%d, %s %d,%d)" % [row.t - rows[-1].t, row.kind, row.what, String.num(row.amount, 2), row.hp, row.hp_max, row.place, row.tile.x, row.tile.y])
 	return out
 
@@ -70,7 +62,10 @@ static func _cell(text: String) -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"title": title, "body": body, "comments": comments}
+	var texts: Dictionary[String, String] = {}
+	for name: String in files:
+		texts[name] = Marshalls.raw_to_base64(files[name])
+	return {"title": title, "body": body, "files": texts}
 
 
 ## Null if [param d] isn't a report.
@@ -80,7 +75,9 @@ static func from_dict(d: Dictionary) -> BugReport:
 	var r := BugReport.new()
 	r.title = str(d["title"])
 	r.body = str(d["body"])
-	r.comments.assign(d.get("comments", []))
+	var texts: Dictionary = d.get("files", {})
+	for name: String in texts:
+		r.files[name] = Marshalls.base64_to_raw(str(texts[name]))
 	return r
 
 

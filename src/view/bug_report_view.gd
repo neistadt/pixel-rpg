@@ -8,7 +8,7 @@ signal closed
 ## [param with_play]: the world and the last half minute may go along.
 signal written(title: String, words: String, with_play: bool)
 
-const INCLUDE := "Include my world and the last 30 seconds"
+const INCLUDE := "Include my world and my last minutes"
 const PUBLIC := "Everybody can read reports on GitHub, with your name there."
 const NOTHING_TO_SHOW := "There is no game to include from here."
 

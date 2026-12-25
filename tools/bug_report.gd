@@ -1,6 +1,5 @@
 extends SceneTree
-## What is in the recording of a reported bug (scripts/bug_report.py gets it): a line for every snapshot, and the
-## picture of the screen beside it as picture.webp.
+## What is in the recording of a reported bug (scripts/bug_report.py gets it): a line for every snapshot.
 ##   godot --headless --path . -s res://tools/bug_report.gd -- <file.run>
 
 
@@ -11,10 +10,6 @@ func _initialize() -> void:
 		print("Not a recording this build can read")
 		quit(1)
 		return
-	if not r.picture.is_empty():
-		var f := FileAccess.open(path.get_base_dir().path_join("picture.webp"), FileAccess.WRITE)
-		f.store_buffer(r.picture)
-		print("Picture: " + f.get_path())
 	print("Seed %d, %s, %.1f s, build %d" % [r.world_seed, r.look, r.seconds(), int(r.info.get("build", 0))])
 	print("Worn: %s, %s, %s, %s" % [r.gear.get("melee", ""), r.gear.get("ranged", ""), r.gear.get("shield", ""), r.gear.get("clothes", {})])
 	for frame: Array in r.frames:
