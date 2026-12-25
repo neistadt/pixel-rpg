@@ -4,9 +4,16 @@ Shaking the phone (F8 on a computer) opens a popup anywhere in the app: a title 
 and the last 30 seconds go along unless the player switches that off. Every title starts with `[Bug]` and every issue gets the
 label `in-game bug`.
 
-**State:** reports are written and kept on the device (`user://bug_reports`, one JSON file each: `title`, `body`, `labels`,
-`comments`). Sending them waits for David's choice of how the phone signs in to GitHub. Whoever sends one makes the issue, then
-posts `comments` under it in order, and deletes the file. No key goes in the app or the repo: both are public.
+## Sending
+
+David's choice (Dec 24): each phone sends with its player's own GitHub key, and **without a key shaking does nothing**. TUNE,
+Settings opens GitHub's page to make one (fine-grained, this repository only, Issues read and write) and takes it from the
+clipboard, after asking GitHub whether it works. The key is only in the app's private storage (`user://github_key`): never
+in the repo, the app, a report or a log.
+
+`BugSender` makes the issue, then posts the recording as comments, one a second, and writes down how far it came. Reports wait in
+`user://bug_reports` while there is no connection or the key has expired, and go out with the next report, or when the app is opened or
+comes back. For players who aren't testers a small server could take its place later; the reports stay the same.
 
 ## Go through them
 
@@ -35,5 +42,5 @@ or four comments: GitHub's API takes no files in issues.
 
 ## Code
 
-`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
+`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `BugSender` and `GitHubKey`, in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
 `scripts/screenshot.sh ... --report-bug=900` shows the popup over a keyboard 900 px high.

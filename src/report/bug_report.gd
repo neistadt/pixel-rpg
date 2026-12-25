@@ -4,7 +4,7 @@ extends RefCounted
 ## unless they say no, a [RunRecording] of the last half minute. The recording is text in comments under the
 ## issue, because the API takes no files; `scripts/bug_report.py` puts it together again (docs/bug-reports.md).
 ##
-## This only writes it and keeps it on the device. Sending it is somebody else's job.
+## This only writes it and keeps it on the device; [BugSender] sends it.
 
 const TITLE_PREFIX := "[Bug] "
 ## Only reports from the game have it.
@@ -23,6 +23,9 @@ var body: String = ""
 var labels: Array[String] = [LABEL]
 ## Comments with the recording, in order.
 var comments: Array[String] = []
+## The issue it became (0 = none yet), and how many of the comments are there.
+var number: int = 0
+var commented: int = 0
 
 
 ## [param facts]: name -> text, for the table. [param rows]: what happened lately. [param run]: null if the player keeps it to
@@ -73,7 +76,7 @@ static func _cell(text: String) -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"title": title, "body": body, "labels": labels, "comments": comments}
+	return {"title": title, "body": body, "labels": labels, "comments": comments, "number": number, "commented": commented}
 
 
 ## Null if [param d] isn't a report.
@@ -85,6 +88,8 @@ static func from_dict(d: Dictionary) -> BugReport:
 	r.body = str(d["body"])
 	r.labels.assign(d.get("labels", []))
 	r.comments.assign(d.get("comments", []))
+	r.number = int(d.get("number", 0))
+	r.commented = int(d.get("commented", 0))
 	return r
 
 
@@ -94,10 +99,16 @@ static func from_dict(d: Dictionary) -> BugReport:
 func save(root: String = FOLDER) -> String:
 	DirAccess.make_dir_recursive_absolute(root)
 	var path := root.path_join("%d-%d.json" % [int(Time.get_unix_time_from_system()), Time.get_ticks_msec()])
-	var f := FileAccess.open(path, FileAccess.WRITE)
+	return path if write_to(path) else ""
+
+
+## Into a new file first, which then takes the old one's place.
+func write_to(path: String) -> bool:
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if f == null or not f.store_string(JSON.stringify(to_dict())):
-		return ""
-	return path
+		return false
+	f.close()
+	return DirAccess.rename_absolute(path + ".new", path) == OK
 
 
 ## The files of the reports that wait to be sent, oldest first.

@@ -1,7 +1,9 @@
 class_name BugReporter
 extends Node
 ## Waits for the phone to be shaken, lets the player say what is wrong ([BugReportView]) while everything stands still,
-## and keeps the finished [BugReport] on the device.
+## and has the finished [BugReport] sent ([BugSender]). Without a [GitHubKey] shaking does nothing at all (David, Dec 24).
+
+const GROUP := "bug_reporter"
 
 ## The longest side of the picture that goes along (px).
 const PICTURE := 1200
@@ -13,21 +15,60 @@ var _view: BugReportView
 var _settings := Stores.Settings.new()
 ## What was on the screen when the phone was shaken.
 var _picture: Image = null
+var sender := BugSender.new()
+var _has_key: bool = GitHubKey.read() != ""
 ## Dev screenshots.
 var ui_scale: float = 0.0
 
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group(GROUP)
+	add_child(sender)
+	sender.sent.connect(func(number: int) -> void: _say("Bug report sent: #%d" % number))
+	sender.stopped.connect(func(why: String) -> void: _say("Bug report kept for later: " + why))
+
+
+func _ready() -> void:
+	# What is left from last time.
+	sender.send_all()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_node_ready():
+		sender.send_all()
+
+
+func has_key() -> bool:
+	return _has_key
+
+
+## Checks [param pasted] and keeps it if it works. Returns "" or what is wrong with it.
+func take_key(pasted: String) -> String:
+	var problem := GitHubKey.problem(pasted)
+	if problem == "":
+		problem = await sender.check(pasted.strip_edges())
+	if problem != "":
+		return problem
+	if not GitHubKey.keep(pasted.strip_edges()):
+		return "The key could not be stored"
+	_has_key = true
+	sender.send_all()
+	return ""
+
+
+func forget_key() -> void:
+	GitHubKey.forget()
+	_has_key = false
 
 
 func _process(delta: float) -> void:
-	if _shake.update(Input.get_accelerometer(), _force(), delta):
+	if _has_key and _shake.update(Input.get_accelerometer(), _force(), delta):
 		open()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if (event as InputEventKey).keycode == KEY_F8 and event.is_pressed() and not event.is_echo():
+	if _has_key and (event as InputEventKey).keycode == KEY_F8 and event.is_pressed() and not event.is_echo():
 		open()
 
 
@@ -38,12 +79,8 @@ func _force() -> float:
 
 ## [param keyboard]: dev screenshots.
 func open(keyboard: int = 0) -> void:
-	if _view == null:
-		_view = BugReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
-		_view.keyboard_override = keyboard
-		_view.closed.connect(func() -> void: get_tree().paused = false)
-		_view.written.connect(_on_written)
-		add_child(_view)
+	_make_view()
+	_view.keyboard_override = keyboard
 	if _view.visible:
 		return
 	_picture = get_viewport().get_texture().get_image()
@@ -55,6 +92,19 @@ func open(keyboard: int = 0) -> void:
 	_view.open(game != null and (game.has_recent_play() or keyboard > 0))
 
 
+func _make_view() -> void:
+	if _view == null:
+		_view = BugReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
+		_view.closed.connect(func() -> void: get_tree().paused = false)
+		_view.written.connect(_on_written)
+		add_child(_view)
+
+
+func _say(line: String) -> void:
+	_make_view()
+	_view.say(line)
+
+
 ## False if there was nothing to close.
 func close() -> bool:
 	if _view == null or not _view.visible:
@@ -64,8 +114,11 @@ func close() -> bool:
 
 
 func _on_written(title: String, words: String, with_play: bool) -> void:
-	var is_kept := write(title, words, with_play).save() != ""
-	_view.say("Report saved" if is_kept else "The report could not be saved")
+	if write(title, words, with_play).save() == "":
+		_say("The bug report could not be saved")
+		return
+	_say("Sending the bug report...")
+	sender.send_all()
 
 
 func write(title: String, words: String, with_play: bool) -> BugReport:

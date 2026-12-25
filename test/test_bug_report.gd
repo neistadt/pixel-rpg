@@ -128,3 +128,100 @@ func test_a_report_brings_its_recording_unless_the_player_says_no() -> void:
 		code += c.get_slice("```\n", 1).get_slice("\n```", 0)
 	eq(RunRecording.from_bytes(Marshalls.base64_to_raw(code)).picture, noise, "comes back whole")
 	DirAccess.remove_absolute(path)
+
+
+## GitHub as far as [BugSender] knows it: answers with [member answers] in turn, then always 201.
+class PretendSender:
+	extends BugSender
+	var answers: Array[int] = []
+	var asked: Array[Array] = []
+
+	func _init() -> void:
+		super()
+		pause = 0.0
+		key_path = "user://test_github_key"
+		folder = FOLDER.path_join("waiting")
+
+	func _ask(_method: HTTPClient.Method, path: String, body: Dictionary, _key: String) -> Array:
+		asked.append([path, body])
+		var code := 201
+		if not answers.is_empty():
+			code = answers.pop_front()
+		return [code, {"number": 12} if code == 201 else {}]
+
+
+func _waiting_report() -> BugReport:
+	var r := BugReport.new()
+	r.title = "[Bug] Stuck"
+	r.body = "Help"
+	r.comments = ["one", "two"]
+	r.save(FOLDER.path_join("waiting"))
+	return r
+
+
+func test_a_report_is_sent_once_even_if_the_connection_breaks() -> void:
+	var s := PretendSender.new()
+	var told: Array[String] = []
+	s.sent.connect(func(number: int) -> void: told.append("sent %d" % number))
+	s.stopped.connect(func(why: String) -> void: told.append(why))
+	GitHubKey.forget(s.key_path)
+	_waiting_report()
+	s.send_all()
+	eq(s.asked.size(), 0, "nothing without a key")
+	GitHubKey.keep("github_pat_test", s.key_path)
+	s.answers = [0]
+	s.send_all()
+	eq(told, [BugSender.NO_CONNECTION] as Array[String], "says so")
+	s.answers = [201, 201, 0]
+	s.send_all()
+	eq(BugReport.waiting(s.folder).size(), 1, "still waits")
+	s.asked.clear()
+	s.send_all()
+	eq(s.asked, [["/repos/neistadt/pixel-rpg/issues/12/comments", {"body": "two"}]] as Array[Array], "only what was missing")
+	eq(told[-1], "sent 12", "the issue's number")
+	eq(BugReport.waiting(s.folder).size(), 0, "nothing waits any more")
+	_waiting_report()
+	s.answers = [401]
+	s.send_all()
+	eq(told[-1], BugSender.BAD_KEY, "an expired key")
+	# Files are named by the millisecond.
+	OS.delay_msec(2)
+	_waiting_report()
+	s.answers = [422]
+	s.send_all()
+	eq(BugReport.waiting(s.folder).size(), 1, "one that is turned down doesn't hold up the next")
+	eq(told[-1], BugSender.why_not(422), "but is told")
+	for path: String in BugReport.waiting(s.folder):
+		DirAccess.remove_absolute(path)
+	GitHubKey.forget(s.key_path)
+	s.free()
+
+
+func test_only_a_narrow_key_is_taken() -> void:
+	eq(GitHubKey.problem(" github_pat_11ABCDEFG0123456789_abcdefghijkl \n"), "", "a fine-grained one")
+	for bad: String in ["", "ghp_0123456789012345678901234567890123456789", "hello", "github_pat_11ABCDEFG0123456789\nX-Evil: 1"]:
+		check(GitHubKey.problem(bad) != "", "not '%s'" % bad)
+	var s := PretendSender.new()
+	s.answers = [422, 403, 401, 0]
+	var said: Array[String] = []
+	for i: int in 4:
+		said.append(await s.check("github_pat_x"))
+	eq(said[0], "", "may write issues")
+	check(said[1].contains("Issues") and said[2] != "" and said[3] == BugSender.NO_CONNECTION, "says what is wrong")
+	s.free()
+
+
+func test_no_shaking_without_a_key() -> void:
+	var kept := GitHubKey.read()
+	GitHubKey.forget()
+	var without := BugReporter.new()
+	check(not without.has_key(), "no key")
+	without.free()
+	GitHubKey.keep("github_pat_test")
+	var with := BugReporter.new()
+	check(with.has_key(), "a key")
+	with.forget_key()
+	check(not with.has_key() and GitHubKey.read() == "", "forgotten")
+	with.free()
+	if kept != "":
+		GitHubKey.keep(kept)

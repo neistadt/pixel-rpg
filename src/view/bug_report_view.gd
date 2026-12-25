@@ -10,8 +10,6 @@ signal written(title: String, words: String, with_play: bool)
 
 const INCLUDE := "Include my world and the last 30 seconds"
 const PUBLIC := "Everybody can read reports on GitHub."
-## Until reports can be sent from here.
-const KEPT := "Kept on this phone for now."
 const NOTHING_TO_SHOW := "There is no game to include from here."
 
 var _ui_scale: float
@@ -89,7 +87,7 @@ func _init(ui_scale: float) -> void:
 	_side.add_child(buttons)
 	_cancel = _button("Cancel", Color.html("#333c57"), Color.html("#f4f4f4"), close)
 	buttons.add_child(_cancel)
-	_done = _button("Save", Color.html("#ffcd75"), Color.html("#1a1c2c"), func() -> void:
+	_done = _button("Send", Color.html("#ffcd75"), Color.html("#1a1c2c"), func() -> void:
 		close()
 		written.emit(_title.text, _words.text, _with_play)
 	)
@@ -132,7 +130,7 @@ func open(has_play: bool) -> void:
 		old.queue_free()
 	if has_play:
 		_include.add_child(TouchControls.TuneToggle.new(INCLUDE, true, _ui_scale, func(on: bool) -> void: _with_play = on))
-	_note.text = " ".join([KEPT, PUBLIC] if has_play else [NOTHING_TO_SHOW, KEPT, PUBLIC])
+	_note.text = PUBLIC if has_play else NOTHING_TO_SHOW + " " + PUBLIC
 	_check()
 	visible = true
 	_lay_out()
@@ -141,14 +139,22 @@ func open(has_play: bool) -> void:
 
 ## A line at the top of the screen for a moment, once the popup is gone.
 func say(line: String) -> void:
+	for old: Node in _told.get_children():
+		old.queue_free()
 	var shown := Label.new()
 	shown.text = line
 	shown.add_theme_font_size_override("font_size", int(16 * _ui_scale))
 	shown.add_theme_color_override("font_color", Color.html("#ffcd75"))
 	shown.add_theme_stylebox_override("normal", _style)
+	shown.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	shown.custom_minimum_size.x = minf(get_viewport().get_visible_rect().size.x * 0.9, 420.0 * _ui_scale)
 	_told.add_child(shown)
 	shown.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, int(40 * _ui_scale))
-	get_tree().create_timer(2.5).timeout.connect(shown.queue_free)
+	get_tree().create_timer(4.0).timeout.connect(func() -> void:
+		if is_instance_valid(shown):
+			shown.queue_free()
+	)
 
 
 func close() -> void:
