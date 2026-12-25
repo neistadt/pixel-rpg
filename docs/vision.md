@@ -501,6 +501,9 @@ truth; propose changes via PR, don't silently diverge.
 - As built (`TownSite`, data in `towns.json`, houses in `homes.json`): the inn heads the square, a shop on each side of
   it, two more shops and two homes on the lane south of it, sometimes one more home behind. All doors face south. The
   world's seed picks who lives where, the furniture's variant, gardens and trees. A street leads in from each side.
+- Every town looks different (David, Dec 24): each people has six looks (`looks` in `towns.json`), enough for five towns
+  and a capital, dealt out in turn from a start the seed picks. A look has its own roof or crown colors, paving, square,
+  trees and gardens, and may be crooked, or have a wall or not. What stands on the square always leaves the waypoint free.
 - Kept free for later: the middle of the square (`TownSite.heart`, 7x7 tiles) for a waypoint, and a round stone floor
   in the inn (`stash()`) for the magic stash.
 - Tiny bits of character (David: "a wide variety"): every shop has a sign with its own name, every way in a sign with the

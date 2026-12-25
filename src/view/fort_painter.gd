@@ -86,26 +86,33 @@ func _init(def: FortDef) -> void:
 		_foot.fill_rect(Rect2i(0, y, T, 1), Color(C_LINE, 0.42 - 0.08 * y))
 
 
-static func _load(path: String) -> Image:
+static func _load(path: String, colors: Dictionary[int, Color] = {}) -> Image:
 	var sprite := PixelAssets.parse_sprite(PixelAssets.read_text(path))
 	if sprite == null:
 		push_error("Bad sprite %s: %s" % [path, PixelAssets.last_error])
 		return Image.create_empty(T, T, false, Image.FORMAT_RGBA8)
-	var image := PixelAssets.make_image(sprite)
+	var own: Dictionary = {}
+	for key: String in sprite.palette if not colors.is_empty() else {}:
+		var usual: Color = sprite.palette[key]
+		if colors.has(usual.to_rgba32()):
+			own[key] = colors[usual.to_rgba32()]
+	var image := PixelAssets.make_image(sprite, own)
 	image.convert(Image.FORMAT_RGBA8)
 	return image
 
 
-## The whole fort from outside.
-func outside(plan: FortPlan) -> Picture:
+## The whole fort from outside. [param colors]: see [member HomeSite.colors].
+func outside(plan: FortPlan, colors: Dictionary[int, Color] = {}) -> Picture:
 	if plan.face != "":
-		return _portrait(plan)
+		return _portrait(plan, colors)
 	return _paint(plan, plan.levels())
 
 
 ## A home from outside: its picture, and its shadow on the land.
-func _portrait(plan: FortPlan) -> Picture:
-	var face: Image = _drawn("res://assets/" + plan.face)
+func _portrait(plan: FortPlan, colors: Dictionary[int, Color]) -> Picture:
+	var path := "res://assets/" + plan.face
+	# Not kept: every town has its own.
+	var face: Image = _drawn(path) if colors.is_empty() else _load(path, colors)
 	_plan = plan
 	_limit = 1
 	_out = Picture.new()

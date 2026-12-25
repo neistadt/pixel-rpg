@@ -92,6 +92,26 @@ func test_the_same_world_has_the_same_town() -> void:
 		check(kinds.size() > 5, "%s: not all alike (%d)" % [people, kinds.size()])
 
 
+func test_no_two_towns_of_a_people_look_alike() -> void:
+	for people: String in _shared().towns.peoples:
+		var looks: Array[TownDef.People] = _shared().towns.peoples[people].looks
+		# Five towns and a capital.
+		check(looks.size() >= 6, "%s have %d looks" % [people, looks.size()])
+		var seen: Dictionary[String, bool] = {}
+		for nth: int in looks.size():
+			var t := TownSite.build(_shared().towns, _shared().tales, people, AT, 7, "", nth)
+			check(not seen.has(t.look), "%s twice: %s" % [people, t.look])
+			seen[t.look] = true
+			# They have room for nearly all of what is on their square.
+			var wanted := looks.filter(func(l: TownDef.People) -> bool: return l.look == t.look)[0] as TownDef.People
+			var there := 0
+			for item: TownDef.Item in wanted.square:
+				var at := Vector2(t.corner) + TownSite.SQUARE.floor() + item.at
+				if t.props.any(func(p: Scenery.Prop) -> bool: return p.def == item.prop and p.at.is_equal_approx(at)):
+					there += 1
+			check(there >= wanted.square.size() - 3, "%s, %s: %d of %d things on the square" % [people, t.look, there, wanted.square.size()])
+
+
 func test_town_houses_can_be_lived_in() -> void:
 	for kind: String in _shared().homes.kinds:
 		if kind.get_slice("_", 0) not in PEOPLES:

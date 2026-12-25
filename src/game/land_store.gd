@@ -249,19 +249,22 @@ func towns_in(area: Rect2i) -> Array[TownSite]:
 	var out: Array[TownSite] = []
 	if towns == null or tales == null:
 		return out
+	var before: Dictionary[String, int] = {}
 	for f: WorldPlan.Placed in plan.features:
 		if towns.peoples.has(f.people) and f.site == towns.size:
-			_add_town(out, area, f.people, plan.site_of(f).position, f.name)
+			var nth: int = before.get(f.people, 0)
+			before[f.people] = nth + 1
+			_add_town(out, area, f.people, plan.site_of(f).position, f.name, nth)
 	for one: Array in extra_towns:
-		_add_town(out, area, str(one[0]), one[1], "")
+		_add_town(out, area, str(one[0]), one[1], "", int(one[2]) if one.size() > 2 else 0)
 	return out
 
 
-func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String) -> void:
+func _add_town(to: Array[TownSite], area: Rect2i, people: String, at: Vector2i, called: String, nth: int) -> void:
 	if not Rect2i(at, towns.size).grow(TownSite.EDGE).intersects(area):
 		return
 	if not _towns.has(at):
-		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called)
+		_towns[at] = TownSite.build(towns, tales, people, at, plan.world_seed, called, nth)
 	to.append(_towns[at])
 
 

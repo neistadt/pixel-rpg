@@ -152,7 +152,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `waypoint` | the zone or town whose waypoint the hero woke | how many are awake now |
 | `travel` | the zone or town they went to from another waypoint (bots don't travel yet) | tiles between the two |
 | `discovered` | the zone, or the id of the feature (dungeon, fort, town...), found for the first time | XP |
-| `town` | came into a town: its people, its name and the id of what it is known for (`town_tales.json`) | |
+| `town` | came into a town: its people, its name, the id of what it is known for (`town_tales.json`) and its look (`towns.json`) | |
 | `folk` | spoke to somebody in a town: inn, smith, food, cloth, hunt, herbs (who runs it), or guest, family, child, folk. Bots don't yet | how often before, and once more |
 | `food` | given or had, and what (`foods.json`); drunk, sobered up. Bots don't eat yet | given: portions carried; had: hit points it gives back |
 | `lands` | an innkeeper told the hero whose land is whose (the map can show it now), and that innkeeper's people | |
