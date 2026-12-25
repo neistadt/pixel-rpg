@@ -118,6 +118,7 @@ func test_a_report_brings_its_recording_unless_the_player_says_no() -> void:
 	run.picture = noise
 	var full := BugReport.write("Stuck", "x".repeat(100000), {"Build": 1300}, [row], run)
 	check(full.body.contains("boar bump"), "says what happened")
+	check(full.body.contains("seconds and the world around the hero are in the comments below") and full.body.contains("\n| | |\n|---|---|\n"), "what scripts/bug_report.py looks for to tidy it up")
 	check(full.comments.size() == 3 and full.body.length() < 65536, "in pieces GitHub takes")
 	var path := full.save(FOLDER)
 	eq(Array(BugReport.waiting(FOLDER)), [path], "waits on the device")
