@@ -1,14 +1,17 @@
 class_name TalkView
 extends MenuScreen
 ## What a neighbor says, or a signpost, in a box at the bottom of the screen while the world stands
-## still ([Quest.Talk]). A tap shows the rest of the page, then the next; after the last one the
-## hero's answers are buttons.
+## still ([Quest.Talk]). A tap shows the rest of what is being said, then goes on: a page too long for
+## the box comes in parts. After the last one the hero's answers are buttons.
 
 const PAD := 7.0
 const WIDE := 330.0
 const FACE := 48.0
 const LINE := 10.0
 const ANSWER := 17.0
+## How much of the screen's height the box may take, without the answers.
+const SHARE := 0.4
+const LEAST_LINES := 3
 ## Letters a second.
 const PACE := 70.0
 const WAYS: Array[String] = ["East", "North east", "North", "North west", "West", "South west", "South", "South east"]
@@ -17,6 +20,9 @@ var c_paper := Color.html("#2a2f45")
 var _world: GameWorld
 var _talk: Quest.Talk = null
 var _page: int = -1
+## The page in as many parts as the box needs, and which one is there.
+var _parts: Array[PackedStringArray] = []
+var _part: int = 0
 ## Told before a tap goes on or answers: func(number: int), 0 when it only goes on.
 var answering: Callable = func(_number: int) -> void: pass
 var _age: float = 0.0
@@ -49,6 +55,8 @@ func follow(world: GameWorld, face: Texture2D, dt: float) -> void:
 	if talk != _talk or talk.page != _page:
 		_talk = talk
 		_page = talk.page
+		_part = 0
+		_parts.clear()
 		_age = 0.0
 		_face = face
 		way = Vector2(world.map.home.yard_area().get_center() - world.map.home.post) if world.map.home != null else Vector2.ZERO
@@ -57,8 +65,37 @@ func follow(world: GameWorld, face: Texture2D, dt: float) -> void:
 	_shown = int(_age * PACE)
 
 
+## All of the part that is there.
 func _is_read() -> bool:
-	return _talk != null and _shown >= _talk.text().length()
+	if _talk == null or _parts.is_empty():
+		return false
+	return _shown >= "\n".join(_parts[_part]).length()
+
+
+func _is_whole() -> bool:
+	return _is_read() and _part == _parts.size() - 1
+
+
+## [param lines] in parts of at most [param room], about equally long.
+static func parts_of(lines: PackedStringArray, room: int) -> Array[PackedStringArray]:
+	var out: Array[PackedStringArray] = []
+	var count := maxi(1, ceili(float(lines.size()) / room))
+	var each := ceili(float(lines.size()) / count)
+	for i: int in count:
+		out.append(lines.slice(i * each, (i + 1) * each))
+	return out
+
+
+## A name in lines of at most [param chars]; what follows a comma goes below it.
+static func title_lines(title: String, chars: int) -> PackedStringArray:
+	if title.length() <= chars:
+		return PackedStringArray([title])
+	var out := PackedStringArray()
+	var comma := title.find(", ")
+	if comma > 0:
+		out.append_array(PixelText.wrap(title.left(comma + 1), chars))
+	out.append_array(PixelText.wrap(title.substr(comma + 2) if comma > 0 else title, chars))
+	return out
 
 
 ## The page is there at once (screenshots, and a tap).
@@ -72,7 +109,7 @@ func handle(event: InputEvent) -> void:
 	if key != null:
 		if key.pressed and not key.echo and (key.keycode == KEY_SPACE or key.keycode == KEY_J):
 			_go_on()
-		elif key.pressed and key.keycode >= KEY_1 and key.keycode <= KEY_4 and _is_read():
+		elif key.pressed and key.keycode >= KEY_1 and key.keycode <= KEY_4 and _is_whole():
 			_answer(key.keycode - KEY_1)
 		return
 	super.handle(event)
@@ -88,6 +125,10 @@ func _choose(id: String) -> void:
 func _go_on() -> void:
 	if not _is_read():
 		hurry()
+	elif not _is_whole():
+		_part += 1
+		_age = 0.0
+		_shown = 0
 	else:
 		answering.call(0)
 		_world.mission.next(_world)
@@ -107,14 +148,19 @@ func _draw() -> void:
 	var is_chest := _talk.who == "chest"
 	var w := minf(WIDE * u, _safe.size.x - 8.0 * u)
 	var chars := int((w / u - PAD * 3.0 - FACE) / (_font.width + 1))
-	var lines := PixelText.wrap(_talk.text(), chars)
+	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"])
+	var title := title_lines(called, chars)
+	var above := 4.0 + title.size() * LINE
+	_parts = parts_of(PixelText.wrap(_talk.text(), chars), maxi(LEAST_LINES, floori((_safe.size.y * SHARE / u - PAD * 2.0 - 8.0 - above) / LINE)))
+	_part = mini(_part, _parts.size() - 1)
+	var lines := _parts[_part]
 	# The answers are there from the last page on, once it has been read; side by side where they fit.
 	var answers: Array[PackedStringArray] = []
 	var in_row := 2 if _talk.answers.size() > 1 and w / u > 260.0 else 1
 	var each := (w - (PAD * 2.0 + 4.0 * (in_row - 1)) * u) / in_row
 	var most := int((each / u - 10.0) / (_font.width + 1))
 	var rows: Array[float] = []
-	for a: String in _talk.answers if _talk.is_last() else ([] as Array[String]):
+	for a: String in _talk.answers if _talk.is_last() and _part == _parts.size() - 1 else ([] as Array[String]):
 		var wrapped := PixelText.wrap(a, most)
 		if answers.size() % in_row == 0:
 			rows.append(0.0)
@@ -123,7 +169,8 @@ func _draw() -> void:
 	var high := 0.0
 	for r: float in rows:
 		high += r + 3.0
-	var body := maxf(FACE, 14.0 + lines.size() * LINE)
+	# As high as its longest part, the first.
+	var body := maxf(FACE, above + _parts[0].size() * LINE)
 	var size := Vector2(w, (PAD * 2.0 + body + (high + 4.0 if high > 0.0 else 8.0)) * u)
 	var box := Rect2(Vector2(roundf(_safe.get_center().x - w / 2.0), _safe.end.y - size.y - 4.0 * u).round(), size)
 	top = box.position.y
@@ -143,8 +190,10 @@ func _draw() -> void:
 	elif _face != null:
 		draw_texture_rect(_face, face.grow(-u), false)
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)
-	_text(_talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"]), at, u, c_gold)
-	at.y += 14.0 * u
+	for line: String in title:
+		_text(line, at, u, c_gold)
+		at.y += LINE * u
+	at.y += 4.0 * u
 	var left := _shown
 	for line: String in lines:
 		_text(line.left(maxi(0, left)), at, u, c_white)

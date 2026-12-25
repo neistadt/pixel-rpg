@@ -2666,7 +2666,10 @@ func _find_forts(origin: Vector2, s: float) -> void:
 	for prop: Scenery.Prop in map.props:
 		var at := (prop.at - Vector2(map.origin)) * T
 		var body := Rect2(at.x, -at.y - prop.def.size.y * T, prop.def.size.x * T, prop.def.size.y * T)
-		if not body.grow(3.0 * T).intersects(view):
+		# What lies flat has no size, however large its picture is.
+		var tex: Texture2D = _textures.get("prop:" + prop.def.id)
+		var seen := body.merge(Rect2(at.x, -at.y - tex.get_height(), tex.get_width(), tex.get_height())) if tex != null else body
+		if not seen.grow(3.0 * T).intersects(view):
 			continue
 		if prop.def is FortDef.Piece and _in_fort == null:
 			# Under a roof, or behind one: then it is in the fort's picture.
@@ -5821,7 +5824,7 @@ func _stage_land_dungeon() -> void:
 	shot_ready = _smoke_frames > 480
 
 
-## Screenshots of a town, "land_town=<people>,<where>" (or "<people>:<n>", their nth town from 0): square, sign, shop, south, or a
+## Screenshots of a town, "land_town=<people>,<where>" (or "<people>:<n>", their nth town from 0): square, edge (half of its circle off a narrow screen), sign, shop, south, or a
 ## role with a storey ("inn1") or with whoever is there talking ("inn_talk"). A third word "food" or "drunk": what the hero carries.
 func _stage_town() -> void:
 	if _world.land == null:
@@ -5848,6 +5851,8 @@ func _stage_town() -> void:
 		var storey := 0
 		if where == "sign":
 			to = Vector2(town.signs[-1].at) + Vector2(0.5, -1.0)
+		elif where == "edge":
+			to = Vector2(town.heart) + Vector2(9.5, -3.5)
 		elif where == "south":
 			to = Vector2(town.corner) + Vector2(36.0, 7.0)
 		elif where == "shop":

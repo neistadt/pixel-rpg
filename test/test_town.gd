@@ -65,6 +65,13 @@ func test_every_door_can_be_reached() -> void:
 			for c: Vector2i in town.streets:
 				check(seen.has(c), "%s: people get out of %s" % [name, c - town.corner])
 			check(town.stash().has_area(), name + ": room in the inn")
+			for i: int in range(1, town.props.size()):
+				check(town.props[i].at.y <= town.props[i - 1].at.y, name + ": what stands behind is drawn first")
+			for p: Scenery.Prop in town.props:
+				if p.def.id == "town_sign_town":
+					for post: Scenery.Prop in town.props:
+						if post.def.id in ["town_gatepost", "town_pole"]:
+							check(not Rect2(p.at, Vector2(3, 1)).grow(0.9).has_point(post.at + Vector2(0.5, 0.5)), "%s: a sign beside the post at %s" % [name, post.at - Vector2(town.corner)])
 			eq(town.signs.size(), 9, name + ": a sign at every shop, the inn and every way in")
 
 
@@ -173,6 +180,22 @@ func test_names_and_words_come_out_whole() -> void:
 
 
 ## Whose trade it is always says so.
+## On a phone held upright (David, Dec 24: "runs off the edge of the screen").
+func test_signs_fit_on_a_narrow_screen() -> void:
+	const NARROW := 150.0
+	var font := PixelAssets.parse_font(FileAccess.get_file_as_string("res://assets/ui/font5x7.json"))
+	for people: String in PEOPLES:
+		for seed_value: int in SEEDS:
+			for sign: TownSite.Sign in _town(people, seed_value).signs:
+				for text: String in [sign.title, sign.below]:
+					var lines := TownView.lines_for(font, text, NARROW)
+					eq(" ".join(lines), text, "all of it, no word cut")
+					for line: String in lines:
+						check(PixelText.width(font, line) <= NARROW, "fits: " + line)
+	eq(TownView.lines_for(font, "The best medlar fritters in the land", 400.0).size(), 1, "one line where there is room")
+	eq(TownView.lines_for(font, "The best medlar fritters in the land", 200.0), PackedStringArray(["The best medlar", "fritters in the land"]), "two about as long")
+
+
 func test_the_innkeeper_mentions_the_drink() -> void:
 	var tales := _shared().tales
 	for k: int in 300:
