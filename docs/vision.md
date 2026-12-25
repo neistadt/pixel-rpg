@@ -848,9 +848,8 @@ truth; propose changes via PR, don't silently diverge.
   publishes each `main` build as release `build-N`. The app checks GitHub for a
   newer `build-N` on resume and can install it. This is the only network call
   in the prototype; remove or gate it before a Play release.
-- **Backend (later):** Cloudflare Workers + D1 + Pages (creator portal).
-  Chosen because agents deploy autonomously and Cloudflare doesn't charge per
-  deploy.
+- **Backend:** a small server on Netlify in its own repository (`pixel-rpg-server`), so far for bug
+  reports, with a key for each player. The creator portal comes later.
 - **Google:** Play testing tracks, Play Integrity, Firebase
   Analytics / Crashlytics / Remote Config.
 - **Betas:** one codebase, experiences toggled by flags + content packs, each

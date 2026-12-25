@@ -1,7 +1,7 @@
 class_name BugReporter
 extends Node
 ## Waits for the phone to be shaken, lets the player say what is wrong ([BugReportView]) while everything stands still,
-## and has the finished [BugReport] sent ([BugSender]). Without a [GitHubKey] shaking does nothing at all (David, Dec 24).
+## and has the finished [BugReport] sent ([BugSender]). Without a [ReportKey] shaking does nothing at all (David, Dec 24).
 
 const GROUP := "bug_reporter"
 
@@ -16,7 +16,7 @@ var _settings := Stores.Settings.new()
 ## What was on the screen when the phone was shaken.
 var _picture: Image = null
 var sender := BugSender.new()
-var _has_key: bool = GitHubKey.read() != ""
+var _has_key: bool = ReportKey.read() != ""
 ## Dev screenshots.
 var ui_scale: float = 0.0
 
@@ -45,12 +45,12 @@ func has_key() -> bool:
 
 ## Checks [param pasted] and keeps it if it works. Returns "" or what is wrong with it.
 func take_key(pasted: String) -> String:
-	var problem := GitHubKey.problem(pasted)
+	var problem := ReportKey.problem(pasted)
 	if problem == "":
 		problem = await sender.check(pasted.strip_edges())
 	if problem != "":
 		return problem
-	if not GitHubKey.keep(pasted.strip_edges()):
+	if not ReportKey.keep(pasted.strip_edges()):
 		return "The key could not be stored"
 	_has_key = true
 	sender.send_all()
@@ -58,7 +58,7 @@ func take_key(pasted: String) -> String:
 
 
 func forget_key() -> void:
-	GitHubKey.forget()
+	ReportKey.forget()
 	_has_key = false
 
 

@@ -143,8 +143,8 @@ class PretendSender:
 		key_path = "user://test_github_key"
 		folder = FOLDER.path_join("waiting")
 
-	func _ask(_method: HTTPClient.Method, path: String, body: Dictionary, _key: String) -> Array:
-		asked.append([path, body])
+	func _ask(_method: HTTPClient.Method, url: String, body: Dictionary, _key: String) -> Array:
+		asked.append([url, body])
 		var code := 201
 		if not answers.is_empty():
 			code = answers.pop_front()
@@ -165,11 +165,11 @@ func test_a_report_is_sent_once_even_if_the_connection_breaks() -> void:
 	var told: Array[String] = []
 	s.sent.connect(func(number: int) -> void: told.append("sent %d" % number))
 	s.stopped.connect(func(why: String) -> void: told.append(why))
-	GitHubKey.forget(s.key_path)
+	ReportKey.forget(s.key_path)
 	_waiting_report()
 	s.send_all()
 	eq(s.asked.size(), 0, "nothing without a key")
-	GitHubKey.keep("github_pat_test", s.key_path)
+	ReportKey.keep("github_pat_test", s.key_path)
 	s.answers = [0]
 	s.send_all()
 	eq(told, [BugSender.NO_CONNECTION] as Array[String], "says so")
@@ -178,7 +178,7 @@ func test_a_report_is_sent_once_even_if_the_connection_breaks() -> void:
 	eq(BugReport.waiting(s.folder).size(), 1, "still waits")
 	s.asked.clear()
 	s.send_all()
-	eq(s.asked, [["/repos/neistadt/pixel-rpg/issues/12/comments", {"body": "two"}]] as Array[Array], "only what was missing")
+	eq(s.asked, [["https://api.github.com/repos/neistadt/pixel-rpg/issues/12/comments", {"body": "two"}]] as Array[Array], "only what was missing")
 	eq(told[-1], "sent 12", "the issue's number")
 	eq(BugReport.waiting(s.folder).size(), 0, "nothing waits any more")
 	_waiting_report()
@@ -194,14 +194,43 @@ func test_a_report_is_sent_once_even_if_the_connection_breaks() -> void:
 	eq(told[-1], BugSender.why_not(422), "but is told")
 	for path: String in BugReport.waiting(s.folder):
 		DirAccess.remove_absolute(path)
-	GitHubKey.forget(s.key_path)
+	ReportKey.forget(s.key_path)
+	s.free()
+
+
+func test_the_server_gets_a_report_whole() -> void:
+	var s := PretendSender.new()
+	var told: Array[String] = []
+	s.sent.connect(func(number: int) -> void: told.append("sent %d" % number))
+	s.stopped.connect(func(why: String) -> void: told.append(why))
+	ReportKey.keep("prpg_abcdefghijklmnopqrstuvwxyz234567", s.key_path)
+	_waiting_report()
+	s.answers = [0]
+	s.send_all()
+	eq(BugReport.waiting(s.folder).size(), 1, "waits without a connection")
+	s.send_all()
+	eq(s.asked.size(), 2, "one request each time")
+	eq(s.asked[0], s.asked[1], "the same id again")
+	eq(s.asked[1][0], "https://pixel-rpg-server.netlify.app/api/bug-reports", "to the server")
+	var whole: Dictionary = s.asked[1][1]
+	eq([whole["title"], whole["body"], whole["comments"]], ["[Bug] Stuck", "Help", ["one", "two"]], "all of it")
+	check(RegEx.create_from_string("^[A-Za-z0-9-]{8,64}$").search(str(whole["id"])) != null, "an id the server takes")
+	eq(told, [BugSender.NO_CONNECTION, "sent 12"] as Array[String], "says so")
+	eq(BugReport.waiting(s.folder).size(), 0, "nothing waits any more")
+	s.answers = [200, 401, 0]
+	var said: Array[String] = []
+	for i: int in 3:
+		said.append(await s.check("prpg_abcdefghijklmnopqrstuvwxyz234567"))
+	check(said[0] == "" and said[1].contains("know") and said[2] == BugSender.NO_CONNECTION, "checks a key")
+	ReportKey.forget(s.key_path)
 	s.free()
 
 
 func test_only_a_narrow_key_is_taken() -> void:
-	eq(GitHubKey.problem(" github_pat_11ABCDEFG0123456789_abcdefghijkl \n"), "", "a fine-grained one")
-	for bad: String in ["", "ghp_0123456789012345678901234567890123456789", "hello", "github_pat_11ABCDEFG0123456789\nX-Evil: 1"]:
-		check(GitHubKey.problem(bad) != "", "not '%s'" % bad)
+	eq(ReportKey.problem(" github_pat_11ABCDEFG0123456789_abcdefghijkl \n"), "", "GitHub's fine-grained one")
+	eq(ReportKey.problem("prpg_abcdefghijklmnopqrstuvwxyz234567"), "", "the server's")
+	for bad: String in ["", "prpg_short", "ghp_0123456789012345678901234567890123456789", "hello", "github_pat_11ABCDEFG0123456789\nX-Evil: 1"]:
+		check(ReportKey.problem(bad) != "", "not '%s'" % bad)
 	var s := PretendSender.new()
 	s.answers = [422, 403, 401, 0]
 	var said: Array[String] = []
@@ -213,16 +242,16 @@ func test_only_a_narrow_key_is_taken() -> void:
 
 
 func test_no_shaking_without_a_key() -> void:
-	var kept := GitHubKey.read()
-	GitHubKey.forget()
+	var kept := ReportKey.read()
+	ReportKey.forget()
 	var without := BugReporter.new()
 	check(not without.has_key(), "no key")
 	without.free()
-	GitHubKey.keep("github_pat_test")
+	ReportKey.keep("github_pat_test")
 	var with := BugReporter.new()
 	check(with.has_key(), "a key")
 	with.forget_key()
-	check(not with.has_key() and GitHubKey.read() == "", "forgotten")
+	check(not with.has_key() and ReportKey.read() == "", "forgotten")
 	with.free()
 	if kept != "":
-		GitHubKey.keep(kept)
+		ReportKey.keep(kept)

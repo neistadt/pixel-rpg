@@ -448,14 +448,14 @@ func _tab_settings() -> void:
 		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
 
 
-## The key that sends bug reports, and how hard to shake for one. Without a key there is no shaking.
+## The key that sends bug reports ([ReportKey]), and how hard to shake for one. Without a key there is no shaking.
 func _bug_settings() -> void:
 	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
 	if bugs == null:
 		return
 	var state := Label.new()
 	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_key() else "Bug reports: off, they need your GitHub key. On GitHub choose Only select repositories, pixel-rpg, then Generate token and copy it"
+	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_key() else "Bug reports: off, they need a player key. Copy yours, then paste it here"
 	_col.add_child(state)
 	if bugs.has_key():
 		var settings := _game.settings()
@@ -466,13 +466,11 @@ func _bug_settings() -> void:
 				settings.save()
 				return "%s: %s" % [shake_title, _format(v, 0.25)],
 			"%s: %s" % [shake_title, _format(settings.shake_force, 0.25)]))
-		_col.add_child(_button("Remove the GitHub key from this phone", func() -> void:
+		_col.add_child(_button("Remove the key from this phone", func() -> void:
 			bugs.forget_key()
 			_show_tab(_tab)
 		))
-		return
-	_col.add_child(_button("1. Make a key on GitHub", func() -> void: OS.shell_open(GitHubKey.PAGE)))
-	_col.add_child(_button("2. Paste the key", func() -> void:
+	_col.add_child(_button("Paste another key" if bugs.has_key() else "Paste the key", func() -> void:
 		state.text = "Checking the key..."
 		var problem := await bugs.take_key(DisplayServer.clipboard_get())
 		if problem == "":
