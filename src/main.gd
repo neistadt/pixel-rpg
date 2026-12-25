@@ -6,18 +6,26 @@ extends Node
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
+## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high)]
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
+## Shaking the phone reports a bug, wherever in the app (F8 on a computer).
+var _bugs: BugReporter
 
 
 var _screenshot_path: String = ""
 var _screenshot_frames: int = 0
 ## Screenshots of a recorded run: the second to jump to once it has started (-1 = none).
 var _replay_from: float = -1.0
+## Screenshots: how high the keyboard is under the popup to report a bug (px; -1 = no popup).
+var _report_keyboard: int = -1
 
 
 func _ready() -> void:
+	_bugs = BugReporter.new()
+	_bugs.screen = func() -> Node: return _current
+	add_child(_bugs)
 	var args := OS.get_cmdline_user_args()
 	for arg: String in args:
 		if arg.begins_with("--screenshot="):
@@ -31,6 +39,10 @@ func _ready() -> void:
 
 
 func _start_screenshot(args: PackedStringArray) -> void:
+	for arg: String in args:
+		if arg.begins_with("--report-bug"):
+			_bugs.ui_scale = 2.6
+			_report_keyboard = arg.trim_prefix("--report-bug").trim_prefix("=").to_int()
 	if args.has("--make-hero"):
 		_show_hero_step()
 		return
@@ -112,6 +124,8 @@ func _process(_delta: float) -> void:
 		game.watch_from(_replay_from)
 		_replay_from = -1.0
 	_screenshot_frames += 1
+	if _report_keyboard >= 0 and _screenshot_frames == 120:
+		_bugs.open(_report_keyboard)
 	var posed := game != null and game.pose != ""
 	if (posed and game.shot_ready) or (not posed and _screenshot_frames == 150) or _screenshot_frames == 590:
 		get_viewport().get_texture().get_image().save_png(_screenshot_path)
@@ -188,6 +202,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED and _current is GameView:
 		(_current as GameView).save_land()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if _bugs.close():
+			return
 		if _current is GameView:
 			if (_current as GameView).close_map():
 				return

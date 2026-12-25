@@ -115,6 +115,8 @@ static func style_name(id: String) -> String:
 ## "AVERAGE BOT, SWORD   1:05 / 20:00"
 func line() -> String:
 	var info := player.run.info
+	if player.run.is_report():
+		return "BUG REPORT   " + player.progress()
 	var who := "%s bot" % info.get("skill", "")
 	if info.has("style"):
 		who += ", " + style_name(str(info["style"]))

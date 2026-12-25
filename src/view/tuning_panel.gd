@@ -437,6 +437,13 @@ func _tab_settings() -> void:
 			_game.play_sound("pickup")
 			return "%s: %s" % [volume_title, _format(v, 0.05)],
 		"%s: %s" % [volume_title, _format(settings.sfx_volume, 0.05)]))
+	var shake_title := "Shake the phone this hard to report a bug (g; 0 = off)"
+	_col.add_child(TouchControls.TuneSlider.new(0.0, 4.0, 0.25, settings.shake_force, _ui_scale,
+		func(v: float) -> String:
+			settings.shake_force = v
+			settings.save()
+			return "%s: %s" % [shake_title, _format(v, 0.25)],
+		"%s: %s" % [shake_title, _format(settings.shake_force, 0.25)]))
 	var margin_title := "Screen edge margin (curved corners)"
 	_col.add_child(TouchControls.TuneSlider.new(0.0, 0.1, 0.01, settings.edge_margin, _ui_scale,
 		func(v: float) -> String:

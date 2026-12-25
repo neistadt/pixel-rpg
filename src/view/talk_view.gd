@@ -17,6 +17,8 @@ var c_paper := Color.html("#2a2f45")
 var _world: GameWorld
 var _talk: Quest.Talk = null
 var _page: int = -1
+## Told before a tap goes on or answers: func(number: int), 0 when it only goes on.
+var answering: Callable = func(_number: int) -> void: pass
 var _age: float = 0.0
 ## What the sign points along (world, y up).
 var _chest: ImageTexture = null
@@ -71,7 +73,7 @@ func handle(event: InputEvent) -> void:
 		if key.pressed and not key.echo and (key.keycode == KEY_SPACE or key.keycode == KEY_J):
 			_go_on()
 		elif key.pressed and key.keycode >= KEY_1 and key.keycode <= KEY_4 and _is_read():
-			_world.mission.choose(_world, key.keycode - KEY_1)
+			_answer(key.keycode - KEY_1)
 		return
 	super.handle(event)
 
@@ -80,14 +82,20 @@ func _choose(id: String) -> void:
 	if id == "on":
 		_go_on()
 	elif id.begins_with("say:"):
-		_world.mission.choose(_world, int(id.trim_prefix("say:")))
+		_answer(int(id.trim_prefix("say:")))
 
 
 func _go_on() -> void:
 	if not _is_read():
 		hurry()
 	else:
+		answering.call(0)
 		_world.mission.next(_world)
+
+
+func _answer(number: int) -> void:
+	answering.call(number)
+	_world.mission.choose(_world, number)
 
 
 func _draw() -> void:

@@ -46,7 +46,10 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 		var stream := LandStream.new(store)
 		stream.punctual = true
 		stream.home = store.plan.tile_of(store.plan.start)
-		w.enter_land(stream, r.world_seed, stream.home)
+		if r.is_report():
+			w.resume(stream, SavedGame.from_bytes(r.frames[0][2]))
+		else:
+			w.enter_land(stream, r.world_seed, stream.home)
 	return w
 
 

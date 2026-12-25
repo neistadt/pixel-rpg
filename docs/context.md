@@ -200,6 +200,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   runs", startable from the phone) and end in a one-page summary; David watches recorded runs in
   the game (title screen, BOT RUNS) to judge whether they play like people. The release
   `bot-runs` holds the newest recordings and data; each batch is kept as `bot-runs-<number>`.
+- Bug reports (Dec 25, `docs/bug-reports.md`): shaking the phone opens a popup to report a bug, with the world and the last 30
+  seconds to play it again. When David asks to go through the bugs, start in that file.
 - Previews: for artwork work, show David screenshots before any APK build. Web builds
   (GitHub Pages) are on demand, or offered when they'd help validate a specific change.
   Neither is built yet; build each the first time it's needed.

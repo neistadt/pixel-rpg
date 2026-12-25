@@ -107,7 +107,8 @@ the hero stronger goes into that order.
 
 The rules note what happens through `GameWorld.note(kind, what, amount)` ([PlayLog],
 `src/game/play_log.gd`). It doesn't know who is playing, so the same rows could later come from
-real players; nothing is collected or sent today, and only bot runs switch it on.
+real players; in a player's game the last half minute is kept in memory, and only leaves it
+with a bug they report (`docs/bug-reports.md`).
 
 **Every new feature that matters to how the game plays notes what it does**, so that runs can be
 evaluated. Add the kind here. A kind never changes its meaning.
