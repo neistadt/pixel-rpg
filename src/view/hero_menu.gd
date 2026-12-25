@@ -67,7 +67,7 @@ func _draw() -> void:
 	_centered("Level %d" % _world.leveling.level, y, u * 2.0, c_gold)
 	y += 24.0 * u
 	var free := _world.stats.left(_world.leveling.level, _world.tuning())
-	_button("points", "Points" if free <= 0 else "Points: %d to spend" % free, Rect2(left, y, w, BUTTON * u), true, c_gold if free > 0 else c_box)
+	_button("points", "Points" if free <= 0 else "Spend %d %s!" % [free, "point" if free == 1 else "points"], Rect2(left, y, w, BUTTON * u), true, c_gold if free > 0 else c_box)
 	y += row
 	var half := floorf((w - 5.0 * u) / 2.0)
 	_button("inventory", "Inventory", Rect2(left, y, half, BUTTON * u), true, c_box)

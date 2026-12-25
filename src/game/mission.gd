@@ -316,7 +316,7 @@ func _plan_trip(w: GameWorld) -> void:
 	if home == null or town == null or book == null:
 		return
 	var site := w.land.atlas.plan.site_of(town)
-	var built := w.land.store.towns_in(site)
+	var built := w.land.towns_in(site)
 	if built.is_empty():
 		return
 	var names := {"town": town.name, "known": built[0].story.known, "way": way_to(home.person, site.get_center()), "npc": story["npc"], "child": story["child"], "place": story["place"]}

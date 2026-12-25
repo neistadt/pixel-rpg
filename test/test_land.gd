@@ -435,7 +435,28 @@ func test_the_map_can_show_whose_land_is_whose() -> void:
 		colors.append(map._image.get_pixel(i % atlas.size, atlas.size - 1 - i / atlas.size))
 	check(colors[0] != colors[1], "told apart")
 	eq(map._image.get_pixel(0, 0).a, 0.0, "nothing of what is unknown")
+	# Told of all their lands: outlines and names, also where the hero hasn't been.
+	map.refresh(Vector2(400, 800), Rect2(0, 0, 400, 800), 1.0, false, Vector2.ZERO, 800.0)
+	for id: String in ["human", "elf", "orc"]:
+		check(not map._lands[id].is_empty(), id + " have an outline")
+		var middle := map._land_middles[id]
+		eq(plan.zones[plan.zone_at(Vector2i(middle))].people, id, "the name is on their land")
+		check(map._shown.has_point(middle * plan.cell_tiles), "the map reaches there")
+		for k: int in range(0, map._lands[id].size(), 2):
+			# No border between two zones of theirs: that would be a detail.
+			var a := map._lands[id][k]
+			var along := map._lands[id][k + 1] - a
+			var beside := Vector2(along.y, along.x) / 2.0
+			var sides: Array[bool] = []
+			for at: Vector2 in [a + along / 2.0 + beside, a + along / 2.0 - beside]:
+				var zone := plan.zone_at(Vector2i(at.floor()))
+				sides.append(zone != WorldPlan.NO_ZONE and plan.zones[zone].people == id)
+			if sides[0] == sides[1]:
+				check(false, "a line inside the land of " + id)
+				break
 	map.show_owners(false)
+	map.refresh(Vector2(400, 800), Rect2(0, 0, 400, 800), 1.0, false, Vector2.ZERO, 800.0)
+	check(not map._shown.has_point(map._land_middles["orc"] * plan.cell_tiles), "and no further than what was seen without it")
 	check(map._image.get_data() == before, "and back")
 	check(not atlas.knows_owners, "a stranger doesn't know")
 	atlas.knows_owners = true

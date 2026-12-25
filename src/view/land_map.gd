@@ -12,6 +12,9 @@ const NEAR := 7.0
 const NAMES_FROM := 1.5
 ## How much of a color is whose land it is.
 const OWNED := 0.7
+## The same where the hero hasn't been: only that somebody lives there.
+const HEARSAY := 0.22
+const ROAD := Color("#DDBB82")
 ## The map reaches at least this far around a mark (tiles).
 const MARK_ROOM := 24.0
 ## No dungeon there (see [method entrance_near]).
@@ -58,6 +61,15 @@ var _painted: int = 0
 var owners: bool = false
 ## The peoples ("" = nobody) whose land was seen.
 var _owners_seen: Dictionary[String, bool] = {}
+## What the hero was told of each people's land ([method _hear_of_lands]): its outline (cells, y up), the middle of it (cell),
+## how far it reaches (cells), and a picture of it all, one pixel per cell. No more than that: what is there is for the hero to find.
+var _lands: Dictionary[String, PackedVector2Array] = {}
+var _land_middles: Dictionary[String, Vector2] = {}
+var _lands_reach: Rect2 = Rect2()
+var _lands_texture: ImageTexture = null
+## All roads (pairs of points in tiles), and those the hero has seen.
+var roads: PackedVector2Array = PackedVector2Array()
+var _seen_roads: PackedVector2Array = PackedVector2Array()
 ## The whole plan, made the first time the debug map is shown.
 var _plan_texture: ImageTexture = null
 ## The part of [member _outlines] the hero has seen.
@@ -96,6 +108,10 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 		_outlines = outlines(atlas.plan, atlas.visited)
 		_outlined = atlas.visited.size()
 	_seen_lines = seen_part(_outlines, atlas)
+	_seen_roads.clear()
+	for k: int in range(0, roads.size(), 2):
+		if atlas.has_seen(Vector2i(((roads[k] + roads[k + 1]) / 2.0).floor())):
+			_seen_roads.append_array([roads[k], roads[k + 1]])
 	_hero = tile
 	center = tile
 	visible = true
@@ -108,6 +124,7 @@ func picture(atlas: WorldAtlas) -> Texture2D:
 		_image = Image.create_empty(atlas.size, atlas.size, false, Image.FORMAT_RGBA8)
 		_texture = ImageTexture.create_from_image(_image)
 		_plan_texture = null
+		_lands_texture = null
 		_outlined = -1
 		_seen_count.clear()
 		_seen_sum.clear()
@@ -142,6 +159,41 @@ func show_owners(on: bool) -> void:
 		_texture.update(_image)
 
 
+## Where everybody lives, as told to the hero (David, Dec 25: outlines, no details).
+func _hear_of_lands() -> void:
+	var plan := _atlas.plan
+	_lands.clear()
+	_land_middles.clear()
+	_lands_reach = Rect2()
+	var image := Image.create_empty(plan.size, plan.size, false, Image.FORMAT_RGBA8)
+	for who: WorldDef.People in _world_def().peoples:
+		var theirs := {}
+		var sum := Vector2.ZERO
+		var cells := 0
+		for id: int in plan.zones.size():
+			if plan.zones[id].people == who.id:
+				theirs[id] = true
+		if theirs.is_empty():
+			continue
+		for i: int in plan.zone.size():
+			if theirs.has(plan.zone[i]):
+				var c := plan.cell_at(i)
+				image.set_pixel(c.x, plan.size - 1 - c.y, Color(who.color, HEARSAY))
+				sum += Vector2(c)
+				cells += 1
+				var at := Rect2(Vector2(c), Vector2.ONE)
+				_lands_reach = at if _lands_reach.size == Vector2.ZERO else _lands_reach.merge(at)
+		_lands[who.id] = outlines(plan, theirs, true)
+		# In the middle of the zone nearest to the middle of it all, so that it is on their land.
+		var middle := sum / cells
+		var best := Vector2.INF
+		for id: int in theirs:
+			if Vector2(plan.zones[id].center).distance_to(middle) < best.distance_to(middle):
+				best = Vector2(plan.zones[id].center)
+		_land_middles[who.id] = best
+	_lands_texture = ImageTexture.create_from_image(image)
+
+
 func _seen_spots() -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var first := _atlas.known.position / WorldAtlas.SPOT + Vector2i.ONE * WorldAtlas.MARGIN
@@ -165,6 +217,10 @@ func refresh(screen: Vector2, safe: Rect2, unit: float, warp: bool, tile: Vector
 	if _warp and _plan_texture == null:
 		_plan_texture = ImageTexture.create_from_image(WorldPreview.paint(_world_def(), _atlas.plan, WorldPreview.LAND))
 	_shown = Rect2(0.0, 0.0, _tiles(), _tiles()) if _warp else Rect2(_atlas.known)
+	if owners:
+		if _lands_texture == null:
+			_hear_of_lands()
+		_shown = _shown.merge(Rect2(_lands_reach.position * _atlas.plan.cell_tiles, _lands_reach.size * _atlas.plan.cell_tiles))
 	for m: Array in marks:
 		_shown = _shown.merge(Rect2(Vector2(m[1] as Vector2i), Vector2.ONE).grow(MARK_ROOM))
 	center = _clamped(center)
@@ -253,8 +309,8 @@ func _world_def() -> WorldDef:
 
 
 ## The lines (pairs of points, in cells, y up) around each of [param zones], except along the
-## rim of the world: nothing says where that is.
-static func outlines(plan: WorldPlan, zones: Dictionary) -> PackedVector2Array:
+## rim of the world: nothing says where that is. As [param one] piece only around all of them together.
+static func outlines(plan: WorldPlan, zones: Dictionary, one: bool = false) -> PackedVector2Array:
 	var lines := PackedVector2Array()
 	for y: int in plan.size:
 		for x: int in plan.size:
@@ -266,7 +322,7 @@ static func outlines(plan: WorldPlan, zones: Dictionary) -> PackedVector2Array:
 				var other := plan.zone_at(Vector2i(x, y) + side)
 				if other == WorldPlan.NO_ZONE and plan.is_rim(Vector2i(x, y) + side):
 					continue
-				if other == z or (zones.has(other) and (side.x < 0 or side.y < 0)):
+				if other == z or (zones.has(other) and (one or side.x < 0 or side.y < 0)):
 					continue
 				var a := Vector2(x + maxi(side.x, 0), y + maxi(side.y, 0))
 				lines.append(a)
@@ -352,6 +408,8 @@ func _draw() -> void:
 	var world := Rect2(_to_screen(Vector2(0.0, _tiles())), Vector2.ONE * _tiles() * _px())
 	if _warp:
 		draw_texture_rect(_plan_texture, world, false, DIM)
+	if owners and _lands_texture != null:
+		draw_texture_rect(_lands_texture, world, false)
 	# The picture reaches past the world's edges.
 	draw_texture_rect(_texture, world.grow(WorldAtlas.MARGIN * WorldAtlas.SPOT * _px()), false)
 	var cell := float(plan.cell_tiles)
@@ -361,6 +419,17 @@ func _draw() -> void:
 		for p: Vector2 in borders:
 			lines.append(_to_screen(p * cell))
 		draw_multiline(lines, MapView.BORDER, maxf(1.0, _unit * 0.5))
+	if not _seen_roads.is_empty():
+		var lines := PackedVector2Array()
+		for p: Vector2 in _seen_roads:
+			lines.append(_to_screen(p))
+		draw_multiline(lines, ROAD, maxf(_unit * 0.75, _px() * 2.0))
+	if owners:
+		for id: String in _lands:
+			var lines := PackedVector2Array()
+			for p: Vector2 in _lands[id]:
+				lines.append(_to_screen(p * cell))
+			draw_multiline(lines, _owner_color(id).lightened(0.25), maxf(1.0, _unit))
 	if _warp:
 		for f: WorldPlan.Placed in plan.features:
 			if not _atlas.entrances.has(f.cell) and not _atlas.towns.has(f.cell):
@@ -380,6 +449,9 @@ func _draw() -> void:
 	for f: WorldPlan.Placed in plan.features:
 		if _atlas.towns.has(f.cell):
 			_draw_town(f)
+	if owners:
+		for id: String in _land_middles:
+			_draw_people(id)
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
 			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
@@ -394,11 +466,23 @@ func _draw() -> void:
 		_text("TAP A PLACE TO GO THERE", Vector2(_safe.position.x + _unit * 3.0, _bottom - _unit * 12.0), _unit, WorldPreview.TEXT)
 
 
-## Which color is whose, for the lands seen so far.
+## Who lives there, in the middle of their land.
+func _draw_people(id: String) -> void:
+	var title := _world_def().people(id).name.to_upper()
+	var wide := PixelText.width(_font, title) * _unit
+	var at := _to_screen(_land_middles[id] * _atlas.plan.cell_tiles) - Vector2(wide / 2.0, 4.0 * _unit)
+	var room := Rect2(at, Vector2(wide, 9.0 * _unit))
+	if _named.any(func(other: Rect2) -> bool: return other.intersects(room)):
+		return
+	_named.append(room)
+	_text(title, at.round(), _unit, _owner_color(id).lightened(0.55))
+
+
+## Which color is whose: every people the hero was told of, and nobody's land once some was seen.
 func _draw_owners() -> void:
 	var at := _safe.position + Vector2(3.0, 24.0) * _unit
 	for id: String in _world_def().peoples.map(func(p: WorldDef.People) -> String: return p.id) + [""]:
-		if not _owners_seen.has(id):
+		if not _owners_seen.has(id) and not _lands.has(id):
 			continue
 		_marker(at + Vector2(3.0, 3.5) * _unit, _owner_color(id))
 		var who := _world_def().people(id)

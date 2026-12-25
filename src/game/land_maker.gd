@@ -96,6 +96,8 @@ var _sites: Dictionary[Vector2i, Rect2i] = {}
 var _reserved: Dictionary[Vector2i, Array] = {}
 ## Chunk -> the pieces of road in or near it: from, to, from, to... (tiles of the world).
 var _roads: Dictionary[Vector2i, PackedVector2Array] = {}
+## Each of the plan's roads as it winds over the land (tiles).
+var traced: Array[PackedVector2Array] = []
 ## Ground roles used all the time.
 var _shallow: int
 var _deep: int
@@ -240,18 +242,29 @@ func _find_sites() -> void:
 			_reserved[c].append(r)
 
 
+## Every road as short straight pieces (pairs of points, in tiles), for the map.
+func road_lines() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for road: PackedVector2Array in traced:
+		for k: int in range(1, road.size()):
+			out.append_array([road[k - 1], road[k]])
+	return out
+
+
 ## Turns the plan's roads into short straight pieces that wind, but not beside a ridge, where the
 ## only way is through the middle of the pass, nor into the town.
 func _trace_roads() -> void:
 	const PIECES := 5
 	for road: PackedInt32Array in _plan.roads:
+		var from_town := _plan.features.any(func(f: WorldPlan.Placed) -> bool: return f.site != Vector2i.ZERO and _plan.index(f.cell) == road[0])
 		var points := PackedVector2Array()
 		for k: int in road.size():
 			var at := Vector2(_plan.tile_of(_plan.cell_at(road[k])))
-			if k < road.size() - 2 and not _near_ridge(_plan.cell_at(road[k])):
+			if k < road.size() - 2 and (k > 1 or not from_town) and not _near_ridge(_plan.cell_at(road[k])):
 				at += Vector2(_luck(Vector2i(road[k], k), 7) - 0.5, _luck(Vector2i(road[k], k), 8) - 0.5) * _plan.cell_tiles * 0.7
 			points.append(at)
 		var last := points[0]
+		var winds := PackedVector2Array([last])
 		for k: int in range(1, points.size() - 1):
 			# From halfway to this point to halfway to the next.
 			var a := (points[k - 1] + points[k]) / 2.0 if k > 1 else points[0]
@@ -262,12 +275,14 @@ func _trace_roads() -> void:
 				var to := a.lerp(points[k], t).lerp(points[k].lerp(b, t), t)
 				if k == points.size() - 2:
 					to = a.lerp(points[k], t * 2.0) if t <= 0.5 else points[k].lerp(b, t * 2.0 - 1.0)
+				winds.append(to)
 				var area := Rect2i(Vector2i(last.min(to).floor()), Vector2i((last - to).abs().ceil()))
 				for c: Vector2i in _chunks_in(area.grow(PAD + _world.territories.road)):
 					if not _roads.has(c):
 						_roads[c] = PackedVector2Array()
 					_roads[c].append_array([last, to])
 				last = to
+		traced.append(winds)
 
 
 func _near_ridge(cell: Vector2i) -> bool:
@@ -664,6 +679,38 @@ func _mark_road(d: Draft, pieces: PackedVector2Array) -> void:
 					continue
 				d.road[i] = way
 				d.deep[i] = 0
+
+
+## Lays the roads over the finished land of [param area] (tiles; cells row by row): that isn't stored, so
+## roads look the same in worlds from before. Not through water, over stairs or into a town.
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray) -> void:
+	var paved := _terrain.ground_index("road")
+	var half := _world.territories.road / 2.0
+	for chunk: Vector2i in _chunks_in(Rect2i(area.position, area.size - Vector2i.ONE)):
+		var pieces: PackedVector2Array = _roads.get(chunk, PackedVector2Array())
+		var room := Rect2i(chunk * SIZE, Vector2i.ONE * SIZE).intersection(area)
+		var town: Rect2i = _sites.get(chunk, Rect2i())
+		for k: int in range(0, pieces.size(), 2):
+			var from := Vector2i((pieces[k].min(pieces[k + 1]) - Vector2.ONE * (half + 1.0)).floor()).max(room.position)
+			var to := Vector2i((pieces[k].max(pieces[k + 1]) + Vector2.ONE * (half + 1.0)).ceil()).min(room.end - Vector2i.ONE)
+			for y: int in range(from.y, to.y + 1):
+				for x: int in range(from.x, to.x + 1):
+					var i := (y - area.position.y) * area.size.x + x - area.position.x
+					if solid[i] == 1 or town.has_point(Vector2i(x, y)) or not can_pave(_terrain.grounds[ground[i]]):
+						continue
+					if _is_on(Vector2i(x, y), pieces[k], pieces[k + 1], half):
+						ground[i] = paved
+
+
+## Can a road lie on that ground?
+static func can_pave(g: GroundDef) -> bool:
+	return g.walkable and not g.wade and not g.swim and not g.id.begins_with("ramp") and not g.id.begins_with("cave")
+
+
+## Is [param tile] on the road from [param a] to [param b]? Its sides are ragged.
+func _is_on(tile: Vector2i, a: Vector2, b: Vector2, half: float) -> bool:
+	var c := Vector2(tile) + Vector2(0.5, 0.5)
+	return c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) <= half + _rises.get_noise_2d(tile.x * 3.0, tile.y * 3.0) * 0.6
 
 
 ## Lays the road's ground, with stairs where it meets a cliff.

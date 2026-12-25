@@ -484,19 +484,6 @@ func _forget() -> void:
 		DirAccess.remove_absolute(FOLDER)
 
 
-func test_past_the_tutorial_the_hero_is_out_with_the_sword() -> void:
-	var store := _store(42)
-	var gear := _gear()
-	gear.apply_dict(Equipment.NOTHING)
-	gear.take("short_sword")
-	var w := _game(store, gear, store.start_cove().exit)
-	var tile := Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin
-	eq(tile, store.start_cove().exit, "at the way out")
-	check(["", "exit"].has(w.map.cove.piece_at(tile)), "past the mud")
-	eq(w.weapon.id, "short_sword", "in hand")
-	eq(w.pickups.size(), 0, "none on the beach")
-
-
 func test_nothing_is_in_the_way_while_the_hero_wakes_up() -> void:
 	for seed_value: int in [1, 74]:
 		var store := _store(seed_value)

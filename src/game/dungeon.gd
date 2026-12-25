@@ -121,6 +121,8 @@ var home: Homestead = null
 var waypoints: Array[WaypointSites.Site] = []
 ## The towns that reach into it.
 var towns: Array[TownSite] = []
+## Signposts along the roads.
+var road_signs: Array[TownSite.Sign] = []
 ## Larger world: what grows on each cell (0 = nothing, else 1 + its index in
 ## [member TerrainDef.trees]) and which cells are under the crown of a tree. Laid by [Woods]; a
 ## tree's cell is solid, but only its trunk stops anyone ([method trunk_hits]).

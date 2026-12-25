@@ -33,6 +33,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				heights.append_array(c.heights.slice(y * S, y * S + S))
 				trees.append_array(c.trees.slice(y * S, y * S + S))
 	var area := Rect2i(corner * S, Vector2i(CELLS, CELLS))
+	store.lay_roads(area, ground, solid)
 	var props: Array[Scenery.Prop] = []
 	var scene := store.start_scene()
 	var beach := store.terrain.ground_index(scene.ground)
@@ -73,6 +74,8 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				props.append(p)
 	for town: TownSite in store.towns_in(area):
 		town.stamp(map, trees)
+	for s: TownSite.Sign in store.road_signs_in(area):
+		RoadSigns.stamp(s, store.scenery.by_id("signpost"), map, trees)
 	# The wreck stands on the beach, whatever was there before.
 	for p: Scenery.Prop in props:
 		var piece := p.def as FortDef.Piece

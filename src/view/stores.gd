@@ -79,7 +79,7 @@ class Settings:
 	var same_world: bool = false
 	## The folder ([LandStore]) of the world REPLAY goes back to.
 	var world_folder: String = ""
-	## New games start with the tutorial (else past it, sword in hand).
+	## New games show the tutorial's tips along the way.
 	var tutorial: bool = true
 	## How hard the phone has to be shaken to report a bug (in g, on top of gravity; 0 = never).
 	var shake_force: float = ShakeDetector.USUAL

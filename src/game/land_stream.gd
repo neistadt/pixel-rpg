@@ -91,7 +91,8 @@ func update(map: DungeonMap, cell: Vector2i, seen: PackedByteArray) -> DungeonMa
 		if _corner != here:
 			_start(here, map.origin, seen)
 			_finish_land()
-	if _made == null or _corner != here or here * S == map.origin and not loading:
+	# While the work goes on, what it makes isn't ours yet, not even to look at.
+	if _task >= 0 or _made == null or _corner != here or here * S == map.origin and not loading:
 		return null
 	if not loading:
 		var middle := here + Vector2i.ONE * (LandWindow.CHUNKS / 2)
@@ -174,6 +175,12 @@ func dungeon_at(cell: Vector2i) -> DungeonSite:
 	# The background work uses the store too.
 	_finish_land()
 	return store.dungeon_in(cell)
+
+
+## The towns that reach into [param area] (tiles of the world), wherever the hero is.
+func towns_in(area: Rect2i) -> Array[TownSite]:
+	_finish_land()
+	return store.towns_in(area)
 
 
 ## Waits for the work in the background.

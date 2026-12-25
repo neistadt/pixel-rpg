@@ -636,7 +636,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 					window.ground[i] = def.ground_index(_patches[tile])
 	house.stamp(window)
 	den.stamp(window)
-	var trail := def.ground_index("dirt")
+	var trail := def.ground_index("road")
 	for t: Vector2i in _paved:
 		if not room.has_point(t):
 			continue
