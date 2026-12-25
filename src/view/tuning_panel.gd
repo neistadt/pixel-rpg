@@ -448,16 +448,18 @@ func _tab_settings() -> void:
 		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
 
 
-## The key that sends bug reports ([ReportKey]), and how hard to shake for one. Without a key there is no shaking.
+## Signing in to send bug reports ([ReportPass]), and how hard to shake for one. Without having signed in there is no shaking.
 func _bug_settings() -> void:
 	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
 	if bugs == null:
 		return
+	if not bugs.signed_in.is_connected(_on_signed_in):
+		bugs.signed_in.connect(_on_signed_in)
 	var state := Label.new()
 	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_key() else "Bug reports: off, they need a player key. Copy yours, then paste it here"
+	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_pass() else "Bug reports: off. Sign in to send them by shaking the phone"
 	_col.add_child(state)
-	if bugs.has_key():
+	if bugs.has_pass():
 		var settings := _game.settings()
 		var shake_title := "Shake the phone this hard to report a bug (g; 0 = off)"
 		_col.add_child(TouchControls.TuneSlider.new(0.0, 4.0, 0.25, settings.shake_force, _ui_scale,
@@ -466,23 +468,31 @@ func _bug_settings() -> void:
 				settings.save()
 				return "%s: %s" % [shake_title, _format(v, 0.25)],
 			"%s: %s" % [shake_title, _format(settings.shake_force, 0.25)]))
-		_col.add_child(_button("Remove the key from this phone", func() -> void:
-			bugs.forget_key()
+		_col.add_child(_button("Sign out on this phone", func() -> void:
+			bugs.sign_out()
 			_show_tab(_tab)
 		))
-	_col.add_child(_button("Paste another key" if bugs.has_key() else "Paste the key", func() -> void:
-		state.text = "Checking the key..."
-		var problem := await bugs.take_key(DisplayServer.clipboard_get())
-		if problem == "":
-			# It needn't lie about for other apps.
-			DisplayServer.clipboard_set("")
-		if not is_instance_valid(state):
-			return
-		if problem == "":
+		return
+	var unfinished := ReportPass.unfinished()
+	if unfinished == "":
+		_col.add_child(_button("Sign in with GitHub", func() -> void:
+			bugs.begin_sign_in()
 			_show_tab(_tab)
+		))
+		return
+	state.text = "Your letters are %s. The page in the browser asks whether they are the same. Come back here when you are done." % ReportPass.code(unfinished)
+	_col.add_child(_button("Open the sign-in page", func() -> void:
+		# From now on there is time again. If that had run out there are new letters to look at first.
+		if bugs.begin_sign_in() == ReportPass.code(unfinished):
+			bugs.open_sign_in_page()
 		else:
-			state.text = problem
+			_show_tab(_tab)
 	))
+
+
+func _on_signed_in() -> void:
+	if is_visible_in_tree():
+		_show_tab(_tab)
 
 
 func _mode_picker() -> void:

@@ -849,7 +849,7 @@ truth; propose changes via PR, don't silently diverge.
   newer `build-N` on resume and can install it. This is the only network call
   in the prototype; remove or gate it before a Play release.
 - **Backend:** a small server on Netlify in its own repository (`pixel-rpg-server`), so far for bug
-  reports, with a key for each player. The creator portal comes later.
+  reports, for players who sign in with GitHub and are approved by David. The creator portal comes later.
 - **Google:** Play testing tracks, Play Integrity, Firebase
   Analytics / Crashlytics / Remote Config.
 - **Betas:** one codebase, experiences toggled by flags + content packs, each

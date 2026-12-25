@@ -101,7 +101,6 @@ func test_every_title_starts_the_same() -> void:
 	eq(BugReport.title_of("", "He fell\nand fell"), "He fell", "from the description")
 	eq(BugReport.title_of("", " "), BugReport.NO_TITLE, "nothing")
 	check(BugReport.write("Stuck", "", {}, [], null).title == "[Bug] Stuck", "prefix")
-	check(BugReport.LABEL in BugReport.write("Stuck", "", {}, [], null).labels, "label")
 
 
 func test_a_report_brings_its_recording_unless_the_player_says_no() -> void:
@@ -131,24 +130,20 @@ func test_a_report_brings_its_recording_unless_the_player_says_no() -> void:
 	DirAccess.remove_absolute(path)
 
 
-## GitHub as far as [BugSender] knows it: answers with [member answers] in turn, then always 201.
+## The server as far as [BugSender] knows it: answers with [member answers] in turn ([code, body]), then always 201.
 class PretendSender:
 	extends BugSender
-	var answers: Array[int] = []
+	var answers: Array[Array] = []
 	var asked: Array[Array] = []
 
 	func _init() -> void:
 		super()
-		pause = 0.0
-		key_path = "user://test_github_key"
+		pass_path = "user://test_report_pass"
 		folder = FOLDER.path_join("waiting")
 
-	func _ask(_method: HTTPClient.Method, url: String, body: Dictionary, _key: String) -> Array:
-		asked.append([url, body])
-		var code := 201
-		if not answers.is_empty():
-			code = answers.pop_front()
-		return [code, {"number": 12} if code == 201 else {}]
+	func _ask(_method: HTTPClient.Method, path: String, body: Dictionary, with_pass: String) -> Array:
+		asked.append([path, body, with_pass])
+		return answers.pop_front() if not answers.is_empty() else [201, {"number": 12}]
 
 
 func _waiting_report() -> BugReport:
@@ -160,98 +155,77 @@ func _waiting_report() -> BugReport:
 	return r
 
 
-func test_a_report_is_sent_once_even_if_the_connection_breaks() -> void:
+func test_a_report_is_sent_whole_and_waits_until_it_can_be() -> void:
 	var s := PretendSender.new()
 	var told: Array[String] = []
 	s.sent.connect(func(number: int) -> void: told.append("sent %d" % number))
 	s.stopped.connect(func(why: String) -> void: told.append(why))
-	ReportKey.forget(s.key_path)
+	ReportPass.forget(s.pass_path)
 	_waiting_report()
-	s.send_all()
-	eq(s.asked.size(), 0, "nothing without a key")
-	ReportKey.keep("github_pat_test", s.key_path)
-	s.answers = [0]
-	s.send_all()
-	eq(told, [BugSender.NO_CONNECTION] as Array[String], "says so")
-	s.answers = [201, 201, 0]
-	s.send_all()
-	eq(BugReport.waiting(s.folder).size(), 1, "still waits")
-	s.asked.clear()
-	s.send_all()
-	eq(s.asked, [["https://api.github.com/repos/neistadt/pixel-rpg/issues/12/comments", {"body": "two"}]] as Array[Array], "only what was missing")
-	eq(told[-1], "sent 12", "the issue's number")
-	eq(BugReport.waiting(s.folder).size(), 0, "nothing waits any more")
-	_waiting_report()
-	s.answers = [401]
-	s.send_all()
-	eq(told[-1], BugSender.BAD_KEY, "an expired key")
 	# Files are named by the millisecond.
 	OS.delay_msec(2)
 	_waiting_report()
-	s.answers = [422]
 	s.send_all()
-	eq(BugReport.waiting(s.folder).size(), 1, "one that is turned down doesn't hold up the next")
-	eq(told[-1], BugSender.why_not(422), "but is told")
-	for path: String in BugReport.waiting(s.folder):
-		DirAccess.remove_absolute(path)
-	ReportKey.forget(s.key_path)
-	s.free()
-
-
-func test_the_server_gets_a_report_whole() -> void:
-	var s := PretendSender.new()
-	var told: Array[String] = []
-	s.sent.connect(func(number: int) -> void: told.append("sent %d" % number))
-	s.stopped.connect(func(why: String) -> void: told.append(why))
-	ReportKey.keep("prpg_abcdefghijklmnopqrstuvwxyz234567", s.key_path)
-	_waiting_report()
-	s.answers = [0]
-	s.send_all()
-	eq(BugReport.waiting(s.folder).size(), 1, "waits without a connection")
-	s.send_all()
-	eq(s.asked.size(), 2, "one request each time")
-	eq(s.asked[0], s.asked[1], "the same id again")
-	eq(s.asked[1][0], "https://pixel-rpg-server.netlify.app/api/bug-reports", "to the server")
-	var whole: Dictionary = s.asked[1][1]
+	eq(s.asked.size(), 0, "nothing without a pass")
+	var mine := ReportPass.make()
+	ReportPass.keep(mine, s.pass_path)
+	for answer: Array in [[0, {}], [401, {}], [403, {"state": "waiting"}], [403, {"state": "blocked"}]]:
+		s.answers = [answer]
+		s.send_all()
+	eq(told, [BugSender.NO_CONNECTION, BugSender.SIGNED_OUT, BugSender.WAITING, BugSender.BLOCKED] as Array[String], "says why")
+	eq(s.asked.size(), 4, "the second isn't tried when the first can't go")
+	eq(s.asked[0], s.asked[3], "the same id every time")
+	eq([s.asked[0][0], s.asked[0][2]], ["/api/bug-reports", mine], "with the pass")
+	var whole: Dictionary = s.asked[0][1]
 	eq([whole["title"], whole["body"], whole["comments"]], ["[Bug] Stuck", "Help", ["one", "two"]], "all of it")
 	check(RegEx.create_from_string("^[A-Za-z0-9-]{8,64}$").search(str(whole["id"])) != null, "an id the server takes")
-	eq(told, [BugSender.NO_CONNECTION, "sent 12"] as Array[String], "says so")
+	s.answers = [[400, {}]]
+	s.send_all()
+	eq(BugReport.waiting(s.folder).size(), 1, "one that is turned down doesn't hold up the next")
+	eq(told.slice(4), ["sent 12", BugSender.why_not(400)] as Array[String], "but is told")
+	s.send_all()
 	eq(BugReport.waiting(s.folder).size(), 0, "nothing waits any more")
-	s.answers = [200, 401, 0]
-	var said: Array[String] = []
-	for i: int in 3:
-		said.append(await s.check("prpg_abcdefghijklmnopqrstuvwxyz234567"))
-	check(said[0] == "" and said[1].contains("know") and said[2] == BugSender.NO_CONNECTION, "checks a key")
-	ReportKey.forget(s.key_path)
+	ReportPass.forget(s.pass_path)
 	s.free()
 
 
-func test_only_a_narrow_key_is_taken() -> void:
-	eq(ReportKey.problem(" github_pat_11ABCDEFG0123456789_abcdefghijkl \n"), "", "GitHub's fine-grained one")
-	eq(ReportKey.problem("prpg_abcdefghijklmnopqrstuvwxyz234567"), "", "the server's")
-	for bad: String in ["", "prpg_short", "ghp_0123456789012345678901234567890123456789", "hello", "github_pat_11ABCDEFG0123456789\nX-Evil: 1"]:
-		check(ReportKey.problem(bad) != "", "not '%s'" % bad)
+func test_a_pass_and_its_letters() -> void:
+	var one := ReportPass.make()
+	check(RegEx.create_from_string("^prpg_[a-z2-7]{32}$").search(one) != null and one != ReportPass.make(), "what the server takes, never the same")
+	# The server's test has the same ones.
+	eq(ReportPass.fingerprint("prpg_abcdefghijklmnopqrstuvwxyz234567"), "d973dc964af17ede3e0c16e47b19341cd048e2befad5b370326404352dc0b44c", "fingerprint")
+	eq(ReportPass.code("prpg_abcdefghijklmnopqrstuvwxyz234567"), "3V6Y", "letters")
+
+
+func test_signing_in() -> void:
+	var kept := ReportPass.read()
+	ReportPass.forget()
+	ReportPass.forget(ReportPass.NEW_PATH)
+	var bugs := BugReporter.new()
 	var s := PretendSender.new()
-	s.answers = [422, 403, 401, 0]
-	var said: Array[String] = []
-	for i: int in 4:
-		said.append(await s.check("github_pat_x"))
-	eq(said[0], "", "may write issues")
-	check(said[1].contains("Issues") and said[2] != "" and said[3] == BugSender.NO_CONNECTION, "says what is wrong")
+	bugs.sender.free()
+	bugs.sender = s
+	check(not bugs.has_pass(), "no shaking before")
+	bugs.finish_sign_in()
+	eq(s.asked.size(), 0, "nobody was about to sign in")
+	var code := bugs.begin_sign_in()
+	eq(bugs.begin_sign_in(), code, "the same letters when tapped again")
+	var new_pass := ReportPass.unfinished()
+	eq(ReportPass.code(new_pass), code, "the letters of what waits")
+	for answer: Array in [[401, {}], [0, {}]]:
+		s.answers = [answer]
+		bugs.finish_sign_in()
+		check(not bugs.has_pass() and ReportPass.unfinished() == new_pass, "not yet")
+	s.answers = [[200, {"name": "Ann", "state": "waiting"}]]
+	bugs.finish_sign_in()
+	check(bugs.has_pass() and ReportPass.read() == new_pass and ReportPass.unfinished() == "", "signed in")
+	bugs.sign_out()
+	check(not bugs.has_pass() and ReportPass.read() == "", "signed out")
+	bugs.begin_sign_in()
+	s.answers = [[200, {"name": "Ann", "state": "blocked"}]]
+	bugs.finish_sign_in()
+	check(not bugs.has_pass() and ReportPass.unfinished() == "", "blocked")
 	s.free()
-
-
-func test_no_shaking_without_a_key() -> void:
-	var kept := ReportKey.read()
-	ReportKey.forget()
-	var without := BugReporter.new()
-	check(not without.has_key(), "no key")
-	without.free()
-	ReportKey.keep("github_pat_test")
-	var with := BugReporter.new()
-	check(with.has_key(), "a key")
-	with.forget_key()
-	check(not with.has_key() and ReportKey.read() == "", "forgotten")
-	with.free()
+	bugs.free()
 	if kept != "":
-		ReportKey.keep(kept)
+		ReportPass.keep(kept)
