@@ -58,7 +58,8 @@ func _send(path: String) -> String:
 		DirAccess.remove_absolute(path)
 		return ""
 	# The same id however often it is tried: its file's name.
-	var whole := {"id": path.get_file().get_basename(), "title": report.title, "body": report.body, "comments": report.comments}
+	var whole := report.to_dict()
+	whole["id"] = path.get_file().get_basename()
 	var got: Array = await _ask(HTTPClient.METHOD_POST, "/api/bug-reports", whole, ReportPass.read(pass_path))
 	if int(got[0]) != 200 and int(got[0]) != 201:
 		return why_not(int(got[0]), got[1] as Dictionary)

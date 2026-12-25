@@ -7,6 +7,8 @@ const GROUP := "bug_reporter"
 
 ## The longest side of the picture that goes along (px).
 const PICTURE := 1200
+## Bytes of the engine's log.
+const MOST_LOG := 100000
 
 ## Somebody signed in, or that is known to have failed.
 signal signed_in
@@ -162,20 +164,37 @@ func write(title: String, words: String, with_play: bool) -> BugReport:
 	}
 	var run := game.recent_play() if with_play and game != null else null
 	var rows: Array[PlayLog.Row] = []
+	var along: Dictionary[String, PackedByteArray] = {}
 	if run != null:
 		facts.merge(game.report_facts())
 		rows = game.world().play_log.rows
 		run.info["build"] = facts["Build"]
 		run.info["played"] = int(Time.get_unix_time_from_system())
-		run.picture = _small(_picture)
+		along["screen.webp"] = _small(_picture)
+		along["bug.run"] = run.to_bytes()
+		along["state.json"] = JSON.stringify(game.report_state(), "\t").to_utf8_buffer()
+		along["history.txt"] = "\n".join(BugReport.history(rows)).to_utf8_buffer()
+		along["log.txt"] = _engine_log()
+		for name: String in along.keys():
+			if along[name].is_empty():
+				along.erase(name)
 	_picture = null
-	return BugReport.write(title, words, facts, rows, run, "the player left it out" if not with_play and game != null and game.has_recent_play() else "there was none")
+	return BugReport.write(title, words, facts, rows, along, "the player left it out" if not with_play and game != null and game.has_recent_play() else "there was none")
 
 
 func _name_of(game: GameView) -> String:
 	if game != null:
 		return "game" if game.replay == null else "watching a run"
 	return ((screen.call() as Node).get_script() as Script).get_global_name()
+
+
+## What the engine wrote since the app was opened, errors above all: the end of it.
+static func _engine_log() -> PackedByteArray:
+	var f := FileAccess.open(str(ProjectSettings.get_setting("debug/file_logging/log_path")), FileAccess.READ)
+	if f == null:
+		return PackedByteArray()
+	f.seek(maxi(0, f.get_length() - MOST_LOG))
+	return f.get_buffer(MOST_LOG)
 
 
 static func _small(image: Image) -> PackedByteArray:

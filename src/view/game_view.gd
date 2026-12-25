@@ -1929,6 +1929,16 @@ func report_facts() -> Dictionary:
 	}
 
 
+## Everything about the game as it is now, to read: what would be saved, the moment as in a recording, and TUNE.
+func report_state() -> Dictionary:
+	var saved := SavedGame.of(_world)
+	return {
+		"saved": bytes_to_var(saved.to_bytes()) if saved != null else null,
+		"now": WorldSnapshot.take(_world, _equipment.ranged_active),
+		"tuning": tuning().to_dict(),
+	}
+
+
 ## Notes what the player's thumbs do now ([member HeroControls.acts]).
 func _note_act(act: int, number: int = 0) -> void:
 	if _recorder != null:
