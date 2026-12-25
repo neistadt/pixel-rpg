@@ -3,7 +3,7 @@ extends TestCase
 
 const DT := 1.0 / 60.0
 const PEOPLES: Array[String] = ["human", "elf", "orc"]
-const SEEDS := 25
+const SEEDS := 40
 
 var _rules: RunRules = null
 var _store: LandStore = null
@@ -42,6 +42,8 @@ func test_every_door_can_be_reached() -> void:
 				for other: Rect2i in house_area:
 					check(not other.intersects(h.area()), "%s: %s stands by itself" % [name, h.kind])
 				house_area.append(h.area())
+				for other: HomeSite in town.houses:
+					check(other == h or not other.behind().intersects(h.area()), "%s, %s: %s is not behind the roof of %s" % [name, town.layout, h.kind, other.kind])
 				for c: Vector2i in FortPlan._of(h.area()):
 					if h.covers(c - h.corner):
 						blocked[c] = true
@@ -97,11 +99,14 @@ func test_no_two_towns_of_a_people_look_alike() -> void:
 		var looks: Array[TownDef.People] = _shared().towns.peoples[people].looks
 		# Five towns and a capital.
 		check(looks.size() >= 6, "%s have %d looks" % [people, looks.size()])
+		var plans: Dictionary[String, bool] = {}
 		var seen: Dictionary[String, bool] = {}
 		for nth: int in looks.size():
 			var t := TownSite.build(_shared().towns, _shared().tales, people, AT, 7, "", nth)
 			check(not seen.has(t.look), "%s twice: %s" % [people, t.look])
 			seen[t.look] = true
+			check(not plans.has(t.layout), "%s twice: %s" % [people, t.layout])
+			plans[t.layout] = true
 			# They have room for nearly all of what is on their square.
 			var wanted := looks.filter(func(l: TownDef.People) -> bool: return l.look == t.look)[0] as TownDef.People
 			var there := 0

@@ -1,8 +1,8 @@
 class_name TownSite
 extends RefCounted
 ## A town of one of the three peoples (David, Dec 24): 7 or 8 houses around a square, each to walk into;
-## whoever sells something does so at home, and sleeps upstairs or in a back room. The inn heads the
-## square. In the middle of it, and in the inn, room is kept for what comes later: [member heart] and [method stash].
+## whoever sells something does so at home, and sleeps upstairs or in a back room. In
+## the middle of the square stands the waypoint, and in the inn room is kept for what comes later: [member heart] and [method stash].
 ##
 ## What stands where comes from the world's seed by the rules here, out of what [TownDef] has. Nothing of it
 ## is stored: it is laid over the land in play ([method stamp]), like a [Homestead].
@@ -18,7 +18,6 @@ const HEART_FREE := 3
 ## Half the width of a street, and of a path to a door.
 const STREET := 1.5
 const PATH := 1.0
-const LANE := 7.0
 const CROSS := 32.0
 
 
@@ -38,6 +37,8 @@ var size: Vector2i = Vector2i.ZERO
 var story: TownTales.Story = null
 ## Which of its people's looks it has ([member TownDef.People.look]).
 var look: String = ""
+## How it is laid out ([member TownDef.Plan.id]).
+var layout: String = ""
 ## The furthest north first.
 var houses: Array[HomeSite] = []
 var props: Array[Scenery.Prop] = []
@@ -49,6 +50,7 @@ var heart: Vector2i = Vector2i.ZERO
 
 var _def: TownDef
 var _own: TownDef.People
+var _plan: TownDef.Plan
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 # From here on tiles count from the corner.
 var _taken: Dictionary[Vector2i, bool] = {}
@@ -59,13 +61,16 @@ var _trees: Dictionary[Vector2i, int] = {}
 
 ## The town of [param who] whose lower left tile is [param at]. The same world always gives the same one.
 ## [param called]: its name, if the world's plan has one. [param nth]: how many towns of theirs come before
-## it; as long as they have looks left, no two are alike.
+## it; as long as they have looks and plans left, no two are alike.
 static func build(def: TownDef, tales: TownTales, who: String, at: Vector2i, world_seed: int, called: String = "", nth: int = 0) -> TownSite:
 	var t := TownSite.new()
 	t._def = def
 	var looks := def.peoples[who].looks
 	t._own = looks[posmod(hash([world_seed, who, "look"]) + nth, looks.size())]
 	t.look = t._own.look
+	var plans := def.peoples[who].plans
+	t._plan = plans[posmod(hash([world_seed, who, "plan"]) + nth, plans.size())]
+	t.layout = t._plan.id
 	t.people = who
 	t.corner = at
 	t.size = def.size
@@ -113,39 +118,62 @@ func stash() -> Rect2i:
 
 func _place_houses() -> void:
 	var flip := _rng.randf() < 0.5
-	var roles: Array[String] = []
-	roles.append_array(_shuffled(_own.shops.keys()))
-	var homes: Array[String] = []
-	homes.append_array(_shuffled(_own.homes))
-	var wide := _plan(_own.inn).size.x
-	var inn := _put(_own.inn, "inn", 36 - wide / 2 + _rng.randi_range(-1, 1), 43)
-	# A shop on either side of the square.
-	var west := _put(_own.shops[roles[0]], roles[0], 1 + _rng.randi_range(0, 1), 35 + _rng.randi_range(0, 1))
-	var east_kind := _own.shops[roles[1]]
-	var east := _put(east_kind, roles[1], size.x - 1 - _plan(east_kind).size.x - _rng.randi_range(0, 1), 35 + _rng.randi_range(0, 1))
-	# Behind one of them somebody lives, unless its roof is in the way.
-	var side := west if flip else east
-	var far: HomeSite = null
-	if _own.far != "" and side.plan.face_hides < 9:
-		homes.erase(_own.far)
-		far = _put(_own.far, "home", 3 if flip else size.x - 3 - _plan(_own.far).size.x, 52)
-	# The others along the lane in the south, with the high roofs on the outside.
-	var south: Array = [[roles[2], _own.shops[roles[2]]], [roles[3], _own.shops[roles[3]]], ["home", homes[0]], ["home", homes[1]]]
-	south = _shuffled(south)
-	south.sort_custom(func(a: Array, b: Array) -> bool: return _plan(str(a[1])).face_hides > _plan(str(b[1])).face_hides)
-	var row: Array[Array] = [south[0], south[2], south[3], south[1]]
-	var gap := _own.gap + (_rng.randi_range(0, 1) if _own.gap > 0 else 0) + 1
-	var widths: Array[int] = []
-	for one: Array in row:
-		widths.append(_plan(str(one[1])).size.x)
-	var second := 33 - widths[1] - _rng.randi_range(0, 1)
-	var third := 39 + _rng.randi_range(0, 1)
-	var from: Array[int] = [maxi(1, second - gap - widths[0]), second, third, mini(size.x - 1 - widths[3], third + widths[2] + gap)]
-	var least: Array[int] = [9, 11, 11, 9]
-	var most: Array[int] = [10, 13, 13, 10]
-	for i: int in 4:
-		_put(str(row[i][1]), str(row[i][0]), from[i], _rng.randi_range(least[i], most[i]))
-	_lay_streets(flip, inn, far)
+	# Who still wants a house: [role, kind].
+	var shops: Array = []
+	for role: String in _own.shops:
+		shops.append([role, _own.shops[role]])
+	shops = _shuffled(shops)
+	var has_far := _own.far != "" and _plan.slots.any(func(s: TownDef.Slot) -> bool: return s.who == "far")
+	var homes: Array = []
+	for kind: String in _own.homes:
+		if not has_far or kind != _own.far:
+			homes.append(["home", kind])
+	homes = _shuffled(homes)
+	var last: Rect2i = Rect2i()
+	var doors: Array[PackedVector2Array] = []
+	# Whoever may stand anywhere does so in any order.
+	var few := _plan.slots.filter(func(s: TownDef.Slot) -> bool: return s.who == "shop").size()
+	var free := _plan.slots.filter(func(s: TownDef.Slot) -> bool: return s.who == "any").size()
+	var rest := shops.slice(few)
+	rest.append_array(homes.slice(0, maxi(0, free - rest.size())))
+	rest = _shuffled(rest)
+	for slot: TownDef.Slot in _plan.slots:
+		var one: Array = []
+		match slot.who:
+			"inn":
+				one = ["inn", _own.inn]
+			"far":
+				one = ["home", _own.far]
+			"shop":
+				one = shops.pop_front()
+			"home":
+				one = homes.pop_front()
+			_:
+				one = rest.pop_front()
+		var kind := str(one[1])
+		if kind == "":
+			continue
+		var plan := _plan_of(kind)
+		var wide := plan.size.x
+		var grows := -slot.grows if flip else slot.grows
+		var x := slot.x
+		if x < 0:
+			var gap := _own.gap + (_rng.randi_range(0, 1) if _own.gap > 0 else 0) + 1
+			x = last.end.x + gap if grows > 0 else last.position.x - gap
+		else:
+			x = (size.x - x if flip else x) + grows * _rng.randi_range(0, 1)
+		x = clampi(x if grows > 0 else x - wide if grows < 0 else x - wide / 2 + _rng.randi_range(-1, 1), 1, size.x - 1 - wide)
+		var y := maxi(slot.y.x, mini(_rng.randi_range(slot.y.x, slot.y.y), slot.top - plan.size.y - plan.face_hides))
+		if slot.who == "far" and _cells(Rect2i(x, y - 1, wide, plan.size.y + 1)).any(func(c: Vector2i) -> bool: return _taken.has(c)):
+			continue
+		var h := _put(kind, str(one[0]), x, y)
+		last = Rect2i(x, y, wide, plan.size.y)
+		var door := Vector2(x + h.plan.gate + 1.0, y)
+		var way := PackedVector2Array([door, Vector2(door.x, slot.lane)])
+		if slot.along >= 0.0:
+			way.append(Vector2(size.x - slot.along if flip else slot.along, slot.lane))
+		doors.append(way)
+	_lay_streets(flip, doors)
 	houses.sort_custom(func(a: HomeSite, b: HomeSite) -> bool: return a.corner.y > b.corner.y)
 
 
@@ -156,7 +184,7 @@ func _shuffled(from: Array) -> Array:
 	return out
 
 
-func _plan(kind: String) -> FortPlan:
+func _plan_of(kind: String) -> FortPlan:
 	return ((_def.homes.kinds[kind] as Array)[0] as HomeDef.Layout).plan
 
 
@@ -177,23 +205,31 @@ static func _cells(r: Rect2i) -> Array[Vector2i]:
 	return FortPlan._of(r)
 
 
-func _lay_streets(flip: bool, inn: HomeSite, far: HomeSite) -> void:
+## [param doors]: the way from each.
+func _lay_streets(flip: bool, doors: Array[PackedVector2Array]) -> void:
 	var middle := SQUARE.x
-	var at := inn.corner - corner
-	# The one from the north goes around the inn.
-	var around := float(at.x + inn.plan.size.x) + 2.5 if flip else at.x - 2.5
-	var behind := float(at.y + inn.plan.size.y + inn.plan.face_hides) + 2.0
-	behind = minf(behind, 62.0)
 	_line([Vector2(-1.0, CROSS), Vector2(size.x + 1.0, CROSS)], STREET, _own.wobble * 0.6)
 	_line([Vector2(middle, -1.0), Vector2(middle, CROSS)], STREET, _own.wobble * 0.5)
-	_line([Vector2(middle, size.y + 1.0), Vector2(middle, behind), Vector2(around, behind), Vector2(around, 40.0), Vector2(middle + (6.0 if flip else -6.0), 38.0)], STREET, 0.0)
-	_line([Vector2(6.0, LANE), Vector2(size.x - 6.0, LANE)], STREET, _own.wobble * 0.5)
-	for h: HomeSite in houses:
-		var door := Vector2(h.corner - corner) + Vector2(h.plan.gate + 1.0, 0.0)
-		if h == far:
-			_line([door, Vector2(door.x, 49.5), Vector2(around, 49.5)], PATH, 0.0)
-		else:
-			_line([door, Vector2(door.x, LANE if door.y < 20.0 else CROSS if h != inn else 38.0)], PATH, 0.0)
+	if _plan.north == "straight":
+		_line([Vector2(middle, size.y + 1.0), Vector2(middle, 38.0)], STREET, 0.0)
+	else:
+		# Around the inn.
+		var inn := house_of("inn")
+		var at := inn.corner - corner
+		var behind := minf(float(at.y + inn.plan.size.y + inn.plan.face_hides) + 2.0, 62.0)
+		for side: int in ([-1, 1] if _plan.north == "both" else [1 if flip else -1]):
+			var around := float(at.x + inn.plan.size.x) + 2.5 if side > 0 else at.x - 2.5
+			_line([Vector2(middle, size.y + 1.0), Vector2(middle, behind), Vector2(around, behind), Vector2(around, 40.0), Vector2(middle + side * 6.0, 38.0)], STREET, 0.0)
+	for lane: PackedVector2Array in _plan.lanes:
+		var points: Array[Vector2] = []
+		for p: Vector2 in lane:
+			points.append(Vector2(size.x - p.x if flip else p.x, p.y))
+		# Only the one in the south has room to be crooked.
+		_line(points, STREET, _own.wobble * 0.5 if points.size() == 2 and points[0].y < 10.0 else 0.0)
+	for way: PackedVector2Array in doors:
+		var points: Array[Vector2] = []
+		points.assign(way)
+		_line(points, PATH, 0.0)
 	for h: HomeSite in houses:
 		for c: Vector2i in _cells(Rect2i(h.corner - corner, h.plan.size)):
 			_street.erase(c)
@@ -295,7 +331,7 @@ func _put_town_signs() -> void:
 	for side: int in 4:
 		var found := false
 		for off: int in range(3, 20):
-			for deep: int in range(1, 5):
+			for deep: int in range(1, 5 if side < 2 else 16):
 				for turn: int in [1, -1]:
 					var across := off if turn > 0 else -off - 2
 					var at := Vector2i(35 + across, deep if side == 0 else edge.y - deep) if side < 2 else Vector2i(deep if side == 2 else edge.x - deep - 2, 31 + (off if turn > 0 else -off))

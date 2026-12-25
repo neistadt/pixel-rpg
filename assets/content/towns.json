@@ -1,9 +1,69 @@
 {
   "formatVersion": 1,
-  "notes": "The towns of the three peoples (TownSite lays one out from the world's seed; TownTales names it, see town_tales.json). Houses are kinds in homes.json; roles say who works there. inn: heads the square. shops: one on each side of the square, two on the lane south of it. homes: the rest; far = one that may stand behind a shop at the side. square: things on it, from its middle. site: things at a fixed place, from the town's lower left tile. doors: beside every door, by role (home = where nothing is sold). gardens: how many, and what is in one (7 x 5 tiles). ground: street, square, around houses (near), stepping stones on the street, patches, and lawn and meadow for the rest. wobble: how crooked the streets are. trees: ids in terrain.json. wall: what goes round it: along (8 tiles), up (4 tiles) and a post beside each gate. reach: how far the square goes from its middle; box: it has corners. looks: the ways the towns of one people differ, dealt out in turn so that no two are alike before all are used up: each may have anything of the above instead of the usual, and a name for the log (look). ramps: the colors its houses are drawn in, dark to light, and colors: what a look has in their place.",
+  "notes": "The towns of the three peoples (TownSite lays one out from the world's seed; TownTales names it, see town_tales.json). Houses are kinds in homes.json; roles say who works there. inn, shops and homes: who may live there; far = one that may stand behind another house, if there is room. plans (here, by id for each people): where the houses go, dealt out in turn like the looks and as often as not mirrored. In a plan every house says who it is for (as: inn, shop, home, any = whoever is left, far), where it starts (x) and which way it grows from there (grow; both = x is its middle); without x it stands next to the one before it. y: its south wall, from and to; top: what its roof must stay below; lane: how far south the path from its door goes, and along: to which x from there. north: whether the road from there runs straight to the square or around the inn, on one side or both. lanes: further streets. All ways in, the square and its middle are the same in all plans: roads and waypoints rely on that. square: things on it, from its middle. site: things at a fixed place, from the town's lower left tile. doors: beside every door, by role (home = where nothing is sold). gardens: how many, and what is in one (7 x 5 tiles). ground: street, square, around houses (near), stepping stones on the street, patches, and lawn and meadow for the rest. wobble: how crooked the streets are. trees: ids in terrain.json. wall: what goes round it: along (8 tiles), up (4 tiles) and a post beside each gate. reach: how far the square goes from its middle; box: it has corners. looks: the ways the towns of one people differ, dealt out in turn so that no two are alike before all are used up: each may have anything of the above instead of the usual, and a name for the log (look). ramps: the colors its houses are drawn in, dark to light, and colors: what a look has in their place.",
   "size": [72, 64],
+  "plans": [
+    {"id": "head of the square", "north": "around", "lanes": [[[6, 7], [66, 7]]], "houses": [
+      {"as": "inn", "x": 36, "grow": "both", "y": [43, 43], "lane": 38},
+      {"as": "shop", "x": 1, "grow": "east", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 71, "grow": "west", "y": [35, 36], "lane": 32},
+      {"as": "far", "x": 3, "grow": "east", "y": [52, 52], "lane": 49.5, "along": 23.5},
+      {"as": "any", "x": 33, "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "x": 39, "grow": "east", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "east", "y": [9, 12], "lane": 7, "top": 30}]},
+    {"id": "inn at the side", "north": "straight", "lanes": [[[6, 7], [66, 7]]], "houses": [
+      {"as": "inn", "x": 1, "grow": "east", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 71, "grow": "west", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 39, "grow": "east", "y": [43, 44], "lane": 40, "along": 36},
+      {"as": "any", "x": 33, "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "x": 39, "grow": "east", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "east", "y": [9, 12], "lane": 7, "top": 30}]},
+    {"id": "inn at the gate", "north": "straight", "lanes": [[[14, 7], [62, 7]]], "houses": [
+      {"as": "inn", "x": 33, "grow": "west", "y": [9, 11], "lane": 7, "top": 30},
+      {"as": "shop", "x": 1, "grow": "east", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 71, "grow": "west", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 33, "grow": "west", "y": [43, 44], "lane": 40, "along": 36},
+      {"as": "shop", "x": 39, "grow": "east", "y": [43, 44], "lane": 40, "along": 36},
+      {"as": "home", "x": 39, "grow": "east", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "home", "grow": "east", "y": [9, 12], "lane": 7, "top": 30}]},
+    {"id": "terrace", "north": "straight", "lanes": [[[5, 41], [67, 41]], [[14, 7], [62, 7]]], "houses": [
+      {"as": "inn", "x": 33, "grow": "west", "y": [9, 11], "lane": 7, "top": 30},
+      {"as": "shop", "x": 33, "grow": "west", "y": [43, 43], "lane": 41},
+      {"as": "shop", "grow": "west", "y": [43, 43], "lane": 41},
+      {"as": "shop", "x": 39, "grow": "east", "y": [43, 43], "lane": 41},
+      {"as": "shop", "grow": "east", "y": [43, 43], "lane": 41},
+      {"as": "home", "x": 39, "grow": "east", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "home", "grow": "east", "y": [9, 12], "lane": 7, "top": 30}]},
+    {"id": "long row", "north": "around", "lanes": [[[6, 7], [66, 7]], [[6, 41], [66, 41]]], "houses": [
+      {"as": "inn", "x": 36, "grow": "both", "y": [43, 43], "lane": 38},
+      {"as": "shop", "x": 4, "grow": "east", "y": [43, 44], "lane": 41},
+      {"as": "shop", "x": 68, "grow": "west", "y": [43, 44], "lane": 41},
+      {"as": "any", "x": 33, "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "west", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "x": 39, "grow": "east", "y": [9, 12], "lane": 7, "top": 30},
+      {"as": "any", "grow": "east", "y": [9, 12], "lane": 7, "top": 30}]},
+    {"id": "crescent", "north": "around", "lanes": [[[4, 7], [16, 6], [20, 2.2], [52, 2.2], [56, 6], [68, 7]]], "houses": [
+      {"as": "inn", "x": 36, "grow": "both", "y": [43, 43], "lane": 38},
+      {"as": "shop", "x": 1, "grow": "east", "y": [35, 36], "lane": 32},
+      {"as": "shop", "x": 71, "grow": "west", "y": [35, 36], "lane": 32},
+      {"as": "any", "x": 33, "grow": "west", "y": [4, 4], "lane": 2.2},
+      {"as": "any", "grow": "west", "y": [9, 10], "lane": 6.5, "top": 30},
+      {"as": "any", "x": 39, "grow": "east", "y": [4, 4], "lane": 2.2},
+      {"as": "any", "grow": "east", "y": [9, 10], "lane": 6.5, "top": 30}]},
+    {"id": "ring", "north": "both", "lanes": [[[8, 48.2], [23, 48.2]], [[49, 48.2], [64, 48.2]], [[16, 15], [56, 15]]], "houses": [
+      {"as": "inn", "x": 36, "grow": "both", "y": [43, 43], "lane": 38},
+      {"as": "shop", "x": 1, "grow": "east", "y": [34, 34], "lane": 32},
+      {"as": "shop", "x": 71, "grow": "west", "y": [34, 34], "lane": 32},
+      {"as": "any", "x": 4, "grow": "east", "y": [50, 51], "lane": 48.2},
+      {"as": "any", "x": 68, "grow": "west", "y": [50, 51], "lane": 48.2},
+      {"as": "any", "x": 29, "grow": "west", "y": [17, 17], "lane": 15},
+      {"as": "any", "x": 43, "grow": "east", "y": [17, 17], "lane": 15}]}
+  ],
   "towns": {
     "human": {
+      "plans": ["head of the square", "inn at the side", "inn at the gate", "terrace", "long row", "crescent"],
       "inn": "human_inn", "far": "human_home2", "homes": ["human_home1", "human_home2", "human_home3"],
       "shops": {"smith": "human_smith", "food": "human_food", "cloth": "human_cloth", "herbs": "human_herbs"},
       "ground": {"street": "cobble", "square": "cobble", "near": "dirt", "lawn": "grass", "meadow": "short_grass"}, "wobble": 0, "gap": 1, "plaza": "town_square_human",
@@ -23,6 +83,7 @@
       ]
     },
     "elf": {
+      "plans": ["head of the square", "inn at the side", "inn at the gate", "terrace", "long row", "crescent"],
       "inn": "elf_inn", "far": "elf_home2", "homes": ["elf_home1", "elf_home2", "elf_home3"],
       "shops": {"smith": "elf_smith", "food": "elf_food", "cloth": "elf_cloth", "herbs": "elf_herbs"},
       "ground": {"street": "dirt", "stones": "stepping_stones", "square": "short_grass", "near": "forest_floor", "lawn": "grass", "meadow": "forest_floor"}, "wobble": 3, "gap": 0, "plaza": "town_square_elf",
@@ -42,6 +103,7 @@
       ]
     },
     "orc": {
+      "plans": ["head of the square", "inn at the side", "inn at the gate", "terrace", "ring", "crescent"],
       "inn": "orc_inn", "homes": ["orc_home1", "orc_home2", "orc_home3"],
       "shops": {"smith": "orc_smith", "food": "orc_food", "hunt": "orc_cloth", "herbs": "orc_herbs"},
       "ground": {"street": "dirt", "square": "dirt", "near": "dirt", "patches": "pebbles", "lawn": "dirt", "meadow": "grass"}, "wobble": 1, "gap": 1, "plaza": "town_square_orc",
