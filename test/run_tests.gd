@@ -1,14 +1,16 @@
 extends SceneTree
-## Headless test runner: godot --headless --path . -s res://test/run_tests.gd
-## Runs every test_* method in test/test_*.gd. Exits 1 on any failure.
+## Headless test runner: godot --headless --path . -s res://test/run_tests.gd [-- test_a.gd test_b.gd]
+## Runs every test_* method in the given files, or in all of test/test_*.gd. Exits 1 on any failure.
+## scripts/check.sh starts several of these side by side.
 
 
 func _initialize() -> void:
 	var total := 0
 	var failed := 0
-	var dir := DirAccess.open("res://test")
-	var files := dir.get_files()
-	files.sort()
+	var files := OS.get_cmdline_user_args()
+	if files.is_empty():
+		files = DirAccess.get_files_at("res://test")
+		files.sort()
 	for file: String in files:
 		if not (file.begins_with("test_") and file.ends_with(".gd")) or file == "test_case.gd":
 			continue

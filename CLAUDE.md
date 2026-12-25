@@ -13,7 +13,10 @@
     Rendering and input live in `src/view`.
   - Godot class names you can't use for our classes: TileMap, World, Physics... check before naming.
 - Validate locally before every push: `scripts/setup_godot.sh` once per session, then
-  `scripts/check.sh` (import, `test/run_tests.gd`, smoke run; ~15 s, same script CI runs).
+  `scripts/check.sh` (import, `test/run_tests.gd`, smoke run; ~3 min, same script CI runs).
+  While fixing something, `scripts/check.sh test_rules.gd` runs just that file.
+  Changed bots, or what they meet? `scripts/check.sh --bots` too. On a PR that is the "Bot tests" check:
+  merging doesn't wait for it, but if it fails after the merge, fix it in a new PR.
   CI adds the Android export (on PRs only when plugins, addons, export or project settings change).
 - Artwork changes: show David screenshots before any APK build (render the game under Xvfb;
   build that capability the first time it's needed). Offer a web build only when it would

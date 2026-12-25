@@ -2,7 +2,6 @@ extends TestCase
 ## Reporting a bug from the game: the last half minute, the shake, the report (docs/bug-reports.md).
 
 const FOLDER := "user://test_bug_report"
-const Bots := preload("res://test/test_bots.gd")
 
 
 ## A bot plays for [param seconds], and [param recorder] watches it like a player.
@@ -29,7 +28,7 @@ func _play(run: BotRun, recorder: PlayRecorder, seconds: float) -> void:
 
 
 func test_the_last_half_minute_can_be_played_again() -> void:
-	var shared := Bots.new()
+	var shared := BotTestCase.new()
 	var run := BotRun.new(shared._order(BotRun.JOURNEY, [], 5), shared._shared(), FOLDER)
 	var recorder := PlayRecorder.new()
 	recorder.step_rate = roundi(1.0 / run.dt)
@@ -55,7 +54,7 @@ func test_the_last_half_minute_can_be_played_again() -> void:
 
 
 func test_a_menu_in_between_makes_a_new_snapshot() -> void:
-	var shared := Bots.new()
+	var shared := BotTestCase.new()
 	var run := BotRun.new(shared._order(BotRun.JOURNEY, [], 5), shared._shared(), FOLDER)
 	var recorder := PlayRecorder.new()
 	recorder.step_rate = roundi(1.0 / run.dt)

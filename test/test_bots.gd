@@ -1,83 +1,7 @@
-extends TestCase
-## Bots, their recordings and the summary of their runs (docs/bot-runs.md).
-
-const FOLDER := "user://test_bots"
-
-var _rules: RunRules = null
-
-
-func _shared() -> RunRules:
-	if _rules == null:
-		_rules = RunRules.new()
-	return _rules
-
-
-func _order(kind: String, foes: Array[String] = [], seed_value: int = 1) -> BotRun.Order:
-	var o := BotRun.Order.new()
-	o.kind = kind
-	o.foes = foes
-	o.seed_value = seed_value
-	return o
-
-
-## The world and gear [param r] is watched in, as [GameView] sets them up.
-func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
-	var rules := _shared()
-	gear.apply_dict(r.gear)
-	var map := BotRun.arena_map() if r.arena.is_empty() else RunRecording.unpack_arena(r.arena)
-	var w := GameWorld.new(map, Tuning.from_dict(r.tuning), rules.enemies, r.world_seed)
-	w.pickup_defs = rules.pickups
-	w.stats.defs = rules.stats
-	w.look = r.look
-	w.mission.book = rules.mission
-	gear.give_to(w)
-	if not r.land.is_empty():
-		var folder := FOLDER.path_join("watched")
-		r.unpack_land(folder)
-		var plan := LandStore.stored_plan(folder, rules.world)
-		plan.begin(str(r.look["race"]))
-		var store := LandStore.new(plan, rules.world, rules.terrain, folder)
-		store.scenery = rules.scenery
-		store.homes = rules.homes
-		store.home_kind = Homestead.kind_for(str(r.look["race"]), w.tuning().home_fits_race)
-		store.tree_amount = w.tuning().tree_amount
-		store.branch_amount = w.tuning().branch_amount
-		store.add_dungeons(rules.dungeons)
-		var stream := LandStream.new(store)
-		stream.punctual = true
-		stream.home = store.plan.tile_of(store.plan.start)
-		if r.is_report():
-			w.resume(stream, SavedGame.from_bytes(r.frames[0][2]))
-		else:
-			w.enter_land(stream, r.world_seed, stream.home)
-	return w
-
-
-func _watch(player: RunPlayer, w: GameWorld, gear: Equipment, steps: int) -> void:
-	var swap := func() -> void:
-		if gear.swap_set():
-			gear.give_to(w)
-			w.start_swap()
-	for _i: int in steps:
-		if player.done():
-			return
-		player.before_step(w, gear.ranged_active, swap)
-		w.update(1.0 / player.run.step_rate)
-		player.after_step(w)
-		if player.waiting(w):
-			OS.delay_msec(1)
-
-
-func _same_end(a: GameWorld, b: GameWorld, what: String) -> void:
-	near(a.player.x + a.map.origin.x * 16.0, b.player.x + b.map.origin.x * 16.0, 0.001, what + " x")
-	near(a.player.y + a.map.origin.y * 16.0, b.player.y + b.map.origin.y * 16.0, 0.001, what + " y")
-	eq(a.player.hp, b.player.hp, what + " hp")
-	eq(a.enemies.size(), b.enemies.size(), what + " enemies")
-	eq(a.leveling.total, b.leveling.total, what + " xp")
-
-
-func _gear() -> Equipment:
-	return Equipment.new(_shared().weapons, _shared().shields, _shared().arrows, _shared().armors)
+extends BotTestCase
+## How bots behave, and the summary of their runs (docs/bot-runs.md). Pull requests run these in a
+## check of their own that merging doesn't wait for: what the game itself needs goes in
+## test_bot_replays.gd.
 
 
 func test_bots_and_plan_data() -> void:
@@ -114,72 +38,6 @@ func test_every_run_ends() -> void:
 	run.play()
 	eq(run.result, "time up", "result")
 	check(run.world.time < 1.0 + BotRun.AFTER + 0.1, "soon after the limit")
-
-
-func test_a_recorded_fight_comes_out_the_same() -> void:
-	var run := BotRun.new(_order(BotRun.GROUP, ["red_slime", "hopper", "pip"], 3), _shared())
-	run.play()
-	var r := RunRecording.from_bytes(run.recording.to_bytes())
-	check(r != null, "reads back")
-	eq(r.steps, run.step, "steps")
-	var gear := _gear()
-	var w := _watched(r, gear)
-	var player := RunPlayer.new(r)
-	_watch(player, w, gear, r.steps + 10)
-	check(player.done(), "plays to the end")
-	eq(player.corrections, 0, "corrections")
-	_same_end(w, run.world, "end")
-
-
-func test_watching_can_jump_and_snapshots_put_it_right() -> void:
-	var run := BotRun.new(_order(BotRun.GROUP, ["red_slime", "brute"], 5), _shared())
-	run.play()
-	var r := RunRecording.from_bytes(run.recording.to_bytes())
-	var gear := _gear()
-	var w := _watched(r, gear)
-	var player := RunPlayer.new(r)
-	_watch(player, w, gear, 100)
-	# As if this device had played differently.
-	w.player.x += 9.0
-	_watch(player, w, gear, 200)
-	check(player.corrections >= 1, "noticed")
-	player.jump(w, r.steps / 2)
-	_watch(player, w, gear, r.steps)
-	_same_end(w, run.world, "after a jump")
-	player.jump(w, 0)
-	_watch(player, w, gear, 1)
-	eq(player.step, 1, "from the start again")
-
-
-func test_a_recorded_journey_comes_out_the_same_with_land_made_beside_the_game() -> void:
-	var o := _order(BotRun.JOURNEY, [], 5)
-	o.limit = 25.0
-	var run := BotRun.new(o, _shared(), FOLDER)
-	run.play()
-	var r := RunRecording.from_bytes(run.recording.to_bytes())
-	run.clean_up()
-	check(r.land.has(LandStore.PLAN_FILE), "brings its land")
-	var gear := _gear()
-	var w := _watched(r, gear)
-	var player := RunPlayer.new(r)
-	_watch(player, w, gear, r.steps + 20000)
-	check(player.done(), "plays to the end")
-	eq(player.corrections, 0, "corrections")
-	_same_end(w, run.world, "end")
-	w.land.finish()
-
-
-func test_bad_recordings_are_refused() -> void:
-	eq(RunRecording.from_bytes(PackedByteArray()), null, "empty")
-	eq(RunRecording.from_bytes("not a recording at all".to_utf8_buffer()), null, "text")
-	eq(RunRecording.from_bytes(var_to_bytes([RunRecording.FORMAT + 1, 10, PackedByteArray([1])])), null, "another format")
-	eq(RunRecording.from_bytes(var_to_bytes([RunRecording.FORMAT, RunRecording.MOST_BYTES + 1, PackedByteArray([1])])), null, "too large")
-	# Land files stay in their folder.
-	var r := RunRecording.new()
-	r.land = {"../escaped.bin": PackedByteArray([1]), "fine.bin": PackedByteArray([1])}
-	r.unpack_land(FOLDER.path_join("land"))
-	check(FileAccess.file_exists(FOLDER.path_join("land/fine.bin")), "fine")
-	check(not FileAccess.file_exists(FOLDER.path_join("escaped.bin")), "outside")
 
 
 func _row(t: float, kind: String, what: String, amount: float, hp: int) -> PlayLog.Row:
@@ -376,22 +234,6 @@ func test_a_bot_follows_the_shore_it_wakes_up_on() -> void:
 		aims[run.bot.doing] = int(aims.get(run.bot.doing, 0)) + 1
 	run.clean_up()
 	check(aims.has("water"), "what it did: %s" % str(aims))
-
-
-## From the signpost to the ruins, without being told.
-func test_a_bot_does_the_first_mission() -> void:
-	# On 1 it loses to the guardian and trains for longer than this looks on.
-	var o := _order(BotRun.JOURNEY, [], 2)
-	o.style = "sword"
-	o.limit = 400.0
-	var run := BotRun.new(o, _shared(), FOLDER)
-	while not run.done() and not run.world.mission.quest.is_over():
-		run.advance()
-	run.clean_up()
-	var did := run.world.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
-	for what: String in ["child met", "child home", "talk offer", "mission shield old_shield", "lesson blocked", "mission reached ruins",
-			"mission guardian beaten", "mission chest padded_tunic", "mission den open", "pet friend", "mission stage done"]:
-		check(did.has(what), what)
 
 
 func _learning(style: String = "mix") -> BotLearning:
