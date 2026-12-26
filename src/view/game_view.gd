@@ -164,6 +164,9 @@ var _pet_look: PetLook = PetLook.new()
 var _arm_look: ArmLook = ArmLook.new()
 var _crumble: CrumbleLook = null
 var _crumble_of: Actors.BossFall = null
+var _melt: MeltLook = null
+## Of which boss ([member EnemyDef.id]).
+var _melt_of: String = ""
 var _in_fort: FortSite = null
 ## How much of the land is in view since stepping out (0 to 1), see [constant LAND_OPENS].
 var _land_open: float = 1.0
@@ -3736,8 +3739,8 @@ func _draw_corpses(origin: Vector2, s: float) -> void:
 		_draw_sprite("corpse:" + c.def.id, c.x, c.y + lower, c.facing_left, false, origin, s, c.def.scale)
 
 
-## A dying boss: it jitters and flashes as explosions ripple across it, then melts down
-## (squashing flat and wide, darkening, dripping) into its corpse, which fades in under it.
+## A dying boss: it jitters and flashes as explosions ripple across it, then melts down into its corpse ([MeltLook]) or
+## falls to pieces ([CrumbleLook]).
 func _draw_boss_fall(origin: Vector2, s: float) -> void:
 	var bf := _world.boss_fall
 	if bf == null:
@@ -3755,38 +3758,21 @@ func _draw_boss_fall(origin: Vector2, s: float) -> void:
 		var shiver := (1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0) if m <= 0.0 else 0.0
 		_crumble.draw(self, Vector2(floorf(bf.x) + shiver, -floorf(bf.y)), m, bf.flash > 0.0)
 		return
-	if m > 0.0 and _textures.has(corpse_key):
-		_draw_sprite(corpse_key, bf.x, bf.y, bf.facing_left, false, origin, s, bf.def.scale, Color(1, 1, 1, m))
-	var tex: Texture2D = _white_textures[key] if bf.flash > 0.0 else _textures[key]
-	var w := float(tex.get_width() * bf.def.scale)
-	var h := float(tex.get_height() * bf.def.scale)
-	var jitter := 0.0
-	if t < Actors.BossFall.POPS_UNTIL:
-		jitter = 1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0
-	var foot := floorf(bf.y - h / 2.0)
-	var dw := roundf(w * (1.0 + 0.35 * m))
-	var dh := maxf(1.0, roundf(h * (1.0 - 0.9 * m)))
-	var rect := Rect2(floorf(bf.x + jitter - dw / 2.0), -(foot + dh), dw, dh)
-	var tint := Color.WHITE.lerp(Color(0.55, 0.7, 0.65), m)
-	tint.a = 1.0 - smoothstep(0.75, 1.0, m)
+	if _melt == null or _melt_of != bf.def.id:
+		_melt = MeltLook.new((_textures[key] as Texture2D).get_image(), (_textures.get(corpse_key, _textures[key]) as Texture2D).get_image())
+		_melt_of = bf.def.id
+	# On the ground it stood on, like its corpse.
+	var body: Texture2D = _textures[key]
+	var foot := floorf(bf.y - body.get_height() * bf.def.scale / 2.0)
+	var tex: Texture2D = _white_textures[key] if bf.flash > 0.0 and m <= 0.0 else _melt.texture(m)
+	var wide := float(tex.get_width() * bf.def.scale)
+	var high := float(tex.get_height() * bf.def.scale)
+	var jitter := (1.0 if int(_world.time * 30.0) % 2 == 0 else -1.0) if t < Actors.BossFall.POPS_UNTIL and m <= 0.0 else 0.0
+	var rect := Rect2(floorf(bf.x + jitter - wide / 2.0), -(foot + high), wide, high)
 	if bf.facing_left:
-		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + dw / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
-		draw_texture_rect(tex, rect, false, tint)
-		draw_set_transform(origin, 0.0, Vector2(s, s))
-	else:
-		draw_texture_rect(tex, rect, false, tint)
-	if m <= 0.0:
-		return
-	# Drips sliding down its sagging sides.
-	var color := _body_color(key)
-	_fx_rng.seed = bf.get_instance_id()
-	for i: int in 10:
-		var px := bf.x + _fx_rng.randf_range(-0.42, 0.42) * dw
-		var top := _fx_rng.randf_range(0.3, 0.8) * h * (1.0 - 0.9 * m)
-		var slide := fmod(bf.age * _fx_rng.randf_range(14.0, 26.0), maxf(1.0, top))
-		var at := Vector2(px, foot + top - slide)
-		_pixel(at + Vector2(0, -1), Color(c_outline, tint.a))
-		_pixel(at, Color(color, tint.a))
+		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + wide / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+	draw_texture_rect(tex, rect, false)
+	draw_set_transform(origin, 0.0, Vector2(s, s))
 
 
 ## The boss as it stood, arms and all, ready to fall to pieces.

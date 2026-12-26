@@ -780,7 +780,8 @@ truth; propose changes via PR, don't silently diverge.
   - It keeps at most TUNE "Boss max minions alive" (8) of its minions alive; bursts skip or
     shrink at the cap.
   - Its death is a ceremony (TUNE toggle and length, 3.5 s): everything in the room freezes,
-    explosions ripple across it faster and faster, then it melts flat and leaves a corpse
+    explosions ripple across it faster and faster, then it melts down until it is its corpse
+    (`MeltLook`; David, Dec 25: squashed flat it turned into another picture)
     (`corpse` sprite in the enemy data) that stays on the floor. Its minions collapse one by one
     wherever they are; nothing hurts the hero meanwhile and the door opens at the end.
     `--pose=boss_death|boss_melt|boss_corpse` stages it.
