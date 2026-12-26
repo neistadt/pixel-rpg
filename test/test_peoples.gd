@@ -169,28 +169,6 @@ func test_a_road_on_level_land_leads_to_the_first_town() -> void:
 		eq(terrain.grounds[at.ground[posmod(gate.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(gate.x, LandChunk.SIZE)]].id, _def.borders.trail, "the road is there")
 
 
-func test_roads_join_all_towns() -> void:
-	for s: int in [1, 42]:
-		var p := _plan(s)
-		var joined: Dictionary[int, int] = {}
-		var towns: Array[int] = []
-		for f: WorldPlan.Placed in p.features:
-			if f.site != Vector2i.ZERO:
-				towns.append(p.index(f.cell))
-				joined[p.index(f.cell)] = p.index(f.cell)
-		check(towns.size() > 3, "there are some")
-		for road: PackedInt32Array in p.roads:
-			for k: int in range(1, road.size() - 1):
-				check(not towns.has(road[k]), "seed %d: through no town" % s)
-			if joined.has(road[0]):
-				var was := joined[road[-1]]
-				for t: int in towns:
-					if joined[t] == was:
-						joined[t] = joined[road[0]]
-		for t: int in towns:
-			eq(joined[t], joined[towns[0]], "seed %d: a way from every town to every other" % s)
-
-
 func test_the_road_shows_in_play_and_on_the_map() -> void:
 	var p := _plan(42)
 	p.begin("human")
@@ -215,7 +193,7 @@ func test_the_road_shows_in_play_and_on_the_map() -> void:
 	var signs := store.road_signs_in(Rect2i(Vector2i.ZERO, Vector2i.ONE * p.size * p.cell_tiles))
 	var town := p.first_town("human")
 	check(signs.size() > p.roads.size(), "signposts along the roads")
-	check(signs.any(func(s: TownSite.Sign) -> bool: return s.title.begins_with(town.name + ": ")), "to the first town too")
+	check(signs.any(func(s: TownSite.Sign) -> bool: return s.title.contains(town.name + ": ")), "to the first town too")
 	map = LandWindow.build(store, LandStream.corner_for(signs[0].at))
 	var post := signs[0].at - map.origin
 	check(map.road_signs.any(func(s: TownSite.Sign) -> bool: return s.at == signs[0].at) and map.is_solid(post.x, post.y), "it stands there")

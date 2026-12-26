@@ -126,9 +126,10 @@ static func draw_sign(on: CanvasItem, world: GameWorld, font: PixelAssets.PixelF
 		at.y = maxf(at.y, hero.y - 4.0)
 	var most := safe.size.x / u - 16.0
 	var lines: Array = []
-	for line: String in lines_for(font, nearest.title, most):
-		lines.append([line, C_INK])
-	for line: String in lines_for(font, nearest.below, most):
+	for text: String in nearest.title.split("\n"):
+		for line: String in lines_for(font, text, most):
+			lines.append([line, C_INK])
+	for line: String in lines_for(font, nearest.below, most) if nearest.below != "" else PackedStringArray():
 		lines.append([line, C_SMALL])
 	var wide := 0
 	for line: Array in lines:

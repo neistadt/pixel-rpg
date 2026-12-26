@@ -127,6 +127,9 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 	names = PlaceNames.new(world, plan)
 	_levels = world.difficulty_levels
 	_folder = folder
+	# Worlds from before all towns were joined get those roads now, for good.
+	if PeoplePlanner.new(plan, world, 0.0).join_towns() and _folder != "" and FileAccess.file_exists(_folder.path_join(PLAN_FILE)):
+		_write(PLAN_FILE, plan.to_bytes(world))
 	_maker = LandMaker.new(plan, world, terrain)
 	_new_world = _folder == "" or not FileAccess.file_exists(_folder.path_join(PLAN_FILE))
 	if _folder != "" and _new_world:
@@ -166,8 +169,13 @@ func chunk(at: Vector2i) -> LandChunk:
 
 
 ## See [method LandMaker.lay_roads].
-func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray) -> void:
-	_maker.lay_roads(area, ground, solid)
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> void:
+	_maker.lay_roads(area, ground, solid, trees)
+
+
+## See [member LandMaker.bridges].
+func bridges() -> Array[LandMaker.Bridge]:
+	return _maker.bridges
 
 
 ## Every road there is, also the one to the first neighbor's: pairs of points (tiles).
@@ -293,7 +301,7 @@ func road_signs_in(area: Rect2i) -> Array[TownSite.Sign]:
 
 func road_signs() -> RoadSigns:
 	if _signs == null:
-		_signs = RoadSigns.of(plan, _maker.traced, start_home())
+		_signs = RoadSigns.of(plan, _maker.traced, _maker.bends, start_home(), names)
 	return _signs
 
 

@@ -5170,10 +5170,16 @@ func _stage_land() -> void:
 		var road := plan.road_to(town)
 		var at := int(pose.get_slice("=", 1))
 		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
+	elif pose.begins_with("land_bridge") and _smoke_frames == 60:
+		tuning().enemy_count = 0
+		var over := _world.land.store.bridges()
+		warp_to(over[int(pose.get_slice("=", 1)) % over.size()].deck.get_center())
 	elif pose.begins_with("land_sign") and _smoke_frames == 60:
 		tuning().enemy_count = 0
-		var signs := _world.land.store.road_signs()
-		warp_to(Vector2i(signs.all[int(pose.get_slice("=", 1)) % signs.all.size()].spots[0]))
+		var store := _world.land.store
+		var post := store.road_signs().all[int(pose.get_slice("=", 1)) % store.road_signs().all.size()]
+		store.road_signs_in(Rect2i(post.spots[0] - Vector2i.ONE * RoadSigns.SPREAD, Vector2i.ONE * RoadSigns.SPREAD * 2))
+		warp_to(post.tile + Vector2i(1, -2))
 	elif pose.begins_with("land_pass") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var plan := _world.land.store.plan
