@@ -11,6 +11,14 @@ var _textures: Dictionary[String, ImageTexture] = {}
 
 ## [param happy]: smiles.
 func _init(parent: PaperDoll.Look, race: String, sex: String, seed_value: int, happy: bool) -> void:
+	var images := frames(parent, race, sex, seed_value, happy)
+	for key: String in images:
+		_textures[key] = ImageTexture.create_from_image(images[key])
+
+
+## Its pictures by "down:0". Can be done on another thread.
+static func frames(parent: PaperDoll.Look, race: String, sex: String, seed_value: int, happy: bool) -> Dictionary[String, Image]:
+	var out: Dictionary[String, Image] = {}
 	var data := PixelAssets.parse_json(PixelAssets.read_text(PATH))
 	var look := HeroSprites.roll(sex, race, seed_value)
 	look.ramps["skin"] = parent.ramps["skin"]
@@ -23,13 +31,14 @@ func _init(parent: PaperDoll.Look, race: String, sex: String, seed_value: int, h
 		for start: String in swap:
 			if look.parts[i].begins_with(start):
 				look.parts[i] = str(swap[start])
-	var grown := HeroSprites.new(look)
+	var grown := HeroSprites.frames(look)
 	for direction: String in PaperDoll.DIRECTIONS:
 		var columns: Dictionary = (data["columns"] as Dictionary)[direction]
 		for frame: int in PaperDoll.FRAME_COUNT:
-			var tex := grown.texture(direction, frame)
-			if tex != null:
-				_textures["%s:%d" % [direction, frame]] = ImageTexture.create_from_image(_shrink(tex.get_image(), int(data["neck"]), data["rows"], columns))
+			var key := "%s:%d" % [direction, frame]
+			if grown.has(key):
+				out[key] = _shrink(grown[key], int(data["neck"]), data["rows"], columns)
+	return out
 
 
 ## [param from] without those rows and columns, standing on the same line, in a picture as big as before.

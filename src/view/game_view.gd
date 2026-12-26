@@ -1716,6 +1716,7 @@ func _join_now() -> void:
 func _exit_tree() -> void:
 	if _forts != null:
 		_forts.close()
+	_town_view.close()
 	_finish_plan()
 	save_land()
 	if _recorder != null:
@@ -2422,7 +2423,9 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	var p := _world.player
 	# Back to front: higher y is farther away (y points up).
 	var sorted: Array[Actors.Enemy] = []
-	sorted.assign(_world.enemies)
+	# Whoever is far off the screen would only cost time: what stands between any two of them is looked for each time.
+	var view := Rect2(-origin / s, _size / s).grow(12.0 * GridPhysics.TILE)
+	sorted.assign(_world.enemies.filter(func(e: Actors.Enemy) -> bool: return view.has_point(Vector2(e.x, -e.y))))
 	sorted.sort_custom(func(a: Actors.Enemy, b: Actors.Enemy) -> bool: return a.y > b.y)
 	var player_drawn := false
 	# Props are drawn between whoever is behind and in front of them, from here down.
