@@ -6,6 +6,8 @@ extends Node2D
 ## there.
 
 const DIM := Color(0.55, 0.55, 0.62)
+## The names of dungeons and forts show once a cell of the plan is this large (font px).
+const PLACES_FROM := 5.0
 ## Marks this close to a tap (HUD pixels) are meant by it.
 const NEAR := 7.0
 ## On the debug map zone names show from this much closer than all of it at once.
@@ -53,6 +55,7 @@ var _entrance: Texture2D = null
 ## Marks a way through the rock around mountains.
 var _pass: Texture2D = null
 var _def: WorldDef
+var _names: PlaceNames = null
 var _atlas: WorldAtlas = null
 var _image: Image = null
 var _texture: ImageTexture = null
@@ -121,6 +124,7 @@ func open(atlas: WorldAtlas, tile: Vector2) -> void:
 func picture(atlas: WorldAtlas) -> Texture2D:
 	if atlas != _atlas:
 		_atlas = atlas
+		_names = null
 		_image = Image.create_empty(atlas.size, atlas.size, false, Image.FORMAT_RGBA8)
 		_texture = ImageTexture.create_from_image(_image)
 		_plan_texture = null
@@ -299,7 +303,14 @@ func entrance_near(point: Vector2) -> Vector2i:
 func _feature_name(f: WorldPlan.Placed) -> String:
 	var def := _world_def().feature(f.feature)
 	var kind := def.name if def != null else f.feature
-	return kind if f.name == "" else "%s, %s" % [f.name, kind.to_lower()]
+	var called := _place_names().of(f.cell)
+	return kind if called == "" else "%s, %s" % [called, kind.to_lower()]
+
+
+func _place_names() -> PlaceNames:
+	if _names == null:
+		_names = PlaceNames.new(_world_def(), _atlas.plan)
+	return _names
 
 
 func _world_def() -> WorldDef:
@@ -455,6 +466,10 @@ func _draw() -> void:
 	for id: int in plan.zones.size():
 		if (_warp or _atlas.visited.has(id)) and _name_fits(id):
 			_name(plan, id, MapView.BORDER if _atlas.visited.has(id) else WorldPreview.TEXT.darkened(0.25))
+	if not owners and _px() * cell >= PLACES_FROM * _unit:
+		for f: WorldPlan.Placed in plan.features:
+			if _atlas.entrances.has(f.cell):
+				_name_below(_place_names().of(f.cell), Vector2((_atlas.entrances[f.cell] as Array)[0]), MapView.BORDER)
 	var hero := _to_screen(_hero)
 	var beat := fmod(Time.get_ticks_msec() / 1000.0, 1.6) / 1.6
 	draw_arc(hero, _unit * (4.0 + 8.0 * beat), 0.0, TAU, 32, Color(MapView.BORDER, 1.0 - beat), _unit)
@@ -545,12 +560,17 @@ func _draw_town(f: WorldPlan.Placed) -> void:
 	var gem: Texture2D = mark_icons.get("waypoint", null)
 	if icon != null and gem != null and waypoints.any(func(at: Vector2i) -> bool: return _town_at(at) == f):
 		_icon(gem, tile, (icon.get_width() + gem.get_width()) / 2.0 + 1.0)
-	var wide := PixelText.width(_font, f.name) * _unit
-	var room := Rect2(_to_screen(Vector2(tile)) + Vector2(-wide / 2.0, 7.0 * _unit), Vector2(wide, 9.0 * _unit))
-	if _named.any(func(other: Rect2) -> bool: return other.intersects(room)):
+	_name_below(f.name, Vector2(tile), WorldPreview.TEXT)
+
+
+## The name of what is at [param tile] below its icon, unless another one is there.
+func _name_below(called: String, tile: Vector2, color: Color) -> void:
+	var wide := PixelText.width(_font, called) * _unit
+	var room := Rect2(_to_screen(tile) + Vector2(-wide / 2.0, 7.0 * _unit), Vector2(wide, 9.0 * _unit))
+	if called == "" or _named.any(func(other: Rect2) -> bool: return other.intersects(room)):
 		return
 	_named.append(room)
-	_text(f.name, room.position.round(), _unit, WorldPreview.TEXT)
+	_text(called, room.position.round(), _unit, color)
 
 
 func _draw_mark(m: Array) -> void:

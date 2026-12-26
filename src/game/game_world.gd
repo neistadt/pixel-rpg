@@ -186,7 +186,7 @@ var sounds: Array[String] = []
 ## The same for sounds with a place in the world: id -> how loud it is from here (0-1).
 var far_sounds: Dictionary = {}
 ## Big moments for the view to stage (letterbox, large text, zoom): "area:dungeon",
-## "area:outdoors", "boss:<enemy id>", "level:<new level>", "zoom:<seconds>". The view empties it every frame.
+## "area:outdoors", "boss:<enemy id>", "level:<new level>", "zoom:<seconds>"; what an area is called comes after a "|". The view empties it every frame.
 var cues: Array[String] = []
 
 ## World position the movement thumb points at; only used while [member has_move_target].
@@ -637,6 +637,18 @@ func hero_zone() -> int:
 	return map.zone_at(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
 
 
+## What the dungeon or fort around the hero is called ("" = it has no name).
+func place_name() -> String:
+	var site := dungeon_here()
+	return land.store.names.of(site.cell) if site != null and land != null else ""
+
+
+## [param id] with the name of the place the hero is in, for its title: "area:dungeon/1|Mossroot Crypt".
+func _named(id: String) -> String:
+	var called := place_name() if not id.ends_with("outdoors") else ""
+	return id if called == "" else "%s|%s" % [id, called]
+
+
 ## The big-moment cue for entering zone [param z] (its title names the zone on the map too).
 ## A dungeon's lower floors add how deep they are: "area:dungeon/2".
 static func zone_cue(z: int) -> String:
@@ -657,7 +669,7 @@ func _update_zone() -> void:
 		note("place", PlayLog.place_of(self))
 	elif fort != _in_fort:
 		if fort != null:
-			cue("area:fort")
+			cue(_named("area:fort"))
 			note("place", "fort")
 			_zone = z
 		elif below != null:
@@ -679,7 +691,7 @@ func _update_zone() -> void:
 			if not dungeon_here() is MountainSite:
 				return
 		log_event("hero went outdoors" if z == DungeonMap.ZONE_OUTDOORS else "hero went inside, level %d" % -DungeonMap.zone_depth(z))
-		cue(zone_cue(z))
+		cue(_named(zone_cue(z)))
 
 
 ## The level the hero is on: 0 = ground, 1 = B1, ...

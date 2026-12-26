@@ -112,6 +112,8 @@ class Feature:
 	var room: int = 1
 	## XP for finding one ([Discoveries]).
 	var xp: int = 0
+	## What one may be called ([PlaceNames]); empty: they have no names, or get them elsewhere.
+	var names: PackedStringArray = []
 
 
 ## A feature every world has, this far on foot (tiles) from where each people starts.
@@ -319,6 +321,7 @@ static func parse(text: String) -> WorldDef:
 		f.likes = str(item.get("likes", ""))
 		f.room = int(item.get("room", 1))
 		f.xp = int(item.get("xp", 0))
+		f.names = _strings(item.get("names", []))
 		for id: String in f.lands:
 			if w.land_index(id) < 0:
 				return _bad("feature '%s' wants unknown land '%s'" % [f.id, id])

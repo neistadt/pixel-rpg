@@ -1563,6 +1563,9 @@ func _update_cinematic(dt: float) -> void:
 			_cinematic.start("zone:", id.trim_prefix("town:").get_slice("|", 0))
 			_cinematic.subtitle = id.get_slice("|", 1)
 			continue
+		if id.begins_with("area:"):
+			_cinematic.start(id.get_slice("|", 0), id.get_slice("|", 1) if id.contains("|") else "")
+			continue
 		var boss: EnemyDef = _world.def_by_id(id.trim_prefix("boss:")) if id.begins_with("boss:") else null
 		_cinematic.start(id, boss.display_name if boss != null else id.trim_prefix("zone:"))
 	_world.cues.clear()

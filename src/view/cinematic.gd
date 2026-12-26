@@ -58,7 +58,7 @@ func _init(moments_json: String, font: PixelAssets.PixelFont, outline: Color) ->
 
 
 ## Starts the moment for [param cue_id] ("area:outdoors", "boss:<id>", "level:3"); [param boss_name]
-## fills {name}. Unknown cues are ignored. Returns true if one started.
+## fills {name}, and is the title of an area that has a name of its own. Unknown cues are ignored. Returns true if one started.
 func start(cue_id: String, boss_name: String = "") -> bool:
 	var key := cue_id.get_slice(":", 0)
 	if key not in ["boss", "zone", "level", "waypoint"]:
@@ -67,10 +67,13 @@ func start(cue_id: String, boss_name: String = "") -> bool:
 		return false
 	var m: Dictionary = _moments[key]
 	text = str(m.get("text", "")).replace("{name}", boss_name.get_slice("/", 0))
+	var named := key.begins_with("area:") and boss_name != ""
+	if named:
+		text = boss_name
 	subtitle = floor_name(cue_id)
 	letterbox = bool(m.get("letterbox", false))
 	boss = key == "boss"
-	_zone = key == "zone"
+	_zone = key == "zone" or named
 	var quick := boss or key == "level" or key == "waypoint"
 	fade_in = FADE_IN if quick else place_wipe
 	fade_out = FADE_OUT if quick else place_wipe

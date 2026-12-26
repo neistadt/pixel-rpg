@@ -974,7 +974,8 @@ func _draw_stairs(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
 
 
 func _name_of(zone: int) -> String:
-	return _moments.title(GameWorld.zone_cue(zone))
+	var called := _world.land.store.names.of(site.cell) if site != null and _world.land != null and zone != DungeonMap.ZONE_OUTDOORS else ""
+	return called if called != "" else _moments.title(GameWorld.zone_cue(zone))
 
 
 ## An icon centered on [param at], if it fits inside [param view].
