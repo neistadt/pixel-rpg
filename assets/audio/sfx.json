@@ -91,6 +91,9 @@
   "stepStone": {"variants": 3, "layers": [
     {"wave": "triangle", "freq": 640, "freqEnd": 380, "attack": 0.001, "sustain": 0.004, "decay": 0.03, "volume": 0.16},
     {"wave": "noise", "freq": 2600, "freqEnd": 1500, "attack": 0.001, "sustain": 0.003, "decay": 0.015, "volume": 0.1}]},
+  "stepWood": {"variants": 3, "rate": 11025, "layers": [
+    {"wave": "triangle", "freq": 330, "freqEnd": 170, "attack": 0.001, "sustain": 0.008, "decay": 0.07, "volume": 0.2},
+    {"wave": "noise", "freq": 1800, "freqEnd": 900, "attack": 0.001, "sustain": 0.004, "decay": 0.02, "volume": 0.1}]},
   "stepMud": {"variants": 3, "rate": 11025, "layers": [
     {"wave": "triangle", "freq": 300, "freqEnd": 130, "attack": 0.004, "sustain": 0.01, "decay": 0.06, "volume": 0.13},
     {"wave": "noise", "freq": 5000, "attack": 0.012, "sustain": 0.03, "decay": 0.09, "volume": 0.19, "lowpass": 250, "lowpassPeak": 750}]},

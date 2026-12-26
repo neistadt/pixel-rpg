@@ -280,10 +280,12 @@ truth; propose changes via PR, don't silently diverge.
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
-  - Roads across the map (David, Dec 25): new worlds have a road from every town to the next, whoever's they are
-    (`PeoplePlanner.lay_roads`). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`), so worlds from before
-    show the roads they have. Signposts stand along them (`RoadSigns`): which town, and which way the road goes from there. The
-    player's map draws the roads the hero has seen.
+  - Roads across the map (David, Dec 25): all towns are joined by one net of roads, whoever's they are, and new ones branch
+    off from those there are (`PeoplePlanner.join_towns`; worlds from before get the missing ones when they are opened, stored in
+    their plan). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`). Over a river goes a bridge, straight
+    from bank to bank (`LandMaker.bridges`, ground `bridge_*`). Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
+    for each way: what one comes to first (a town, or a dungeon or fort close to the road) and the direction; also along the way
+    and beside those dungeons and forts. The player's map draws the roads the hero has seen.
   - The first neighbor sends the hero there once their pet is home (quest `first_town`, see docs/quests.md; David, Dec 24): what they say is
     different in every game, the town is marked on the map, and walking in completes it for a little XP.
   - Otherwise the player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its

@@ -18,10 +18,16 @@ extends RefCounted
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 5
+const VERSION := 6
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
+## The longest bridge there is, to either side of where the road comes to the river, and how far around one the
+## road and the river keep clear of it (tiles).
+const BRIDGE_MOST := 24
+const BRIDGE_CLEAR := 3
+## A curve of a river is so many straight pieces.
+const RIVER_PIECES := 6
 ## Cells worked out past the chunk's edges: what smoothing, cliffs and borders look at.
 const PAD := 5
 const W := SIZE + PAD * 2
@@ -98,12 +104,28 @@ var _reserved: Dictionary[Vector2i, Array] = {}
 var _roads: Dictionary[Vector2i, PackedVector2Array] = {}
 ## Each of the plan's roads as it winds over the land (tiles).
 var traced: Array[PackedVector2Array] = []
+## Plan cell (index) -> where the first road through it runs there: others that branch off start at that spot.
+var bends: Dictionary[int, Vector2] = {}
+## Where the roads cross rivers, and chunk -> those in or near it.
+var bridges: Array[Bridge] = []
+var _bridges: Dictionary[Vector2i, Array] = {}
+## Plan cell with a river (index) -> its course as straight pieces: from, to (tiles), half as wide as x to y.
+var _river_pieces: Dictionary[int, PackedVector2Array] = {}
 ## Ground roles used all the time.
 var _shallow: int
 var _deep: int
 var _sand: int
 var _face: int
 var _top: int
+
+
+## A bridge over a river (David, Dec 25): straight across from bank to bank, as wide as the road.
+class Bridge:
+	extends RefCounted
+	## In tiles of the world.
+	var deck: Rect2i = Rect2i()
+	## It goes east and west, not north and south.
+	var ew: bool = false
 
 
 ## The land around and in one chunk while it is being made (arrays of W x W cells).
@@ -262,6 +284,8 @@ func _trace_roads() -> void:
 			var at := Vector2(_plan.tile_of(_plan.cell_at(road[k])))
 			if k < road.size() - 2 and (k > 1 or not from_town) and not _near_ridge(_plan.cell_at(road[k])):
 				at += Vector2(_luck(Vector2i(road[k], k), 7) - 0.5, _luck(Vector2i(road[k], k), 8) - 0.5) * _plan.cell_tiles * 0.7
+			if k == 0 and not from_town:
+				at = bends.get(road[k], at)
 			points.append(at)
 		var last := points[0]
 		var winds := PackedVector2Array([last])
@@ -276,13 +300,151 @@ func _trace_roads() -> void:
 				if k == points.size() - 2:
 					to = a.lerp(points[k], t * 2.0) if t <= 0.5 else points[k].lerp(b, t * 2.0 - 1.0)
 				winds.append(to)
-				var area := Rect2i(Vector2i(last.min(to).floor()), Vector2i((last - to).abs().ceil()))
-				for c: Vector2i in _chunks_in(area.grow(PAD + _world.territories.road)):
-					if not _roads.has(c):
-						_roads[c] = PackedVector2Array()
-					_roads[c].append_array([last, to])
 				last = to
+				if piece == PIECES / 2 + 1 and not bends.has(road[k]):
+					bends[road[k]] = to
+		winds = _bridged(winds)
+		for k: int in range(1, winds.size()):
+			var area := Rect2i(Vector2i(winds[k - 1].min(winds[k]).floor()), Vector2i((winds[k - 1] - winds[k]).abs().ceil()))
+			for c: Vector2i in _chunks_in(area.grow(PAD + _world.territories.road)):
+				if not _roads.has(c):
+					_roads[c] = PackedVector2Array()
+				_roads[c].append_array([winds[k - 1], winds[k]])
 		traced.append(winds)
+
+
+## The road [param winds] with a bridge wherever it crosses a river: it leads straight over that, and up to its ends.
+func _bridged(winds: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array([winds[0]])
+	var k := 1
+	while k < winds.size():
+		var wet := _first_wet(winds[k - 1], winds[k])
+		var b := _bridge_at(wet) if wet != Vector2.INF else null
+		if b == null:
+			out.append(winds[k])
+			k += 1
+			continue
+		var middle := Vector2(b.deck.position) + Vector2(b.deck.size) / 2.0
+		var half := Vector2(b.deck.size.x / 2.0, 0.0) if b.ew else Vector2(0.0, b.deck.size.y / 2.0)
+		# On past the river: to where the road is on dry land for good, clear of the bridge.
+		var on := k
+		for j: int in range(k, winds.size()):
+			if winds[j].distance_to(middle) > half.length() + BRIDGE_CLEAR + 8.0:
+				break
+			if _to_river(winds[j]) < 0.5 or _first_wet(winds[j - 1], winds[j]) != Vector2.INF or winds[j].distance_to(middle) < half.length() + BRIDGE_CLEAR:
+				on = j + 1
+		if on >= winds.size():
+			out.append(winds[k])
+			k += 1
+			continue
+		# Not up to the bank beside it first.
+		while out.size() > 1 and out[-1].distance_to(middle) < half.length() + BRIDGE_CLEAR:
+			out.remove_at(out.size() - 1)
+		# Onto the end that is nearer, and off at the other.
+		if (out[-1] - middle).dot(half) > (winds[on] - middle).dot(half):
+			half = -half
+		out.append_array([middle - half, middle + half, winds[on]])
+		k = on + 1
+		if not bridges.any(func(o: Bridge) -> bool: return o.deck == b.deck):
+			bridges.append(b)
+			for c: Vector2i in _chunks_in(b.deck.grow(PAD + BRIDGE_CLEAR)):
+				if not _bridges.has(c):
+					_bridges[c] = []
+				_bridges[c].append(b)
+	return out
+
+
+## Where the way from [param a] to [param b] gets into a river, or [constant Vector2.INF].
+func _first_wet(a: Vector2, b: Vector2) -> Vector2:
+	var steps := maxi(1, ceili(a.distance_to(b)))
+	for i: int in steps + 1:
+		var at := a.lerp(b, float(i) / steps)
+		if _to_river(at) < 0.0:
+			return at
+	return Vector2.INF
+
+
+## The shorter way straight across the river at [param wet], or null if it is too far.
+func _bridge_at(wet: Vector2) -> Bridge:
+	var wide := _world.territories.road
+	# A bridge there already serves this road too.
+	for b: Bridge in bridges:
+		if b.deck.grow(BRIDGE_CLEAR).has_point(Vector2i(wet)):
+			return b
+	var best: Bridge = null
+	for ew: bool in [true, false]:
+		var along := Vector2i.RIGHT if ew else Vector2i.DOWN
+		var over := Vector2i.DOWN if ew else Vector2i.RIGHT
+		var ends: Array[int] = []
+		for way: int in [-1, 1]:
+			for far: int in range(1, BRIDGE_MOST):
+				var dry := true
+				for side: int in wide:
+					# A tile onto the land, all of its end.
+					var tile := Vector2i(wet.floor()) + along * way * far + over * (side - wide / 2)
+					dry = dry and _to_river(Vector2(tile) + Vector2(0.5, 0.5)) > 0.5
+				if dry:
+					ends.append(far)
+					break
+		if ends.size() < 2:
+			continue
+		var b := Bridge.new()
+		b.ew = ew
+		b.deck = Rect2i(Vector2i(wet.floor()) - along * ends[0] - over * (wide / 2), along * (ends[0] + ends[1] + 1) + over * wide)
+		if best == null or b.deck.get_area() < best.deck.get_area():
+			best = b
+	return best
+
+
+## Tiles from [param tile] to the nearest river's bank (below 0: in it), or many. As in [method _river_field].
+func _to_river(tile: Vector2) -> float:
+	var out := 1000.0
+	var cell := Vector2i((tile / _plan.cell_tiles).floor())
+	for y: int in range(maxi(0, cell.y - 2), mini(_plan.size, cell.y + 3)):
+		for x: int in range(maxi(0, cell.x - 2), mini(_plan.size, cell.x + 3)):
+			var i := y * _plan.size + x
+			if not _plan.has_river(i):
+				continue
+			var pieces := _course(i)
+			for k: int in range(0, pieces.size(), 3):
+				var on := Geometry2D.get_closest_point_to_segment(tile, pieces[k], pieces[k + 1])
+				var whole := pieces[k].distance_to(pieces[k + 1])
+				var share := pieces[k].distance_to(on) / whole if whole > 0.0 else 0.0
+				out = minf(out, tile.distance_to(on) - lerpf(pieces[k + 2].x, pieces[k + 2].y, share))
+	return out
+
+
+## The river in plan cell [param i] as straight pieces: from, to, and half its width at either (all in tiles).
+func _course(i: int) -> PackedVector2Array:
+	if not _river_pieces.has(i):
+		var out := PackedVector2Array()
+		var curves := _plan.river_curves(i)
+		for k: int in range(0, curves.size(), 3):
+			var halves := _halves(i, curves[k], curves[k + 1])
+			var from := curves[k] * _plan.cell_tiles
+			for piece: int in range(1, RIVER_PIECES + 1):
+				var t := float(piece) / RIVER_PIECES
+				var to := curves[k].lerp(curves[k + 1], t).lerp(curves[k + 1].lerp(curves[k + 2], t), t) * _plan.cell_tiles
+				out.append_array([from, to, Vector2(lerpf(halves.x, halves.y, float(piece - 1) / RIVER_PIECES), lerpf(halves.x, halves.y, t))])
+				from = to
+		_river_pieces[i] = out
+	return _river_pieces[i]
+
+
+## Half as wide as the river is where the curve from [param start] around [param bend] in cell [param i] starts and
+## ends.
+func _halves(i: int, start: Vector2, bend: Vector2) -> Vector2:
+	var half := _half_width(_plan.flow[i])
+	var to := _plan.down[i]
+	var here := _plan.river_point[i]
+	var start_half := half
+	var end_half := (half + _half_width(_plan.flow[to])) / 2.0 if _plan.has_river(to) else half
+	var above := Vector2i((start * 2.0 - here).floor())
+	if bend != here:
+		start_half = end_half
+	elif start != here and _in_plan(above) and _plan.has_river(_plan.index(above)):
+		start_half = (_half_width(_plan.flow[_plan.index(above)]) + half) / 2.0
+	return Vector2(start_half, end_half)
 
 
 func _near_ridge(cell: Vector2i) -> bool:
@@ -391,7 +553,7 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 	if _ridged.has(chunk):
 		_raise_ridge(d)
 	if _roads.has(chunk):
-		_mark_road(d, _roads[chunk])
+		_mark_road(d, _roads[chunk], _bridges.get(chunk, []))
 	_smooth(d)
 	if not beside.is_empty():
 		_keep_below(d, beside)
@@ -503,7 +665,6 @@ func _river_field(d: Draft) -> Array[PackedFloat32Array]:
 			var i := cy * _plan.size + cx
 			if not _plan.has_river(i):
 				continue
-			var half := _half_width(_plan.flow[i])
 			var to := _plan.down[i]
 			var here := _plan.river_point[i]
 			var low := _water_level[to] if _plan.has_river(to) else _water_level[i]
@@ -511,16 +672,12 @@ func _river_field(d: Draft) -> Array[PackedFloat32Array]:
 			for k: int in range(0, curves.size(), 3):
 				var above := Vector2i((curves[k] * 2.0 - here).floor())
 				var start_level := _water_level[i]
-				var start_half := half
 				if curves[k] != here and _in_plan(above) and _plan.has_river(_plan.index(above)) and curves[k + 1] == here:
 					start_level = (_water_level[_plan.index(above)] + _water_level[i]) / 2.0
-					start_half = (_half_width(_plan.flow[_plan.index(above)]) + half) / 2.0
 				var end_level := (_water_level[i] + low) / 2.0
-				var end_half := (half + _half_width(_plan.flow[to])) / 2.0 if _plan.has_river(to) else half
 				if curves[k + 1] != here:
 					start_level = end_level
-					start_half = end_half
-				_draw_river(d, far, level, curves.slice(k, k + 3), Vector2(start_level, end_level), Vector2(start_half, end_half))
+				_draw_river(d, far, level, curves.slice(k, k + 3), Vector2(start_level, end_level), _halves(i, curves[k], curves[k + 1]))
 	return [far, level]
 
 
@@ -530,14 +687,13 @@ func _half_width(flow: int) -> float:
 
 ## One curve of a river, as a few straight pieces.
 func _draw_river(d: Draft, far: PackedFloat32Array, level: PackedFloat32Array, curve: PackedVector2Array, levels: Vector2, halves: Vector2) -> void:
-	const PIECES := 6
 	const REACH := 8.0
 	var tiles := float(_plan.cell_tiles)
 	var a := curve[0] * tiles - Vector2(d.at)
-	for k: int in range(1, PIECES + 1):
-		var t := float(k) / PIECES
+	for k: int in range(1, RIVER_PIECES + 1):
+		var t := float(k) / RIVER_PIECES
 		var b := curve[0].lerp(curve[1], t).lerp(curve[1].lerp(curve[2], t), t) * tiles - Vector2(d.at)
-		var t0 := float(k - 1) / PIECES
+		var t0 := float(k - 1) / RIVER_PIECES
 		var pad := maxf(halves.x, halves.y) + REACH
 		var x0 := maxi(0, floori(minf(a.x, b.x) - pad))
 		var x1 := mini(W - 1, ceili(maxf(a.x, b.x) + pad))
@@ -658,9 +814,9 @@ static func _outside(site: Rect2i, tile: Vector2i) -> float:
 	return Vector2(tile.clamp(site.position, site.end - Vector2i.ONE) - tile).length()
 
 
-## Marks the cells of a road, with ragged sides. It ends where a town's room begins. Through a river
-## there is a ford.
-func _mark_road(d: Draft, pieces: PackedVector2Array) -> void:
+## Marks the cells of a road, with ragged sides. It ends where a town's room begins. Through a river there is a
+## ford, and where one of [param over] ([Bridge]) goes, only right below that: so the two banks are joined there.
+func _mark_road(d: Draft, pieces: PackedVector2Array, over: Array) -> void:
 	var half := _world.territories.road / 2.0
 	for k: int in range(0, pieces.size(), 2):
 		var a := pieces[k] - Vector2(d.at)
@@ -677,13 +833,25 @@ func _mark_road(d: Draft, pieces: PackedVector2Array) -> void:
 				var i := y * W + x
 				if d.site.has_point(d.at + Vector2i(x, y)) or d.rim[i] == 1 or d.ridge[i] == 1 or d.water[i] >= LAKE:
 					continue
+				var tile := d.at + Vector2i(x, y)
+				if d.water[i] == RIVER and over.any(func(b: Bridge) -> bool: return b.deck.grow(BRIDGE_CLEAR).has_point(tile)):
+					continue
 				d.road[i] = way
 				d.deep[i] = 0
+	for b: Bridge in over:
+		var deck := b.deck.intersection(Rect2i(d.at, Vector2i(W, W)))
+		for y: int in range(deck.position.y, deck.end.y):
+			for x: int in range(deck.position.x, deck.end.x):
+				var i := (y - d.at.y) * W + x - d.at.x
+				if d.rim[i] == 0 and d.ridge[i] == 0:
+					d.road[i] = ROAD_EW if b.ew else ROAD_NS
+					d.deep[i] = 0
 
 
 ## Lays the roads over the finished land of [param area] (tiles; cells row by row): that isn't stored, so
-## roads look the same in worlds from before. Not through water, over stairs or into a town.
-func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray) -> void:
+## roads look the same in worlds from before. Not through water, over stairs or into a town, but with bridges.
+## No tree of [param trees] is left standing on them.
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> void:
 	var paved := _terrain.ground_index("road")
 	var half := _world.territories.road / 2.0
 	for chunk: Vector2i in _chunks_in(Rect2i(area.position, area.size - Vector2i.ONE)):
@@ -700,11 +868,30 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray) ->
 						continue
 					if _is_on(Vector2i(x, y), pieces[k], pieces[k + 1], half):
 						ground[i] = paved
+						trees[i] = 0
+	for b: Bridge in bridges:
+		var deck := b.deck.intersection(area)
+		for y: int in range(deck.position.y, deck.end.y):
+			for x: int in range(deck.position.x, deck.end.x):
+				var i := (y - area.position.y) * area.size.x + x - area.position.x
+				var wet := _water_of(ground[i])
+				if wet or solid[i] == 0 and can_pave(_terrain.grounds[ground[i]]):
+					ground[i] = _planks(b, Vector2i(x, y))
+					solid[i] = 0
+					trees[i] = 0
+
+
+## The ground of bridge [param b] at [param tile]: along its sides there is a beam.
+func _planks(b: Bridge, tile: Vector2i) -> int:
+	var at := tile.y - b.deck.position.y if b.ew else tile.x - b.deck.position.x
+	var last := (b.deck.size.y if b.ew else b.deck.size.x) - 1
+	var side := "" if at > 0 and at < last else ("_s" if at == 0 else "_n") if b.ew else ("_w" if at == 0 else "_e")
+	return _terrain.ground_index("bridge_ew" + side if b.ew else "bridge_ns" + side)
 
 
 ## Can a road lie on that ground?
 static func can_pave(g: GroundDef) -> bool:
-	return g.walkable and not g.wade and not g.swim and not g.id.begins_with("ramp") and not g.id.begins_with("cave")
+	return g.walkable and not g.wade and not g.swim and not g.id.begins_with("ramp") and not g.id.begins_with("bridge") and not g.id.begins_with("cave")
 
 
 ## Is [param tile] on the road from [param a] to [param b]? Its sides are ragged.

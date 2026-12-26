@@ -214,6 +214,11 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				_arch(img, map, tx, ty)
 			elif map.ground[ty * w + tx] == _def.role("cave"):
 				_raw_cave(img, map, tx, ty)
+	# A bridge keeps the sun off the water along its south side.
+	for ty: int in range(y0, mini(y1, h - 1)):
+		for tx: int in range(x0, x1):
+			if map.ground_at(tx, ty + 1).id.begins_with("bridge") and not map.ground_at(tx, ty).id.begins_with("bridge"):
+				_shade_top(img, _corner(map, tx, ty))
 	if shadows:
 		for ty: int in range(y0, y1):
 			for tx: int in range(x0, x1):

@@ -23,7 +23,13 @@
     {"id": "forest_floor", "step": "stepGrass", "overhang": 2, "layer": 4, "name": "Forest floor", "sprites": ["sprites/ground/forest_floor_a.json", "sprites/ground/forest_floor_b.json"]},
     {"id": "cobble", "step": "stepStone", "layer": 3, "name": "Cobblestones", "sprites": ["sprites/ground/cobble.json"]},
     {"id": "stepping_stones", "step": "stepStone", "layer": 3, "name": "Stepping stones", "sprites": ["sprites/ground/stepping_stones_a.json", "sprites/ground/stepping_stones_b.json", "sprites/ground/stepping_stones_c.json", "sprites/ground/stepping_stones_d.json"]},
-    {"id": "road", "step": "stepDirt", "layer": 3, "name": "Road", "sprites": ["sprites/ground/road_a.json", "sprites/ground/road_b.json", "sprites/ground/road_c.json"]}
+    {"id": "road", "step": "stepDirt", "layer": 3, "name": "Road", "sprites": ["sprites/ground/road_a.json", "sprites/ground/road_b.json", "sprites/ground/road_c.json"]},
+    {"id": "bridge_ew", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ew.json"]},
+    {"id": "bridge_ew_n", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ew_n.json"]},
+    {"id": "bridge_ew_s", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ew_s.json"]},
+    {"id": "bridge_ns", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ns.json"]},
+    {"id": "bridge_ns_w", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ns_w.json"]},
+    {"id": "bridge_ns_e", "step": "stepWood", "name": "Bridge", "sprites": ["sprites/ground/bridge_ns_e.json"]}
   ],
   "trees": [
     {"id": "oak", "tall": true, "sprites": ["sprites/trees/oak_a.json", "sprites/trees/oak_b.json", "sprites/trees/oak_c.json"]},

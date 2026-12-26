@@ -23,6 +23,9 @@ const WINDING := 9
 ## Within so many cells of a dungeon or fort it costs this much more.
 const AROUND := 4
 const DETOUR := 150
+## Roads branch off at least so many cells from a town and from where a hero starts.
+const BRANCH_FROM_TOWN := 7
+const BRANCH_FROM_START := 16
 
 ## People -> the zone their heroes start in.
 var homes: Dictionary[String, int] = {}
@@ -291,34 +294,97 @@ func _found(feature: String, id: String, cell: int, names: Dictionary) -> void:
 
 # ------------------------------------------------------------------ roads
 
-## From each people's beach to their first town, then from each town to the nearest that has a road already,
-## whoever's it is (David, Dec 25: roads across the map). Needs the passes.
+## From each people's beach to their first town, then [method join_towns]. Needs the passes.
 func lay_roads() -> void:
 	for id: String in homes:
 		var town := _plan.first_town(id)
 		if town == null:
 			continue
-		var road := _way(PackedInt32Array([_plan.index((_plan.origins[id] as WorldPlan.Origin).start)]), town)
+		var road := _way(PackedInt32Array([_plan.index((_plan.origins[id] as WorldPlan.Origin).start)]), [town])
 		if not road.is_empty():
 			_plan.roads.append(road)
+	join_towns()
+
+
+## Joins every town to the others by road (David, Dec 25), one after the other: whichever is easiest to get to
+## from the roads there are, so that new ones branch off from them. What is joined already stays as it is.
+## True if there are new roads.
+func join_towns() -> bool:
+	var before := _plan.roads.size()
 	var left := _plan.features.filter(func(f: WorldPlan.Placed) -> bool: return f.site != Vector2i.ZERO)
 	if left.is_empty():
-		return
-	var joined: Array[WorldPlan.Placed] = [left.pop_front()]
-	while not left.is_empty():
-		var from: WorldPlan.Placed = null
-		var to: WorldPlan.Placed = null
-		for a: WorldPlan.Placed in joined:
-			for b: WorldPlan.Placed in left:
-				if to == null or a.cell.distance_squared_to(b.cell) < from.cell.distance_squared_to(to.cell):
-					from = a
-					to = b
-		left.erase(to)
-		joined.append(to)
-		var road := _way(_sides_of(from), to)
-		if not road.is_empty():
-			road.insert(0, _plan.index(from.cell))
-			_plan.roads.append(road)
+		return false
+	# The first town with a road, or some town.
+	var net: Dictionary[int, bool] = {}
+	for f: WorldPlan.Placed in left:
+		if net.is_empty() and _plan.roads.any(func(r: PackedInt32Array) -> bool: return r.has(_plan.index(f.cell))):
+			net[_plan.index(f.cell)] = true
+	if net.is_empty():
+		net[_plan.index((left[0] as WorldPlan.Placed).cell)] = true
+	while true:
+		_spread(net)
+		var joined := left.filter(func(f: WorldPlan.Placed) -> bool: return net.has(_plan.index(f.cell)))
+		left = left.filter(func(f: WorldPlan.Placed) -> bool: return not net.has(_plan.index(f.cell)))
+		if left.is_empty():
+			break
+		var from := PackedInt32Array()
+		for f: WorldPlan.Placed in joined:
+			from.append_array(_free_sides(f))
+		for i: int in net:
+			if _may_branch(i):
+				from.append(i)
+		var road := _way(from, left)
+		if road.is_empty():
+			break
+		for f: WorldPlan.Placed in joined:
+			if _sides_of(f).has(road[0]):
+				road.insert(0, _plan.index(f.cell))
+				break
+		_plan.roads.append(road)
+	return _plan.roads.size() > before
+
+
+## Adds every cell to [param net] that roads lead to from there.
+func _spread(net: Dictionary[int, bool]) -> void:
+	var left := _plan.roads.duplicate()
+	var more := true
+	while more:
+		more = false
+		for road: PackedInt32Array in left.duplicate():
+			var meets := false
+			for i: int in road:
+				meets = meets or net.has(i)
+			if meets:
+				for i: int in road:
+					net[i] = true
+				left.erase(road)
+				more = true
+
+
+## May a road branch off from the one in cell [param i]? Not close to a town or to where somebody starts.
+func _may_branch(i: int) -> bool:
+	var c := _plan.cell_at(i)
+	for f: WorldPlan.Placed in _plan.features:
+		var off := (f.cell - c).abs()
+		if f.site != Vector2i.ZERO and maxi(off.x, off.y) < BRANCH_FROM_TOWN:
+			return false
+	return not _by_a_start(c)
+
+
+func _by_a_start(c: Vector2i) -> bool:
+	for id: String in _plan.origins:
+		if (_plan.origins[id] as WorldPlan.Origin).start.distance_to(c) < BRANCH_FROM_START:
+			return true
+	return false
+
+
+## The sides of [param town] no road comes in at yet (all of them, if there is one at each).
+func _free_sides(town: WorldPlan.Placed) -> PackedInt32Array:
+	var free := PackedInt32Array()
+	for i: int in _sides_of(town):
+		if not _plan.roads.any(func(r: PackedInt32Array) -> bool: return r.has(i)):
+			free.append(i)
+	return free if not free.is_empty() else _sides_of(town)
 
 
 ## The cells straight out from the middle of each side of [param town].
@@ -331,15 +397,17 @@ func _half(town: WorldPlan.Placed) -> Vector2i:
 	return Vector2i((Vector2(town.site) / 2.0 / _plan.cell_tiles).ceil())
 
 
-## The easiest way from one of [param from] to straight out from the middle of a side of [param town], with
-## the town's own cell at the end; empty if there is none.
-func _way(from: PackedInt32Array, town: WorldPlan.Placed) -> PackedInt32Array:
+## The easiest way from one of [param from] to straight out from the middle of a side of one of [param towns],
+## with the town's own cell at the end; empty if there is none.
+func _way(from: PackedInt32Array, towns: Array) -> PackedInt32Array:
 	var n := _plan.size
 	var ends: Dictionary[int, bool] = {}
-	var goals: Dictionary[int, bool] = {}
-	for i: int in _sides_of(town):
-		goals[i] = true
-		ends[i] = true
+	# Side -> its town's cell.
+	var goals: Dictionary[int, int] = {}
+	for town: WorldPlan.Placed in towns:
+		for i: int in _free_sides(town):
+			goals[i] = _plan.index(town.cell)
+			ends[i] = true
 	for i: int in from:
 		ends[i] = true
 	# The road comes in along the middle of a side, never across a corner of the site, nor through another town.
@@ -363,13 +431,18 @@ func _way(from: PackedInt32Array, town: WorldPlan.Placed) -> PackedInt32Array:
 	near.resize(n * n)
 	for f: WorldPlan.Placed in _plan.features:
 		var area := Rect2i(f.cell - Vector2i.ONE * AROUND, Vector2i.ONE * (AROUND * 2 + 1)).intersection(Rect2i(0, 0, n, n))
-		for y: int in range(area.position.y, area.end.y) if f != town else []:
+		for y: int in range(area.position.y, area.end.y) if f.site == Vector2i.ZERO else []:
 			for x: int in range(area.position.x, area.end.x):
 				near[y * n + x] = 1
-	# Beside another road there is no need for one more.
+	# Not along a road there is already (close to a town, where none branches off), nor past somebody's first home.
 	for road: PackedInt32Array in _plan.roads:
 		for i: int in road:
 			near[i] = 1
+			if _by_a_start(_plan.cell_at(i)):
+				var c := _plan.cell_at(i)
+				for y: int in range(maxi(0, c.y - AROUND), mini(n, c.y + AROUND + 1)):
+					for x: int in range(maxi(0, c.x - AROUND), mini(n, c.x + AROUND + 1)):
+						near[y * n + x] = 1
 	var queue := WorldPlanner.CostQueue.new()
 	for i: int in from:
 		queue.push(0, i)
@@ -383,7 +456,7 @@ func _way(from: PackedInt32Array, town: WorldPlan.Placed) -> PackedInt32Array:
 			continue
 		done[i] = 1
 		if goals.has(i):
-			var road := PackedInt32Array([_plan.index(town.cell)])
+			var road := PackedInt32Array([goals[i]])
 			while i >= 0:
 				road.append(i)
 				i = came[i]
