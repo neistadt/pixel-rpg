@@ -1,6 +1,8 @@
 extends TestCase
 ## The roads between the towns, the bridges they cross rivers on and the signposts where they meet.
 
+const S := LandChunk.SIZE
+
 var _def: WorldDef = WorldDef.parse(asset("content/world.json"))
 var _terrain: TerrainDef = TerrainDef.parse(asset("content/terrain.json"))
 var _plans: Dictionary[int, WorldPlan] = {}
@@ -147,6 +149,29 @@ func test_bridges_lead_from_bank_to_bank() -> void:
 				check(down or not g.wade and not g.swim, "seed %d: %s is dry at %d of %d" % [s, b.deck, k, long])
 				planks += int(g.id.begins_with("bridge"))
 			check(down or planks >= long - 2, "planks all the way: %d of %d" % [planks, long])
+
+
+func test_a_cart_can_go_along_a_road() -> void:
+	var store := LandStore.new(_plan(42), _def, _terrain)
+	var road := store.roads()[1]
+	var last := Vector2i(-1, 0)
+	var ups := 0
+	var gone := 0.0
+	for k: int in range(1, road.size()):
+		var steps := maxi(1, ceili(road[k - 1].distance_to(road[k])))
+		gone += road[k - 1].distance_to(road[k])
+		for q: int in steps:
+			var tile := Vector2i(road[k - 1].lerp(road[k], float(q) / steps).floor())
+			var c := store.chunk(LandChunk.of_tile(tile))
+			var i := posmod(tile.y, S) * S + posmod(tile.x, S)
+			var g := _terrain.grounds[c.ground[i]]
+			check(c.solid[i] == 0 and not g.id.begins_with("ramp"), "no rock and no stairs at %s: %s" % [tile, g.id])
+			if g.wade:
+				continue
+			check(last.x < 0 or absi(last.x - c.tiers[i]) <= 1, "one level at a time at %s" % tile)
+			ups += int(last.x >= 0 and last.x != c.tiers[i])
+			last.x = c.tiers[i]
+	check(gone > 300.0 and ups <= gone / 150.0, "seldom up or down: %d times in %d tiles" % [ups, gone])
 
 
 ## A few bridges, and the first ones that have fallen in.

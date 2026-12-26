@@ -18,7 +18,7 @@ extends RefCounted
 ## that neighbor's edge instead (its levels and water), see [method make].
 
 ## Goes up whenever the same plan would give different land than before.
-const VERSION := 6
+const VERSION := 7
 ## The version of a chunk that was fitted to stored neighbors.
 const FITTED := 0
 const SIZE := LandChunk.SIZE
@@ -60,6 +60,15 @@ const AROUND_LEAST := 12
 const SITE_LEVEL := 5
 const SITE_BLEND := 14.0
 const SITE_BARE := 3
+## Roads are for carts (David, Dec 26): they keep to one level as long as they need to cut no deeper into the land and to be
+## raised no further above it than this (levels). So far to either side of one (tiles) the land is on its level, and
+## after so many more it is as it would be.
+const ROAD_DIG := 1.7
+const ROAD_FILL := 1.2
+const ROAD_LEVEL := 1.5
+const ROAD_BLEND := 8.0
+## A road that has to go up or down several levels has so many of its pieces between two of them.
+const ROAD_REST := 3
 enum { NO_ROAD, ROAD_EW, ROAD_NS }
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.UP]
 
@@ -106,6 +115,9 @@ var _roads: Dictionary[Vector2i, PackedVector2Array] = {}
 var traced: Array[PackedVector2Array] = []
 ## Plan cell (index) -> where the first road through it runs there: others that branch off start at that spot.
 var bends: Dictionary[int, Vector2] = {}
+## Chunk -> the pieces of road that shape the land in it: from, to (tiles), and the level of each (see [method _grade]).
+var _graded: Dictionary[Vector2i, PackedVector2Array] = {}
+var _grades: Dictionary[Vector2i, PackedInt32Array] = {}
 ## Where the roads cross rivers, and chunk -> those in or near it.
 var bridges: Array[Bridge] = []
 var _bridges: Dictionary[Vector2i, Array] = {}
@@ -313,7 +325,110 @@ func _trace_roads() -> void:
 				if not _roads.has(c):
 					_roads[c] = PackedVector2Array()
 				_roads[c].append_array([winds[k - 1], winds[k]])
+		_grade(winds)
 		traced.append(winds)
+
+
+## Finds the level of each piece of the road [param winds], with as few ups and downs as can be: it goes straight
+## on through a ridge or over a dip.
+func _grade(winds: PackedVector2Array) -> void:
+	var n := winds.size()
+	# The levels it can be on at each point: x to y.
+	var can: Array[Vector2i] = []
+	for at: Vector2 in winds:
+		var there := _graded_near(at)
+		if there < 0:
+			there = _set_level(at)
+		var h := _height_near(at) - 0.5
+		can.append(Vector2i(there, there) if there >= 0 else Vector2i(maxi(0, ceili(h - ROAD_DIG)), maxi(0, floori(h + ROAD_FILL))))
+	var levels := PackedInt32Array()
+	levels.resize(n)
+	var from := 0
+	while from < n:
+		var both := can[from]
+		var to := from + 1
+		while to < n and maxi(both.x, can[to].x) <= mini(both.y, can[to].y):
+			both = Vector2i(maxi(both.x, can[to].x), mini(both.y, can[to].y))
+			to += 1
+		var level := clampi(levels[from - 1], both.x, both.y) if from > 0 else (both.x + both.y) / 2
+		for k: int in range(from, to):
+			levels[k] = level
+		from = to
+	# One level at a time, and none on a bridge or where it ends.
+	var rest := 0
+	for k: int in range(1, n):
+		var over := winds[k - 1].distance_to(winds[k]) > BRIDGE_CLEAR * 2 and bridges.any(func(b: Bridge) -> bool: return b.deck.grow(1).has_point(Vector2i(winds[k - 1].lerp(winds[k], 0.5))))
+		if can[k].x == can[k].y:
+			rest = 0
+			continue
+		if over or (rest > 0 and levels[k] != levels[k - 1]):
+			levels[k] = levels[k - 1]
+			rest -= 1
+		elif levels[k] != levels[k - 1]:
+			levels[k] = levels[k - 1] + signi(levels[k] - levels[k - 1])
+			rest = ROAD_REST - 1
+		else:
+			rest -= 1
+	for k: int in range(1, n):
+		var area := Rect2i(Vector2i(winds[k - 1].min(winds[k]).floor()), Vector2i((winds[k - 1] - winds[k]).abs().ceil()))
+		for c: Vector2i in _chunks_in(area.grow(PAD + ceili(_world.territories.road / 2.0 + ROAD_LEVEL + ROAD_BLEND))):
+			if not _graded.has(c):
+				_graded[c] = PackedVector2Array()
+				_grades[c] = PackedInt32Array()
+			_graded[c].append_array([winds[k - 1], winds[k]])
+			_grades[c].append(levels[k - 1])
+
+
+## The level of the road that has been there before, at [param at], or -1.
+func _graded_near(at: Vector2) -> int:
+	var chunk := LandChunk.of_tile(Vector2i(at.floor()))
+	var pieces: PackedVector2Array = _graded.get(chunk, PackedVector2Array())
+	for k: int in range(0, pieces.size(), 2):
+		if Geometry2D.get_closest_point_to_segment(at, pieces[k], pieces[k + 1]).distance_to(at) < _world.territories.road + ROAD_LEVEL:
+			return _grades[chunk][k / 2]
+	return -1
+
+
+## The level the land has at [param at] because a town or a set place is there, or -1.
+func _set_level(at: Vector2) -> int:
+	var tile := Vector2i(at.floor())
+	var chunk := LandChunk.of_tile(tile)
+	if _sites.has(chunk) and _outside(_sites[chunk], tile) <= SITE_LEVEL:
+		return _site_level(_sites[chunk])
+	for r: WorldPlan.Reserved in _reserved.get(chunk, []):
+		if _outside(r.room, tile) <= 0.0:
+			return 0
+	return -1
+
+
+func _site_level(site: Rect2i) -> int:
+	return int(_level[_plan.index(site.get_center() / _plan.cell_tiles)])
+
+
+## Close to what [method _lay_land] and what comes after it would make the height at [param at].
+func _height_near(at: Vector2) -> float:
+	var tiles := float(_plan.cell_tiles)
+	var u := at.x / tiles - 0.5
+	var v := at.y / tiles - 0.5
+	var level := 0.0
+	var rough := 0.0
+	for k: int in 4:
+		var c := Vector2i(floori(u) + (k & 1), floori(v) + (k >> 1))
+		var share := absf(1.0 - (k & 1) - (u - floorf(u))) * absf(1.0 - (k >> 1) - (v - floorf(v)))
+		var p := _plan.index(c.clampi(0, _plan.size - 1))
+		level += _level[p] * share
+		rough += _rough[p] * share
+	level += _hills.get_noise_2d(at.x, at.y) * 1.5 * rough
+	var cell := _plan.index(Vector2i((at / tiles).floor()).clampi(0, _plan.size - 1))
+	if _plan.has_river(cell):
+		level = lerpf(_water_level[cell], level, smoothstep(1.0, 7.0, _to_river(at)))
+	var tile := Vector2i(at.floor())
+	var chunk := LandChunk.of_tile(tile)
+	if _sites.has(chunk):
+		level = lerpf(_site_level(_sites[chunk]) + 0.5, level, smoothstep(0.0, SITE_BLEND, _outside(_sites[chunk], tile) - SITE_LEVEL))
+	for r: WorldPlan.Reserved in _reserved.get(chunk, []):
+		level = lerpf(0.5, level, smoothstep(0.0, SITE_BLEND, _outside(r.room, tile)))
+	return clampf(level, 0.0, 7.9)
 
 
 ## The road [param winds] with a bridge wherever it crosses a river: it leads straight over that, and up to its ends.
@@ -551,6 +666,8 @@ func make(chunk: Vector2i, beside: Dictionary = {}) -> LandChunk:
 		_level_site(d, _sites[chunk])
 	for r: WorldPlan.Reserved in _reserved.get(chunk, []):
 		_level_coast(d, r)
+	if _graded.has(chunk):
+		_level_road(d, _graded[chunk], _grades[chunk])
 	if not beside.is_empty():
 		_grow_from(d, beside)
 	if _ridged.has(chunk):
@@ -787,6 +904,35 @@ func _level_site(d: Draft, site: Rect2i) -> void:
 			d.tier[i] = int(d.height[i])
 
 
+## The land along a road is on its level: cut into where it is higher, filled up where it is lower, with a slope to
+## either side. [param pieces], [param levels]: see [member _graded].
+func _level_road(d: Draft, pieces: PackedVector2Array, levels: PackedInt32Array) -> void:
+	var flat := _world.territories.road / 2.0 + ROAD_LEVEL
+	var reach := flat + ROAD_BLEND
+	var far := PackedFloat32Array()
+	far.resize(W * W)
+	far.fill(reach)
+	var level := PackedInt32Array()
+	level.resize(W * W)
+	for k: int in levels.size():
+		var a := pieces[k * 2] - Vector2(d.at)
+		var b := pieces[k * 2 + 1] - Vector2(d.at)
+		var from := Vector2i((a.min(b) - Vector2.ONE * reach).floor()).maxi(0)
+		var to := Vector2i((a.max(b) + Vector2.ONE * reach).ceil()).mini(W - 1)
+		for y: int in range(from.y, to.y + 1):
+			for x: int in range(from.x, to.x + 1):
+				var c := Vector2(x + 0.5, y + 0.5)
+				var off := c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b))
+				if off < far[y * W + x]:
+					far[y * W + x] = off
+					level[y * W + x] = levels[k]
+	for i: int in W * W:
+		if far[i] >= reach or d.water[i] != DRY or d.rim[i] == 1 or d.site.has_area() and _outside(d.site, d.at + Vector2i(i % W, i / W)) <= SITE_LEVEL:
+			continue
+		d.height[i] = lerpf(level[i] + 0.5, d.height[i], smoothstep(0.0, ROAD_BLEND, far[i] - flat))
+		d.tier[i] = int(d.height[i])
+
+
 ## The room of a set place on the coast: as level and dry as a town's, but the sea stays where it comes in at its shore.
 func _level_coast(d: Draft, r: WorldPlan.Reserved) -> void:
 	# That of the beach, or there would be a cliff behind it.
@@ -898,7 +1044,7 @@ func _is_on(tile: Vector2i, a: Vector2, b: Vector2, half: float) -> bool:
 	return c.distance_to(Geometry2D.get_closest_point_to_segment(c, a, b)) <= half + _rises.get_noise_2d(tile.x * 3.0, tile.y * 3.0) * 0.6
 
 
-## Lays the road's ground, with stairs where it meets a cliff.
+## Lays the road's ground. Where it meets a cliff it goes up on a slope, with no stairs in the way of carts.
 func _pave(d: Draft, ground: PackedByteArray) -> void:
 	for y: int in range(PAD - 1, PAD + SIZE + 1):
 		for x: int in range(PAD - 1, PAD + SIZE + 1):
@@ -907,6 +1053,8 @@ func _pave(d: Draft, ground: PackedByteArray) -> void:
 				continue
 			if d.cliff[i] == 1:
 				_open(d, ground, i, d.road[i] == ROAD_NS)
+				if _trail >= 0:
+					ground[i] = _trail
 			elif d.water[i] == DRY and _trail >= 0:
 				# Land nobody owns takes its roads back.
 				if wear.at(Vector2(d.at + Vector2i(x, y))) < RoadWear.LAPSED or _terrain.grounds[ground[i]].mire or not can_pave(_terrain.grounds[ground[i]]):

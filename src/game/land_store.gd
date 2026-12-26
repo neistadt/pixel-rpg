@@ -178,6 +178,11 @@ func bridges() -> Array[LandMaker.Bridge]:
 	return _maker.bridges
 
 
+## See [member LandMaker.traced].
+func roads() -> Array[PackedVector2Array]:
+	return _maker.traced
+
+
 ## See [member LandMaker.wear].
 func road_wear() -> RoadWear:
 	return _maker.wear

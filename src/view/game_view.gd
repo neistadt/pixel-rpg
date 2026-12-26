@@ -5169,6 +5169,23 @@ func _stage_land() -> void:
 		var town := plan.first_town(plan.people)
 		var road := plan.road_to(town)
 		var what := pose.get_slice("=", 1)
+		if what.begins_with("slope"):
+			# The first (second...) place a road goes up or down a level.
+			var tiles: Array[Vector2i] = []
+			var store := _world.land.store
+			for r: PackedVector2Array in store.roads():
+				var last := -1
+				for spot: Vector2 in r:
+					var tile := Vector2i(spot.floor())
+					var chunk := store.chunk(LandChunk.of_tile(tile))
+					var tier: int = chunk.tiers[posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)]
+					if last >= 0 and tier != last:
+						tiles.append(tile)
+					last = tier
+				if tiles.size() > int(what):
+					break
+			warp_to(tiles[int(what) % tiles.size()])
+			return
 		if not what.is_valid_int():
 			# In the middle of a stretch of that ground.
 			var wear := _world.land.store.road_wear()

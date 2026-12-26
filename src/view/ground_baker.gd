@@ -205,6 +205,7 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				_dress_cliff(img, map, tx, ty)
 			else:
 				_dress_stairs(img, map, tx, ty)
+				_dress_slope(img, map, tx, ty)
 	# Cave mouths cut into a rock face (the stepped mountain): an arch over each door, or a
 	# raw hole in the rock.
 	var scan := region.grow(ARCH.y).intersection(full)
@@ -822,6 +823,42 @@ func _dress_stairs(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 			img.set_pixelv(corner + _edge_pixel(d, k, 1), c.darkened(0.35))
 
 
+## A road goes up a level on a slope: over so many cells to either side of where the levels meet, lighter the closer if
+## it faces the sun and darker if it faces away.
+const SLOPE_CELLS := 2
+
+func _dress_slope(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	if not _is_road(map, tx, ty):
+		return
+	var tier: int = map.tiers[ty * map.width + tx]
+	for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		# How many cells on the levels meet; [param d] goes up from here, or down.
+		for k: int in SLOPE_CELLS:
+			var on := Vector2i(tx, ty) + d * (k + 1)
+			if not _is_road(map, on.x, on.y):
+				break
+			var other: int = map.tiers[on.y * map.width + on.x]
+			if other == tier:
+				continue
+			var up := d if other > tier else -d
+			# The sun is up and to the left.
+			var tone := 0.24 if up == Vector2i(0, -1) or up == Vector2i(1, 0) else -0.3
+			var corner := _corner(map, tx, ty)
+			for across: int in T:
+				for j: int in T:
+					var at := corner + _edge_pixel(d, across, j)
+					var near := 1.0 - (k * T + j) / float(SLOPE_CELLS * T)
+					# In a few flat tones, their edges dithered.
+					var step := clampf(floorf(near * 4.0 + 0.5 * ((across + j) % 2)) / 4.0, 0.0, 1.0)
+					var c := img.get_pixelv(at)
+					img.set_pixelv(at, c.lightened(tone * step) if tone > 0.0 else c.darkened(-tone * step))
+			break
+
+
+func _is_road(map: DungeonMap, tx: int, ty: int) -> bool:
+	return tx >= 0 and ty >= 0 and tx < map.width and ty < map.height and map.ground_at(tx, ty) != null and map.ground_at(tx, ty).id.begins_with("road")
+
+
 ## Along the side of a cliff cell facing world direction [param d]: the neighbor's ground
 ## ([param side]) spills [param base] + 0..2 ragged pixels over the rock, then a line of
 ## [param line] color.
@@ -953,9 +990,11 @@ func _edge_distance(d: Vector2i, x: int, y: int) -> int:
 func _cast_shadow(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
 	var corner := _corner(map, tx, ty)
 	var tier: int = map.tiers[ty * map.width + tx]
-	var from_north := _casts(map, tx, ty + 1, tier)
-	var from_west := _casts(map, tx - 1, ty, tier)
-	var from_corner := not from_north and not from_west and _casts(map, tx - 1, ty + 1, tier)
+	# A road comes down on a slope: no edge there to cast one.
+	var road := _is_road(map, tx, ty)
+	var from_north := _casts(map, tx, ty + 1, tier) and not (road and _is_road(map, tx, ty + 1))
+	var from_west := _casts(map, tx - 1, ty, tier) and not (road and _is_road(map, tx - 1, ty))
+	var from_corner := not from_north and not from_west and _casts(map, tx - 1, ty + 1, tier) and not (road and _is_road(map, tx - 1, ty + 1))
 	if not (from_north or from_west or from_corner):
 		return
 	const REACH := 6
