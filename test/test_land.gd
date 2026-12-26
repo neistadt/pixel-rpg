@@ -334,7 +334,7 @@ func test_changed_land_gets_a_new_version() -> void:
 	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
-	eq([LandMaker.VERSION, sum], [6, 1607927692], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [7, 1607927692], "The land is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 ## A world planned before there were territories (seed 42, 384 tiles).
@@ -350,7 +350,7 @@ func test_worlds_from_before_stay_as_they_were() -> void:
 	for at: Vector2i in [Vector2i(3, 5), Vector2i(6, 6), Vector2i(8, 2), Vector2i(2, 9), LandChunk.of_tile(plan.pass_tile(plan.passes[0]))]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
-	eq([LandMaker.VERSION, sum], [6, 2006644125], "New land in old worlds is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [7, 2006644125], "New land in old worlds is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 ## A world planned before land was kept for set places (seed 42, 1024 tiles).
@@ -365,7 +365,7 @@ func test_worlds_from_before_set_places_stay_as_they_were() -> void:
 	for at: Vector2i in [home, home + Vector2i.LEFT, home + Vector2i.DOWN, Vector2i(6, 6), Vector2i(12, 9)]:
 		var c := maker.make(at)
 		sum = hash([sum, c.ground, c.tiers, c.solid, c.rise, c.trees])
-	eq([LandMaker.VERSION, sum], [6, 2378047875], "New land in worlds from Dec 24 is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
+	eq([LandMaker.VERSION, sum], [7, 2378047875], "New land in worlds from Dec 24 is made differently now. Raise LandMaker.VERSION, then put both numbers here:")
 
 
 func test_the_map_shows_only_zones_the_hero_has_been_in() -> void:

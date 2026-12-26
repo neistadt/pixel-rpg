@@ -69,7 +69,7 @@ func note(map: DungeonMap, chart: WorldChart) -> void:
 			# From here the halls are rock, like the hills they are in.
 			var covered := not map.cover_ground.is_empty() and map.cover_ground[i] != DungeonMap.NO_COVER
 			var ground := map.cover_ground[i] if covered else map.ground[i]
-			ground = WOODS if not map.crowns.is_empty() and map.crowns[i] == 1 else mini(WOODS - 1, ground)
+			ground = WOODS if not map.crowns.is_empty() and map.crowns[i] == 1 else mini(WOODS - 1, map.grounds[ground].on_map)
 			spots[at] = 1 + ground * 8 + mini(7, map.cover_tiers[i] if covered else map.tiers[i])
 			news.append(at)
 			_know(at)

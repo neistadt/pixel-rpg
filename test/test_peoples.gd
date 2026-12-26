@@ -177,8 +177,10 @@ func test_the_road_shows_in_play_and_on_the_map() -> void:
 	var road := p.road_to(p.first_town("human"))
 	var tile := p.tile_of(p.cell_at(road[road.size() / 2]))
 	var map := LandWindow.build(store, LandStream.corner_for(tile))
-	var paved := terrain.ground_index("road")
-	check(map.ground.count(paved) > 100, "a long stretch of it: %d" % map.ground.count(paved))
+	var paved := 0
+	for g: int in map.ground:
+		paved += int(terrain.grounds[g].id.begins_with("road"))
+	check(paved > 100, "a long stretch of it: %d" % paved)
 	var lines := store.road_lines()
 	var on := 0
 	var all := 0
@@ -187,7 +189,7 @@ func test_the_road_shows_in_play_and_on_the_map() -> void:
 		if Rect2i(0, 0, map.width, map.height).has_point(c):
 			var g := map.ground_at(c.x, c.y)
 			all += 1
-			on += int(g.id == "road" or not LandMaker.can_pave(g) or map.is_solid(c.x, c.y))
+			on += int(g.id.begins_with("road") or not LandMaker.can_pave(g) or map.is_solid(c.x, c.y))
 	check(all > 5, "on the map too")
 	store.scenery = RunRules.new().scenery
 	var signs := store.road_signs_in(Rect2i(Vector2i.ZERO, Vector2i.ONE * p.size * p.cell_tiles))
@@ -197,7 +199,7 @@ func test_the_road_shows_in_play_and_on_the_map() -> void:
 	map = LandWindow.build(store, LandStream.corner_for(signs[0].at))
 	var post := signs[0].at - map.origin
 	check(map.road_signs.any(func(s: TownSite.Sign) -> bool: return s.at == signs[0].at) and map.is_solid(post.x, post.y), "it stands there")
-	check(map.ground_at(post.x, post.y).id != "road", "beside the road, not on it")
+	check(not map.ground_at(post.x, post.y).id.begins_with("road"), "beside the road, not on it")
 	eq(on, all, "just where it is")
 
 

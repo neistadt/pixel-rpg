@@ -279,13 +279,23 @@ truth; propose changes via PR, don't silently diverge.
     (`WorldPlan.origins`), so REPLAY with another race begins on another beach of the same world. The land is the same
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
-    neighbor's (`Homestead.branch` joins the two), with stairs at cliffs and fords through rivers.
+    neighbor's (`Homestead.branch` joins the two).
   - Roads across the map (David, Dec 25): all towns are joined by one net of roads, whoever's they are, and new ones branch
     off from those there are (`PeoplePlanner.join_towns`; worlds from before get the missing ones when they are opened, stored in
     their plan). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`). Over a river goes a bridge, straight
     from bank to bank (`LandMaker.bridges`, ground `bridge_*`). Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
     for each way: what one comes to first (a town, or a dungeon or fort close to the road) and the direction; also along the way
     and beside those dungeons and forts. The player's map draws the roads the hero has seen.
+  - Roads reflect whose land they are in (David, Dec 26). The towns of each people are joined first, on roads that never touch
+    another people's land (through nobody's only where there is hardly another way); then the peoples are joined to each other.
+    Worlds from before get the roads they lack added. `RoadWear` says what state a road or bridge is in: paved with cobblestones
+    and stone bridges by the capital, then half paved, then dirt and wooden bridges, then rocky with holes in the bridges (never in
+    their middle) at the far end of the land. In land nobody owns roads are overgrown and nobody mends bridges: about two in three
+    have fallen in or are ruins. Below those is a ford, so a broken bridge never cuts anything off (Claude's call). The numbers
+    are `roadWear` in `world.json`.
+  - Roads are for carts on wheels (David, Dec 26): no stairs on them. Each keeps to one level as long as it can, cut through
+    ridges and raised over dips, with the land sloping to it on both sides (`LandMaker._grade`, `_level_road`). Where it has to change
+    level it goes up a slope, one level at a time. Land stored before that stays as it is.
   - The first neighbor sends the hero there once their pet is home (quest `first_town`, see docs/quests.md; David, Dec 24): what they say is
     different in every game, the town is marked on the map, and walking in completes it for a little XP.
   - Otherwise the player's map says nothing about any of this until it is discovered: a town, or the capital, is on it with its

@@ -22,12 +22,7 @@ func _init(plan: WorldPlan, names: PlaceNames) -> void:
 		if f.site != Vector2i.ZERO:
 			towns[plan.index(f.cell)] = true
 			places[plan.index(f.cell)] = f.name
-	for road: PackedInt32Array in plan.roads:
-		if road.is_empty():
-			continue
-		for k: int in range(1, road.size()):
-			_link(road[k - 1], road[k])
-			_link(road[k], road[k - 1])
+	links = links_of(plan.roads)
 	for road: PackedInt32Array in plan.roads:
 		if not road.is_empty() and not places.has(road[0]) and links.get(road[0], PackedInt32Array()).size() == 1:
 			places[road[0]] = "The shore"
@@ -45,11 +40,22 @@ func _init(plan: WorldPlan, names: PlaceNames) -> void:
 			sights[best] = f.cell
 
 
-func _link(from: int, to: int) -> void:
-	var on: PackedInt32Array = links.get(from, PackedInt32Array())
-	if not on.has(to):
-		on.append(to)
-	links[from] = on
+## See [member links].
+static func links_of(roads: Array[PackedInt32Array]) -> Dictionary[int, PackedInt32Array]:
+	var out: Dictionary[int, PackedInt32Array] = {}
+	for road: PackedInt32Array in roads:
+		link(road, out)
+	return out
+
+
+## Adds [param road] to [param to] ([member links]).
+static func link(road: PackedInt32Array, to: Dictionary[int, PackedInt32Array]) -> void:
+	for k: int in range(1, road.size()):
+		for pair: Vector2i in [Vector2i(road[k - 1], road[k]), Vector2i(road[k], road[k - 1])]:
+			var on: PackedInt32Array = to.get(pair.x, PackedInt32Array())
+			if not on.has(pair.y):
+				on.append(pair.y)
+			to[pair.x] = on
 
 
 ## Where three or more ways meet, outside the towns.
