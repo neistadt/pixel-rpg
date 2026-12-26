@@ -56,7 +56,8 @@ func test_data_names_things_that_exist() -> void:
 		for path: String in t.sprites:
 			var sprite := PixelAssets.parse_sprite(asset(path))
 			check(sprite != null and sprite.width <= TreeLook.REACH.x * T * 2 and sprite.height <= (TreeLook.REACH.y - 1) * T, path)
-	check(_terrain.grounds.size() < WorldAtlas.WOODS, "the map has a number left for woods")
+	for g: GroundDef in _terrain.grounds:
+		check(g.on_map < WorldAtlas.WOODS, "the map has a number left for %s, and one for woods" % g.id)
 
 
 func test_worlds_have_forests() -> void:

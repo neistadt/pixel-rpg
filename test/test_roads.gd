@@ -44,6 +44,76 @@ func test_roads_join_all_towns_and_branch_off() -> void:
 		check(RoadNet.new(p, PlaceNames.new(_def, p)).junctions().size() >= 2, "seed %d: roads meet" % s)
 
 
+func test_a_peoples_own_roads_keep_out_of_other_lands() -> void:
+	for s: int in [1, 42]:
+		var p := _plan(s)
+		for people: WorldDef.People in _def.peoples:
+			var towns := p.features.filter(func(f: WorldPlan.Placed) -> bool: return f.people == people.id)
+			var seen := _own_way(p, p.index((towns[0] as WorldPlan.Placed).cell), people.id)
+			for f: WorldPlan.Placed in towns:
+				check(seen.has(p.index(f.cell)), "seed %d: %s can be reached without leaving for another people's land" % [s, f.name])
+
+
+## Every cell the roads lead to from [param from] without crossing land of anybody but [param id].
+func _own_way(p: WorldPlan, from: int, id: String) -> Dictionary[int, bool]:
+	var links := RoadNet.links_of(p.roads)
+	var seen: Dictionary[int, bool] = {from: true}
+	var open := PackedInt32Array([from])
+	while not open.is_empty():
+		var i := open[-1]
+		open.remove_at(open.size() - 1)
+		for j: int in links[i]:
+			if not seen.has(j) and p.owner_at(j) in ["", id]:
+				seen[j] = true
+				open.append(j)
+	return seen
+
+
+func test_roads_are_best_near_the_capital_and_lapse_in_free_land() -> void:
+	var p := _plan(1)
+	var wear := RoadWear.new(p, _def.territories.wear)
+	# Ground -> how often, near capitals, at the far ends of the lands, and in nobody's.
+	var found: Array[Dictionary] = [{}, {}, {}]
+	for road: PackedInt32Array in p.roads:
+		for i: int in road:
+			var tile := p.tile_of(p.cell_at(i))
+			var far := wear.at(tile)
+			eq(far == RoadWear.LAPSED, p.owner_at(i) == "", "only nobody's land has lapsed")
+			var k := 2 if far == RoadWear.LAPSED else 0 if far < 0.2 else 1 if far > 0.92 else -1
+			if k >= 0:
+				var g := wear.ground_at(tile)
+				found[k][g] = int(found[k].get(g, 0)) + 1
+	eq(found[0].keys(), ["road_stone"], "paved by the capital")
+	eq(found[1].keys(), ["road_rough"], "rocky at the far end")
+	check(found[2].has("road_old") and not found[2].has("road_stone") and not found[2].has("road"), "forgotten in between: %s" % found[2])
+
+
+func test_bridges_go_from_stone_to_wood_to_ruins() -> void:
+	var p := _plan(1)
+	var wear := RoadWear.new(p, _def.territories.wear)
+	var capital: WorldPlan.Placed = p.features.filter(func(f: WorldPlan.Placed) -> bool: return f.feature == "capital")[0]
+	var seen: Dictionary[int, int] = {}
+	for i: int in p.zone.size():
+		var b := LandMaker.Bridge.new()
+		b.ew = i % 2 == 0
+		b.deck = Rect2i(p.tile_of(p.cell_at(i)), Vector2i(12, 3) if b.ew else Vector2i(3, 12))
+		if i == p.index(capital.cell):
+			check(wear.is_stone(b) and wear.state_of(b) == RoadWear.WHOLE, "stone and whole by the capital")
+		if i % 5 != 0 or p.zone[i] < 0:
+			continue
+		var state := wear.state_of(b)
+		var free := p.owner_at(p.index(Vector2i(b.deck.get_center()) / p.cell_tiles)) == ""
+		if free:
+			seen[state] = int(seen.get(state, 0)) + 1
+		check(state != RoadWear.WHOLE if free else state < RoadWear.BROKEN, "only bridges in free land have fallen in, and all there are in a bad way")
+		if state == RoadWear.BATTERED:
+			for k: int in 12:
+				var g := wear.bridge_at(b, b.deck.position + (Vector2i(k, 1) if b.ew else Vector2i(1, k)))
+				check(g != "" and not g.ends_with("_broken"), "one gets over a battered one: %s" % g)
+	var down := float(seen[RoadWear.BROKEN] + seen[RoadWear.RUINED]) / (seen[RoadWear.BATTERED] + seen[RoadWear.BROKEN] + seen[RoadWear.RUINED])
+	near(down, _def.territories.wear["broken"], 0.05, "as many have fallen in as wanted")
+
+
 func test_a_world_from_before_gets_them_too() -> void:
 	var p := WorldPlan.from_bytes(_plan(42).to_bytes(_def), _def)
 	p.begin("human")
@@ -61,20 +131,28 @@ func test_bridges_lead_from_bank_to_bank() -> void:
 	for s: int in [1, 42]:
 		var store := LandStore.new(_plan(s), _def, _terrain)
 		check(store.bridges().size() >= 5, "seed %d: there are some" % s)
-		for b: LandMaker.Bridge in store.bridges().slice(0, 7):
+		for b: LandMaker.Bridge in _some_of(store):
 			var map := LandWindow.build(store, LandStream.corner_for(b.deck.get_center()))
 			var deck := Rect2i(b.deck.position - map.origin, b.deck.size)
 			var along := Vector2i.RIGHT if b.ew else Vector2i.DOWN
 			var over := Vector2i.DOWN if b.ew else Vector2i.RIGHT
 			var long := deck.size.x if b.ew else deck.size.y
 			var planks := 0
+			var down := store.road_wear().state_of(b) >= RoadWear.BROKEN
 			for k: int in range(-2, long + 2):
 				var c := deck.position + along * k + over
 				var g := map.ground_at(c.x, c.y)
 				check(not map.is_solid(c.x, c.y), "seed %d: %s is open at %d of %d (%s)" % [s, b.deck, k, long, g.id])
-				check(not g.wade and not g.swim, "seed %d: %s is dry at %d of %d" % [s, b.deck, k, long])
+				# Where one has fallen in there is a ford.
+				check(down or not g.wade and not g.swim, "seed %d: %s is dry at %d of %d" % [s, b.deck, k, long])
 				planks += int(g.id.begins_with("bridge"))
-			check(planks >= long - 2, "planks all the way: %d of %d" % [planks, long])
+			check(down or planks >= long - 2, "planks all the way: %d of %d" % [planks, long])
+
+
+## A few bridges, and the first ones that have fallen in.
+func _some_of(store: LandStore) -> Array[LandMaker.Bridge]:
+	var fallen := store.bridges().filter(func(b: LandMaker.Bridge) -> bool: return store.road_wear().state_of(b) >= RoadWear.BROKEN)
+	return store.bridges().slice(0, 5) + fallen.slice(0, 3)
 
 
 func test_a_signpost_where_roads_meet() -> void:

@@ -5168,11 +5168,28 @@ func _stage_land() -> void:
 		var plan := _world.land.store.plan
 		var town := plan.first_town(plan.people)
 		var road := plan.road_to(town)
-		var at := int(pose.get_slice("=", 1))
+		var what := pose.get_slice("=", 1)
+		if not what.is_valid_int():
+			# In the middle of a stretch of that ground.
+			var wear := _world.land.store.road_wear()
+			var spots: Array[Vector2i] = []
+			for r: PackedInt32Array in plan.roads:
+				for i: int in r:
+					var here := plan.tile_of(plan.cell_at(i))
+					if wear.ground_at(here) == what and wear.ground_at(here + Vector2i(3, 3)) == what:
+						spots.append(here)
+			warp_to(spots[spots.size() / 2])
+			return
+		var at := int(what)
 		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
 	elif pose.begins_with("land_bridge") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var over := _world.land.store.bridges()
+		if pose.contains(","):
+			var wear := _world.land.store.road_wear()
+			var state: int = ["whole", "battered", "broken", "ruined"].find(pose.get_slice(",", 1))
+			var stone := pose.get_slice(",", 2) == "stone"
+			over = over.filter(func(b: LandMaker.Bridge) -> bool: return wear.state_of(b) == state and wear.is_stone(b) == stone)
 		warp_to(over[int(pose.get_slice("=", 1)) % over.size()].deck.get_center())
 	elif pose.begins_with("land_sign") and _smoke_frames == 60:
 		tuning().enemy_count = 0
@@ -5232,7 +5249,7 @@ func _explore(near: int) -> void:
 			continue
 		var c := store.chunk(LandChunk.of_tile(tile))
 		var k := posmod(tile.y, LandChunk.SIZE) * LandChunk.SIZE + posmod(tile.x, LandChunk.SIZE)
-		atlas.spots[i] = 1 + mini(WorldAtlas.WOODS - 1, c.ground[k]) * 8 + mini(7, c.tiers[k])
+		atlas.spots[i] = 1 + mini(WorldAtlas.WOODS - 1, store.terrain.grounds[c.ground[k]].on_map) * 8 + mini(7, c.tiers[k])
 		atlas.news.append(i)
 		atlas._know(i)
 		atlas.visited[store.plan.zone_at(tile / store.plan.cell_tiles)] = true

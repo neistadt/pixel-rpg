@@ -109,6 +109,8 @@ var bends: Dictionary[int, Vector2] = {}
 ## Where the roads cross rivers, and chunk -> those in or near it.
 var bridges: Array[Bridge] = []
 var _bridges: Dictionary[Vector2i, Array] = {}
+## What state they are all in.
+var wear: RoadWear
 ## Plan cell with a river (index) -> its course as straight pieces: from, to (tiles), half as wide as x to y.
 var _river_pieces: Dictionary[int, PackedVector2Array] = {}
 ## Ground roles used all the time.
@@ -224,6 +226,7 @@ func _init(plan: WorldPlan, world: WorldDef, terrain: TerrainDef) -> void:
 	_find_ridges()
 	_find_sites()
 	_trace_roads()
+	wear = RoadWear.new(_plan, _world.territories.wear)
 
 
 func _add_channel(name: String) -> void:
@@ -852,7 +855,7 @@ func _mark_road(d: Draft, pieces: PackedVector2Array, over: Array) -> void:
 ## roads look the same in worlds from before. Not through water, over stairs or into a town, but with bridges.
 ## No tree of [param trees] is left standing on them.
 func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> void:
-	var paved := _terrain.ground_index("road")
+	var grounds := _terrain.ground_ids()
 	var half := _world.territories.road / 2.0
 	for chunk: Vector2i in _chunks_in(Rect2i(area.position, area.size - Vector2i.ONE)):
 		var pieces: PackedVector2Array = _roads.get(chunk, PackedVector2Array())
@@ -867,7 +870,7 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 					if solid[i] == 1 or town.has_point(Vector2i(x, y)) or not can_pave(_terrain.grounds[ground[i]]):
 						continue
 					if _is_on(Vector2i(x, y), pieces[k], pieces[k + 1], half):
-						ground[i] = paved
+						ground[i] = grounds.get(wear.ground_at(Vector2i(x, y)), ground[i])
 						trees[i] = 0
 	for b: Bridge in bridges:
 		var deck := b.deck.intersection(area)
@@ -876,17 +879,12 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 				var i := (y - area.position.y) * area.size.x + x - area.position.x
 				var wet := _water_of(ground[i])
 				if wet or solid[i] == 0 and can_pave(_terrain.grounds[ground[i]]):
-					ground[i] = _planks(b, Vector2i(x, y))
-					solid[i] = 0
 					trees[i] = 0
-
-
-## The ground of bridge [param b] at [param tile]: along its sides there is a beam.
-func _planks(b: Bridge, tile: Vector2i) -> int:
-	var at := tile.y - b.deck.position.y if b.ew else tile.x - b.deck.position.x
-	var last := (b.deck.size.y if b.ew else b.deck.size.x) - 1
-	var side := "" if at > 0 and at < last else ("_s" if at == 0 else "_n") if b.ew else ("_w" if at == 0 else "_e")
-	return _terrain.ground_index("bridge_ew" + side if b.ew else "bridge_ns" + side)
+					var piece := wear.bridge_at(b, Vector2i(x, y))
+					if piece == "":
+						continue
+					ground[i] = grounds[piece]
+					solid[i] = 0
 
 
 ## Can a road lie on that ground?
@@ -910,7 +908,9 @@ func _pave(d: Draft, ground: PackedByteArray) -> void:
 			if d.cliff[i] == 1:
 				_open(d, ground, i, d.road[i] == ROAD_NS)
 			elif d.water[i] == DRY and _trail >= 0:
-				ground[i] = _trail
+				# Land nobody owns takes its roads back.
+				if wear.at(Vector2(d.at + Vector2i(x, y))) < RoadWear.LAPSED or _terrain.grounds[ground[i]].mire or not can_pave(_terrain.grounds[ground[i]]):
+					ground[i] = _trail
 
 
 ## Trodden or not: the trail's sides are ragged.

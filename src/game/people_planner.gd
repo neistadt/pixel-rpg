@@ -3,7 +3,7 @@ extends RefCounted
 ## Gives each people of [member WorldDef.peoples] land of its own in a [WorldPlan]: zones in one
 ## piece, from a stretch of coast inland, with plenty that nobody owns in between. Then picks where
 ## their towns and capital are to stand, and lays roads: from the beach their heroes start on to
-## the first town, and from town to town all over the world. It has its own dice, so the land itself doesn't depend on it.
+## the first town, from town to town within their land, and from people to people. It has its own dice, so the land itself doesn't depend on it.
 
 ## How much each thing counts when they pick the next zone to claim.
 const ROUND := 2.5
@@ -23,6 +23,8 @@ const WINDING := 9
 ## Within so many cells of a dungeon or fort it costs this much more.
 const AROUND := 4
 const DETOUR := 150
+## So much more it costs a people's own road per cell to leave their land.
+const ABROAD := 90
 ## Roads branch off at least so many cells from a town and from where a hero starts.
 const BRANCH_FROM_TOWN := 7
 const BRANCH_FROM_START := 16
@@ -300,65 +302,70 @@ func lay_roads() -> void:
 		var town := _plan.first_town(id)
 		if town == null:
 			continue
-		var road := _way(PackedInt32Array([_plan.index((_plan.origins[id] as WorldPlan.Origin).start)]), [town])
+		var road := _way(PackedInt32Array([_plan.index((_plan.origins[id] as WorldPlan.Origin).start)]), [town], id)
 		if not road.is_empty():
 			_plan.roads.append(road)
 	join_towns()
 
 
-## Joins every town to the others by road (David, Dec 25), one after the other: whichever is easiest to get to
-## from the roads there are, so that new ones branch off from them. What is joined already stays as it is.
+## Joins every town to the others by road (David, Dec 25): first those of each people with one another, on roads that
+## never touch another people's land (David, Dec 26), then the peoples. What is joined already stays as it is.
 ## True if there are new roads.
 func join_towns() -> bool:
 	var before := _plan.roads.size()
-	var left := _plan.features.filter(func(f: WorldPlan.Placed) -> bool: return f.site != Vector2i.ZERO)
-	if left.is_empty():
-		return false
-	# The first town with a road, or some town.
-	var net: Dictionary[int, bool] = {}
-	for f: WorldPlan.Placed in left:
-		if net.is_empty() and _plan.roads.any(func(r: PackedInt32Array) -> bool: return r.has(_plan.index(f.cell))):
-			net[_plan.index(f.cell)] = true
-	if net.is_empty():
-		net[_plan.index((left[0] as WorldPlan.Placed).cell)] = true
+	var towns := _plan.features.filter(func(f: WorldPlan.Placed) -> bool: return f.site != Vector2i.ZERO)
+	for p: WorldDef.People in _def.peoples:
+		_join(towns.filter(func(f: WorldPlan.Placed) -> bool: return f.people == p.id), p.id)
+	_join(towns, "")
+	return _plan.roads.size() > before
+
+
+## Joins [param towns] one after the other: whichever is easiest to get to from the roads there are, so that new
+## ones branch off from them. [param id]: only by ways that keep out of the land of all other peoples ("" = any).
+func _join(towns: Array, id: String) -> void:
+	if towns.is_empty():
+		return
+	var links := RoadNet.links_of(_plan.roads)
 	while true:
-		_spread(net)
-		var joined := left.filter(func(f: WorldPlan.Placed) -> bool: return net.has(_plan.index(f.cell)))
-		left = left.filter(func(f: WorldPlan.Placed) -> bool: return not net.has(_plan.index(f.cell)))
+		var net := _reach(_plan.index((towns[0] as WorldPlan.Placed).cell), links, id)
+		var joined := towns.filter(func(f: WorldPlan.Placed) -> bool: return net.has(_plan.index(f.cell)))
+		var left := towns.filter(func(f: WorldPlan.Placed) -> bool: return not net.has(_plan.index(f.cell)))
 		if left.is_empty():
-			break
+			return
 		var from := PackedInt32Array()
 		for f: WorldPlan.Placed in joined:
 			from.append_array(_free_sides(f))
 		for i: int in net:
 			if _may_branch(i):
 				from.append(i)
-		var road := _way(from, left)
+		var road := _way(from, left, id)
 		if road.is_empty():
-			break
+			return
 		for f: WorldPlan.Placed in joined:
 			if _sides_of(f).has(road[0]):
 				road.insert(0, _plan.index(f.cell))
 				break
 		_plan.roads.append(road)
-	return _plan.roads.size() > before
+		RoadNet.link(road, links)
 
 
-## Adds every cell to [param net] that roads lead to from there.
-func _spread(net: Dictionary[int, bool]) -> void:
-	var left := _plan.roads.duplicate()
-	var more := true
-	while more:
-		more = false
-		for road: PackedInt32Array in left.duplicate():
-			var meets := false
-			for i: int in road:
-				meets = meets or net.has(i)
-			if meets:
-				for i: int in road:
-					net[i] = true
-				left.erase(road)
-				more = true
+## Every cell the roads ([param links]) lead to from cell [param from], as in [method _join].
+func _reach(from: int, links: Dictionary[int, PackedInt32Array], id: String) -> Dictionary[int, bool]:
+	var net: Dictionary[int, bool] = {from: true}
+	var open := PackedInt32Array([from])
+	while not open.is_empty():
+		var i := open[-1]
+		open.remove_at(open.size() - 1)
+		for j: int in links.get(i, PackedInt32Array()):
+			if not net.has(j) and not _is_foreign(j, id):
+				net[j] = true
+				open.append(j)
+	return net
+
+
+## Does cell [param i] belong to another people than [param id]?
+func _is_foreign(i: int, id: String) -> bool:
+	return id != "" and _plan.owner_at(i) != "" and _plan.owner_at(i) != id
 
 
 ## May a road branch off from the one in cell [param i]? Not close to a town or to where somebody starts.
@@ -398,8 +405,9 @@ func _half(town: WorldPlan.Placed) -> Vector2i:
 
 
 ## The easiest way from one of [param from] to straight out from the middle of a side of one of [param towns],
-## with the town's own cell at the end; empty if there is none.
-func _way(from: PackedInt32Array, towns: Array) -> PackedInt32Array:
+## with the town's own cell at the end; empty if there is none. [param id]: for that people alone, so it goes
+## around the land of all others, and through nobody's only if there is hardly another way ("" = for everybody).
+func _way(from: PackedInt32Array, towns: Array, id: String) -> PackedInt32Array:
 	var n := _plan.size
 	var ends: Dictionary[int, bool] = {}
 	# Side -> its town's cell.
@@ -467,9 +475,9 @@ func _way(from: PackedInt32Array, towns: Array) -> PackedInt32Array:
 			if c.x < 0 or c.y < 0 or c.x >= n or c.y >= n:
 				continue
 			var j := _plan.index(c)
-			if done[j] == 1 or not _plan.is_dry(j) or not _plan.is_open(i, j) or (shut[j] == 1 and not ends.has(j)):
+			if done[j] == 1 or not _plan.is_dry(j) or not _plan.is_open(i, j) or (shut[j] == 1 and not ends.has(j)) or _is_foreign(j, id):
 				continue
-			var by := STEP + absi(hash([_plan.world_seed, j])) % WINDING + int(absf(_plan.height[j] - _plan.height[i]) * CLIMB) + (FORD if _plan.has_river(j) else 0) + near[j] * DETOUR
+			var by := (ABROAD if id != "" and _plan.owner_at(j) == "" else 0) + STEP + absi(hash([_plan.world_seed, j])) % WINDING + int(absf(_plan.height[j] - _plan.height[i]) * CLIMB) + (FORD if _plan.has_river(j) else 0) + near[j] * DETOUR
 			if cost[i] + by < cost[j]:
 				cost[j] = cost[i] + by
 				came[j] = i

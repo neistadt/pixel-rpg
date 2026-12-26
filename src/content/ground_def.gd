@@ -34,6 +34,8 @@ var layer: int = -1
 var overhang: int = 0
 ## The sound of a footstep on it (id in assets/audio/sfx.json), "" = none.
 var step: String = ""
+## Index of the ground it is remembered as on the player's map: itself, unless "map" names another.
+var on_map: int = 0
 
 
 ## Returns all ground types, or an empty array if any entry is invalid (see
@@ -62,4 +64,10 @@ static func parse_all(entries: Array) -> Array[GroundDef]:
 			PixelAssets.last_error = "Ground '%s' is invalid" % g.id
 			return []
 		result.append(g)
+	for i: int in result.size():
+		var like := str((entries[i] as Dictionary).get("map", result[i].id))
+		result[i].on_map = result.find_custom(func(o: GroundDef) -> bool: return o.id == like)
+		if result[i].on_map < 0:
+			PixelAssets.last_error = "Ground '%s' is on the map as '%s', which there is none of" % [result[i].id, like]
+			return []
 	return result

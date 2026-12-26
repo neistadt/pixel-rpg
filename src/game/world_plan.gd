@@ -135,6 +135,11 @@ func has_owners() -> bool:
 	return zones.any(func(z: Zone) -> bool: return z.people != "")
 
 
+## Whose land plan cell [param i] is ("" = nobody's).
+func owner_at(i: int) -> String:
+	return zones[zone[i]].people if zone[i] >= 0 else ""
+
+
 ## The town a hero of [param race] comes to first (the one with the road), or null.
 func first_town(race: String) -> Placed:
 	for f: Placed in features:

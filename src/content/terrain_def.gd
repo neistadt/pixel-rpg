@@ -64,6 +64,14 @@ func ground_index(id: String) -> int:
 	return -1
 
 
+## Ground id -> its index.
+func ground_ids() -> Dictionary[String, int]:
+	var out: Dictionary[String, int] = {}
+	for i: int in grounds.size():
+		out[grounds[i].id] = i
+	return out
+
+
 func tree_index(id: String) -> int:
 	for i: int in trees.size():
 		if trees[i].id == id:

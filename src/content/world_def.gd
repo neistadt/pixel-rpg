@@ -161,6 +161,10 @@ class Territories:
 	## How far on foot (tiles) the first town is from the beach, and how wide the road there is.
 	var first_town: Vector2 = Vector2.ZERO
 	var road: int = 3
+	## Up to which [method RoadWear.at] a road is "stone" (paved) and "worn", from where it is "rough", up to where bridges
+	## are of stone ("stoneBridge") and from where they are "battered"; "broken" = the share of those in land nobody
+	## owns that have fallen in.
+	var wear: Dictionary[String, float] = {"stone": 0.35, "worn": 0.55, "rough": 0.78, "stoneBridge": 0.5, "battered": 0.72, "broken": 0.65}
 
 
 ## A set place (David, Dec 24): something built by hand that the world is planned around, so that there is always
@@ -365,6 +369,12 @@ static func _parse_peoples(w: WorldDef, d: Dictionary) -> bool:
 	var span: Array = d.get("firstTown", [0, 0])
 	t.first_town = Vector2(float(span[0]), float(span[1]))
 	t.road = int(d.get("road", t.road))
+	var wear: Dictionary = d.get("roadWear", {})
+	for id: String in wear:
+		if not t.wear.has(id):
+			_bad("roadWear has no '%s'" % id)
+			return false
+		t.wear[id] = float(wear[id])
 	t.town_lands = _strings(d.get("townLands", []))
 	if t.share < 0.0 or t.towns.x < 1 or t.towns.y < t.towns.x or t.site.x < 1 or t.site.y < 1 or t.road < 1 or w.feature("town") == null or w.feature("capital") == null:
 		_bad("peoples need a share, towns, a site and the features town and capital")
