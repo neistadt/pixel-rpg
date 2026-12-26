@@ -91,6 +91,23 @@ func _init(hero_look: PaperDoll.Look) -> void:
 			_textures["pose:" + id] = PixelAssets.make_texture(posed)
 
 
+## Only the pictures of [param of] standing and walking, by "down:0": far less work than all of it, and it can be done
+## on another thread.
+static func frames(of: PaperDoll.Look) -> Dictionary[String, Image]:
+	var out: Dictionary[String, Image] = {}
+	var part_set := PaperDoll.parse_parts(PixelAssets.read_text(PARTS_PATH))
+	var ramps := PaperDoll.parse_ramps(PixelAssets.read_text(RAMPS_PATH))
+	if part_set == null or of == null:
+		push_error("Bad hero data: " + PaperDoll.last_error)
+		return out
+	for direction: String in PaperDoll.DIRECTIONS:
+		for frame: int in PaperDoll.FRAME_COUNT:
+			var sprite := PaperDoll.compose(part_set, ramps, of, direction, frame)
+			if sprite != null:
+				out["%s:%d" % [direction, frame]] = PixelAssets.make_image(sprite)
+	return out
+
+
 ## [param without_arm]: the frame with that arm lifted out ("" = whole).
 func texture(direction: String, frame: int, white: bool = false, without_arm: String = "") -> Texture2D:
 	var source: Dictionary = _white if white else _textures

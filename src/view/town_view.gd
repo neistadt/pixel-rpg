@@ -9,47 +9,69 @@ const FADES := 14.0
 const ROADSIDE := 34.0
 ## The words stay clear of a hero this close to the left or right of the sign.
 const BESIDE := 60.0
-## People's looks made per frame at most: each takes a moment.
-const PER_FRAME := 1
 
 const C_OUTLINE := Color("1a1c2c")
 const C_PAPER := Color("efe2bf")
 const C_INK := Color("3b2a26")
 const C_SMALL := Color("7a5a3c")
 
-## [Townsfolk.Person] -> [HeroSprites] or [ChildSprites].
-var _looks: Dictionary = {}
-var _made: int = 0
+## [Townsfolk.Person] -> {"down:0" -> [ImageTexture]}. Made one after the other on another thread: each takes long enough to
+## be felt, and a town has two dozen (David, Dec 25: it stuttered on the way in).
+var _looks: Dictionary[Townsfolk.Person, Dictionary] = {}
+var _task: int = -1
+var _making: Townsfolk.Person = null
+var _made: Dictionary[String, Image] = {}
 
 
-## Call every frame: has the looks of those near ready before they are in view.
+## Call every frame: has the looks of the town's people ready before they are in view.
 func refresh(world: GameWorld) -> void:
-	_made = 0
-	for p: Townsfolk.Person in _looks.keys():
-		if not world.townsfolk.people.has(p):
-			_looks.erase(p)
-	for p: Townsfolk.Person in world.townsfolk.people:
-		if _made >= PER_FRAME:
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
 			return
+		close()
+	var people := world.townsfolk.people
+	for p: Townsfolk.Person in _looks.keys():
+		if not people.has(p):
+			_looks.erase(p)
+	for p: Townsfolk.Person in people:
 		if not _looks.has(p):
-			_look(p)
+			_making = p
+			_task = WorkerThreadPool.add_task(func() -> void: _made = _frames(p), false, "dress townsfolk")
+			return
 
 
-func _look(p: Townsfolk.Person) -> RefCounted:
-	if not _looks.has(p):
-		_made += 1
-		var look := HeroSprites.roll(p.sex, p.race, p.look)
-		_looks[p] = ChildSprites.new(look, p.race, p.sex, p.look, true) if p.is_child() else HeroSprites.new(look)
-	return _looks[p]
+## Waits for the work in the background, which mustn't outlive this.
+func close() -> void:
+	if _task < 0:
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	_keep(_making, _made)
 
 
+static func _frames(p: Townsfolk.Person) -> Dictionary[String, Image]:
+	var look := HeroSprites.roll(p.sex, p.race, p.look)
+	return ChildSprites.frames(look, p.race, p.sex, p.look, true) if p.is_child() else HeroSprites.frames(look)
+
+
+func _keep(p: Townsfolk.Person, images: Dictionary[String, Image]) -> void:
+	var out: Dictionary[String, ImageTexture] = {}
+	for key: String in images:
+		out[key] = ImageTexture.create_from_image(images[key])
+	_looks[p] = out
+
+
+## Null while it is still being made.
 func texture(p: Townsfolk.Person, direction: String, frame: int) -> Texture2D:
-	var look := _look(p)
-	return (look as ChildSprites).texture(direction, frame) if look is ChildSprites else (look as HeroSprites).texture(direction, frame)
+	return _looks[p].get("%s:%d" % [direction, frame]) if _looks.has(p) else null
 
 
 ## The head of who speaks, for the box with the words.
 func face(p: Townsfolk.Person) -> Texture2D:
+	if not _looks.has(p):
+		close()
+	if not _looks.has(p):
+		_keep(p, _frames(p))
 	var out := AtlasTexture.new()
 	out.atlas = texture(p, "down", 0)
 	out.region = Rect2(4, 5 if p.is_child() else 0, 16, 16)

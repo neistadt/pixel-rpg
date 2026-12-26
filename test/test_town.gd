@@ -383,3 +383,30 @@ func test_a_town_is_on_the_map_once_the_hero_was_there() -> void:
 	var again := WorldAtlas.new(plan)
 	again.restore(WorldAtlas.pack(w.land.atlas.snapshot()))
 	eq(again.towns.keys(), [town.cell], "and stored")
+
+
+func test_townspeople_get_their_looks_without_holding_up_the_game() -> void:
+	var folk := Townsfolk.Person.new()
+	var child := Townsfolk.Person.new()
+	child.who = "child"
+	for p: Townsfolk.Person in [folk, child]:
+		p.sex = "female"
+		p.race = "elf"
+		p.look = 7
+	var w := GameWorld.new(DungeonMap.generate(32, 32, 1), defaults(), [] as Array[EnemyDef], 1)
+	w.townsfolk.people.assign([folk, child])
+	var view := TownView.new()
+	eq(view.texture(folk, "down", 0), null, "nothing yet")
+	for _i: int in 3:
+		view.refresh(w)
+		view.close()
+	for p: Townsfolk.Person in [folk, child]:
+		for direction: String in PaperDoll.DIRECTIONS:
+			for frame: int in PaperDoll.FRAME_COUNT:
+				check(view.texture(p, direction, frame) != null, "%s %s %d" % [p.who, direction, frame])
+	# The same as when all of a look is made at once.
+	var whole := HeroSprites.new(HeroSprites.roll("female", "elf", 7))
+	eq(view.texture(folk, "side", 1).get_image().get_data(), whole.texture("side", 1).get_image().get_data(), "the same picture")
+	w.townsfolk.people.clear()
+	view.refresh(w)
+	eq(view.texture(folk, "down", 0), null, "gone with the town")
