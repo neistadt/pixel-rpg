@@ -104,6 +104,9 @@ class CostQueue:
 		while _buckets.size() <= cost:
 			_buckets.append(PackedInt32Array())
 		_buckets[cost].append(item)
+		if cost < _at:
+			_at = cost
+			_next = 0
 
 	## The cheapest item, or -1 when empty.
 	func pop() -> int:

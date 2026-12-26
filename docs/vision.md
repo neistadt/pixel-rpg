@@ -293,6 +293,9 @@ truth; propose changes via PR, don't silently diverge.
     their middle) at the far end of the land. In land nobody owns roads are overgrown and nobody mends bridges: about two in three
     have fallen in or are ruins. Below those is a ford, so a broken bridge never cuts anything off (Claude's call). The numbers
     are `roadWear` in `world.json`.
+  - Old roads through nobody's land (David, Dec 26: more of them, as there will be more destinations): each people is joined to
+    each other one, keeping out of owned land as far as can be, and roads branch off to all forts and some of the dungeons out there
+    (`roadsTo` in `world.json`). They end a little short of them, by a signpost. New worlds only.
   - Roads are for carts on wheels (David, Dec 26): no stairs on them. Each keeps to one level as long as it can, cut through
     ridges and raised over dips, with the land sloping to it on both sides (`LandMaker._grade`, `_level_road`). Where it has to change
     level it goes up a slope, one level at a time. Land stored before that stays as it is.

@@ -161,6 +161,8 @@ class Territories:
 	## How far on foot (tiles) the first town is from the beach, and how wide the road there is.
 	var first_town: Vector2 = Vector2.ZERO
 	var road: int = 3
+	## Feature -> the share of those in nobody's land an old road leads to.
+	var roads_to: Dictionary[String, float] = {}
 	## Up to which [method RoadWear.at] a road is "stone" (paved) and "worn", from where it is "rough", up to where bridges
 	## are of stone ("stoneBridge") and from where they are "battered"; "broken" = the share of those in land nobody
 	## owns that have fallen in.
@@ -369,6 +371,12 @@ static func _parse_peoples(w: WorldDef, d: Dictionary) -> bool:
 	var span: Array = d.get("firstTown", [0, 0])
 	t.first_town = Vector2(float(span[0]), float(span[1]))
 	t.road = int(d.get("road", t.road))
+	var roads_to: Dictionary = d.get("roadsTo", {})
+	for id: String in roads_to:
+		if w.feature(id) == null:
+			_bad("roadsTo: there is no feature '%s'" % id)
+			return false
+		t.roads_to[id] = float(roads_to[id])
 	var wear: Dictionary = d.get("roadWear", {})
 	for id: String in wear:
 		if not t.wear.has(id):

@@ -71,6 +71,24 @@ func _own_way(p: WorldPlan, from: int, id: String) -> Dictionary[int, bool]:
 	return seen
 
 
+func test_old_roads_lead_through_free_land() -> void:
+	for s: int in [1, 42]:
+		var p := _plan(s)
+		var links := RoadNet.links_of(p.roads)
+		var free := links.keys().filter(func(i: int) -> bool: return p.owner_at(i) == "").size()
+		check(free > links.size() / 4, "seed %d: %d of %d cells" % [s, free, links.size()])
+		for f: WorldPlan.Placed in p.features:
+			if f.feature != "fort" or p.owner_at(p.index(f.cell)) != "":
+				continue
+			var near := links.keys().any(func(i: int) -> bool: return (p.cell_at(i) - f.cell).abs() <= Vector2i.ONE * RoadNet.BESIDE)
+			check(near or not p.walkable_cells()[p.index(f.cell)], "seed %d: a road to the fort at %s" % [s, f.cell])
+		for road: PackedInt32Array in p.roads:
+			for k: int in range(1, road.size()):
+				var step := (p.cell_at(road[k]) - p.cell_at(road[k - 1])).abs()
+				var town := p.features.any(func(f: WorldPlan.Placed) -> bool: return f.site != Vector2i.ZERO and p.index(f.cell) in [road[k], road[k - 1]])
+				check(step.x + step.y == 1 or town, "seed %d: each road goes on from cell to cell" % s)
+
+
 func test_roads_are_best_near_the_capital_and_lapse_in_free_land() -> void:
 	var p := _plan(1)
 	var wear := RoadWear.new(p, _def.territories.wear)
