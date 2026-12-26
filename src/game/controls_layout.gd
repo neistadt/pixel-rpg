@@ -6,8 +6,8 @@ extends RefCounted
 
 ## Which side the attack button is on. RIGHT (default) = right thumb attacks.
 enum Side { LEFT, RIGHT }
-## One row of the panel beside the food button, and the room around the rows (font pixels).
-const FOOD_ROW := Vector2(172.0, 23.0)
+## One row of the panel that the food button opens, and the room around the rows (font pixels).
+const FOOD_ROW := Vector2(172.0, 34.0)
 const FOOD_PAD := 4.0
 
 var width: int = 1
@@ -53,24 +53,42 @@ func hits_food(p: Vector2) -> bool:
 	return p.distance_to(Vector2(swap_x, food_y)) <= swap_radius * 1.2
 
 
-## The panel with [param count] things to eat, beside the food button towards the middle of the screen. [param s]:
-## screen pixels to a font pixel.
+## The panel with [param count] things to eat: above the food button on an upright screen, else beside it towards the
+## middle. [param s]: screen pixels to a font pixel.
 func food_panel(count: int, s: float) -> Rect2:
-	var room := Vector2(FOOD_ROW.x, FOOD_ROW.y * count) * s + Vector2.ONE * FOOD_PAD * 2.0 * s
+	var room := _food_room(count) * s
+	if height > width:
+		# Its frame stays on the screen as well.
+		var left := clampf(swap_x - room.x / 2.0, safe.position.x + 2.0 * s, maxf(safe.position.x + 2.0 * s, safe.end.x - room.x - 2.0 * s))
+		return Rect2(Vector2(left, food_y - food_gap_above() - room.y).round(), room)
 	var x := button_x + food_gap() if swap_x * 2 < width else button_x - food_gap() - room.x
 	var y := clampf(food_y - room.y / 2.0, safe.position.y, maxf(safe.position.y, safe.end.y - room.y))
 	return Rect2(Vector2(x, y).round(), room)
 
 
-## From the middle of the attack button to the panel, which leaves it free.
+static func _food_room(count: int) -> Vector2:
+	return Vector2(FOOD_ROW.x, FOOD_ROW.y * count) + Vector2.ONE * FOOD_PAD * 2.0
+
+
+## From the middle of the attack button to a panel beside it, which leaves it free.
 func food_gap() -> float:
 	return button_radius * 1.35
 
 
-## Screen pixels to a font pixel in the panel, for a screen drawn at [param unit]: smaller if it would not fit.
-func food_scale(unit: float) -> float:
-	var room := safe.end.x - button_x if swap_x * 2 < width else button_x - safe.position.x
-	return maxf(1.0, minf(roundf(unit * 0.66), floorf((room - food_gap()) / (FOOD_ROW.x + FOOD_PAD * 2.0 + 2.0))))
+## From the middle of the food button to a panel above it.
+func food_gap_above() -> float:
+	return swap_radius * 1.5
+
+
+## Screen pixels to a font pixel in the panel, for a screen drawn at [param unit]: smaller if [param count] rows would
+## not fit.
+func food_scale(unit: float, count: int) -> float:
+	var space := Vector2(safe.size.x, food_y - food_gap_above() - safe.position.y)
+	if height <= width:
+		space = Vector2((safe.end.x - button_x if swap_x * 2 < width else button_x - safe.position.x) - food_gap(), safe.size.y)
+	# The frame around it is two wide.
+	var fits := space / (_food_room(count) + Vector2.ONE * 4.0)
+	return maxf(1.0, floorf(minf(unit, minf(fits.x, fits.y))))
 
 
 func food_row(i: int, count: int, s: float) -> Rect2:

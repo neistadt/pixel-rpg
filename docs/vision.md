@@ -541,8 +541,9 @@ truth; propose changes via PR, don't silently diverge.
   known for its drink or dish hands out that.
 - Until there is gold, shopkeepers give one to whoever speaks to them, up to 2 of a kind and 8 in all (Claude's calls).
 - A button eats: in the place of SWAP until there is something to swap, then above it. Both are in line with the outer edge of
-  the attack button (David, Dec 24); with more than one kind it opens a panel to pick from, a row each with
-  name and effect (David, Dec 24: they shouldn't just hover over the game). Buying gets its own screen, with gold. 1.5 s between bites.
+  the attack button (David, Dec 24). It always opens a big panel to pick from, a row each with name and what it does, and that stays
+  until something is eaten, the button is touched again or the hero attacks (David, Dec 25: eating by accident was too easy). What a
+  bite did shows over the hero: the food, rising pluses, "+2 HEALTH", "+ STAMINA", "- TIPSY". Buying gets its own screen, with gold. 1.5 s between bites.
 - One drink does nothing. From the second within 45 s on the view sways and the feet stray; it wears off by itself.
   TUNE Movement: how much it sways, 0 = not at all.
 

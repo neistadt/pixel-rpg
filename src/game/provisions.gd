@@ -8,6 +8,8 @@ const SAME := 2
 const MOST := 8
 ## Seconds between two bites, so that a fight isn't won by eating.
 const BITE := 1.5
+## Seconds that what a bite did shows over the hero.
+const SHOWS := 1.6
 ## Seconds until a drink has worn off.
 const WEARS_OFF := 45.0
 ## Nobody gets drunker than this many drinks.
@@ -28,6 +30,9 @@ class Held:
 var held: Array[Held] = []
 ## Drinks still in the hero.
 var tipsy: float = 0.0
+## Seconds since the last bite, for the look of it, and what it was.
+var ate: float = INF
+var last: FoodDef = null
 var _bite: float = 0.0
 ## Hit points still to come, and the seconds between two.
 var _mending: int = 0
@@ -39,6 +44,7 @@ var _time: float = 0.0
 func reset() -> void:
 	held.clear()
 	tipsy = 0.0
+	ate = INF
 	_bite = 0.0
 	_mending = 0
 
@@ -93,18 +99,27 @@ func eat(w: GameWorld, what: Held) -> void:
 	if what.count <= 0:
 		held.erase(what)
 	_bite = BITE
+	ate = 0.0
+	last = def
 	w.note("food", "had " + def.id, mini(def.heal, w.player.max_hp - w.player.hp))
 	if def.heal > 0:
 		_every = def.over / def.heal
 		_mending = def.heal
 		_next = 0.0
-	w.stamina.value = minf(w.stamina.most, w.stamina.value + w.stamina.most * def.stamina)
+		if w.player.hp >= w.player.max_hp:
+			_tell(w, "HEALTH IS FULL", Actors.Gain.Kind.GOOD, 0)
+	if def.stamina > 0.0:
+		w.stamina.value = minf(w.stamina.most, w.stamina.value + w.stamina.most * def.stamina)
+		_tell(w, "+ STAMINA", Actors.Gain.Kind.GOOD, 1)
 	var was := drunk()
 	tipsy = 0.0 if def.sobers else minf(DRUNKEST, tipsy + def.tipsy)
 	if was <= 0.0 and drunk() > 0.0:
-		w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 18.0, "HIC!", Actors.Gain.Kind.XP))
+		_tell(w, "HIC!", Actors.Gain.Kind.XP, 2)
 		w.note("food", "drunk")
+	elif def.tipsy > 0.0:
+		_tell(w, "+ TIPSY", Actors.Gain.Kind.XP, 2)
 	elif was > 0.0 and def.sobers:
+		_tell(w, "- TIPSY", Actors.Gain.Kind.GOOD, 2)
 		w.note("food", "sobered up")
 	w.sound("pickup")
 	w.save_wanted = true
@@ -118,6 +133,7 @@ func drunk() -> float:
 func update(w: GameWorld, dt: float) -> void:
 	_time += dt
 	_bite -= dt
+	ate += dt
 	tipsy = maxf(0.0, tipsy - dt / WEARS_OFF)
 	if w.player.hp <= 0:
 		_mending = 0
@@ -130,7 +146,14 @@ func update(w: GameWorld, dt: float) -> void:
 		many = mini(many, w.player.max_hp - w.player.hp)
 		if many > 0:
 			w.player.hp += many
-			w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, "+%d" % many, Actors.Gain.Kind.HEAL))
+			_tell(w, "+%d HEALTH" % many, Actors.Gain.Kind.GOOD, 0)
+
+
+## Says over the hero what a bite did, in line [param line] from the bottom.
+func _tell(w: GameWorld, what: String, kind: Actors.Gain.Kind, line: int) -> void:
+	var gain := Actors.Gain.new(w.player.x, w.player.y + 20.0 + 9.0 * line, what, kind)
+	gain.lasts = SHOWS
+	w.gains.append(gain)
 
 
 ## Where drunk feet go when steered to [param desired].

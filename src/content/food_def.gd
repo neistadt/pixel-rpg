@@ -43,15 +43,18 @@ static func parse_all(text: String) -> Array[FoodDef]:
 	return result
 
 
-## What it does, in a few words.
-func effect() -> String:
+## What it does, a line for each thing.
+func effects() -> PackedStringArray:
 	var out: PackedStringArray = []
 	if heal > 0:
-		out.append("+%d HP%s" % [heal, " slowly" if over > 0.0 else ""])
+		out.append("+%d health %s" % [heal, "over %d seconds" % roundi(over) if over > 0.0 else "at once"])
+	var rest: PackedStringArray = []
 	if stamina > 0.0:
-		out.append("stamina")
+		rest.append("full stamina" if stamina >= 1.0 else "+%d%% stamina" % roundi(stamina * 100.0))
 	if sobers:
-		out.append("sobers")
+		rest.append("sobers up")
+	if not rest.is_empty():
+		out.append(", ".join(rest))
 	if tipsy > 0.0:
-		out.append("strong")
-	return ", ".join(out)
+		out.append("Too many: you sway")
+	return out

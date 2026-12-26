@@ -93,7 +93,6 @@ var _font: PixelAssets.PixelFont
 var _defs: Array[EnemyDef] = []
 var _pickup_defs: Array[PickupDef] = []
 ## How long the panel of things to eat stays open (ms).
-const FOOD_OPEN_MS := 6000
 ## The SWAP animation: seconds since the last swap, and the button icons from before it.
 const SWAP_ANIM_TIME := 0.35
 var _swap_anim: float = SWAP_ANIM_TIME
@@ -157,7 +156,7 @@ var _towns: TownDef = null
 var _tales: TownTales = null
 var _foods: Array[FoodDef] = []
 ## The panel of things to eat beside the food button is open until then (ms).
-var _food_open_until: int = 0
+var _food_open: bool = false
 ## The food button makes way for SWAP, from 0 to 1.
 var _food_up: float = 0.0
 var _town_view: TownView = TownView.new()
@@ -584,35 +583,29 @@ func swap_sets() -> void:
 		Input.vibrate_handheld(15)
 
 
-## A touch on the food button eats if there is only one kind; otherwise it opens a panel to pick from.
-## False if the touch is somewhere else.
+## A touch on the food button opens the panel to pick from, which stays until something is eaten, the button is touched
+## again or the hero attacks (David, Dec 25: never eat by accident). False if the touch is somewhere else.
 func _touch_food(at: Vector2) -> bool:
 	var held := _world.provisions.held
 	if held.is_empty():
 		return false
-	var is_open := _is_food_open()
-	if is_open and _layout.food_panel(held.size(), _layout.food_scale(_unit())).has_point(at):
+	var s := _layout.food_scale(_unit(), held.size())
+	if _is_food_open() and _layout.food_panel(held.size(), s).has_point(at):
 		for i: int in held.size():
-			if _layout.food_row(i, held.size(), _layout.food_scale(_unit())).has_point(at) and _world.provisions.can_eat(_world):
-				_food_open_until = 0
+			if _layout.food_row(i, held.size(), s).has_point(at) and _world.provisions.can_eat(_world):
+				_food_open = false
 				_note_act(HeroControls.EAT, i)
 				_world.provisions.eat(_world, held[i])
 				break
 		return true
 	if _layout.hits_button(at) or not _layout.hits_food(at):
 		return false
-	if is_open:
-		_food_open_until = 0
-	elif held.size() > 1:
-		_food_open_until = Time.get_ticks_msec() + FOOD_OPEN_MS
-	else:
-		_note_act(HeroControls.EAT)
-		_world.provisions.eat(_world, held[0])
+	_food_open = not _food_open
 	return true
 
 
 func _is_food_open() -> bool:
-	return _world.provisions.held.size() > 1 and Time.get_ticks_msec() < _food_open_until
+	return _food_open and not _world.provisions.held.is_empty()
 
 
 ## The food button above SWAP, once there is something to eat, and the panel it opens.
@@ -627,7 +620,7 @@ func _draw_food_button(u: float) -> void:
 	_draw_face(at, r, c_gold if _is_food_open() else fill, _textures.get("food:" + held[0].def.id, null), 1.3, 1.0, u)
 	_draw_count(at, r, _world.provisions.portions(), u)
 	if _is_food_open():
-		_draw_food_panel(_layout.food_scale(_unit()))
+		_draw_food_panel(_layout.food_scale(_unit(), held.size()))
 
 
 ## What the hero carries to eat, a row each: picture, name, what it does and how many.
@@ -645,9 +638,11 @@ func _draw_food_panel(s: float) -> void:
 		var tex: Texture2D = _textures.get("food:" + held[i].def.id, null)
 		if tex != null:
 			var size := tex.get_size() * s * 1.5
-			_hud.draw_texture_rect(tex, Rect2((row.position + Vector2(12.0, 12.0) * s - size / 2.0).round(), size), false, seen)
-		PixelText.draw(_hud, _font, held[i].name.to_upper(), row.position + Vector2(26.0, 4.0) * s, s, c_white * seen)
-		PixelText.draw(_hud, _font, held[i].def.effect().to_upper(), row.position + Vector2(26.0, 13.0) * s, s, c_gold * seen)
+			_hud.draw_texture_rect(tex, Rect2((row.position + Vector2(13.0, 17.0) * s - size / 2.0).round(), size), false, seen)
+		PixelText.draw(_hud, _font, held[i].name.to_upper(), row.position + Vector2(27.0, 4.0) * s, s, c_white * seen)
+		var effects := held[i].def.effects()
+		for k: int in effects.size():
+			PixelText.draw(_hud, _font, effects[k], row.position + Vector2(27.0, 14.0 + 9.0 * k) * s, s, c_gold * seen)
 		var many := "x%d" % held[i].count
 		PixelText.draw(_hud, _font, many, row.position + Vector2(row.size.x / s - PixelText.width(_font, many) - 3.0, 4.0) * s, s, c_white * seen)
 
@@ -2216,8 +2211,7 @@ func _input(event: InputEvent) -> void:
 			_note_act(HeroControls.SWAP)
 			swap_sets()
 		elif key.pressed and key.keycode == KEY_E and not _world.provisions.held.is_empty():
-			_note_act(HeroControls.EAT)
-			_world.provisions.eat(_world, _world.provisions.held[0])
+			_food_open = not _food_open
 
 
 func _steer_down(index: int, at: Vector2) -> void:
@@ -2233,6 +2227,7 @@ func _now() -> float:
 
 
 func _press_attack() -> void:
+	_food_open = false
 	_note_act(HeroControls.PRESS)
 	_world.press_attack()
 	if _settings.haptics:
@@ -2299,6 +2294,7 @@ func _draw_world() -> void:
 	_draw_aim()
 	_draw_slashes()
 	_draw_claws()
+	_draw_bite()
 	_draw_gains()
 	if tuning().show_debug_overlay:
 		_draw_debug_overlay()
@@ -4781,7 +4777,8 @@ func _draw_vitals(u: float) -> void:
 	var hp_fill := c_shadow
 	if p.hp <= 1 and int(_world.time * 4.0) % 2 == 0:
 		hp_fill = c_orange
-	_draw_meter(Rect2(x, y, w, hp_h), hp_frac, hp_fill, u)
+	# Eating lights up its frame.
+	_draw_meter(Rect2(x, y, w, hp_h), hp_frac, hp_fill, u, c_slime_light if _world.provisions.ate < 0.6 else c_outline)
 	var label := "HP %d/%d" % [maxi(p.hp, 0), p.max_hp]
 	var tx := floorf(x + (w - PixelText.width(_font, label) * u) / 2.0)
 	var ty := y + u
@@ -4995,12 +4992,32 @@ func _draw_gleam(at: Vector2, age: float) -> void:
 
 ## "+1" numbers floating up where something was picked up: red for health, gold for arrows;
 ## light blue for XP from a beaten enemy, orange for a critical hit.
+## What the hero just ate goes up to their mouth, and pluses rise around them for as long as it shows what it did.
+func _draw_bite() -> void:
+	var food := _world.provisions
+	if food.last == null or food.ate >= Provisions.SHOWS:
+		return
+	var feet := Vector2(_world.player.x, -_world.player.y)
+	var tex: Texture2D = _textures.get("food:" + food.last.id, null)
+	if tex != null and food.ate < 0.5:
+		var size := tex.get_size() * (1.0 - 0.6 * food.ate / 0.5)
+		draw_texture_rect(tex, Rect2((feet + Vector2(0.0, -4.0 - 12.0 * minf(1.0, food.ate / 0.3)) - size / 2.0).round(), size.round()), false)
+	for i: int in 8:
+		var t := (food.ate - 0.3 - 0.08 * i) / 0.7
+		if t <= 0.0 or t >= 1.0:
+			continue
+		var at := (feet + Vector2(sin(i * 2.4) * 13.0, 4.0 - (i % 3) * 5.0 - 18.0 * t)).round()
+		var color := Color(c_slime_light if i % 2 == 0 else c_white, 1.0 - t * t)
+		draw_rect(Rect2(at - Vector2(2.0, 0.0), Vector2(5.0, 1.0)), color)
+		draw_rect(Rect2(at - Vector2(0.0, 2.0), Vector2(1.0, 5.0)), color)
+
+
 func _draw_gains() -> void:
 	for g: Actors.Gain in _world.gains:
 		var t := g.age / g.lasts
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
-		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange}.get(g.kind, c_gold)
+		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange, Actors.Gain.Kind.GOOD: c_slime_light}.get(g.kind, c_gold)
 		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
 		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
 		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))
@@ -5903,7 +5920,7 @@ func _stage_town() -> void:
 			_anchor = Vector2(_layout.home_x, _layout.home_y) + Vector2(60.0, -50.0)
 			_move_pos = _anchor + Vector2(400.0, -260.0)
 	elif _smoke_frames == 220 and parts.size() > 2:
-		# "food": something of everything, in its panel ("pouch": closed, "swap": closed, with a bow as well); "drunk": after three drinks.
+		# "food": something of everything, in its panel ("pouch": closed, "swap": closed, with a bow as well); "drunk": after three drinks, "bite": tea just drunk.
 		for food: FoodDef in _foods:
 			_world.provisions.add(_world, food, _tales.food_name(town.story, food))
 		_world.gains.clear()
@@ -5913,8 +5930,11 @@ func _stage_town() -> void:
 					_equipment.ranged_index = i
 			_equipment.melee_index = 0
 			apply_equipment(true)
-		_food_open_until = Time.get_ticks_msec() + (0 if parts[2] in ["pouch", "swap"] else 60000)
+		_food_open = parts[2] not in ["pouch", "swap", "bite"]
 		_world.provisions.tipsy = 3.0 if parts[2] == "drunk" else 0.0
+	if _smoke_frames == 235 and parts.size() > 2 and parts[2] == "bite":
+		_world.player.hp = 2
+		_world.provisions.eat(_world, _world.provisions.held[2])
 	if _smoke_frames == 230 and where.ends_with("_talk"):
 		_world.mission.start(_world)
 	if _smoke_frames > 240 and _talk.open:
