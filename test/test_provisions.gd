@@ -134,7 +134,6 @@ func test_everything_to_eat_can_be_tapped() -> void:
 	for size: Vector2i in [Vector2i(1080, 2400), Vector2i(2400, 1080), Vector2i(1200, 1600)]:
 		for side: int in [ControlsLayout.Side.LEFT, ControlsLayout.Side.RIGHT]:
 			var l := ControlsLayout.compute(size.x, size.y, side)
-			var s := l.food_scale(mini(size.x, size.y) / 180)
 			eq(l.food_y, l.swap_y, "in the place of SWAP")
 			eq(absi(l.swap_x - l.button_x), l.button_radius - l.swap_radius, "in line with the attack button")
 			check((l.swap_x > l.button_x) == (side == ControlsLayout.Side.RIGHT), "on the side of the edge")
@@ -142,7 +141,8 @@ func test_everything_to_eat_can_be_tapped() -> void:
 			l.place_food(1.0)
 			check(not l.hits_swap(Vector2(l.swap_x, l.food_y)) and not l.hits_food(Vector2(l.swap_x, l.swap_y)), "clear of SWAP once that is there")
 			l.place_food(0.0)
-			for count: int in [2, Provisions.MOST]:
+			for count: int in [1, 5, Provisions.MOST]:
+				var s := l.food_scale(mini(size.x, size.y) / 180, count)
 				var panel := l.food_panel(count, s)
 				check(Rect2(Vector2.ZERO, size).encloses(panel), "%s: %d fit on the screen: %s" % [size, count, panel])
 				check(not panel.has_point(Vector2(l.swap_x, l.food_y)), "beside the button")
@@ -153,4 +153,19 @@ func test_everything_to_eat_can_be_tapped() -> void:
 
 func test_what_food_does_fits_its_row() -> void:
 	for f: FoodDef in _shared().foods:
-		check(f.effect() != "" and f.effect().length() <= 22, "%s: %s" % [f.id, f.effect()])
+		check(not f.effects().is_empty() and f.effects().size() <= 2, "%s: at most two lines" % f.id)
+		for line: String in f.effects():
+			check(line.length() <= 24, "%s: %s" % [f.id, line])
+
+
+func test_eating_always_shows_that_it_did_something() -> void:
+	for f: FoodDef in _shared().foods:
+		for hp: int in [1, 0]:
+			var w := _game()
+			w.player.hp = hp if hp > 0 else w.player.max_hp
+			w.provisions.add(w, f, f.id)
+			w.gains.clear()
+			w.provisions.eat(w, w.provisions.held[-1])
+			_wait(w, 0.1)
+			check(not w.gains.is_empty(), "%s with %d hp says so" % [f.id, w.player.hp])
+			check(w.provisions.last == f and w.provisions.ate < Provisions.SHOWS, "and it can be seen")
