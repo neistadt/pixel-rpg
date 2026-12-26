@@ -532,6 +532,12 @@ truth; propose changes via PR, don't silently diverge.
   Speak to them with the action button. Nothing fierce comes into a town.
 - Not yet: gold, buying and selling, the stash.
 
+## Names of places (Dec 25, David)
+
+- Every dungeon and fort of the larger world has a name, like the towns ("Fernglen Crypt", "Fort Goldmead"): `PlaceNames`
+  makes them from the words of their land and the patterns in `world.json`, out of the world's seed, so older worlds have them too.
+  It is the title on every floor (with the floor under it), when one is found, and on both maps (on the world map from close up).
+
 ## Food and drink (Dec 24, David)
 
 - Hogmead and the like give back a few hearts in the wild; too much of it sways the screen for a while. Other foods too;

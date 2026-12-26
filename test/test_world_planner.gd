@@ -279,3 +279,23 @@ func test_bad_data_is_refused() -> void:
 	d = PixelAssets.parse_json(asset("content/world.json"))
 	d["startLand"] = "moon"
 	check(WorldDef.parse(JSON.stringify(d)) == null, "the start land must exist")
+
+
+func test_dungeons_and_forts_have_names_of_their_own() -> void:
+	var plan := _plan(42)
+	var names := PlaceNames.new(_def(), plan)
+	var again := PlaceNames.new(_def(), plan)
+	var used: Dictionary[String, bool] = {}
+	var many := 0
+	for f: WorldPlan.Placed in plan.features:
+		var called := names.of(f.cell)
+		check(called != "" and not called.contains("{"), "%s has a name: '%s'" % [f.feature, called])
+		check(called.length() <= 24, "that fits on the screen: " + called)
+		check(not used.has(called), "no two are called " + called)
+		eq(again.of(f.cell), called, "always the same")
+		if f.name != "":
+			eq(called, f.name, "a town keeps its own")
+		else:
+			many += 1
+		used[called] = true
+	check(many > 5, "there are some: %d" % many)

@@ -61,6 +61,8 @@ var _signs: RoadSigns = null
 var _people: String = ""
 ## Nobody of theirs ever walked in this world before.
 var _new_world: bool = true
+## What its dungeons, forts and towns are called.
+var names: PlaceNames
 ## What the planned dungeons are like (none = there are none), by feature id, how many floors all of them
 ## get (0 = as many as their zone's difficulty says) and the most ways down per floor.
 var dungeon_defs: Dictionary = {}
@@ -122,6 +124,7 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 	plan = world_plan
 	world = world_def
 	terrain = terrain_def
+	names = PlaceNames.new(world, plan)
 	_levels = world.difficulty_levels
 	_folder = folder
 	_maker = LandMaker.new(plan, world, terrain)

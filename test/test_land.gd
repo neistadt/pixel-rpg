@@ -491,7 +491,7 @@ func test_a_tap_on_the_debug_map_offers_every_place_there() -> void:
 	var at := map._to_screen(Vector2(plan.tile_of(cells[1])))
 	var places := map.places_at(at)
 	eq(places.map(func(p: LandMap.Destination) -> Vector2i: return p.tile), [plan.tile_of(cells[1]), plan.tile_of(cells[1]), plan.tile_of(cells[0])], "here, then the zone's features, nearest first")
-	check(places[0].name.contains(plan.zones[zone].name) and places[1].name == "Dungeon 1" and places[2].name == "Dungeon 2", "named: %s, %s" % [places[0].name, places[1].name])
+	check(places[0].name.contains(plan.zones[zone].name) and places[1].name.ends_with(", dungeon") and places[2].name.ends_with(", dungeon") and places[1].name != places[2].name, "named: %s, %s" % [places[0].name, places[1].name])
 	places = map.places_at(map._to_screen(Vector2(plan.tile_of(other.cell))))
 	check(places.any(func(p: LandMap.Destination) -> bool: return p.name.begins_with("tower")), "any kind of feature")
 	plan.features.clear()

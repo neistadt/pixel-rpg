@@ -119,3 +119,14 @@ func test_area_names_wipe_slowly_and_boss_names_as_before() -> void:
 	c.start("boss:stone_boss", "Stone Golem")
 	near(c.duration(), Cinematic.FADE_IN + c.hold + Cinematic.FADE_OUT, 0.001, "boss")
 	c.free()
+
+
+func test_a_place_with_a_name_shows_it_on_every_floor() -> void:
+	var c := _cinematic()
+	c.start("area:dungeon", "Mossroot Crypt")
+	eq([c.text, c.subtitle], ["Mossroot Crypt", "Ground floor"], "the ground floor")
+	c.start("area:dungeon/2", "Mossroot Crypt")
+	eq([c.text, c.subtitle], ["Mossroot Crypt", "B2"], "further down")
+	c.start("area:fort", "")
+	eq(c.text, "The Fort", "one without a name")
+	c.free()
