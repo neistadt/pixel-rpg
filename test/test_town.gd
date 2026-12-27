@@ -332,6 +332,33 @@ func test_the_map_upstairs_is_the_one_of_the_storey() -> void:
 	check(w.chart_of(w.dungeon_here()) == w.chart, "what is seen up there")
 
 
+func test_the_map_shows_the_house_the_hero_is_in() -> void:
+	var w := _game("human", func(town: TownSite) -> Vector2i: return town.house_of("inn").hearth_side())
+	_run(w, 0.1)
+	var inn := w.map.towns[0].house_of("inn")
+	var view := MapView.new(null, w.map.terrain, null, 1.0)
+	var look := func() -> void: view.refresh(w, w.tuning(), Vector2(400, 800), Rect2(0, 0, 400, 800), 2.0)
+	look.call()
+	view.show_full()
+	look.call()
+	eq([view.site, view.level, view.land.visible], [inn, 0, false], "opens on the inn")
+	var sheet := view._sheet(0)
+	check(sheet != null and sheet.area().size.x > 6, "its rooms are painted")
+	check(sheet.has_near(view._hero_cell(), 0.1), "with the hero in them")
+	eq(view._doors().size(), 1, "and the way out")
+	view.show_level(MapView.SURFACE)
+	check(view.land.visible, "LEVEL UP leads to the land")
+	view.show_level(0)
+	eq(view._sheet(0), sheet, "and back in")
+	view.close()
+	w.resume_storey(inn, 1, (Vector2(inn.corner + inn.plan.flights[0].top().position - w.map.origin) + Vector2(1.0, 0.5)) * GridPhysics.TILE)
+	view.show_full()
+	look.call()
+	eq(view.site, inn, "upstairs too")
+	check(view._sheet(0) != sheet and view._sheet(0).has_near(view._hero_cell(), 0.1), "it is the upper storey")
+	view.free()
+
+
 func test_people_stroll_and_keep_to_the_streets() -> void:
 	var w := _game("elf", func(town: TownSite) -> Vector2i: return town.corner + Vector2i(36, 28))
 	_run(w, 0.1)

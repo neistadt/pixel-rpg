@@ -9,6 +9,8 @@ extends RefCounted
 ## Its round stone floor reaches this far (tiles) from the middle, and this much has to be open around it.
 const FLOOR := 2
 const ROOM := 3
+## Where a road comes to its floor it goes around it on all sides, as far as this from its middle (David, Dec 26).
+const AROUND := 5.2
 ## The exact spot is looked for this far (tiles) around the planned one.
 const FAR := 16
 ## So many places are tried per zone, this far from each other (plan cells).
@@ -169,7 +171,7 @@ func within(store: LandStore, area: Rect2i, settled: Array[bool]) -> Array[Site]
 		if s.tile == NOWHERE and s.tries.any(func(t: Vector2i) -> bool: return near.has_point(t)):
 			_find(store, s)
 			settled[0] = true
-		if s.tile != NOWHERE and area.grow(ROOM).has_point(s.tile):
+		if s.tile != NOWHERE and area.grow(ceili(AROUND)).has_point(s.tile):
 			out.append(s)
 	return out
 
@@ -237,8 +239,10 @@ static func _uneven(land: PackedInt32Array, side: int, x: int, y: int) -> int:
 
 
 ## Puts [param s] into a window on the land. [param growing]: see [method Cove.stamp].
-static func stamp(s: Site, window: DungeonMap, growing: PackedByteArray) -> void:
+static func stamp(s: Site, window: DungeonMap, growing: PackedByteArray, store: LandStore) -> void:
 	window.waypoints.append(s)
+	if not s.is_town() and store.has_road_by(s.tile, FLOOR):
+		_lead_around(s, window, growing, store.road_wear())
 	var dirt := window.terrain.ground_index("dirt")
 	var middle := s.tile - window.origin
 	var room := Rect2i(0, 0, window.width, window.height)
@@ -259,6 +263,22 @@ static func stamp(s: Site, window: DungeonMap, growing: PackedByteArray) -> void
 				window.ground[i] = dirt
 	if room.has_point(middle):
 		window._solid[middle.y * window.width + middle.x] = 1
+
+
+## Lays the road in a ring around its floor, wherever there is room for it.
+static func _lead_around(s: Site, window: DungeonMap, growing: PackedByteArray, wear: RoadWear) -> void:
+	var far := ceili(AROUND)
+	for dy: int in range(-far, far + 1):
+		for dx: int in range(-far, far + 1):
+			var tile := s.tile + Vector2i(dx, dy)
+			var c := tile - window.origin
+			if Vector2(dx, dy).length() > AROUND or c.x < 0 or c.y < 0 or c.x >= window.width or c.y >= window.height:
+				continue
+			var i := c.y * window.width + c.x
+			var road := window.terrain.ground_index(wear.ground_at(tile))
+			if road >= 0 and window._solid[i] == 0 and LandMaker.can_pave(window.grounds[window.ground[i]]):
+				window.ground[i] = road
+				growing[i] = 0
 
 
 # ------------------------------------------------------------------ storage

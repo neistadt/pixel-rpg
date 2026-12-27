@@ -112,16 +112,16 @@ func settle(w: GameWorld) -> void:
 	_died = false
 	if not w.tuning().boss_heals:
 		return
-	var here := _rest_bosses(w, w.enemies)
+	var here := _rest_bosses(w, w.enemies, w.chart)
 	if here != w.enemies:
 		w.enemies = here
 		w.shots.clear()
 	for place: Place in w._places.values():
-		place.enemies = _rest_bosses(w, place.enemies)
+		place.enemies = _rest_bosses(w, place.enemies, place.chart)
 
 
-## [param enemies] with a fresh boss in place of each one, without the minions it burst out.
-static func _rest_bosses(w: GameWorld, enemies: Array[Actors.Enemy]) -> Array[Actors.Enemy]:
+## [param enemies] with a fresh boss in place of each one, without the minions it burst out. It keeps its mark on [param chart].
+static func _rest_bosses(w: GameWorld, enemies: Array[Actors.Enemy], chart: WorldChart) -> Array[Actors.Enemy]:
 	var fresh: Dictionary = {}
 	for e: Actors.Enemy in enemies:
 		if e.def.boss and e.hp > 0:
@@ -129,6 +129,7 @@ static func _rest_bosses(w: GameWorld, enemies: Array[Actors.Enemy]) -> Array[Ac
 			boss.guarding = e.guarding
 			boss.face = Vector2(0, -1)
 			fresh[e.uid] = boss
+			chart.boss_starts_over(e, boss)
 			var healed := boss.hp + boss.shell_hp - e.hp - e.shell_hp
 			w.log_event("%s starts over, healed %d" % [e.tag(), healed])
 			w.note("boss healed", e.def.id, healed)

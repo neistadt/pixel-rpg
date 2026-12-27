@@ -140,6 +140,14 @@ func boss_beaten(e: Actors.Enemy) -> void:
 	m.beaten = true
 
 
+## [param fresh] took the place of [param old]: the mark, if it was met, is now that one's, back at its spot.
+func boss_starts_over(old: Actors.Enemy, fresh: Actors.Enemy) -> void:
+	for m: BossMark in bosses:
+		if m.uid == old.uid:
+			m.uid = fresh.uid
+			m.cell = _cell_of(fresh)
+
+
 ## A boss beaten before the game was closed fell at [param cell].
 func recall_beaten(cell: Vector2i) -> void:
 	var m := BossMark.new()

@@ -169,6 +169,53 @@ func test_bridges_lead_from_bank_to_bank() -> void:
 			check(down or planks >= long - 2, "planks all the way: %d of %d" % [planks, long])
 
 
+func test_bridges_have_ramps_and_no_waves_over_them() -> void:
+	var store := LandStore.new(_plan(42), _def, _terrain)
+	var baker := GroundBaker.new(_terrain)
+	for b: LandMaker.Bridge in store.bridges().slice(0, 3):
+		var map := LandWindow.build(store, LandStream.corner_for(b.deck.get_center()))
+		var whole := Rect2i(b.whole().position - map.origin, b.whole().size)
+		eq(b.whole().get_area(), b.deck.get_area() + LandMaker.RAMP * 2 * _def.territories.road, "longer at both ends")
+		var middle := whole.get_center()
+		check(GroundBaker._is_bridge(map, middle.x, middle.y), "planks in the middle")
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)] if b.ew else [Vector2i(0, 1), Vector2i(0, -1)]:
+			eq(GroundBaker._to_ramp_end(map, middle.x, middle.y, d), LandMaker.RAMP, "high in the middle")
+			var c := middle
+			while GroundBaker._is_bridge(map, c.x + d.x, c.y + d.y):
+				c += d
+			if not map.ground_at(c.x + d.x, c.y + d.y).wade:
+				eq(GroundBaker._to_ramp_end(map, c.x, c.y, d), 0, "down at its end")
+		var img := baker.bake_region(map, Rect2i(middle, Vector2i.ONE), true)
+		check(img.get_pixel(8, 8).a < 0.98, "marked to stay dry")
+		check(ShoreWaves.distance(map, middle.x, middle.y) == INF, "out of the waves' reach")
+
+
+func test_a_road_goes_around_one_in_its_way() -> void:
+	var store := LandStore.new(_plan(42), _def, _terrain)
+	var road := store.roads()[0]
+	var tile := Vector2i(road[road.size() / 2])
+	for by_road: bool in [true, false]:
+		var s := WaypointSites.Site.new()
+		s.id = "zone:0"
+		s.tile = tile if by_road else tile + Vector2i(12, 0)
+		while not by_road and store.has_road_by(s.tile, 8.0):
+			s.tile.x += 4
+		var map := LandWindow.build(store, LandStream.corner_for(s.tile))
+		# Bare level land all around, so that only the ring counts.
+		map._solid.fill(0)
+		map.ground.fill(map.terrain.ground_index("dirt"))
+		var growing := PackedByteArray()
+		growing.resize(map.ground.size())
+		growing.fill(1)
+		WaypointSites.stamp(s, map, growing, store)
+		for way: Vector2i in [Vector2i(4, 0), Vector2i(-4, 0), Vector2i(0, 4), Vector2i(0, -4), Vector2i(3, 3), Vector2i(-3, -3)]:
+			var at := s.tile + way
+			var c := at - map.origin
+			var expected := store.road_wear().ground_at(at) if by_road else "dirt"
+			eq(map.ground_at(c.x, c.y).id, expected if expected != "" else "dirt", "beside it at %s" % way)
+			eq(int(growing[c.y * map.width + c.x]), 0 if by_road and expected != "" else 1, "trees at %s" % way)
+
+
 func test_a_cart_can_go_along_a_road() -> void:
 	var store := LandStore.new(_plan(42), _def, _terrain)
 	var road := store.roads()[1]
