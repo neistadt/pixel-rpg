@@ -173,6 +173,11 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 	_maker.lay_roads(area, ground, solid, trees)
 
 
+## See [method LandMaker.has_road_by].
+func has_road_by(tile: Vector2i, reach: float) -> bool:
+	return _maker.has_road_by(tile, reach)
+
+
 ## See [member LandMaker.bridges].
 func bridges() -> Array[LandMaker.Bridge]:
 	return _maker.bridges

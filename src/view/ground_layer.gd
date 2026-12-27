@@ -31,7 +31,8 @@ void fragment() {
 	b = floor(b * bands + bayer(pixel)) / bands;
 	vec4 c = texture(TEXTURE, UV);
 	//WAVES
-	COLOR = vec4(c.rgb * b, c.a);
+	// Bridges are a little see-through, so that no wave is drawn over them ([constant GroundBaker.DRY]).
+	COLOR = vec4(c.rgb * b, 1.0);
 }
 """
 
@@ -167,7 +168,7 @@ func _init() -> void:
 	_shader = Shader.new()
 	_shader.code = SHADER
 	_wave_shader = Shader.new()
-	_wave_shader.code = SHADER.replace("void fragment()", WAVES_HEAD + "\nvoid fragment()").replace("//WAVES", "c.rgb = wash(c.rgb, pixel, at);")
+	_wave_shader.code = SHADER.replace("void fragment()", WAVES_HEAD + "\nvoid fragment()").replace("//WAVES", "if (c.a > 0.98) { c.rgb = wash(c.rgb, pixel, at); }")
 
 
 ## [param shade] holds one brightness per cell of a map of [param map_size] cells (see

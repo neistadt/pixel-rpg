@@ -26,6 +26,7 @@ const SIZE := LandChunk.SIZE
 ## road and the river keep clear of it (tiles).
 const BRIDGE_MOST := 24
 const BRIDGE_CLEAR := 3
+const RAMP := 2
 ## A curve of a river is so many straight pieces.
 const RIVER_PIECES := 6
 ## Cells worked out past the chunk's edges: what smoothing, cliffs and borders look at.
@@ -140,6 +141,10 @@ class Bridge:
 	var deck: Rect2i = Rect2i()
 	## It goes east and west, not north and south.
 	var ew: bool = false
+
+	## The deck and the ramps that lead up to it on land, [constant RAMP] tiles at each end (David, Dec 26).
+	func whole() -> Rect2i:
+		return deck.grow_individual(RAMP, 0, RAMP, 0) if ew else deck.grow_individual(0, RAMP, 0, RAMP)
 
 
 ## The land around and in one chunk while it is being made (arrays of W x W cells).
@@ -1019,18 +1024,30 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 						ground[i] = grounds.get(wear.ground_at(Vector2i(x, y)), ground[i])
 						trees[i] = 0
 	for b: Bridge in bridges:
-		var deck := b.deck.intersection(area)
+		var deck := b.whole().intersection(area)
 		for y: int in range(deck.position.y, deck.end.y):
 			for x: int in range(deck.position.x, deck.end.x):
 				var i := (y - area.position.y) * area.size.x + x - area.position.x
 				var wet := _water_of(ground[i])
-				if wet or solid[i] == 0 and can_pave(_terrain.grounds[ground[i]]):
+				if wet and b.deck.has_point(Vector2i(x, y)) or solid[i] == 0 and can_pave(_terrain.grounds[ground[i]]):
 					trees[i] = 0
 					var piece := wear.bridge_at(b, Vector2i(x, y))
 					if piece == "":
 						continue
 					ground[i] = grounds[piece]
 					solid[i] = 0
+
+
+## Does a road lead by closer than [param reach] tiles to [param tile]?
+func has_road_by(tile: Vector2i, reach: float) -> bool:
+	var at := Vector2(tile) + Vector2(0.5, 0.5)
+	var far := reach + _world.territories.road / 2.0
+	for chunk: Vector2i in _chunks_in(Rect2i(tile, Vector2i.ZERO).grow(ceili(far))):
+		var pieces: PackedVector2Array = _roads.get(chunk, PackedVector2Array())
+		for k: int in range(0, pieces.size(), 2):
+			if at.distance_to(Geometry2D.get_closest_point_to_segment(at, pieces[k], pieces[k + 1])) < far:
+				return true
+	return false
 
 
 ## Can a road lie on that ground?

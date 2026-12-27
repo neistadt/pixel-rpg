@@ -283,7 +283,8 @@ truth; propose changes via PR, don't silently diverge.
   - Roads across the map (David, Dec 25): all towns are joined by one net of roads, whoever's they are, and new ones branch
     off from those there are (`PeoplePlanner.join_towns`; worlds from before get the missing ones when they are opened, stored in
     their plan). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`). Over a river goes a bridge, straight
-    from bank to bank (`LandMaker.bridges`, ground `bridge_*`). Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
+    from bank to bank (`LandMaker.bridges`, ground `bridge_*`), raised over it with a ramp on land at each end and no waves over it (David,
+    Dec 26; only a look, `GroundBaker._raise_bridge`). Where a waypoint is on a road, the road goes around it on all sides. Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
     for each way: what one comes to first (a town, or a dungeon or fort close to the road) and the direction; also along the way
     and beside those dungeons and forts. The player's map draws the roads the hero has seen.
   - Roads reflect whose land they are in (David, Dec 26). The towns of each people are joined first, on roads that never touch
@@ -572,7 +573,8 @@ truth; propose changes via PR, don't silently diverge.
 
 - A minimap in the top right corner shows the land around the hero; tapping it opens a
   full-screen world map (game paused) that you drag to look around. CLOSE, Android back or M
-  closes it. TUNE World has the minimap on/off and size, and the zoom of both maps.
+  closes it. TUNE World has the minimap on/off and size, and the zoom of both maps. In a house both show the storey the hero is
+  on, as large as fits (David, Dec 26).
 - Both show only what has been discovered (`WorldChart`, fed by `Sight`; one map pixel per tile).
 - Both show the place the hero is in, never two at once (David, Dec 22). Outside: only the surface,
   with an arch at each entrance found. In a dungeon: only its inside, with a bright arch at the way

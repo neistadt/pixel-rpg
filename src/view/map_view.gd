@@ -246,7 +246,7 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		_halls_seen.clear()
 		_recalled.clear()
 	_paint(_world.map, _world.chart, open)
-	if site != null and open and site != _world.below:
+	if site != null and open and site != _world.below and not site is HomeSite:
 		_paint(site.map, _chart_of(site), true)
 	queue_redraw()
 
@@ -258,11 +258,23 @@ func show_full() -> void:
 	_fingers.clear()
 	_notice = ""
 	_opened_on_land = _on_land()
-	site = _world.dungeon_here()
+	site = _here()
 	level = hero_level()
 	_inside = level != SURFACE
 	center = _hero_cell()
 	show_level(level)
+
+
+## The dungeon, fort or house the hero is in, or null.
+func _here() -> DungeonSite:
+	var here := _world.dungeon_here()
+	if here != null or _world.land == null or not _world.map.windowed or _world.hero_zone() == DungeonMap.ZONE_OUTDOORS:
+		return here
+	var tile := Vector2i((Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE).floor()) + _world.map.origin
+	for s: FortSite in _world.map.forts:
+		if s.is_inside(tile):
+			return s
+	return null
 
 
 ## In the open of a larger world, which has its own map ([member land]).
@@ -374,12 +386,12 @@ func deepest() -> int:
 ## The dungeon's highest floor on the map (its hall may be unknown in a world from before it
 ## was noted).
 func _first_floor() -> int:
-	return 1 if site != null and not _world.land.atlas.insides.has(site.cell) else 0
+	return 1 if site != null and not site is HomeSite and not _world.land.atlas.insides.has(site.cell) else 0
 
 
 ## What was discovered of dungeon [param of]; null = of the map the hero is on.
 func _chart_of(of: DungeonSite) -> WorldChart:
-	if of == null:
+	if of == null or of is HomeSite:
 		return _world.chart
 	var chart := _world.chart_of(of)
 	if chart != null:
@@ -488,6 +500,8 @@ func zoom_at(point: Vector2, by: float) -> void:
 	if land.visible:
 		land.zoom_at(point, by)
 		return
+	if site is HomeSite:
+		return
 	var usual := pixels_per_tile(minf(_screen.x, _screen.y), _tuning.map_tiles)
 	var least := minf(usual, fitting_px(_known().size, _screen, _safe, _unit))
 	var next := clampf(_full_px() * by, least, maxf(usual, minf(_screen.x, _screen.y) / CLOSEST))
@@ -580,6 +594,9 @@ func pan(pixels: Vector2) -> void:
 
 ## Screen pixels per tile on the full map.
 func _full_px() -> float:
+	if site is HomeSite and level == 0:
+		# A house is small: always as large as fits.
+		return maxf(1.0, floorf(fitting_px(site.size() + Vector2i(2, 2), _screen, _safe, _unit)))
 	return _px if _px > 0.0 else pixels_per_tile(minf(_screen.x, _screen.y), _tuning.map_tiles)
 
 
@@ -638,16 +655,18 @@ static func clamp_center(at: Vector2, area: Rect2, view: Vector2, margin: float 
 
 ## Is the hero in the place shown (on any level)?
 func _hero_shown() -> bool:
-	return (level == SURFACE) == (hero_level() == SURFACE) and site == _world.dungeon_here()
+	return (level == SURFACE) == (hero_level() == SURFACE) and site == _here()
 
 
 ## Where the hero is, seen from above (cells of the ground level; in a larger world's dungeon
 ## those of its own map).
 func _hero_cell() -> Vector2:
 	var at := Vector2(_world.player.x, _world.player.y) / GridPhysics.TILE
-	var here := _world.dungeon_here()
+	var here := _here()
 	if _on_storey():
 		return at
+	if here is HomeSite:
+		return at + Vector2(_world.map.origin)
 	if here != null and here != _world.below:
 		return at + Vector2(_world.map.origin + here.over_plan())
 	return _on_plan(_world.map, at)
@@ -658,9 +677,9 @@ func _on_plan(map: DungeonMap, cell: Vector2) -> Vector2:
 	return cell + Vector2(map.plan_shift(map.depth_at(floori(cell.y))))
 
 
-## Does the minimap show an upper storey of a fort? It is a map of its own.
+## Does the minimap show an upper storey of a fort? It is a map of its own. A house has the same one as the full map.
 func _on_storey() -> bool:
-	return not open and _world.map.fort != null
+	return not open and _world.map.fort != null and not _world.map.fort is HomeSite
 
 
 func _picture(chart: WorldChart) -> Picture:
@@ -734,8 +753,10 @@ func _move_picture(p: Picture, map: DungeonMap, by: Vector2i) -> void:
 		sheet.texture.update(image)
 
 
-## How many cells of the hall of [param of] the hero has seen.
+## How many cells of the hall of [param of] the hero has seen. A house is known at a glance: 1 downstairs, 2 upstairs.
 func _hall_seen(of: DungeonSite) -> int:
+	if of is HomeSite:
+		return 1 + _world.map.storey
 	return 0 if of == null else _world.land.atlas.inside_seen(of.cell)
 
 
@@ -744,6 +765,10 @@ func _hall(of: DungeonSite) -> Sheet:
 	var count := _hall_seen(of)
 	var area := of.inside()
 	if not _halls.has(of) or int(_halls_seen[of]) != count:
+		if of is HomeSite:
+			_halls[of] = _house(of as HomeSite, _world.map.storey)
+			_halls_seen[of] = count
+			return _halls[of]
 		var sheet := Sheet.new(area.size)
 		sheet.corner = area.position + of.over_plan()
 		var open_cells := of.open_cells()
@@ -761,6 +786,29 @@ func _hall(of: DungeonSite) -> Sheet:
 		_halls[of] = sheet
 		_halls_seen[of] = count
 	return _halls[of]
+
+
+## A storey of a house: its walls, its floor and what stands on it.
+static func _house(of: HomeSite, storey: int) -> Sheet:
+	var sheet := Sheet.new(of.plan.size)
+	sheet.corner = of.corner
+	var free := of.plan.walkable(storey)
+	for y: int in of.plan.size.y:
+		for x: int in of.plan.size.x:
+			var c := Vector2i(x, y)
+			match of.plan.at(c, storey):
+				FortPlan.ROOM, FortPlan.DOOR:
+					sheet.put(c, FORT_WOOD if free.has(c) else FORT_WOOD.darkened(0.45))
+				FortPlan.STAIRS:
+					sheet.put(c, STAIRS_FLOOR)
+				FortPlan.WALL, FortPlan.TIMBER, FortPlan.PILLAR:
+					sheet.put(c, FORT_ROOF)
+	for f: FortFlight in of.plan.flights:
+		if storey == f.level or storey == f.level + 1:
+			for c: Vector2i in FortPlan._of(f.rect):
+				sheet.put(c, STAIRS_FLOOR)
+	sheet.texture.update(sheet.image)
+	return sheet
 
 
 ## The painted part of level [param on] in the place shown, or null.
@@ -846,9 +894,14 @@ func _draw_mini() -> void:
 	var px := pixels_per_tile(r.size.x, _tuning.minimap_tiles)
 	draw_rect(r.grow(_unit), BACK)
 	# Always where the hero is.
-	site = _world.dungeon_here()
-	level = hero_level() if _world.map.fort == null else SURFACE
-	_draw_map(r, _hero_cell(), px, _unit)
+	site = _here()
+	level = SURFACE if _on_storey() else hero_level()
+	if site is HomeSite:
+		# All of the house, as large as fits.
+		var size := Vector2(site.size())
+		_draw_map(r, Vector2(site.corner) + size / 2.0, maxf(1.0, floorf(r.size.x / (maxf(size.x, size.y) + 2.0))), _unit)
+	else:
+		_draw_map(r, _hero_cell(), px, _unit)
 	draw_rect(r.grow(_unit * 0.5), FRAME, false, _unit)
 
 
@@ -872,6 +925,8 @@ func _draw_level_bar() -> void:
 	var from := up_button.position
 	_level_bar.draw_rect(Rect2(from, down_button.position + down_button.size - from).grow(_unit * 2.0), Color(BACK, 0.85))
 	var text := "SURFACE" if level == SURFACE else _moments.floor_name(GameWorld.zone_cue(DungeonMap.ZONE_DUNGEON + level))
+	if site is HomeSite and level == 0 and _world.map.storey > 0:
+		text = "UPSTAIRS"
 	var room := down_button.position.x - up_button.position.x - up_button.size.x - _unit * 4.0
 	var text_px := minf(_unit, room / PixelText.width(_font, text))
 	var size := Vector2(PixelText.width(_font, text), _font.height) * text_px
@@ -888,6 +943,10 @@ func _to_screen(cell: Vector2, view: Rect2, at: Vector2, px: float) -> Vector2:
 ## found from the side shown.
 func _doors() -> Array[Vector2]:
 	var doors: Array[Vector2] = []
+	if site is HomeSite:
+		if level == 0 and _world.map.storey == 0:
+			doors.append(site.mouths()[0].middle() + Vector2(site.corner))
+		return doors
 	if site != null:
 		for mouth: DungeonSite.Mouth in site.mouths() if level == 0 else [] as Array[DungeonSite.Mouth]:
 			if _world.land.atlas.has_seen_inside(site, site.corner + mouth.cells(1)[0]):
@@ -957,6 +1016,12 @@ func _draw_entrances(view: Rect2, at: Vector2, px: float, icon_px: float) -> voi
 
 ## Arrows at the stairs seen on the level shown.
 func _draw_stairs(view: Rect2, at: Vector2, px: float, icon_px: float) -> void:
+	if site is HomeSite:
+		for f: FortFlight in (site as HomeSite).plan.flights:
+			if _world.map.storey == f.level or _world.map.storey == f.level + 1:
+				var middle := Vector2(site.corner + f.rect.position) + Vector2(f.rect.size) / 2.0
+				_draw_icon("stairs_up" if _world.map.storey == f.level else "stairs_down", _to_screen(middle, view, at, px), icon_px, view)
+		return
 	if site != null and level == 0:
 		var top := site.stairs().opening(false)[0]
 		if _world.land.atlas.has_seen_inside(site, top):

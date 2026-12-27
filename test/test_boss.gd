@@ -149,6 +149,7 @@ func test_boss_starts_over_when_you_die() -> void:
 		for e: Actors.Enemy in world.enemies:
 			if e.def.boss:
 				boss = e
+		eq(world.chart.bosses.size(), 1, "met")
 		boss.shell_hp = 0
 		boss.hp = 5
 		boss.x += 20.0
@@ -170,6 +171,11 @@ func test_boss_starts_over_when_you_die() -> void:
 				eq(e.shell_hp, boss.def.shell.hp, "whole shell")
 				near(Vector2(e.x, e.y).distance_to(boss.home), 0.0, 0.01, "back at its spot")
 				check(e.guarding, "waits for you")
+				world.player.x = (room.position.x + 3) * GridPhysics.TILE
+				world.player.y = (room.position.y + 3) * GridPhysics.TILE
+				world.update_sight()
+				eq(world.chart.bosses.size(), 1, "still one boss on the map")
+				eq(world.chart.bosses[0].uid, e.uid, "this one")
 
 
 func test_boss_in_a_dungeon_you_left_starts_over_too() -> void:

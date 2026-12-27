@@ -215,11 +215,10 @@ func bake_region(map: DungeonMap, region: Rect2i, cliff_shade: bool, style: int 
 				_arch(img, map, tx, ty)
 			elif map.ground[ty * w + tx] == _def.role("cave"):
 				_raw_cave(img, map, tx, ty)
-	# A bridge keeps the sun off the water along its south side.
-	for ty: int in range(y0, mini(y1, h - 1)):
+	for ty: int in range(y0, y1):
 		for tx: int in range(x0, x1):
-			if map.ground_at(tx, ty + 1).id.begins_with("bridge") and not map.ground_at(tx, ty).id.begins_with("bridge"):
-				_shade_top(img, _corner(map, tx, ty))
+			if _is_bridge(map, tx, ty):
+				_raise_bridge(img, map, tx, ty)
 	if shadows:
 		for ty: int in range(y0, y1):
 			for tx: int in range(x0, x1):
@@ -911,6 +910,102 @@ static func shade_map(map: DungeonMap, slope_strength: float, level_step: float 
 ## Top-left pixel of a cell in the baked image.
 func _corner(map: DungeonMap, tx: int, ty: int) -> Vector2i:
 	return Vector2i(tx * T, (map.height - 1 - ty) * T) - _off
+
+
+## How opaque a bridge's pixels are: this tells [GroundLayer] to draw no waves over them.
+const DRY := 0.95
+## How high (px) a bridge's deck is over the water, and how far its shadow falls beside it.
+const DECK_HIGH := 11
+const DECK_SHADOW := 9
+const WOOD_FACE: Array[Color] = [Color("#2b1d16"), Color("#4a3324"), Color("#6b4b31"), Color("#8a6440")]
+const STONE_FACE: Array[Color] = [Color("#4a443b"), Color("#5e564b"), Color("#80786b"), Color("#a39b8c")]
+
+
+static func _is_bridge(map: DungeonMap, tx: int, ty: int) -> bool:
+	return tx >= 0 and ty >= 0 and tx < map.width and ty < map.height and map.grounds[map.ground[ty * map.width + tx]].id.begins_with("bridge")
+
+
+## How many tiles (up to [constant LandMaker.RAMP]) of the bridge at ([param tx], [param ty]) are left before its end on land toward
+## [param d]. Where it has fallen in it is as high as in the middle.
+static func _to_ramp_end(map: DungeonMap, tx: int, ty: int, d: Vector2i) -> int:
+	for k: int in LandMaker.RAMP:
+		var c := Vector2i(tx, ty) + d * (k + 1)
+		if _is_bridge(map, c.x, c.y):
+			continue
+		if c.x < 0 or c.y < 0 or c.x >= map.width or c.y >= map.height:
+			break
+		var g := map.ground_at(c.x, c.y)
+		return LandMaker.RAMP if g.wade or g.swim else k
+	return LandMaker.RAMP
+
+
+## Makes a bridge stand over what it crosses (David, Dec 26): it climbs a ramp at each end, its south side shows
+## what holds it up, and its shadow falls beside it.
+func _raise_bridge(img: Image, map: DungeonMap, tx: int, ty: int) -> void:
+	var id := map.ground_at(tx, ty).id
+	var ew := id.contains("_ew")
+	var face := STONE_FACE if id.begins_with("bridge_stone") else WOOD_FACE
+	var stone := face == STONE_FACE
+	var corner := _corner(map, tx, ty)
+	var bounds := Rect2i(Vector2i.ZERO, img.get_size())
+	# Toward the sun (west or north) and away from it.
+	var sunny := _to_ramp_end(map, tx, ty, Vector2i(-1, 0) if ew else Vector2i(0, 1))
+	var shady := _to_ramp_end(map, tx, ty, Vector2i(1, 0) if ew else Vector2i(0, -1))
+	var high: Array[float] = []
+	for u: int in T:
+		var up := minf((sunny * T + u + 0.5) / (LandMaker.RAMP * T), (shady * T + T - u - 0.5) / (LandMaker.RAMP * T))
+		high.append(minf(up, 1.0))
+	for v: int in T:
+		for u: int in T:
+			var along := u if ew else v
+			var light := 1.0
+			if sunny < LandMaker.RAMP:
+				light = 1.16
+				if sunny == LandMaker.RAMP - 1 and along == T - 1:
+					light = 1.4
+			elif shady < LandMaker.RAMP:
+				light = 0.76
+				if shady == LandMaker.RAMP - 1 and along == 0:
+					light = 1.3
+			var c := img.get_pixelv(corner + Vector2i(u, v)) * light
+			img.set_pixelv(corner + Vector2i(u, v), Color(minf(c.r, 1.0), minf(c.g, 1.0), minf(c.b, 1.0), DRY))
+	var gx := posmod(tx + map.origin.x, 2) * T
+	if not _is_bridge(map, tx, ty - 1) and (ew or shady == LandMaker.RAMP):
+		for u: int in T:
+			var tall := roundi(DECK_HIGH * (high[u] if ew else 1.0))
+			# A pillar every two tiles, a post every tile.
+			var x := gx + u
+			var post := (x < 5 or x >= 27) if stone else x % T < 3
+			for v: int in tall + 5:
+				var at := corner + Vector2i(u, T + v)
+				if not bounds.has_point(at):
+					continue
+				var under := img.get_pixelv(at)
+				var c := Color(under.r * 0.5, under.g * 0.52, under.b * 0.6)
+				if v < 3 or (stone and not post and v < 3 + int(absf(x - 15.5) / 3.0)):
+					c = face[[2, 1, 0, 1, 1, 1, 1][mini(v, 6)]]
+				elif post and v < tall:
+					c = face[2 if x % T in [0, 11] else 1] if v < tall - 1 else face[0]
+				elif v >= tall:
+					c = Color(under.r * 0.7, under.g * 0.72, under.b * 0.78)
+				img.set_pixelv(at, Color(c, DRY))
+	if not ew:
+		for side: int in [-1, 1]:
+			if _is_bridge(map, tx + side, ty):
+				continue
+			for v: int in T:
+				var tall := high[v]
+				# What holds it up sticks out a little on both sides; the shadow is only on the one away from the sun.
+				var post := v % 8 < 3 and tall > 0.4 and not stone or stone and v < 6 and tall > 0.4
+				for u: int in roundi(DECK_SHADOW * tall) if side > 0 else 3 if post else 0:
+					var at := corner + Vector2i(T + u if side > 0 else -1 - u, v)
+					if not bounds.has_point(at):
+						continue
+					var c := img.get_pixelv(at)
+					c = Color(c.r * 0.58, c.g * 0.6, c.b * 0.68)
+					if post and u < 3:
+						c = face[[2, 1, 0][u]]
+					img.set_pixelv(at, Color(c, DRY))
 
 
 ## Spills cell [param from]'s ground a ragged 1 to 3 pixels into its neighbor at

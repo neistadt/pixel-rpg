@@ -93,7 +93,8 @@ func bridge_at(b: LandMaker.Bridge, tile: Vector2i) -> String:
 	if over == 0 or over == last:
 		kind += ("_s" if over == 0 else "_n") if b.ew else ("_w" if over == 0 else "_e")
 	var state := state_of(b)
-	if state == WHOLE:
+	# Its ramps stand on land, and hold.
+	if state == WHOLE or along < 0 or along >= long:
 		return kind
 	if state == BATTERED:
 		# At most one hole beside the other, and never in the middle, so one gets over it dry.

@@ -154,6 +154,9 @@ static func distance(map: DungeonMap, x: int, y: int) -> float:
 	if map.shore.is_empty() or x < 0 or y < 0 or x >= map.width or y >= map.height:
 		return INF
 	var i := (y * map.width + x) * 2
+	if map.grounds[map.ground[i / 2]].id.begins_with("bridge"):
+		# High and dry.
+		return INF
 	return (map.shore[i] / 255.0 * 2.0 - 1.0) * FAR if map.shore[i + 1] > 0 else INF
 
 
