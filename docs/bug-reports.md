@@ -56,7 +56,7 @@ does the same. Only signed in, like shaking. Nobody has to describe or paste any
      All of it is noted there as done by Claude, and a deleted one can come back for 30 days (`restore`).
    - Claude's key can do that and nothing more: not publish, erase, or see the players. David makes it on the server's page and saves it as a network
      secret (bearer) for that host in the cloud environment.
-   A cloud session needs an environment that allows the host `pixel-rpg-server.netlify.app`.
+   A cloud session needs an environment that allows the host `faethorne.indigosquall.com` (and `pixel-rpg-server.netlify.app` for files of old issues).
 2. The issue says the build, device, place, changed TUNE values and what happened, second by second (the kinds are in
    `docs/bot-runs.md`). `tools/bug_report.gd` lists where everybody was every 2 s.
 3. See it happen: `scripts/screenshot.sh /tmp/bug.png 1200x540 --replay=<bug.run> --from=20` (20 s in; the script prints the whole path).
