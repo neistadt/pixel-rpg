@@ -1,5 +1,5 @@
 extends TestCase
-## NEW GAME and REPLAY on the title go to the hero step; CONTINUE goes straight to its game.
+## NEW GAME and REPLAY on the title go to the hero step; CONTINUE goes straight to its game, HEROES to all of them.
 
 
 func _game(world_seed: int) -> SavedGame:
@@ -15,6 +15,7 @@ func _title(games: Array[SavedGame], heard: Array[String]) -> TitleView:
 	title._settings.world_seed = 11
 	title._games = games
 	title.continue_requested.connect(func(g: SavedGame) -> void: heard.append("continue %d" % g.world_seed))
+	title.heroes_requested.connect(func() -> void: heard.append("heroes"))
 	title.new_game_requested.connect(func() -> void: heard.append("hero"))
 	return title
 
@@ -27,12 +28,12 @@ func test_title_buttons() -> void:
 	var games: Array[SavedGame] = [_game(42), _game(43)]
 	var title := _title(games, heard)
 	title._tapped(Vector2(5.0, 5.0))
-	title._choose("other")
+	title._choose("heroes")
 	title._choose("continue")
-	check(heard == ["continue 42", "continue 43"], "CONTINUE should go straight to the game shown, got %s" % [heard])
+	check(heard == ["continue 42", "heroes", "continue 42"], "CONTINUE should go straight to the last game, got %s" % [heard])
 	heard.clear()
 	title._choose("replay")
-	check(heard == ["hero"] and title._settings.same_world and title._settings.world_seed == 43, "REPLAY should make a hero for the world shown")
+	check(heard == ["hero"] and title._settings.same_world and title._settings.world_seed == 42, "REPLAY should make a hero for the world shown")
 	title._choose("new")
 	check(heard == ["hero", "hero"] and not title._settings.same_world, "NEW GAME should make a hero for a new world")
 	title.free()
@@ -49,3 +50,13 @@ func test_title_buttons() -> void:
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_string(kept)
 		f.close()
+
+
+func test_the_version_from_google_play_has_no_update_button() -> void:
+	TitleView.from_play = true
+	var heard: Array[String] = []
+	var title := _title([] as Array[SavedGame], heard)
+	title._check_for_update()
+	check(title._available == null and not title._button_enabled, "it never asks GitHub for a build")
+	title.free()
+	TitleView.from_play = false

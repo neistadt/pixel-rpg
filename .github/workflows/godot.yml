@@ -129,7 +129,7 @@ jobs:
           cd plugins/pixel_updater_android
           ./gradlew --no-daemon assembleRelease
           mkdir -p ../../addons/pixel_updater/bin
-          cp build/outputs/aar/pixel_updater-release.aar ../../addons/pixel_updater/bin/
+          cp build/outputs/aar/pixel_updater-*-release.aar ../../addons/pixel_updater/bin/
 
       - name: Export signed APK (Gradle build, includes the plugin)
         if: env.HAS_SIGNING_KEY == 'true'
@@ -137,16 +137,28 @@ jobs:
           GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
           mkdir -p build
-          out="build/pixel-rpg-build-$BUILD.apk"
+          out="build/faethorne-build-$BUILD.apk"
           ~/godot/godot --headless --path . --install-android-build-template --export-release "Android" "$out" 2>&1 | tee export.log
           test -s "$out"
           unzip -l "$out" | grep -q "classes" 
 
+      # The same game for Google Play, which updates it itself: without the updater and the permission to install apps (issue #1).
+      - name: Export the bundle for Google Play
+        if: env.HAS_SIGNING_KEY == 'true'
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          out="build/faethorne-build-$BUILD.aab"
+          ~/godot/godot --headless --path . --export-release "Google Play" "$out" 2>&1 | tee export-play.log
+          scripts/check_play_bundle.sh "$out"
+
       - uses: actions/upload-artifact@v4
         if: env.HAS_SIGNING_KEY == 'true'
         with:
-          name: pixel-rpg-build-${{ env.BUILD }}
-          path: build/*.apk
+          name: faethorne-build-${{ env.BUILD }}
+          path: |
+            build/*.apk
+            build/*.aab
 
       - name: Publish release for phone install
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_SIGNING_KEY == 'true'
@@ -160,22 +172,26 @@ jobs:
             ${{ github.event.head_commit.message }}
 
             Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
-          files: build/pixel-rpg-build-${{ env.BUILD }}.apk
+            The .aab is the same game for Google Play, to upload in the Play Console.
+          files: |
+            build/faethorne-build-${{ env.BUILD }}.apk
+            build/faethorne-build-${{ env.BUILD }}.aab
 
       # The app reads this small file instead of the GitHub API, which rate-limits phones
       # (60 requests an hour per IP) and made the update check fail.
-      - name: Publish latest.json for the in-app update check
+      # latest.json is the old app's (com.neistadt.pixelrpg) and stays as it is: its last build. That one finds this app here too.
+      - name: Publish new-app.json for the in-app update check
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.HAS_SIGNING_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          url="https://github.com/${{ github.repository }}/releases/download/build-$BUILD/pixel-rpg-build-$BUILD.apk"
-          printf '{"build": %d, "apk_url": "%s", "sha": "%s", "notes": []}\n' "$BUILD" "$url" "${{ github.sha }}" > build/latest.json
+          url="https://github.com/${{ github.repository }}/releases/download/build-$BUILD/faethorne-build-$BUILD.apk"
+          printf '{"build": %d, "apk_url": "%s", "sha": "%s", "package": "com.indigosquall.faethorne", "name": "FAETHORNE", "notes": []}\n' "$BUILD" "$url" "${{ github.sha }}" > build/new-app.json
           # Update notes: the merged PR titles since the previous build, chained onto the
-          # previous latest.json's notes (last 20 builds), so the title screen can list what
+          # previous one's notes (last 20 builds), so the title screen can list what
           # changed since whatever build the phone has.
-          old=build/previous-latest.json
-          if ! gh release download latest-build --pattern latest.json --output "$old" 2>/dev/null; then
+          old=build/previous.json
+          if ! gh release download latest-build --pattern new-app.json --output "$old" 2>/dev/null; then
             echo '{}' > "$old"
           fi
           prev_sha=$(jq -r '.sha // empty' "$old")
@@ -187,10 +203,10 @@ jobs:
           jq --argjson build "$BUILD" --rawfile changes build/changes.txt --slurpfile old "$old" \
             '.notes = ([{build: $build, changes: ($changes | split("\n") | map(select(length > 0)))}]
               + (($old[0].notes // []) | map(select(.build < $build))))[:20]' \
-            build/latest.json > build/latest.tmp && mv build/latest.tmp build/latest.json
-          cat build/latest.json
+            build/new-app.json > build/new-app.tmp && mv build/new-app.tmp build/new-app.json
+          cat build/new-app.json
           if ! gh release view latest-build >/dev/null 2>&1; then
             gh release create latest-build --prerelease --latest=false --target "${{ github.sha }}" \
-              --title "Latest build pointer" --notes "latest.json points the in-app updater at the newest build-N release."
+              --title "Latest build pointer" --notes "new-app.json points the in-app updater at the newest build-N release."
           fi
-          gh release upload latest-build build/latest.json --clobber
+          gh release upload latest-build build/new-app.json --clobber

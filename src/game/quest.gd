@@ -39,6 +39,8 @@ class Site:
 		name = what
 
 
+## Whoever speaks in it, as one household: what one of them is told, all know ([Acquaintances]; "" = the quest's id).
+var circle: String = ""
 var def: QuestDef = null:
 	set(value):
 		def = value
@@ -161,6 +163,9 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 			return w.has_shield()
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
+		"knows":
+			# Also when there is no name to tell.
+			return not w.acquaintances.can_meet(w, _circle())
 	return false
 
 
@@ -183,6 +188,15 @@ func update(w: GameWorld) -> void:
 
 # ------------------------------------------------------------------ words
 
+func _circle() -> String:
+	return circle if circle != "" else def.id
+
+
+## [param l] as the people of this quest say it.
+func _said(w: GameWorld, l: String) -> String:
+	return Acquaintances.fill(l, w.acquaintances.name_for(w, _circle()))
+
+
 func _list(key: String) -> Array[String]:
 	var out: Array[String] = []
 	var said: Variant = words.get(key, [])
@@ -191,11 +205,11 @@ func _list(key: String) -> Array[String]:
 
 
 ## The next line of a list, from the start again after the last one.
-func next_line(key: String) -> String:
+func next_line(w: GameWorld, key: String) -> String:
 	var list := _list(key)
 	var n := int(told.get(key, 0))
 	told[key] = n + 1
-	return list[n % list.size()] if not list.is_empty() else ""
+	return _said(w, list[n % list.size()]) if not list.is_empty() else ""
 
 
 # ------------------------------------------------------------------ talking
@@ -224,13 +238,14 @@ func _say(w: GameWorld, id: String, node_id: String) -> void:
 	talk.who = def.talks[id].speaker
 	for l: QuestDef.Line in node.lines:
 		if l.next:
-			talk.pages.append(next_line(l.key))
+			talk.pages.append(next_line(w, l.key))
 		else:
-			talk.pages.append_array(_list(l.key))
+			for one: String in _list(l.key):
+				talk.pages.append(_said(w, one))
 	for c: QuestDef.Choice in node.choices:
 		if holds(w, c.when) and not talk.ids.has(c.say):
 			talk.ids.append(c.say)
-			talk.answers.append(str(words.get("hero_" + c.say, c.say)))
+			talk.answers.append(Acquaintances.fill(str(words.get("hero_" + c.say, c.say)), w.hero_name()))
 	w.sound("talk")
 
 
@@ -288,6 +303,8 @@ func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
 				w.note("mission", "xp", int(e.value))
 			"start":
 				to_start = e.id()
+			"introduce":
+				w.acquaintances.meet(w, _circle(), _circle())
 
 
 ## A shield or armor. Whoever found something on the way keeps that.

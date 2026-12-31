@@ -353,6 +353,13 @@ func test_release_manifest_keeps_notes_newer_than_installed() -> void:
 	eq(ReleaseParser.from_manifest('{"build": 1063, "apk_url": "https://x/a.apk"}').notes.size(), 0, "old manifest")
 
 
+func test_moving_in_says_what_happened() -> void:
+	eq(MoveIn.lines("").size(), 0, "nothing to bring")
+	check(MoveIn.lines("brought:3")[0].contains("here now"), "brought")
+	check(MoveIn.lines("old_app_too_old")[1].contains("update it"), "the old app has to be updated")
+	check(MoveIn.lines("error:x")[1].contains("Keep it"), "failed: keep the old app")
+
+
 func test_pixel_text_wraps_at_spaces() -> void:
 	eq(PixelText.wrap("fix outdoor stutter now", 11), PackedStringArray(["fix outdoor", "stutter now"]), "wrap")
 	eq(PixelText.wrap("abcdefghij x", 4), PackedStringArray(["abcd", "efgh", "ij x"]), "long word cut")

@@ -3,10 +3,10 @@ extends Node
 ## game or hero step -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
-## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high)] [--crashed (what is asked after a crash)]
+## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]] [--crashed (what is asked after a crash)]
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -20,11 +20,14 @@ var _screenshot_frames: int = 0
 var _replay_from: float = -1.0
 ## Screenshots: how high the keyboard is under the popup to report a bug (px; -1 = no popup).
 var _report_keyboard: int = -1
+## The popup is about an idea.
+var _reports_idea: bool = false
 
 
 func _ready() -> void:
 	# A crash report finds the log of the process that crashed by this.
 	print(CrashReport.first_line(BugReporter.build_number(), OS.get_process_id()))
+	MoveIn.run()
 	_bugs = BugReporter.new()
 	_bugs.screen = func() -> Node: return _current
 	add_child(_bugs)
@@ -45,13 +48,22 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		if arg.begins_with("--report-bug"):
 			_bugs.ui_scale = 2.6
 			_report_keyboard = arg.trim_prefix("--report-bug").trim_prefix("=").to_int()
+	_reports_idea = args.has("--idea")
 	if args.has("--crashed"):
 		_bugs.ui_scale = 2.6
 		_bugs.ask_about_crash()
 	if args.has("--make-hero"):
-		_show_hero_step()
+		var step := HeroView.new()
+		for arg: String in args:
+			if arg.begins_with("--typing="):
+				step.keyboard_override = arg.trim_prefix("--typing=").to_int()
+		_swap(step)
+		return
+	if args.has("--heroes"):
+		_swap(HeroesView.new())
 		return
 	if args.has("--title"):
+		TitleView.seen = true
 		var title := TitleView.new()
 		for arg: String in args:
 			if arg.begins_with("--manifest="):
@@ -60,6 +72,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 				title.build_override = arg.trim_prefix("--build=").to_int()
 			elif arg.begins_with("--report="):
 				title.report_override = arg.trim_prefix("--report=")
+			elif arg == "--from-play":
+				TitleView.from_play = true
 		_swap(title)
 		return
 	if args.has("--runs"):
@@ -133,6 +147,8 @@ func _process(_delta: float) -> void:
 	_screenshot_frames += 1
 	if _report_keyboard >= 0 and _screenshot_frames == 120:
 		_bugs.open(_report_keyboard)
+		if _reports_idea:
+			_bugs.choose_idea()
 	var posed := game != null and game.pose != ""
 	if (posed and game.shot_ready) or (not posed and _screenshot_frames == 150) or _screenshot_frames == 590:
 		get_viewport().get_texture().get_image().save_png(_screenshot_path)
@@ -145,10 +161,30 @@ func _show_title() -> void:
 	if _current is GameView:
 		(_current as GameView).save_land()
 	var title := TitleView.new()
-	title.continue_requested.connect(func(game: SavedGame) -> void: _start_game(false, false, game))
+	title.continue_requested.connect(_go_on)
+	title.heroes_requested.connect(_show_heroes)
 	title.new_game_requested.connect(_show_hero_step)
 	title.runs_requested.connect(_show_runs)
 	_swap(title)
+
+
+func _show_heroes() -> void:
+	var heroes := HeroesView.new()
+	heroes.continue_requested.connect(_go_on)
+	heroes.back_requested.connect(_show_title)
+	_swap(heroes)
+
+
+## Back to where that hero left off. One from before heroes had names is asked for theirs first.
+func _go_on(saved: SavedGame) -> void:
+	if saved.hero_name() != "":
+		_start_game(false, false, saved)
+		return
+	var step := HeroView.new()
+	step.naming = saved
+	step.start_requested.connect(func() -> void: _start_game(false, false, saved))
+	step.back_requested.connect(_show_title)
+	_swap(step)
 
 
 ## The recorded bot runs to watch, from the title.
@@ -219,7 +255,9 @@ func _notification(what: int) -> void:
 				_show_runs()
 			else:
 				_show_title()
-		elif _current is HeroView or _current is RunsView:
+		elif _current is HeroView and (_current as HeroView).stop_typing():
+			return
+		elif _current is HeroView or _current is RunsView or _current is HeroesView:
 			_show_title()
 		else:
 			get_tree().quit()

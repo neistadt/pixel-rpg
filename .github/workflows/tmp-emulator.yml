@@ -1,0 +1,106 @@
+name: tmp emulator check
+on:
+  push:
+    branches: ["claude/project-thread-thj61e"]
+permissions:
+  contents: read
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 5 }
+      - run: scripts/setup_godot.sh --templates
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: KVM and emulator image
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          SM=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $SM/sdkmanager --licenses >/dev/null
+          $SM/sdkmanager "emulator" "platform-tools" "system-images;android-35;google_apis;x86_64" | tail -2
+          mkdir -p $ANDROID_AVD_HOME
+          echo no | $SM/avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6
+          export PATH=$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+          nohup emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -memory 4096 >$RUNNER_TEMP/emu.log 2>&1 &
+          sleep 5
+      - name: Build old app, new app, Play bundle
+        run: |
+          pip install -q --break-system-packages pillow
+          keytool -genkeypair -keystore $RUNNER_TEMP/k.jks -storepass testpass -keypass testpass -alias t -keyalg RSA -validity 100 -dname CN=t
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.jks GODOT_ANDROID_KEYSTORE_RELEASE_USER=t GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=testpass
+          git worktree add ../old HEAD~3
+          P=plugins/pixel_updater_android
+          # The old app looks for the new one on this machine, and says where its button is.
+          sed -i 's#^const NEW_APP_URL.*#const NEW_APP_URL := "http://10.0.2.2:8000/new-app.json"#; s#^\t_button_rect = Rect2(left, y, w, h)#&\n\tif Engine.get_frames_drawn() % 100 == 0: print("BTN %d %d %s" % [_button_rect.get_center().x, _button_rect.get_center().y, _button_label])#' ../old/src/view/title_view.gd
+          sed -i 's#<application>#<application android:usesCleartextTraffic="true">#' ../old/$P/src/main/AndroidManifest.xml
+          for d in ../old .; do (cd $d
+            sed -i 's/x86_64=false/x86_64=true/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+            [ $d = . ] && N=7778 || N=7777
+            sed -i "s/^version\/code=.*/version\/code=$N/" export_presets.cfg
+            echo "{\"build\": $N, \"time\": 1766600000}" > build_info.json
+            ~/godot/godot --headless --path . --import >/dev/null 2>&1 || true
+            mkdir -p build addons/pixel_updater/bin
+            (cd $P && ./gradlew --no-daemon -q assembleRelease)
+            cp $P/build/outputs/aar/*-release.aar addons/pixel_updater/bin/; ls addons/pixel_updater/bin
+            ~/godot/godot --headless --path . --install-android-build-template --export-release Android $PWD/build/t.apk > t.log 2>&1 || tail -40 t.log
+            ls -la build/t.apk); done
+          ~/godot/godot --headless --path . --export-release "Google Play" $PWD/build/t.aab > p.log 2>&1 || tail -40 p.log
+          ls -la build; scripts/check_play_bundle.sh build/t.aab
+          $ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | tail -1)/aapt dump badging build/t.apk | grep -E "^package|permission|Sdk|label:"
+      - name: Move
+        timeout-minutes: 12
+        run: |
+          set +e +o pipefail
+          export PATH=$ANDROID_HOME/platform-tools:$PATH
+          timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -40 $RUNNER_TEMP/emu.log; exit 1; }
+          adb() { timeout ${T:-60} $ANDROID_HOME/platform-tools/adb "$@"; }
+          adb root; sleep 4; adb wait-for-device
+          O=com.neistadt.pixelrpg; A=com.indigosquall.faethorne; run() { adb logcat -c; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $1/com.godot.game.GodotAppLauncher >/dev/null; sleep 14; }
+          stop() { adb shell am force-stop $1; }
+          pic() { adb exec-out screencap -p > $1.png; python3 -c "import PIL.Image as I;I.open('$1.png').convert('RGB').resize((270,600)).convert('P',palette=1,colors=32).save('$1.s.png',optimize=True)" && echo "PIC $1 $(base64 -w0 $1.s.png)"; }
+          files() { adb shell "cd /data/data/$1/files && find worlds equipment.json settings.json tuning.json -type f | sort | xargs md5sum" | tee $1.txt; }
+          said() { adb logcat -d | grep -iE "moving in|SCRIPT ERROR|FATAL EXC" | cut -c1-200 | tail -5; }
+          button() { B=$(adb logcat -d | grep -o 'BTN [0-9]* [0-9]* .*' | tail -1); echo "$B"; set -- $B; adb shell input tap $2 $3; }
+          look() { for i in $(seq 30); do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > u.xml; grep -qE 'text="(Install|Update)"' u.xml && return; sleep 3; done; echo "never asked"; }
+          mkdir www; cp build/t.apk www/new.apk
+          echo '{"build": 7778, "apk_url": "http://10.0.2.2:8000/new.apk", "package": "com.indigosquall.faethorne", "name": "FAETHORNE"}' > www/new-app.json
+          (cd www && nohup python3 -m http.server 8000 >../http.log 2>&1 &)
+          # Two saved games made here: the emulator can't draw a running one.
+          cat > /tmp/save.gd <<'G'
+          extends SceneTree
+          func _init() -> void:
+          	for s: int in [42, 43]:
+          		var g := SavedGame.new()
+          		g.world_seed = s
+          		g.saved_at = 1767000000 + s
+          		g.look = {"sex": "female", "race": "elf", "seed": s}
+          		g.level = 5
+          		var d := "/tmp/saves/worlds/%d-x" % s
+          		DirAccess.make_dir_recursive_absolute(d)
+          		var f := FileAccess.open(d + "/game.bin", FileAccess.WRITE)
+          		f.store_buffer(g.to_bytes())
+          		f.close()
+          	quit()
+          G
+          ~/godot/godot --headless --path . -s /tmp/save.gd 2>&1 | tail -3
+          for s in 42 43; do head -c 4000000 /dev/urandom > /tmp/saves/worlds/$s-x/plan.bin; done
+          echo '{"weapon": "test"}' > /tmp/saves/equipment.json; echo '{"sound": false}' > /tmp/saves/settings.json; echo '{}' > /tmp/saves/tuning.json
+          T=120 adb install ../old/build/t.apk; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell appops set $O REQUEST_INSTALL_PACKAGES allow
+          run $O; stop $O
+          adb push /tmp/saves /data/local/tmp/ | tail -1
+          adb shell "cd /data/data/$O/files; cp -r /data/local/tmp/saves/. .; chown -R \$(stat -c %u:%g .) .; restorecon -R ."
+          run $O; pic old_title; echo "== before"; files $O
+          echo "== a stranger asks"; adb shell su 2000 content read --uri content://$O.saves/saves.zip 2>&1 | head -c 300
+          echo "== get"; button; look; pic confirm
+          X=$(cat u.xml | grep -oE 'text="(Install|Update)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[.*\]' | tr '][,' '   '); echo "bounds $X"; set -- $X
+          adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); for i in $(seq 30); do adb shell pm list packages | grep -q $A && break; sleep 2; done; sleep 5; pic installed; adb shell pm list packages | grep -E "pixelrpg|faethorne"
+          echo "== open"; button; sleep 16; pic new_title; said; files $A; diff $O.txt $A.txt && echo SAME
+          stop $A; run $A; pic new_again; said
+          echo "== an old app without the hand-over"; adb shell pm clear $A; adb shell pm disable $O/$O.updater.SavesProvider; run $A; pic too_old; said; adb shell ls /data/data/$A/files
+          echo "== retried"; stop $A; adb shell pm enable $O/$O.updater.SavesProvider; run $A; pic retried; said; files $A | grep worlds
+          cat http.log | tail -5

@@ -92,7 +92,7 @@ var _in_fort: FortSite = null
 ## Dungeons under the land whose boss was beaten: [member DungeonSite.cell] -> [where it fell
 ## (px on the dungeon's map), whether it faced left].
 var beaten: Dictionary = {}
-## The hero's look, kept with a saved game ([member SavedGame.look]).
+## The hero's look ("sex", "race", "seed") and "name", kept with a saved game ([member SavedGame.look]).
 var look: Dictionary = {}
 ## Something happened that must not be lost: the view should [method keep_game] now.
 var save_wanted: bool = false
@@ -224,6 +224,8 @@ var respawn: Respawn = Respawn.new()
 ## The waypoints the hero knows, and what they have found.
 var waypoints: Waypoints = Waypoints.new()
 var discoveries: Discoveries = Discoveries.new()
+## Who knows the hero's name.
+var acquaintances: Acquaintances = Acquaintances.new()
 ## Whether the hero is among trees.
 var woods: Woods = Woods.new()
 ## Pots and whatever else breaks at a blow.
@@ -637,6 +639,11 @@ func hero_zone() -> int:
 	return map.zone_at(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
 
 
+## What the hero is called ("" = they have no name).
+func hero_name() -> String:
+	return str(look.get("name", ""))
+
+
 ## What the dungeon or fort around the hero is called ("" = it has no name).
 func place_name() -> String:
 	var site := dungeon_here()
@@ -809,6 +816,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	provisions.reset()
 	waypoints.reset()
 	discoveries.reset()
+	acquaintances.reset()
 	land = stream
 	land.go_to(tile)
 
@@ -818,6 +826,7 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	enter_land(stream, game.world_seed, game.tile())
 	beaten = game.beaten.duplicate(true)
 	fallen.apply_data(game.fallen)
+	acquaintances.apply_data(game.known_to)
 	ashore.beaten = game.ashore.duplicate()
 	tips.apply_dict(game.tips)
 	mission.apply_dict(game.mission)

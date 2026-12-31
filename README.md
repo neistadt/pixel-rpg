@@ -1,4 +1,4 @@
-# pixel-rpg (working title)
+# Faethorne
 
 A procedural pixel-art action RPG for Android, built with Godot 4 (GDScript), with
 community-created outfits, weapons, monsters and (eventually) stories.
@@ -17,7 +17,7 @@ procedural dungeon, with a live tuning panel.
 godot --headless --path . --import
 godot --headless --path . -s res://test/run_tests.gd
 godot --headless --path . --quit-after 900 -- --smoke
-godot --headless --path . --export-release "Android" build/pixel-rpg.apk
+godot --headless --path . --export-release "Android" build/faethorne.apk
 ```
 
 ## License

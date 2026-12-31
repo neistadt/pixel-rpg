@@ -173,8 +173,11 @@ func test_names_and_words_come_out_whole() -> void:
 				check(s.shops[role].length() <= 34, "short enough for a sign: " + s.shops[role])
 			for who: String in ["keeper", "folk", "guest", "family", "child"]:
 				for line: String in tales.lines(s, who, s.known_by if s.known_by != "folk" else "inn", "Tam", k, true):
-					check(not (line + s.known + s.name).contains("{") and not line.contains("?}"), "whole: " + line)
-					check(line.length() <= 165, "%d letters: %s" % [line.length(), line])
+					for called: String in ["", "Maximilianus"]:
+						var said := Acquaintances.fill(line, called)
+						check(not (said + s.known + s.name).contains("{") and not said.contains("?}"), "whole: " + said)
+						check(said.length() <= 165, "%d letters: %s" % [said.length(), said])
+				check(who == "keeper" or not tales.lines(s, who, "inn", "Tam", k, true).any(func(l: String) -> bool: return l.contains("[")), "only shopkeepers get to know the hero")
 	check(names.size() > 1200, "%d names of shops" % names.size())
 	eq(known.size(), 12, "every town is known for something else")
 
@@ -270,6 +273,29 @@ func test_you_can_talk_to_the_innkeeper() -> void:
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "town"), "coming to a town is noted")
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "place" and r.what == "inn"), "and the inn")
 		check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "folk" and r.what == "inn"), "and who they spoke to")
+
+
+func test_a_shopkeeper_learns_the_name() -> void:
+	var w := _game("human", func(town: TownSite) -> Vector2i: return town.house_of("inn").corner + town.house_of("inn").plan.people[0].at + Vector2i(0, -2))
+	w.look["name"] = "Anna"
+	_run(w, 0.1)
+	eq(SavedGame.place_of(w), w.map.towns[0].story.name, "where they are")
+	check(w.mission.start(w), "they talk")
+	while not w.mission.talk.is_last():
+		w.mission.next(w)
+	eq(w.mission.talk.ids, ["name", "bye"] as Array[String])
+	w.mission.choose(w, 1)
+	check(w.mission.talk == null, "goodbye")
+	w.mission.start(w)
+	w.mission.choose(w, 0)
+	check(w.mission.talk.pages[0].contains("Anna"), w.mission.talk.pages[0])
+	w.mission.next(w)
+	check(w.mission.talk == null, "that was it")
+	w.townsfolk.speaker.lines = ["[Hello, {hero}|Good day]."]
+	w.mission.start(w)
+	eq(w.mission.talk.pages, ["Hello, Anna."] as Array[String], "they remember")
+	check(w.mission.talk.ids.is_empty(), "and don't ask again")
+	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "introduced" and r.what == "inn"), "noted")
 
 
 func test_the_innkeeper_hands_out_a_drink() -> void:

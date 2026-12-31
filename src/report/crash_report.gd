@@ -18,7 +18,7 @@ const MOST_TRACE := 400000
 
 ## Begins the engine's log of every process.
 static func first_line(build: int, pid: int) -> String:
-	return "Pixel RPG build %d, process %d." % [build, pid]
+	return "Faethorne build %d, process %d." % [build, pid]
 
 
 static func is_new(ended: AppCrashReport, root: String = FOLDER) -> bool:
@@ -110,5 +110,5 @@ static func end_of(path: String) -> PackedByteArray:
 
 ## The build that wrote [param log_text] ([method first_line]), 0 if it doesn't say.
 static func _build_in(log_text: PackedByteArray, pid: int) -> int:
-	var found := RegEx.create_from_string("Pixel RPG build (\\d+), process %d\\." % pid).search(log_text.get_string_from_utf8())
+	var found := RegEx.create_from_string("Faethorne build (\\d+), process %d\\." % pid).search(log_text.get_string_from_utf8())
 	return int(found.get_string(1)) if found != null else 0

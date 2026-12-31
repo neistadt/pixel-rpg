@@ -31,7 +31,7 @@ truth; propose changes via PR, don't silently diverge.
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
   Creation (`assets/characters/creation.json`; David, Dec 22: its own step (`HeroView`) after NEW
-  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero): the player picks male or female and a race
+  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero; its name is picked there too): the player picks male or female and a race
   (human, elf, orc); the rest is rolled from pools (hair style, brows, eyes, nose, mouth or
   orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
   magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the
@@ -201,6 +201,18 @@ truth; propose changes via PR, don't silently diverge.
   They are still out of breath. This is in `Respawn.after_drowning`. Dying in the water from a
   hit is a normal death.
 
+## Title screen (Dec 31, David)
+
+- Very cinematic: a view over a beach with the tide washing in and out and its sound, the indigo storm far out at sea, and with
+  every flash the outline of a small boat with somebody in it, bobbing (`TitleSceneView`; its times are `assets/ui/title_scene.json`).
+  Beach, grass and the water close by have natural colors; the purple dark belongs to the distance.
+- The outline stays vague, so it can be any hero, and leads over to the storm a new game opens with. So the title no longer shows
+  the last hero walking (Claude's call); who goes on is written over CONTINUE.
+- It fades in from black, then the name (`assets/ui/faethorne.json`, its own lettering), then the menu on the sand; a tap brings the menu at
+  once. After the first time since the app started everything is there right away (Claude's call). When a game starts, picture and
+  sound fade out. Flashes are at least 0.5 s apart, for players who can't take flicker.
+- App icon (David): the F of the name in the eye of the storm, `assets/icon/` (round, square, and one color for themed icons).
+
 ## Zones with floors (Dec 22, David)
 
 - Generation will get several zone types; the dungeon is the first. A dungeon has 1 or more
@@ -265,7 +277,15 @@ truth; propose changes via PR, don't silently diverge.
   falls and every 10 seconds; the file before the newest is kept in case that one breaks. Living enemies
   and loot on the floor are new after closing the game; killed ones stay dead. Gear is saved for all games together.
   REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
-  dungeon start isn't saved. OTHER on the title looks through older games.
+  dungeon start isn't saved.
+- Heroes and their names (David, Dec 27 and 31): a hero is given a name when made (typed, up to 12 letters, or suggested to fit
+  the race); one from before is asked for it when played again. It is saved with the look. People call the hero a stranger until they
+  introduce themselves, which is an answer in the talk: the first neighbor's household, and each shopkeeper (`Acquaintances`,
+  `docs/quests.md`). Whoever passes by in the street never learns it yet. Bots have no name.
+- HEROES on the title (`HeroesView`; David, Dec 27): a card for each hero with name, level, place, when they were played, and
+  UP TO DATE or OLDER WORLD. A world only counts as older when it lacks something that only new worlds get: **add an entry to
+  `assets/content/world_changes.json` with every such change** (`WorldAge`). DELETE on a card asks first. The hero step says
+  whose world a new game or REPLAY costs. Moving a hero to a new world comes later.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
   played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
 - Size (David, Dec 24: twice as wide): about 10 minutes to walk across, 4096 tiles, some 70 to 80 zones; TUNE
@@ -863,7 +883,7 @@ truth; propose changes via PR, don't silently diverge.
 - CI (`.github/workflows/godot.yml`): import, tests, a scripted smoke run of the game,
   builds the updater plugin, then a signed Gradle-based Android export. Pushes to `main`
   publish release `build-N` with N = 1000 + run number (above the old libGDX builds 1-9,
-  same package `com.neistadt.pixelrpg` and key, so old installs update in place).
+  then the package `com.neistadt.pixelrpg` and the same key, so old installs update in place).
 - Dev updater: the title screen checks for a newer `build-N` release. The native Android
   plugin `PixelUpdater` (`plugins/pixel_updater_android`, Kotlin, added to exports by
   `addons/pixel_updater`) downloads and installs it; without the plugin it opens the APK
@@ -880,7 +900,7 @@ truth; propose changes via PR, don't silently diverge.
   newer `build-N` on resume and can install it. This is the only network call
   in the prototype; remove or gate it before a Play release.
 - **Backend:** a small server on Netlify in its own repository (`pixel-rpg-server`), so far for bug
-  reports, for players who sign in with GitHub and are approved by David. The creator portal comes later.
+  reports, for players who sign in with Google, GitHub or a code from David and are approved by him. The creator portal comes later.
 - **Google:** Play testing tracks, Play Integrity, Firebase
   Analytics / Crashlytics / Remote Config.
 - **Betas:** one codebase, experiences toggled by flags + content packs, each

@@ -1,0 +1,7 @@
+{
+  "formatVersion": 1,
+  "notes": "Changes that only a new world gets (WorldAge), the oldest first. A world without one of them is marked OLDER WORLD on its hero's card, with the text of the newest it lacks after 'Lacks '. Add an entry with every change to how a whole world is planned that players would miss. Not for what reaches every game, or land that wasn't walked on yet. text: 19 letters at most.",
+  "changes": [
+    {"id": "old_roads", "text": "old roads to forts"}
+  ]
+}

@@ -17,6 +17,8 @@ const HEAR_REACH := 120.0
 ## Nobody chats with an enemy this near (px).
 const DANGER := 88.0
 const SHIELD := "old_shield"
+## The neighbor and their child ([Acquaintances]).
+const HOUSEHOLD := "first home"
 ## The lesson: how many throws to block, how long between them, how they fly, and how far away the
 ## hero may walk before it is over (px).
 const THROWS := 3
@@ -68,6 +70,8 @@ var _spoke: bool = false
 func _init() -> void:
 	quest.happened = rescue.has_happened
 	quest.find = find
+	quest.circle = HOUSEHOLD
+	trip.circle = HOUSEHOLD
 	trip.find = find_town
 
 
@@ -284,6 +288,9 @@ func choose(w: GameWorld, index: int) -> void:
 	if quest.talk == null:
 		trip.choose(w, index)
 		return
+	if quest.talk.id == "":
+		quest.talk = w.townsfolk.answered(w, quest.talk, index)
+		return
 	quest.choose(w, index)
 	_do_as_told(w)
 
@@ -337,7 +344,7 @@ func _start_lesson(w: GameWorld) -> void:
 	# Nothing to learn with both hands on something else, or with shields switched off.
 	lesson = w.has_shield()
 	if not lesson:
-		_bark(quest.next_line("put_on"))
+		_bark(quest.next_line(w, "put_on"))
 
 
 func _update_lesson(w: GameWorld, dt: float) -> void:
@@ -345,7 +352,7 @@ func _update_lesson(w: GameWorld, dt: float) -> void:
 	var to := Vector2(w.player.x, w.player.y) - from
 	if to.length() > LEAVE:
 		lesson = false
-		_bark(quest.next_line("farewell" if quest.is_over() else "leaves"))
+		_bark(quest.next_line(w, "farewell" if quest.is_over() else "leaves"))
 		w.note("lesson", "left", blocked)
 		return
 	if _is_danger(w) or w.shots.any(func(s: Actors.Shot) -> bool: return s.harmless):
@@ -375,11 +382,11 @@ func caught(w: GameWorld, by_shield: bool) -> void:
 	if not lesson:
 		return
 	if not by_shield:
-		_bark(quest.next_line("missed"))
+		_bark(quest.next_line(w, "missed"))
 		return
 	blocked += 1
 	if blocked < THROWS:
-		_bark(quest.next_line("blocked"))
+		_bark(quest.next_line(w, "blocked"))
 		return
 	lesson = false
 	quest.open(w, "lesson")
@@ -441,9 +448,9 @@ func update(w: GameWorld, dt: float) -> void:
 		var home_again := quest.has_fact("pet_home")
 		# They take turns.
 		if barker == "person" and child.step == MissionChild.Step.HOME:
-			bark_by("child", quest.next_line("child_plays" if home_again else "child_barks"))
+			bark_by("child", quest.next_line(w, "child_plays" if home_again else "child_barks"))
 		else:
-			_bark(quest.next_line("glad" if home_again else "barks"))
+			_bark(quest.next_line(w, "glad" if home_again else "barks"))
 
 
 func to_dict() -> Dictionary:
