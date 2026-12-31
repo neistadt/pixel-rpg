@@ -17,6 +17,8 @@ const BOAT_FOOT := Vector2(13.0, 16.0)
 const BOLT_CLEAR := 24.0
 ## About this many art pixels on the screen's short side.
 const SHORT_SIDE := 180.0
+## The picture is painted anew this often a second: enough for pixel art, and easy on the battery.
+const PAINTS := 30.0
 
 const SHADER := """
 shader_type canvas_item;
@@ -287,13 +289,14 @@ void fragment() {
 
 var scene: TitleScene
 var _vp: SubViewport
-var _sound: SoundFx
+var sound: SoundFx
 var _picture: ColorRect
 var _near: Near
 var _boat: Array[Texture2D] = []
 var _name: Texture2D
 var _size: Vector2 = Vector2(180.0, 400.0)
 var _scale: float = 1.0
+var _painted_at: float = -INF
 var _horizon: float = 200.0
 var _shore: float = 270.0
 ## The storm's middle, half its width, and its height.
@@ -320,17 +323,17 @@ func _init(plays: TitleScene) -> void:
 		push_error("The title scene's pictures are broken: " + PixelAssets.last_error)
 	else:
 		_name = PixelAssets.make_texture(title)
-	_sound = SoundFx.new("{}")
-	add_child(_sound)
+	sound = SoundFx.new("{}")
+	add_child(sound)
 	var defs: Dictionary = {}
 	for id: String in SOUNDS:
 		var file: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://assets/audio/%s.json" % SOUNDS[id]))
 		defs[id] = file[id]
-	_sound.add_in_background(defs)
+	sound.add_in_background(defs)
 	_vp = SubViewport.new()
 	_vp.disable_3d = true
 	_vp.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_vp)
 	var shader := Shader.new()
 	shader.code = SHADER
@@ -347,12 +350,16 @@ func _init(plays: TitleScene) -> void:
 ## Moves on by [param dt] seconds, with its sounds.
 func advance(dt: float) -> void:
 	for id: String in scene.advance(dt):
-		_sound.play_all([id])
-	_sound.fade(1.0 - scene.darkness())
+		sound.play_all([id])
+	sound.fade(1.0 - scene.darkness())
 
 
 ## Shows the scene as it is now on a screen of [param screen] pixels.
 func refresh(screen: Vector2) -> void:
+	queue_redraw()
+	if absf(scene.age - _painted_at) < 0.9 / PAINTS and _vp.size == Vector2i((screen / _scale).ceil()):
+		return
+	_painted_at = scene.age
 	_scale = maxf(1.0, roundf(minf(screen.x, screen.y) / SHORT_SIDE))
 	_size = (screen / _scale).ceil()
 	_vp.size = Vector2i(_size)
@@ -373,7 +380,7 @@ func refresh(screen: Vector2) -> void:
 	look.set_shader_parameter("flash", scene.flash())
 	look.set_shader_parameter("flash_x", (_bolt_x() - _storm.x) / _storm.y)
 	_near.queue_redraw()
-	queue_redraw()
+	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _draw() -> void:
@@ -381,11 +388,6 @@ func _draw() -> void:
 	var dark := scene.darkness()
 	if dark > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, _size * _scale), Color(0.0, 0.0, 0.0, dark))
-
-
-## Where the name ends (screen pixels): what the title shows starts below.
-func name_bottom() -> float:
-	return (_name_top() + (_name.get_height() if _name != null else 0)) * _scale
 
 
 func _name_top() -> float:

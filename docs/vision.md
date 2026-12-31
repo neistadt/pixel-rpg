@@ -201,6 +201,18 @@ truth; propose changes via PR, don't silently diverge.
   They are still out of breath. This is in `Respawn.after_drowning`. Dying in the water from a
   hit is a normal death.
 
+## Title screen (Dec 31, David)
+
+- Very cinematic: a view over a beach with the tide washing in and out and its sound, the indigo storm far out at sea, and with
+  every flash the outline of a small boat with somebody in it, bobbing (`TitleSceneView`; its times are `assets/ui/title_scene.json`).
+  Beach, grass and the water close by have natural colors; the purple dark belongs to the distance.
+- The outline stays vague, so it can be any hero, and leads over to the storm a new game opens with. So the title no longer shows
+  the last hero walking (Claude's call); who goes on is written over CONTINUE.
+- It fades in from black, then the name (`assets/ui/faethorne.json`, its own lettering), then the menu on the sand; a tap brings the menu at
+  once. After the first time since the app started everything is there right away (Claude's call). When a game starts, picture and
+  sound fade out. Flashes are at least 0.5 s apart, for players who can't take flicker.
+- App icon (David): the F of the name in the eye of the storm, `assets/icon/` (round, square, and one color for themed icons).
+
 ## Zones with floors (Dec 22, David)
 
 - Generation will get several zone types; the dungeon is the first. A dungeon has 1 or more

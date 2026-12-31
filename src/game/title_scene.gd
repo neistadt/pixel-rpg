@@ -71,6 +71,11 @@ func advance(dt: float) -> PackedStringArray:
 	return due
 
 
+## Goes on to where the beach shows and the name is there.
+func hurry() -> void:
+	age = maxf(age, maxf(fade_in, title.x + title.y))
+
+
 ## A game starts: from now on it fades to black.
 func leave() -> void:
 	if _left_at < 0.0:
