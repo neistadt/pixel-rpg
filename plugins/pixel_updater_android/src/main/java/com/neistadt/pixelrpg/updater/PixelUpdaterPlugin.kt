@@ -26,9 +26,13 @@ import java.util.concurrent.Executors
  * Godot singleton "PixelUpdater": downloads a newer APK and hands it to Android's installer.
  * Reports progress with the update_status signal:
  * "downloading", "progress:<bytes>:<total bytes, or -1 if unknown>", "installing",
- * "needs_permission" or "error:<message>".
+ * "installed" (only heard for another app than this one), "needs_permission" or "error:<message>".
  */
 class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
+
+    init {
+        current = this
+    }
 
     private val worker = Executors.newSingleThreadExecutor()
 
@@ -77,6 +81,19 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
         }
     }
 
+    /** Fetches the saved games from the game's old app, on its first start (see [SavesReader.bring]). */
+    @UsedByGodot
+    fun bringSavesOver(): String = SavesReader.bring(godot.context).also { if (it != "") report.note("moving in: $it") }
+
+    /** Opens another app of ours, like the new one just installed. False if it isn't there. */
+    @UsedByGodot
+    fun openApp(packageName: String): Boolean {
+        val act: Activity = activity ?: return false
+        val intent = act.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        act.runOnUiThread { act.startActivity(intent) }
+        return true
+    }
+
     private fun status(value: String) = emitSignal(STATUS_SIGNAL, value)
 
     private fun download(url: String, dir: File): File {
@@ -118,11 +135,10 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
         status("progress:$done:$total")
     }
 
-    /** Android shows its own confirm screen (see [InstallResultReceiver]). */
+    /** Android shows its own confirm screen (see [InstallResultReceiver]). The APK can be this app or the game's new one. */
     private fun install(context: Context, apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(context.packageName)
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             session.openWrite("base.apk", 0, apk.length()).use { out ->
@@ -137,8 +153,15 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
         }
     }
 
-    private companion object {
-        const val STATUS_SIGNAL = "update_status"
+    internal companion object {
+        private const val STATUS_SIGNAL = "update_status"
+
+        /** The one that is running, for [InstallResultReceiver]. */
+        private var current: PixelUpdaterPlugin? = null
+
+        fun tell(status: String) {
+            current?.status(status)
+        }
     }
 }
 
@@ -159,10 +182,11 @@ class InstallResultReceiver : BroadcastReceiver() {
                     context.startActivity(it)
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit
+            PackageInstaller.STATUS_SUCCESS -> PixelUpdaterPlugin.tell("installed")
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status"
                 Toast.makeText(context, "Update failed: $message", Toast.LENGTH_LONG).show()
+                PixelUpdaterPlugin.tell("error:$message")
             }
         }
     }
