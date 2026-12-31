@@ -33,7 +33,7 @@ jobs:
           pip install -q --break-system-packages pillow
           keytool -genkeypair -keystore $RUNNER_TEMP/k.jks -storepass testpass -keypass testpass -alias t -keyalg RSA -validity 100 -dname CN=t
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/k.jks GODOT_ANDROID_KEYSTORE_RELEASE_USER=t GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=testpass
-          git worktree add ../old HEAD~2
+          git worktree add ../old HEAD~3
           P=plugins/pixel_updater_android
           # The old app looks for the new one on this machine, and says where its button is.
           sed -i 's#^const NEW_APP_URL.*#const NEW_APP_URL := "http://10.0.2.2:8000/new-app.json"#; s#^\t_button_rect = Rect2(left, y, w, h)#&\n\tif Engine.get_frames_drawn() % 100 == 0: print("BTN %d %d %s" % [_button_rect.get_center().x, _button_rect.get_center().y, _button_label])#' ../old/src/view/title_view.gd
@@ -58,28 +58,48 @@ jobs:
           set +e +o pipefail
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           timeout 240 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done' || { tail -40 $RUNNER_TEMP/emu.log; exit 1; }
-          adb root; sleep 5; timeout 60 adb wait-for-device
-          O=com.neistadt.pixelrpg; A=com.indigosquall.faethorne; run() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $1/com.godot.game.GodotAppLauncher; }
-          pic() { adb exec-out screencap -p > $1.png; python3 -c "import PIL.Image as I;I.open('$1.png').convert('RGB').resize((270,600)).convert('P',palette=1,colors=32).save('$1.s.png',optimize=True)"; echo "PIC $1 $(base64 -w0 $1.s.png)"; }
-          files() { adb shell "cd /data/data/$1/files && find . -type f | grep -v logs | sort | xargs md5sum" > $1.txt; wc -l $1.txt; }
+          adb() { timeout ${T:-60} $ANDROID_HOME/platform-tools/adb "$@"; }
+          adb root; sleep 4; adb wait-for-device
+          O=com.neistadt.pixelrpg; A=com.indigosquall.faethorne; run() { adb logcat -c; adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $1/com.godot.game.GodotAppLauncher >/dev/null; sleep 14; }
+          stop() { adb shell am force-stop $1; }
+          pic() { adb exec-out screencap -p > $1.png; python3 -c "import PIL.Image as I;I.open('$1.png').convert('RGB').resize((270,600)).convert('P',palette=1,colors=32).save('$1.s.png',optimize=True)" && echo "PIC $1 $(base64 -w0 $1.s.png)"; }
+          files() { adb shell "cd /data/data/$1/files && find worlds equipment.json settings.json tuning.json -type f | sort | xargs md5sum" | tee $1.txt; }
+          said() { adb logcat -d | grep -iE "moving in|SCRIPT ERROR|FATAL EXC" | cut -c1-200 | tail -5; }
+          button() { B=$(adb logcat -d | grep -o 'BTN [0-9]* [0-9]* .*' | tail -1); echo "$B"; set -- $B; adb shell input tap $2 $3; }
           mkdir www; cp build/t.apk www/new.apk
           echo '{"build": 7778, "apk_url": "http://10.0.2.2:8000/new.apk", "package": "com.indigosquall.faethorne", "name": "FAETHORNE"}' > www/new-app.json
           (cd www && nohup python3 -m http.server 8000 >../http.log 2>&1 &)
-          adb install ../old/build/t.apk; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell appops set $O REQUEST_INSTALL_PACKAGES allow
-          run $O; sleep 20; pic old_first
-          adb shell input tap 540 300; sleep 5; pic hero
-          adb shell input tap 717 1620; sleep 1; adb shell input tap 645 1733; sleep 45; pic game
-          adb shell input keyevent BACK; sleep 6; pic old_title; files $O
-          echo "== a stranger asks"; adb shell su 2000 content read --uri content://$O.saves/saves.zip | head -c 300
-          B=$(adb logcat -d | grep -o 'BTN [0-9]* [0-9]* .*' | tail -1); echo "$B"; set -- $B
-          adb shell input tap $2 $3; sleep 15; pic confirm
+          # Two saved games made here: the emulator can't draw a running one.
+          cat > /tmp/save.gd <<'G'
+          extends SceneTree
+          func _init() -> void:
+          	for s: int in [42, 43]:
+          		var g := SavedGame.new()
+          		g.world_seed = s
+          		g.saved_at = 1767000000 + s
+          		g.look = {"sex": "female", "race": "elf", "seed": s}
+          		g.level = 5
+          		var d := "/tmp/saves/worlds/%d-x" % s
+          		DirAccess.make_dir_recursive_absolute(d)
+          		var f := FileAccess.open(d + "/game.bin", FileAccess.WRITE)
+          		f.store_buffer(g.to_bytes())
+          		f.close()
+          	quit()
+          G
+          ~/godot/godot --headless --path . -s /tmp/save.gd 2>&1 | tail -3
+          for s in 42 43; do head -c 4000000 /dev/urandom > /tmp/saves/worlds/$s-x/plan.bin; done
+          echo '{"weapon": "test"}' > /tmp/saves/equipment.json
+          T=120 adb install ../old/build/t.apk; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell appops set $O REQUEST_INSTALL_PACKAGES allow
+          run $O; stop $O
+          adb push /tmp/saves /data/local/tmp/ | tail -1
+          adb shell "cd /data/data/$O/files; cp -r /data/local/tmp/saves/. .; chown -R \$(stat -c %u:%g .) .; restorecon -R ."
+          run $O; pic old_title; echo "== before"; files $O
+          echo "== a stranger asks"; adb shell su 2000 content read --uri content://$O.saves/saves.zip 2>&1 | head -c 300
+          echo "== get"; button; sleep 12; pic confirm
           adb shell uiautomator dump /sdcard/u.xml; X=$(adb shell cat /sdcard/u.xml | grep -oE 'text="(Install|Update)"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | tail -1 | grep -oE '\[[0-9]+,[0-9]+\]\[.*\]' | tr '][,' '   '); echo "bounds $X"; set -- $X
-          adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 15; pic installed; adb shell pm list packages | grep -E "pixelrpg|faethorne"
-          B=$(adb logcat -d | grep -o 'BTN [0-9]* [0-9]* .*' | tail -1); echo "$B"; set -- $B
-          adb shell input tap $2 $3; sleep 25; pic new_title; files $A
-          diff $O.txt $A.txt && echo SAME; adb logcat -d | grep -iE "moving in|SCRIPT ERROR|FATAL" | tail
-          adb shell am force-stop $A; run $A; sleep 15; pic new_again
-          adb shell input tap 540 300; sleep 25; pic new_game
-          echo "== with an old app that has no provider"; adb shell pm clear $A; adb shell pm disable $O/$O.updater.SavesProvider; run $A; sleep 15; pic too_old; adb logcat -d | grep -i "moving in" | tail -2
-          adb shell pm enable $O/$O.updater.SavesProvider; adb shell am force-stop $A; run $A; sleep 15; pic retried; adb shell ls /data/data/$A/files /data/data/$A/files/worlds
+          adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 12; pic installed; adb shell pm list packages | grep -E "pixelrpg|faethorne"
+          echo "== open"; button; sleep 16; pic new_title; said; files $A; diff $O.txt $A.txt && echo SAME
+          stop $A; run $A; pic new_again; said
+          echo "== an old app without the hand-over"; adb shell pm clear $A; adb shell pm disable $O/$O.updater.SavesProvider; run $A; pic too_old; said; adb shell ls /data/data/$A/files
+          echo "== retried"; stop $A; adb shell pm enable $O/$O.updater.SavesProvider; run $A; pic retried; said; files $A | grep worlds
           cat http.log | tail -5
