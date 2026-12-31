@@ -16,13 +16,13 @@ signal new_game_requested
 ## The recorded bot runs ([RunsView]).
 signal runs_requested
 
+## The version from Google Play is updated by Play: it has no update button and no recorded bot runs.
+static var from_play: bool = OS.has_feature("play")
+
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
-const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/latest.json"
-## The same for the game's new app. The game gets another package name, which Android takes for another app: once this
-## file is there, the button installs that one, and it fetches the saved games from here (SavesProvider.kt).
-const NEW_APP_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/new-app.json"
-const MOVING: Array[String] = ["The game has a new app.", "Your saved games come along.", "After that you can remove this one."]
+## (latest.json next to it stays as it is, for the game's old app: see docs/context.md.)
+const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/new-app.json"
 const UPDATER := "PixelUpdater"
 ## Most note lines shown under the update button (older builds are cut first).
 const MAX_NOTE_LINES := 9
@@ -43,8 +43,6 @@ var _button_progress: float = -1.0
 var _button_rect: Rect2 = Rect2()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
-## Whether the answer awaited is about the new app.
-var _asking_new_app: bool = false
 var _updater_connected: bool = false
 var _installing: bool = false
 ## Until when (msec) COPY shows it copied.
@@ -99,22 +97,16 @@ func _copy_report() -> void:
 
 
 func _check_for_update() -> void:
+	if from_play:
+		return
 	_set_button("CHECKING...", false)
-	_ask(true)
-
-
-func _ask(new_app: bool) -> void:
-	_asking_new_app = new_app
 	_http.cancel_request()
-	var err := _http.request(NEW_APP_URL if new_app else MANIFEST_URL, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
+	var err := _http.request(MANIFEST_URL, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
 	if err != OK:
 		_set_button("CHECK FAILED (E%d) - RETRY" % err, true)
 
 
 func _on_releases(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if _asking_new_app and result == HTTPRequest.RESULT_SUCCESS and code == 404:
-		_ask(false)
-		return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_available = null
 		# Show why, so a phone screenshot is enough to diagnose it.
@@ -126,20 +118,12 @@ func _on_releases(result: int, code: int, _headers: PackedStringArray, body: Pac
 
 func _apply_manifest(text: String) -> void:
 	var latest := ReleaseParser.from_manifest(text, _build_number)
-	if latest != null and latest.package != "":
-		_available = latest
-		_set_button("GET " + latest.app_name, true)
-	elif latest != null and latest.build_number > _build_number:
+	if latest != null and latest.build_number > _build_number:
 		_available = latest
 		_set_button("UPDATE TO BUILD %d" % latest.build_number, true)
 	else:
 		_available = null
 		_set_button("UP TO DATE", false)
-
-
-## Goes to the new app if it is installed already.
-func _open_new_app() -> bool:
-	return _available.package != "" and Engine.has_singleton(UPDATER) and bool(Engine.get_singleton(UPDATER).call("openApp", _available.package))
 
 
 ## Uses the native PixelUpdater plugin (Android) to download and install in place.
@@ -164,9 +148,6 @@ func _on_update_status(status: String) -> void:
 		_button_progress = parsed.fraction
 		return
 	_installing = false
-	if parsed.kind == "installed" and _available != null:
-		_set_button("OPEN " + _available.app_name, true)
-		return
 	if parsed.kind == "error":
 		push_warning("Update failed: " + status)
 	_set_button(parsed.label, parsed.kind == "needs_permission" or parsed.kind == "error")
@@ -189,8 +170,7 @@ func _tapped(at: Vector2) -> void:
 		if not _button_enabled:
 			return
 		if _available != null:
-			if not _open_new_app():
-				_start_update(_available.apk_url)
+			_start_update(_available.apk_url)
 		else:
 			_check_for_update()
 	else:
@@ -202,7 +182,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), c_background)
 	if _font == null:
 		return
-	var title := "PIXEL RPG"
+	var title := "FAETHORNE"
 	var subtitle := "TAP TO START" if _games.is_empty() else "TAP TO CONTINUE"
 	var glyph_h := float(_font.height)
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
@@ -216,7 +196,6 @@ func _draw() -> void:
 	var by_height := floorf(footer_top / units)
 	var big := maxf(1.0, minf(by_width, by_height))
 	var small := maxf(1.0, floorf(big / 2.0))
-	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
 	var row_h := glyph_h * small + 2.0 * pad_y
 	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small)
@@ -265,22 +244,11 @@ func _draw() -> void:
 		PixelText.draw(self, _font, subtitle, Vector2(sub_x, y), small, c_white)
 	y += glyph_h * small + 4.0 * big
 
-	# While a download shows a bar, size the button for the widest label so it doesn't jitter.
-	var sizing_label := "DOWNLOADING 100%" if _button_progress >= 0.0 and _button_label.length() < 16 else _button_label
-	var label_w := PixelText.width(_font, sizing_label) * small
-	var w := label_w + 2.0 * pad_x
 	var h := glyph_h * small + 2.0 * pad_y
-	var left := floorf((size.x - w) / 2.0)
-	_button_rect = Rect2(left, y, w, h)
-	draw_rect(_button_rect, c_outline if _button_enabled else c_muted)
-	var inner := Rect2(left + small, y + small, w - 2.0 * small, h - 2.0 * small)
-	draw_rect(inner, c_gold if _button_enabled else c_background)
-	var label_color := c_outline if _button_enabled else c_muted
-	if _button_progress >= 0.0:
-		draw_rect(Rect2(inner.position, Vector2(floorf(inner.size.x * _button_progress), inner.size.y)), c_shadow)
-		label_color = c_white
-	var label_x := floorf(left + (w - PixelText.width(_font, _button_label) * small) / 2.0)
-	PixelText.draw(self, _font, _button_label, Vector2(label_x, y + pad_y), small, label_color)
+	if from_play:
+		_button_rect = Rect2()
+	else:
+		_draw_update_button(size, y, small, h)
 	var notes_w := 0.0
 	for line: Array in notes:
 		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * tiny)
@@ -296,19 +264,37 @@ func _draw() -> void:
 	if _report != null:
 		_draw_report_button(size)
 
-	_draw_runs_button(size)
+	if not from_play:
+		_draw_runs_button(size)
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
 
+## Under the prompt, [param h] high, from [param y] on.
+func _draw_update_button(size: Vector2, y: float, small: float, h: float) -> void:
+	# While a download shows a bar, size the button for the widest label so it doesn't jitter.
+	var sizing_label := "DOWNLOADING 100%" if _button_progress >= 0.0 and _button_label.length() < 16 else _button_label
+	var label_w := PixelText.width(_font, sizing_label) * small
+	var w := label_w + 8.0 * small
+	var left := floorf((size.x - w) / 2.0)
+	_button_rect = Rect2(left, y, w, h)
+	draw_rect(_button_rect, c_outline if _button_enabled else c_muted)
+	var inner := Rect2(left + small, y + small, w - 2.0 * small, h - 2.0 * small)
+	draw_rect(inner, c_gold if _button_enabled else c_background)
+	var label_color := c_outline if _button_enabled else c_muted
+	if _button_progress >= 0.0:
+		draw_rect(Rect2(inner.position, Vector2(floorf(inner.size.x * _button_progress), inner.size.y)), c_shadow)
+		label_color = c_white
+	var label_x := floorf(left + (w - PixelText.width(_font, _button_label) * small) / 2.0)
+	PixelText.draw(self, _font, _button_label, Vector2(label_x, y + 3.0 * small), small, label_color)
+
 
 ## The update's notes as [text, is_heading] lines wrapped to [param max_chars], newest build
-## first, cut to MAX_NOTE_LINES. Empty while no update is offered. While the game moves to its new app: about that instead.
+## first, cut to MAX_NOTE_LINES. Empty while no update is offered. After moving in from the old app: about that instead.
 func _note_lines(max_chars: int) -> Array[Array]:
 	var lines: Array[Array] = []
-	var moving := MOVING if _available != null and _available.package != "" else MoveIn.news
-	if not moving.is_empty() and not _installing:
-		for line: String in moving:
+	if not MoveIn.news.is_empty() and not _installing:
+		for line: String in MoveIn.news:
 			var parts := PixelText.wrap(line, max_chars - 2)
 			for i: int in parts.size():
 				lines.append([("- " if i == 0 else "  ") + parts[i], false])
