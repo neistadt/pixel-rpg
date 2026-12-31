@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "What is said in the quest first_town (QuestBook). Every game picks one line of each list and keeps it; of lists that are told line by line it keeps all, in its own order. Every line has to go with every other one it can meet. In braces: town, way (which way it lies from the neighbor's home: north, south-east...), known (what its sign says), npc, child and place, as in first_mission.json.",
+  "notes": "What is said in the quest first_town (QuestBook). Every game picks one line of each list and keeps it; of lists that are told line by line it keeps all, in its own order. Every line has to go with every other one it can meet. In brackets: a line for those who know the hero's name, {hero}, and after the | one for those who don't. In braces: town, way (which way it lies from the neighbor's home: north, south-east...), known (what its sign says), npc, child and place, as in first_mission.json.",
   "lines": {
     "title": [
       "Find {town}"
@@ -14,10 +14,10 @@
     "lead": [
       "If you want to know more than I can tell you, don't stay out here. Go where people meet.",
       "I'm one voice at the end of a long road. There's a place where you'll hear a hundred.",
-      "I've thought about who else you could ask. Nobody out here. But there is a town.",
+      "I've thought about who else you could ask[, {hero}|]. Nobody out here. But there is a town.",
       "You can't sleep on beaches forever. There are people inland, our own people. They should hear what you've seen.",
       "You came through that storm alive. They'll want to know that in town. And they may know things I don't.",
-      "There's one more thing I can do for you. I can tell you where to go next.",
+      "There's one more thing I can do for you[, {hero}|]. I can tell you where to go next.",
       "Nobody finds answers alone. When I needed help, that first winter, I took the road inland.",
       "Everything I know, I've told you. But travelers bring news to the town, and some of it is true."
     ],
@@ -38,15 +38,15 @@
       "People there buy and make and argue. They have an inn with real beds. And a sign that says \"{known}\". You'll hear the story whether you ask or not."
     ],
     "send_off": [
-      "Good. Talk to the innkeeper when you get there. Every traveler ends up at that table sooner or later.",
+      "Good. Talk to the innkeeper when you get there[, {hero}|]. Every traveler ends up at that table sooner or later.",
       "Then go while there's light. And if somebody asks who sent you, tell them {npc} is still here.",
       "Watch the edges of the road. What lives out there gets worse the further you go. Come back and tell me what you find.",
-      "Take your time. The town has stood there longer than any of us. It will still be there when you arrive.",
-      "I'd come with you, if I could leave this place. Go well. {child} will ask about you every day.",
+      "Take your time[, {hero}|]. The town has stood there longer than any of us. It will still be there when you arrive.",
+      "I'd come with you, if I could leave this place. Go well[, {hero}|]. {child} will ask about you every day.",
       "Keep to the road, and turn back if you're hurt. There's no shame in it. You know where our door is."
     ],
     "way": [
-      "You're still here? {town} lies {way}. The road starts right outside.",
+      "You're still here[, {hero}|]? {town} lies {way}. The road starts right outside.",
       "Follow the road {way}. You can't miss {town}, once you see the first roofs.",
       "It's a long walk to {town}. Eat something first. Then go, and don't hurry.",
       "If you lose the road, look at your map. I marked {town} on it.",
@@ -55,7 +55,7 @@
     ],
     "been": [
       "You've been to {town}? Then you've seen more of this land than most of us do these days.",
-      "So the road to {town} still holds. That's good to know. I haven't dared to walk it since the storm.",
+      "So the road to {town} still holds[, {hero}|]. That's good to know. I haven't dared to walk it since the storm.",
       "You came all the way back from {town}. {child} will want to hear about every single house.",
       "Did they tell you about the sign? \"{known}\". Of course they did."
     ],

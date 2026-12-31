@@ -28,7 +28,8 @@
         {"goto": "searching"}
       ],
       "nodes": {
-        "hello": {"lines": ["hello"], "choices": [{"say": "storm", "goto": "storm"}, {"say": "all_right", "goto": "fine"}]},
+        "hello": {"lines": ["hello"], "choices": [{"say": "storm", "goto": "storm"}, {"say": "all_right", "goto": "fine"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met"}]},
+        "met": {"lines": ["met"], "choices": "hello"},
         "hello_led": {"lines": ["led", "hello"], "choices": "hello"},
         "fine": {"lines": ["fine"], "choices": [{"say": "storm", "goto": "storm"}]},
         "storm": {"lines": ["storm"], "choices": [{"say": "what_happened", "do": [{"stage": "asked"}], "goto": "loss"}]},
@@ -48,15 +49,17 @@
         "trusts": {"lines": ["trusts", "promise", "bye"]},
         "searching": {
           "lines": [{"next": "again"}],
-          "choices": [{"say": "where", "goto": "where"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "bye", "goto": "bye"}]
+          "choices": [{"say": "where", "goto": "where"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met_searching"}, {"say": "bye", "goto": "bye"}]
         },
+        "met_searching": {"lines": ["met"], "choices": "searching"},
         "where": {"lines": ["where"], "choices": "searching"},
         "more": {"lines": [{"next": "more"}], "choices": "searching"},
         "practice": {"lines": ["teach"], "do": [{"start": "lesson"}]},
         "bye": {"lines": ["bye"]},
         "reunion": {"lines": ["reunion"], "choices": [{"say": "truth", "goto": "truth"}]},
         "truth": {"lines": ["truth"], "do": [{"stage": "done"}, {"give": "old_shield"}, {"heal": true}, {"xp": 40}]},
-        "after": {"lines": [{"next": "after"}], "choices": [{"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "bye", "goto": "farewell"}]},
+        "after": {"lines": [{"next": "after"}], "choices": [{"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met_after"}, {"say": "bye", "goto": "farewell"}]},
+        "met_after": {"lines": ["met"], "choices": "after"},
         "farewell": {"lines": [{"next": "farewell"}]}
       }
     },

@@ -126,6 +126,13 @@ class Creation:
 	var ramp_pools: Dictionary = {}
 	## Sex -> the part under everything that can be put on or taken off.
 	var bare: Dictionary = {}
+	## Race -> sex -> names to suggest.
+	var names: Dictionary = {}
+
+	## Any of them but [param other_than].
+	func suggest_name(sex: String, race: String, other_than: String = "") -> String:
+		var fits: Array = ((names.get(race, {}) as Dictionary).get(sex, []) as Array).filter(func(n: String) -> bool: return n != other_than)
+		return str(fits.pick_random()) if not fits.is_empty() else ""
 
 
 class Choice:
@@ -148,6 +155,7 @@ static func parse_creation(text: String) -> Creation:
 	var pools: Dictionary = d.get("pools", {})
 	creation.ramp_pools = _string_lists(pools.get("ramps", {}))
 	creation.bare = d.get("bare", {})
+	creation.names = d.get("names", {})
 	if creation.layers.is_empty() or creation.sexes.is_empty() or creation.races.is_empty():
 		last_error = "Creation needs layers, sexes and races"
 		return null

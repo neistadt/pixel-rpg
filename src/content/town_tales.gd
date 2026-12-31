@@ -5,7 +5,7 @@ extends RefCounted
 ## what one town and its shops are called and what it is known for; [method lines] is what
 ## somebody there has to say.
 
-const KEYS: Array[String] = ["words", "people", "towns", "shops", "known", "keepers", "lands", "folk", "guests", "families", "children"]
+const KEYS: Array[String] = ["words", "people", "towns", "shops", "known", "keepers", "lands", "folk", "guests", "families", "children", "introductions"]
 ## How deep words may be made of other words.
 const DEEP := 6
 
@@ -134,6 +134,13 @@ func lands(people: String) -> Array[String]:
 	return out
 
 
+## How the hero introduces themselves ("hero_name"), or doesn't ("hero_bye"), and what the shopkeeper [param called] so says
+## to that ("met"): always the same with the same one.
+func greeting(what: String, called: String) -> String:
+	var lines: Array = (_data["introductions"] as Dictionary)[what]
+	return str(lines[absi(hash([called, what])) % lines.size()]).replace("{self}", called)
+
+
 ## What [param food] is called in the town of [param s]: its own word if it is known for one.
 func food_name(s: Story, food: FoodDef) -> String:
 	var rng := RandomNumberGenerator.new()
@@ -157,12 +164,17 @@ static func _pick(rng: RandomNumberGenerator, from: Array) -> String:
 ## everybody shares. A list never gives the same word twice in a row.
 func _fill(line: String, settled: Dictionary, rng: RandomNumberGenerator, own: Dictionary = {}) -> String:
 	var used: Array[String] = []
+	var at := 0
 	for _k: int in DEEP * 4:
-		var from := line.find("{")
+		var from := line.find("{", at)
 		if from < 0:
 			break
 		var to := line.find("}", from)
 		var key := line.substr(from + 1, to - from - 1)
+		if key == "hero":
+			# Only once somebody says it ([Acquaintances]).
+			at = to + 1
+			continue
 		var word := ""
 		if settled.has(key):
 			word = str(settled[key])
