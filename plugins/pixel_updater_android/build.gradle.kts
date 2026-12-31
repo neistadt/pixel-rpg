@@ -1,8 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// Godot Android plugin (v2) for the dev-only in-app updater.
-// Build: ./gradlew assembleRelease -> build/outputs/aar/pixel_updater-release.aar
-// CI copies the AAR to res://addons/pixel_updater/bin/, where the export plugin picks it up.
+// Godot Android plugin (v2): the in-app updater, app reports, and moving in from the old app.
+// Build: ./gradlew assembleRelease -> build/outputs/aar/pixel_updater-dev-release.aar and, without the updater,
+// pixel_updater-play-release.aar for Google Play. CI copies them to res://addons/pixel_updater/bin/, where the export plugin picks it up.
 
 plugins {
     id("com.android.library") version "8.10.1"
@@ -15,6 +15,12 @@ android {
 
     defaultConfig {
         minSdk = 24
+    }
+
+    flavorDimensions += "store"
+    productFlavors {
+        create("dev") { dimension = "store" }
+        create("play") { dimension = "store" }
     }
 
     compileOptions {

@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Dev-only self-update from GitHub releases (issue #1: remove for Play builds). -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-
     <!-- The game's old app, to fetch the saved games from (SavesReader.kt). -->
     <queries>
         <package android:name="com.neistadt.pixelrpg" />
@@ -14,15 +11,5 @@
         <meta-data
             android:name="org.godotengine.plugin.v2.PixelUpdater"
             android:value="com.neistadt.pixelrpg.updater.PixelUpdaterPlugin" />
-
-        <receiver
-            android:name="com.neistadt.pixelrpg.updater.InstallResultReceiver"
-            android:exported="false" />
-
-        <!-- Hands the saved games to the game's new app (another package name). It checks who asks. -->
-        <provider
-            android:name="com.neistadt.pixelrpg.updater.SavesProvider"
-            android:authorities="${applicationId}.saves"
-            android:exported="true" />
     </application>
 </manifest>
