@@ -3,7 +3,7 @@ extends PixelScreen
 ## Title screen drawn from pixel data: title, the hero, blinking prompt, a dev update button
 ## and the build number/time. NEW GAME and REPLAY (the shown seed again from the start) go on
 ## to [HeroView] to make the hero. Once a game was played: CONTINUE, or a tap anywhere else,
-## goes straight back to where its hero left off; OTHER picks an older game; COPY puts the
+## goes straight back to where the last hero left off; HEROES shows all of them ([HeroesView]); COPY puts the
 ## seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
@@ -11,6 +11,7 @@ extends PixelScreen
 ## [AppCrashReport]); it turns gold after a crash that wasn't copied yet, and sends it if the player signed in ([BugReporter]).
 
 signal continue_requested(game: SavedGame)
+signal heroes_requested
 ## The hero step comes next. Whether it is a REPLAY is in [member Stores.Settings.same_world].
 signal new_game_requested
 ## The recorded bot runs ([RunsView]).
@@ -26,6 +27,8 @@ const MOVING: Array[String] = ["The game has a new app.", "Your saved games come
 const UPDATER := "PixelUpdater"
 ## Most note lines shown under the update button (older builds are cut first).
 const MAX_NOTE_LINES := 9
+## Font pixels for the line that says who goes on.
+const WHO := 11.0
 
 ## Dev screenshots: read this latest.json file instead of downloading it, and pretend to be
 ## this build (-1 keeps build_info.json's number).
@@ -49,9 +52,8 @@ var _updater_connected: bool = false
 var _installing: bool = false
 ## Until when (msec) COPY shows it copied.
 var _copied_until: int = 0
-## Games that can be continued, last played first; and the one shown.
+## Games that can be continued, last played first: that one is shown.
 var _games: Array[SavedGame] = []
-var _game: int = 0
 ## How the app last ended (null off the phone), and until when (msec) it shows as copied.
 var _report: AppCrashReport = null
 var _report_copied_until: int = 0
@@ -212,14 +214,15 @@ func _draw() -> void:
 	var by_width := floorf(size.x * 0.8 / title_units)
 	# CONTINUE; NEW GAME and the seed. Before the first game there is only the prompt.
 	var rows := (2.0 if _shown_seed() > 0 else 0.0) + (0.0 if _games.is_empty() else 1.0)
-	var units := _hero_size.y + 10.0 + 2.0 * glyph_h + (rows + 1.0) * (glyph_h + 8.0) / 2.0
+	var who_h := 0.0 if _games.is_empty() else WHO
+	var units := _hero_size.y + 10.0 + 2.0 * glyph_h + (rows + 1.0) * (glyph_h + 8.0) / 2.0 + who_h / 2.0
 	var by_height := floorf(footer_top / units)
 	var big := maxf(1.0, minf(by_width, by_height))
 	var small := maxf(1.0, floorf(big / 2.0))
 	var pad_x := 4.0 * small
 	var pad_y := 3.0 * small
 	var row_h := glyph_h * small + 2.0 * pad_y
-	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small)
+	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small) + who_h * small
 	# Update notes at footer size: under the button on tall screens, in a column on the right
 	# on wide ones (the stack already fills their height). As many lines as fit.
 	var wide := size.x > size.y
@@ -370,27 +373,26 @@ func _draw_runs_button(size: Vector2) -> void:
 
 ## The hero of the game CONTINUE goes on with, or the last one made.
 func _show_hero() -> void:
-	var look: Dictionary = {} if _games.is_empty() else _games[_game].look
+	var look: Dictionary = {} if _games.is_empty() else _games[0].look
 	_roll_hero(str(look.get("sex", _settings.sex)), str(look.get("race", _settings.race)), int(look.get("seed", _settings.look_seed)))
 
 
 ## The seed of the game shown, or of the last world played (0 = none yet).
 func _shown_seed() -> int:
-	return _settings.world_seed if _games.is_empty() else _games[_game].world_seed
+	return _settings.world_seed if _games.is_empty() else _games[0].world_seed
 
 
 func _choose(key: String) -> void:
 	match key:
 		"continue":
-			continue_requested.emit(_games[_game])
-		"other":
-			_game = (_game + 1) % _games.size()
-			_show_hero()
+			continue_requested.emit(_games[0])
+		"heroes":
+			heroes_requested.emit()
 		"new", "replay":
 			_settings.same_world = key == "replay"
 			if _settings.same_world:
 				_settings.world_seed = _shown_seed()
-				_settings.world_folder = "" if _games.is_empty() else _games[_game].folder
+				_settings.world_folder = "" if _games.is_empty() else _games[0].folder
 			_settings.save()
 			new_game_requested.emit()
 		"copy":
@@ -405,11 +407,13 @@ func _choose(key: String) -> void:
 				_copy_report()
 
 
-## CONTINUE, which goes on right away, and OTHER to look through the games when there are more.
+## Who goes on, CONTINUE, which does so right away, and HEROES to see them all.
 func _draw_continue_row(top: float, unit: float) -> float:
-	if _games.size() == 1:
-		return _draw_button_row(top, unit, {"continue": "CONTINUE"}, "continue")
-	return _draw_button_row(top, unit, {"continue": "CONTINUE %d/%d" % [_game + 1, _games.size()], "other": "OTHER"}, "continue")
+	var who := HeroesView.about(_games[0])
+	if _games[0].hero_name() != "":
+		who = "%s, %s" % [_games[0].hero_name(), who]
+	PixelText.draw(self, _font, who, Vector2(floorf((get_viewport_rect().size.x - PixelText.width(_font, who) * unit) / 2.0), top), unit, c_white)
+	return _draw_button_row(top + WHO * unit, unit, {"continue": "CONTINUE", "heroes": "HEROES"}, "continue")
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".

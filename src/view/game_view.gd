@@ -364,19 +364,23 @@ func _ready() -> void:
 	var sex := _settings.sex
 	var race := _settings.race
 	var look_seed := _settings.look_seed
+	var called := _settings.hero_name
 	if resume != null:
 		sex = str(resume.look.get("sex", sex))
 		race = str(resume.look.get("race", race))
 		look_seed = int(resume.look.get("seed", look_seed))
+		called = resume.hero_name()
 	if replay != null:
 		sex = str(replay.look.get("sex", sex))
 		race = str(replay.look.get("race", race))
 		look_seed = int(replay.look.get("seed", look_seed))
+		called = str(replay.look.get("name", ""))
 	if hero_override != "":
 		var parts := hero_override.split(",")
 		sex = parts[0]
 		race = parts[1] if parts.size() > 1 else race
 		look_seed = int(parts[2]) if parts.size() > 2 else look_seed
+		called = parts[3] if parts.size() > 3 else ""
 	_sex_race_seed = [sex, race, look_seed]
 	_dress(null)
 	_load_texture("floor", "res://assets/sprites/floor.json", {})
@@ -487,7 +491,7 @@ func _ready() -> void:
 		start = RunRecording.unpack_arena(replay.arena)
 	_world = GameWorld.new(start, tuning(), _defs, seed_value)
 	_world.sight.background = true
-	_world.look = {"sex": sex, "race": race, "seed": look_seed}
+	_world.look = {"sex": sex, "race": race, "seed": look_seed, "name": called}
 	if live_bot != null:
 		_replayer = live_bot
 		live_bot.begin(_world, tuning().step_rate)
@@ -5678,7 +5682,7 @@ func _stage_home() -> void:
 		# Not what these are about.
 		m.child.reset()
 		m.child.step = MissionChild.Step.HOME
-	var up_to: int = {"hello": 0, "answers": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
+	var up_to: int = {"hello": 0, "answers": 0, "met": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
 	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
 		_pose_rescue(what, home)
 		return
@@ -5736,6 +5740,9 @@ func _stage_home() -> void:
 					done += 1
 			while what != "hello" and m.talk != null and not m.talk.is_last():
 				m.next(_world)
+			if what == "met":
+				# The hero says who they are (--hero=female,elf,7,Aria).
+				m.choose(_world, m.talk.ids.find("name"))
 	if what in ["map", "mini", "again", "quests"]:
 		m.lesson = false
 	if back and _smoke_frames == 24:

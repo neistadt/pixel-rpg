@@ -4,10 +4,10 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 7
+const LINES := 8
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts"]
+	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
 ## What the neighbor's child says.
 const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
 ## What the list of quests says.
@@ -17,6 +17,8 @@ const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ru
 const HERO_TO_CHILD: Array[String] = ["lead", "tell"]
 ## Answers of whoever has a shield already.
 const HERO_WITH_SHIELD: Array[String] = ["train", "no_training"]
+## How they introduce themselves.
+const HERO_NAMED: Array[String] = ["name"]
 
 var _data: Dictionary = {}
 ## How it goes on, and who answers what.
@@ -41,7 +43,7 @@ static func parse(json: String) -> MissionBook:
 	for key: String in SHARED:
 		if _lines(d, key).is_empty():
 			missing.append(key)
-	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD:
+	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD + HERO_NAMED:
 		if _lines(d.get("hero", {}) as Dictionary, key).is_empty():
 			missing.append("hero." + key)
 	for key: String in CHILD:
@@ -158,6 +160,9 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 		story["hero_" + key] = some.call(hero, key)
 	for key: String in ["found", "found_both", "rest"]:
 		story[key] = _shuffled(rng, _data[key]).map(tell)
+	story["met"] = some.call(_data, "met")
+	for key: String in HERO_NAMED:
+		story["hero_" + key] = some.call(hero, key)
 	for key: String in LOG:
 		story[key] = _said(str(_data["log"][key]), says)
 	return story

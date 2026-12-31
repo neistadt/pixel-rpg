@@ -135,6 +135,7 @@ func _init(world_plan: WorldPlan, world_def: WorldDef, terrain_def: TerrainDef, 
 	if _folder != "" and _new_world:
 		DirAccess.make_dir_recursive_absolute(_folder)
 		_write(PLAN_FILE, plan.to_bytes(world))
+		_write(WorldAge.FILE, WorldAge.made_now())
 	if plan.people != "":
 		_people = plan.people
 		_new_world = _folder == "" or not FileAccess.file_exists(_folder.path_join(_own(BEGUN_FILE)))
@@ -483,21 +484,33 @@ static func worlds(root: String = FOLDER) -> PackedStringArray:
 ## Deletes the stored worlds played longest ago until [param keep] are left (0 = keeps all),
 ## never [param current]. Returns how many went.
 static func forget_worlds(keep: int, current: String, root: String = FOLDER) -> int:
+	var gone := 0
+	for path: String in too_many(keep, current, root):
+		if remove_world(path):
+			gone += 1
+	return gone
+
+
+## Deletes the stored world [param path] and its hero for good.
+static func remove_world(path: String) -> bool:
+	for file: String in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	return DirAccess.remove_absolute(path) == OK
+
+
+## The worlds [method forget_worlds] would delete.
+static func too_many(keep: int, current: String, root: String = FOLDER) -> PackedStringArray:
+	var out := PackedStringArray()
 	if keep <= 0:
-		return 0
+		return out
 	var others: Array[Array] = []
 	for path: String in worlds(root):
 		if path != current:
 			others.append([_last_played(path), path])
 	others.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	var gone := 0
 	for i: int in range(keep - 1, others.size()):
-		var path: String = others[i][1]
-		for file: String in DirAccess.get_files_at(path):
-			DirAccess.remove_absolute(path.path_join(file))
-		if DirAccess.remove_absolute(path) == OK:
-			gone += 1
-	return gone
+		out.append(others[i][1])
+	return out
 
 
 ## When anything was last stored in the world folder [param path] (unix seconds).

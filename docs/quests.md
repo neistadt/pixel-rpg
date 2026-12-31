@@ -84,6 +84,10 @@ classDiagram
 - **Lines** are keys into the words of this game (`Quest.words`; the first mission's come from `MissionBook`). A list is
   said in full; `{"next": key}` says one line of it, another one each time. The words of an answer are `hero_<say>`.
 
+- **The hero's name** (`Acquaintances`; David, Dec 27) is only used by those who were told it. A line has a version for them and one for
+  everybody else: `"Go well[, {hero}|]."` or `"[{hero}! Come in|Welcome]."`. It is filled in when it is said, not when the words of
+  a game are picked. All speakers of a quest count as one household (`Quest.circle`), shared by the neighbor's two quests.
+
 | Condition (all must hold) | |
 |---|---|
 | `{"stage": id}` | is in this stage, or one of a list |
@@ -92,6 +96,7 @@ classDiagram
 | `{"wears": "shield"}`, `"armor"` | has one on |
 | `{"has": "shield"}` | owns one, worn or in the bag |
 | `{"holds": "shield"}` | could block with it right now: on the arm, with a hand free |
+| `{"knows": "name"}` | the people of this quest know the hero's name (also when the hero has none to tell) |
 | `{"left": key}` | not all lines of that list were told yet |
 | `{"not": condition}` | the other way around |
 
@@ -102,6 +107,7 @@ classDiagram
 | `{"mark": place}` | marks it on the hero's map |
 | `{"give": id}` | a shield or armor; whoever has one, worn or in the bag, keeps theirs |
 | `{"heal": true}`, `{"xp": 40}` | |
+| `{"introduce": true}` | the hero told them their name |
 | `{"start": id}` | something in code, like the blocking lesson; when it is over the talk of that name opens |
 
 | Mark of a goal (`QuestDef.MARKS`) | on the map |
