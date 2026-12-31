@@ -1,7 +1,8 @@
 class_name TitleView
 extends PixelScreen
-## Title screen drawn from pixel data: title, the hero, blinking prompt, a dev update button
-## and the build number/time. NEW GAME and REPLAY (the shown seed again from the start) go on
+## Title screen: the beach with the storm far out at sea ([TitleSceneView]) and, a little later or at once
+## with a tap, the menu on its sand: blinking prompt, a dev update button and the build number/time.
+## When a game starts, all of it fades to black first. NEW GAME and REPLAY (the shown seed again from the start) go on
 ## to [HeroView] to make the hero. Once a game was played: CONTINUE, or a tap anywhere else,
 ## goes straight back to where the last hero left off; HEROES shows all of them ([HeroesView]); COPY puts the
 ## seed on the clipboard for bug reports.
@@ -29,6 +30,14 @@ const UPDATER := "PixelUpdater"
 const MAX_NOTE_LINES := 9
 ## Font pixels for the line that says who goes on.
 const WHO := 11.0
+## The menu appears this long after the name, in this many seconds.
+const MENU_AFTER := 1.0
+const MENU_FADE := 0.7
+## Down from here an upright picture is dry sand (share of its height).
+const SAND := 0.76
+
+## The scene was seen since the app started: from then on the name and the menu are there right away.
+static var seen: bool = false
 
 ## Dev screenshots: read this latest.json file instead of downloading it, and pretend to be
 ## this build (-1 keeps build_info.json's number).
@@ -44,6 +53,10 @@ var _button_enabled: bool = false
 ## Download progress 0..1 drawn as a fill inside the button; -1 hides it.
 var _button_progress: float = -1.0
 var _button_rect: Rect2 = Rect2()
+var _scene: TitleSceneView = null
+## Seconds the menu has been showing for (below 0: not yet), and what to do once all is black.
+var _menu_age: float = -INF
+var _then: Callable = Callable()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
 var _updater_connected: bool = false
@@ -61,8 +74,15 @@ var _is_news: bool = false
 
 func _ready() -> void:
 	super()
+	_scene = TitleSceneView.new(TitleScene.parse(PixelAssets.read_text(TitleSceneView.TIMES)))
+	_scene.show_behind_parent = true
+	add_child(_scene)
+	_scene.sound.set_volume(_settings.sound, _settings.sfx_volume)
+	_menu_age = -(_scene.scene.title.x + _scene.scene.title.y + MENU_AFTER)
+	if seen:
+		_show_menu()
+	seen = true
 	_games = SavedGame.all()
-	_show_hero()
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
@@ -74,6 +94,45 @@ func _ready() -> void:
 		_check_for_update()
 	else:
 		_apply_manifest(PixelAssets.read_text(manifest_override))
+
+
+func _process(delta: float) -> void:
+	_menu_age += delta
+	_scene.advance(delta)
+	_scene.refresh(get_viewport_rect().size)
+	self_modulate.a = clampf(_menu_age / MENU_FADE, 0.0, 1.0) * (1.0 - _scene.scene.darkness())
+	super(delta)
+	if _then.is_valid() and _scene.scene.gone():
+		var then := _then
+		_then = Callable()
+		then.call()
+
+
+## No more waiting for the name and the menu.
+func _show_menu() -> void:
+	_scene.scene.hurry()
+	_menu_age = maxf(_menu_age, 0.0)
+
+
+func _input(event: InputEvent) -> void:
+	if _then.is_valid():
+		return
+	if _menu_age < 0.0:
+		# The first tap only brings the menu.
+		var touch := event as InputEventScreenTouch
+		if touch != null and touch.pressed:
+			_show_menu()
+		return
+	super(event)
+
+
+## Fades to black, then does [param then].
+func _leave(then: Callable) -> void:
+	if _scene == null:
+		then.call()
+		return
+	_scene.scene.leave()
+	_then = then
 
 
 func _load_report() -> void:
@@ -181,87 +240,53 @@ func _tapped(at: Vector2) -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), c_background)
-	if _font == null:
+	if _font == null or _menu_age < 0.0:
 		return
-	var title := "FAETHORNE"
-	var subtitle := "TAP TO START" if _games.is_empty() else "TAP TO CONTINUE"
-	var glyph_h := float(_font.height)
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
+	var glyph_h := float(_font.height)
 	var footer_top := size.y - (glyph_h + 3.0) * tiny
-
-	var title_units := float(PixelText.width(_font, title))
-	var by_width := floorf(size.x * 0.8 / title_units)
-	# CONTINUE; NEW GAME and the seed. Before the first game there is only the prompt.
-	var rows := (2.0 if _shown_seed() > 0 else 0.0) + (0.0 if _games.is_empty() else 1.0)
-	var who_h := 0.0 if _games.is_empty() else WHO
-	var units := _hero_size.y + 10.0 + 2.0 * glyph_h + (rows + 1.0) * (glyph_h + 8.0) / 2.0 + who_h / 2.0
-	var by_height := floorf(footer_top / units)
-	var big := maxf(1.0, minf(by_width, by_height))
-	var small := maxf(1.0, floorf(big / 2.0))
-	var pad_y := 3.0 * small
-	var row_h := glyph_h * small + 2.0 * pad_y
-	var stack := (_hero_size.y + 2.0 + glyph_h + 4.0 + 4.0) * big + glyph_h * small + row_h + rows * (row_h + 2.0 * small) + who_h * small
-	# Update notes at footer size: under the button on tall screens, in a column on the right
-	# on wide ones (the stack already fills their height). As many lines as fit.
 	var wide := size.x > size.y
-	var note_line_h := (glyph_h + 3.0) * tiny
-	var notes_left := floorf(size.x * 0.66) if wide else 0.0
-	var note_chars := int(floorf((size.x - notes_left) * 0.9 / ((_font.width + 1) * tiny)))
-	var notes := _note_lines(note_chars)
-	var room_h := footer_top - 2.0 * small if wide else footer_top - stack - 3.0 * small
-	var room := int(floorf(room_h / note_line_h))
-	if notes.size() > room:
-		notes = notes.slice(0, maxi(0, room))
-	var notes_h := notes.size() * note_line_h
-	var below_h := 0.0 if wide or notes.is_empty() else 3.0 * small + notes_h
-	var y := maxf(0.0, floorf((footer_top - stack - below_h) / 2.0))
-
-	_draw_hero_preview(y, big)
-	y += (_hero_size.y + 2.0) * big
-
-	var title_x := floorf((size.x - title_units * big) / 2.0)
-	PixelText.draw(self, _font, title, Vector2(title_x + big, y + big), big, c_shadow)
-	PixelText.draw(self, _font, title, Vector2(title_x, y), big, c_gold)
-	y += (glyph_h + 4.0) * big
-
-	_choice_rects.clear()
-	if not _games.is_empty():
-		y = _draw_continue_row(y, small)
+	var small := tiny if wide else maxf(1.0, floorf(size.x / 150.0))
+	var row_h := (glyph_h + 6.0) * small
+	var gap := 2.0 * small
+	var played := not _games.is_empty()
+	# From the bottom up: the menu stands on the sand, so that the boat and the storm stay free.
+	var rows := 1.0 if from_play and not wide else 2.0
 	if _shown_seed() > 0:
-		y = _draw_button_row(y, small, {"new": "NEW GAME", "replay": "REPLAY"}, "new" if _games.is_empty() else "")
-		var copy_label := "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY"
-		var seed_label := "SEED %d" % _shown_seed()
-		var seed_w := PixelText.width(_font, seed_label) * small
-		var copy_w := (PixelText.width(_font, "COPIED") + 8.0) * small
-		var seed_x := floorf((size.x - seed_w - 4.0 * small - copy_w) / 2.0)
-		PixelText.draw(self, _font, seed_label, Vector2(seed_x, y + 3.0 * small), small, c_white)
-		var copy := Rect2(seed_x + seed_w + 4.0 * small, y, copy_w, row_h)
-		_draw_box(copy, copy_label, small, false)
-		_choice_rects["copy"] = copy
-		y += row_h + 2.0 * small
-	y += 2.0 * big
+		rows += 0.0 if wide else 2.0 if played else 1.0
+	var stack := rows * (row_h + gap) + (WHO * small if played else 0.0)
+	if wide and _shown_seed() == 0 and from_play:
+		stack -= row_h + gap
+	var y := floorf(footer_top - stack - gap)
+	if not wide:
+		# Short menus stand halfway up the sand.
+		y = floorf(minf(y, (y + size.y * SAND) / 2.0))
 
-	if int(Time.get_ticks_msec() / 600) % 2 == 0:
-		var sub_x := floorf((size.x - PixelText.width(_font, subtitle) * small) / 2.0)
-		PixelText.draw(self, _font, subtitle, Vector2(sub_x, y), small, c_white)
-	y += glyph_h * small + 4.0 * big
-
-	var h := glyph_h * small + 2.0 * pad_y
-	if from_play:
-		_button_rect = Rect2()
+	# Update notes: over the menu on tall screens, on wide ones smaller in a column on the right, under the name.
+	var note := maxf(1.0, floorf(tiny * 0.7)) if wide else tiny
+	var note_line_h := (glyph_h + 3.0) * note
+	var notes_left := floorf(size.x * 0.66) if wide else 0.0
+	var notes := _note_lines(int(floorf((size.x - notes_left) * 0.9 / ((_font.width + 1) * note))))
+	var notes_h := notes.size() * note_line_h
+	_choice_rects.clear()
+	_button_rect = Rect2()
+	var notes_y := y - notes_h - 6.0 * note
+	if played:
+		_draw_who(y, small)
+		y += WHO * small
+	if wide:
+		_draw_wide_rows(size, y, small, row_h)
 	else:
-		_draw_update_button(size, y, small, h)
+		_draw_tall_rows(size, y, small, row_h)
 	var notes_w := 0.0
 	for line: Array in notes:
-		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * tiny)
+		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * note)
 	var notes_x := floorf(notes_left + (size.x - notes_left - notes_w) / 2.0)
-	var notes_y := floorf((footer_top - notes_h) / 2.0) if wide else y + h + 3.0 * small
+	if not notes.is_empty():
+		var panel := Rect2(notes_x, notes_y, notes_w, notes_h).grow(4.0 * note)
+		draw_rect(panel, Color(c_outline, 0.75))
 	for line: Array in notes:
-		# The stack estimate can run short: never draw over the footer.
-		if notes_y + note_line_h > footer_top:
-			break
-		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), tiny, c_gold if bool(line[1]) else c_white)
+		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), note, c_gold if bool(line[1]) else c_white)
 		notes_y += note_line_h
 
 	if _report != null:
@@ -271,15 +296,102 @@ func _draw() -> void:
 		_draw_runs_button(size)
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
-	PixelText.draw(self, _font, _footer, Vector2(footer_x, footer_top), tiny, c_muted)
+	_draw_text(_footer, Vector2(footer_x, footer_top), tiny, c_white)
 
-## Under the prompt, [param h] high, from [param y] on.
-func _draw_update_button(size: Vector2, y: float, small: float, h: float) -> void:
-	# While a download shows a bar, size the button for the widest label so it doesn't jitter.
+
+## Who goes on when the player does.
+func _draw_who(top: float, unit: float) -> void:
+	var who := HeroesView.about(_games[0])
+	if _games[0].hero_name() != "":
+		who = "%s, %s" % [_games[0].hero_name(), who]
+	_draw_text(who, Vector2(_centered(who, unit), top), unit, c_white)
+
+
+## One thing under the other: go on, new game, seed, and the update button in the place of the prompt when there is one.
+func _draw_tall_rows(size: Vector2, top: float, unit: float, row_h: float) -> void:
+	var y := top
+	if not _games.is_empty():
+		y = _draw_button_row(y, unit, {"continue": "CONTINUE", "heroes": "HEROES"}, "continue")
+	if _shown_seed() > 0:
+		y = _draw_button_row(y, unit, {"new": "NEW GAME", "replay": "REPLAY"}, "new" if _games.is_empty() else "")
+		_draw_seed(floorf((size.x - _seed_width(unit)) / 2.0), y, unit, row_h)
+		y += row_h + 2.0 * unit
+	if _games.is_empty() and _shown_seed() == 0:
+		_draw_prompt(y + 3.0 * unit, unit)
+		y += row_h + 2.0 * unit
+	if not from_play:
+		_draw_update_button(size.x / 2.0, y, unit, row_h)
+
+
+## Side by side: there is little sand under a wide picture.
+func _draw_wide_rows(size: Vector2, top: float, unit: float, row_h: float) -> void:
+	var labels: Dictionary = {}
+	if not _games.is_empty():
+		labels = {"continue": "CONTINUE", "heroes": "HEROES"}
+	if _shown_seed() > 0:
+		labels.merge({"new": "NEW GAME", "replay": "REPLAY"})
+	var y := top
+	if labels.is_empty():
+		_draw_prompt(y + 3.0 * unit, unit)
+		y += row_h + 2.0 * unit
+	else:
+		y = _draw_button_row(y, unit, labels, "new" if _games.is_empty() else "continue")
+	if _shown_seed() == 0:
+		if not from_play:
+			_draw_update_button(size.x / 2.0, y, unit, row_h)
+		return
+	var seed_w := _seed_width(unit)
+	var update_w := 0.0 if from_play else _update_width(unit) + 8.0 * unit
+	var left := floorf((size.x - seed_w - update_w) / 2.0)
+	_draw_seed(left, y, unit, row_h)
+	if not from_play:
+		_draw_update_button(left + seed_w + 8.0 * unit + _update_width(unit) / 2.0, y, unit, row_h)
+
+
+func _draw_prompt(y: float, unit: float) -> void:
+	if int(Time.get_ticks_msec() / 600) % 2 == 0:
+		_draw_text("TAP TO START", Vector2(_centered("TAP TO START", unit), y), unit, c_white)
+
+
+func _seed_label() -> String:
+	return "SEED %d" % _shown_seed()
+
+
+func _seed_width(unit: float) -> float:
+	return (PixelText.width(_font, _seed_label()) + 4.0 + PixelText.width(_font, "COPIED") + 8.0) * unit
+
+
+## The seed and its COPY button, from [param x] on.
+func _draw_seed(x: float, y: float, unit: float, row_h: float) -> void:
+	_draw_text(_seed_label(), Vector2(x, y + 3.0 * unit), unit, c_white)
+	var at := x + (PixelText.width(_font, _seed_label()) + 4.0) * unit
+	var copy := Rect2(at, y, x + _seed_width(unit) - at, row_h)
+	_draw_box(copy, "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY", unit, false)
+	_choice_rects["copy"] = copy
+
+
+func _centered(text: String, unit: float) -> float:
+	return floorf((get_viewport_rect().size.x - PixelText.width(_font, text) * unit) / 2.0)
+
+
+## Text with a dark edge on a dark strip, to be read on sand, sea and foam.
+func _draw_text(text: String, at: Vector2, unit: float, color: Color) -> void:
+	draw_rect(Rect2(at, Vector2(PixelText.width(_font, text), _font.height) * unit).grow(2.0 * unit), Color(c_outline, 0.45))
+	for off: Vector2 in [Vector2(-1.0, 0.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0)]:
+		PixelText.draw(self, _font, text, at + off * unit, unit, c_outline)
+	PixelText.draw(self, _font, text, at, unit, color)
+
+
+## While a download shows a bar, as wide as the widest label so it doesn't jitter.
+func _update_width(unit: float) -> float:
 	var sizing_label := "DOWNLOADING 100%" if _button_progress >= 0.0 and _button_label.length() < 16 else _button_label
-	var label_w := PixelText.width(_font, sizing_label) * small
-	var w := label_w + 8.0 * small
-	var left := floorf((size.x - w) / 2.0)
+	return (PixelText.width(_font, sizing_label) + 8.0) * unit
+
+
+## Around [param center_x], [param h] high, from [param y] on.
+func _draw_update_button(center_x: float, y: float, small: float, h: float) -> void:
+	var w := _update_width(small)
+	var left := floorf(center_x - w / 2.0)
 	_button_rect = Rect2(left, y, w, h)
 	draw_rect(_button_rect, c_outline if _button_enabled else c_muted)
 	var inner := Rect2(left + small, y + small, w - 2.0 * small, h - 2.0 * small)
@@ -357,12 +469,6 @@ func _draw_runs_button(size: Vector2) -> void:
 	_choice_rects["runs"] = rect.grow(6.0 * dp)
 
 
-## The hero of the game CONTINUE goes on with, or the last one made.
-func _show_hero() -> void:
-	var look: Dictionary = {} if _games.is_empty() else _games[0].look
-	_roll_hero(str(look.get("sex", _settings.sex)), str(look.get("race", _settings.race)), int(look.get("seed", _settings.look_seed)))
-
-
 ## The seed of the game shown, or of the last world played (0 = none yet).
 func _shown_seed() -> int:
 	return _settings.world_seed if _games.is_empty() else _games[0].world_seed
@@ -371,7 +477,7 @@ func _shown_seed() -> int:
 func _choose(key: String) -> void:
 	match key:
 		"continue":
-			continue_requested.emit(_games[0])
+			_leave(func() -> void: continue_requested.emit(_games[0]))
 		"heroes":
 			heroes_requested.emit()
 		"new", "replay":
@@ -380,7 +486,7 @@ func _choose(key: String) -> void:
 				_settings.world_seed = _shown_seed()
 				_settings.world_folder = "" if _games.is_empty() else _games[0].folder
 			_settings.save()
-			new_game_requested.emit()
+			_leave(func() -> void: new_game_requested.emit())
 		"copy":
 			DisplayServer.clipboard_set(str(_shown_seed()))
 			_copied_until = Time.get_ticks_msec() + 1500
@@ -391,15 +497,6 @@ func _choose(key: String) -> void:
 				(get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter).ask_about_crash()
 			else:
 				_copy_report()
-
-
-## Who goes on, CONTINUE, which does so right away, and HEROES to see them all.
-func _draw_continue_row(top: float, unit: float) -> float:
-	var who := HeroesView.about(_games[0])
-	if _games[0].hero_name() != "":
-		who = "%s, %s" % [_games[0].hero_name(), who]
-	PixelText.draw(self, _font, who, Vector2(floorf((get_viewport_rect().size.x - PixelText.width(_font, who) * unit) / 2.0), top), unit, c_white)
-	return _draw_button_row(top + WHO * unit, unit, {"continue": "CONTINUE", "heroes": "HEROES"}, "continue")
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".

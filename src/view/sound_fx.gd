@@ -117,6 +117,13 @@ func _apply() -> void:
 	AudioServer.set_bus_volume_db(i, linear_to_db(maxf(_volume, 0.0001)) + DUCK_DB * _duck)
 
 
+## How loud what plays now goes on, 0-1: for a scene that fades out.
+func fade(volume: float) -> void:
+	for id: String in _players:
+		for player: AudioStreamPlayer in _players[id]:
+			player.volume_db = linear_to_db(maxf(volume, 0.0001))
+
+
 ## True if [param id] is a known sound.
 func has_sound(id: String) -> bool:
 	return _players.has(id)

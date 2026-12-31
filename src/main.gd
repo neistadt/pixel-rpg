@@ -63,6 +63,7 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		_swap(HeroesView.new())
 		return
 	if args.has("--title"):
+		TitleView.seen = true
 		var title := TitleView.new()
 		for arg: String in args:
 			if arg.begins_with("--manifest="):
