@@ -97,7 +97,7 @@ static func phone_trace(index: int) -> PackedByteArray:
 ## The whole report. [param trace_of]: func(index: int) -> PackedByteArray, Android's trace
 ## for an ending.
 func text(build: int, trace_of: Callable) -> String:
-	var lines := PackedStringArray(["Pixel RPG app report, build %d" % build, device, "", "Past endings (UTC, newest first):"])
+	var lines := PackedStringArray(["Faethorne app report, build %d" % build, device, "", "Past endings (UTC, newest first):"])
 	var traces := PackedStringArray()
 	var traced := 0
 	for e: Ending in endings:
