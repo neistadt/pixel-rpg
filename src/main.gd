@@ -10,6 +10,11 @@ extends Node
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
+## The beach behind every screen before the game, or null; and what to do once it has faded to black.
+var _backdrop: TitleSceneView = null
+var _then: Callable = Callable()
+## It was seen since the app started: from then on the name and the menu are there right away.
+var _seen: bool = false
 ## Shaking the phone reports a bug, wherever in the app (F8 on a computer).
 var _bugs: BugReporter
 
@@ -36,6 +41,7 @@ func _ready() -> void:
 		if arg.begins_with("--screenshot="):
 			_screenshot_path = arg.trim_prefix("--screenshot=")
 	if _screenshot_path != "":
+		_seen = true
 		_start_screenshot(args)
 	elif args.has("--smoke"):
 		_start_game(true, args.has("--beach"))
@@ -63,7 +69,6 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		_swap(HeroesView.new())
 		return
 	if args.has("--title"):
-		TitleView.seen = true
 		var title := TitleView.new()
 		for arg: String in args:
 			if arg.begins_with("--manifest="):
@@ -136,6 +141,10 @@ func _start_screenshot(args: PackedStringArray) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _then.is_valid() and _backdrop.scene.gone():
+		var then := _then
+		_then = Callable()
+		then.call()
 	if _screenshot_path == "":
 		return
 	var game := _current as GameView
@@ -178,11 +187,11 @@ func _show_heroes() -> void:
 ## Back to where that hero left off. One from before heroes had names is asked for theirs first.
 func _go_on(saved: SavedGame) -> void:
 	if saved.hero_name() != "":
-		_start_game(false, false, saved)
+		_fade_out(_start_game.bind(false, false, saved))
 		return
 	var step := HeroView.new()
 	step.naming = saved
-	step.start_requested.connect(func() -> void: _start_game(false, false, saved))
+	step.start_requested.connect(_fade_out.bind(_start_game.bind(false, false, saved)))
 	step.back_requested.connect(_show_title)
 	_swap(step)
 
@@ -220,7 +229,7 @@ func _watch(run: RunRecording) -> void:
 
 func _show_hero_step() -> void:
 	var step := HeroView.new()
-	step.start_requested.connect(func() -> void: _start_game(false))
+	step.start_requested.connect(_fade_out.bind(_start_game.bind(false)))
 	step.back_requested.connect(_show_title)
 	_swap(step)
 
@@ -234,7 +243,38 @@ func _start_game(smoke: bool, beach: bool = false, saved: SavedGame = null) -> v
 	_swap(game)
 
 
+## The picture and the sound of the beach fade out, then the game comes.
+func _fade_out(then: Callable) -> void:
+	if _then.is_valid():
+		return
+	if _backdrop == null:
+		then.call()
+		return
+	_backdrop.scene.leave()
+	_then = then
+
+
+## The beach stays while screens before the game follow each other, and goes with the last of them.
+func _set_backdrop(next: Node) -> void:
+	var screen := next as PixelScreen
+	if screen == null or screen is RunsView:
+		if _backdrop != null:
+			_backdrop.queue_free()
+			_backdrop = null
+		return
+	if _backdrop == null:
+		_backdrop = TitleSceneView.new(TitleScene.parse(PixelAssets.read_text(TitleSceneView.TIMES)))
+		var settings := Stores.Settings.new()
+		_backdrop.sound.set_volume(settings.sound, settings.sfx_volume)
+		if _seen:
+			_backdrop.scene.hurry()
+		_seen = true
+		add_child(_backdrop)
+	screen.backdrop = _backdrop
+
+
 func _swap(next: Node) -> void:
+	_set_backdrop(next)
 	if _current != null:
 		_current.queue_free()
 	_current = next
@@ -246,7 +286,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED and _current is GameView:
 		(_current as GameView).save_land()
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _bugs.close():
+		if _bugs.close() or _then.is_valid():
 			return
 		if _current is GameView:
 			if (_current as GameView).close_map():

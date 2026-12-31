@@ -2,7 +2,7 @@ class_name TitleView
 extends PixelScreen
 ## Title screen: the beach with the storm far out at sea ([TitleSceneView]) and, a little later or at once
 ## with a tap, the menu on its sand: blinking prompt, a dev update button and the build number/time.
-## When a game starts, all of it fades to black first. NEW GAME and REPLAY (the shown seed again from the start) go on
+## NEW GAME and REPLAY (the shown seed again from the start) go on
 ## to [HeroView] to make the hero. Once a game was played: CONTINUE, or a tap anywhere else,
 ## goes straight back to where the last hero left off; HEROES shows all of them ([HeroesView]); COPY puts the
 ## seed on the clipboard for bug reports.
@@ -30,14 +30,8 @@ const UPDATER := "PixelUpdater"
 const MAX_NOTE_LINES := 9
 ## Font pixels for the line that says who goes on.
 const WHO := 11.0
-## The menu appears this long after the name, in this many seconds.
-const MENU_AFTER := 1.0
-const MENU_FADE := 0.7
 ## Down from here an upright picture is dry sand (share of its height).
 const SAND := 0.76
-
-## The scene was seen since the app started: from then on the name and the menu are there right away.
-static var seen: bool = false
 
 ## Dev screenshots: read this latest.json file instead of downloading it, and pretend to be
 ## this build (-1 keeps build_info.json's number).
@@ -53,10 +47,6 @@ var _button_enabled: bool = false
 ## Download progress 0..1 drawn as a fill inside the button; -1 hides it.
 var _button_progress: float = -1.0
 var _button_rect: Rect2 = Rect2()
-var _scene: TitleSceneView = null
-## Seconds the menu has been showing for (below 0: not yet), and what to do once all is black.
-var _menu_age: float = -INF
-var _then: Callable = Callable()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
 var _updater_connected: bool = false
@@ -74,14 +64,6 @@ var _is_news: bool = false
 
 func _ready() -> void:
 	super()
-	_scene = TitleSceneView.new(TitleScene.parse(PixelAssets.read_text(TitleSceneView.TIMES)))
-	_scene.show_behind_parent = true
-	add_child(_scene)
-	_scene.sound.set_volume(_settings.sound, _settings.sfx_volume)
-	_menu_age = -(_scene.scene.title.x + _scene.scene.title.y + MENU_AFTER)
-	if seen:
-		_show_menu()
-	seen = true
 	_games = SavedGame.all()
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
@@ -96,43 +78,23 @@ func _ready() -> void:
 		_apply_manifest(PixelAssets.read_text(manifest_override))
 
 
-func _process(delta: float) -> void:
-	_menu_age += delta
-	_scene.advance(delta)
-	_scene.refresh(get_viewport_rect().size)
-	self_modulate.a = clampf(_menu_age / MENU_FADE, 0.0, 1.0) * (1.0 - _scene.scene.darkness())
-	super(delta)
-	if _then.is_valid() and _scene.scene.gone():
-		var then := _then
-		_then = Callable()
-		then.call()
+## The menu waits for the name when the app has just started.
+func _visible_part() -> float:
+	return minf(super(), backdrop.scene.menu_shown())
 
 
-## No more waiting for the name and the menu.
-func _show_menu() -> void:
-	_scene.scene.hurry()
-	_menu_age = maxf(_menu_age, 0.0)
+func _wants_name() -> bool:
+	return true
 
 
 func _input(event: InputEvent) -> void:
-	if _then.is_valid():
-		return
-	if _menu_age < 0.0:
+	if backdrop != null and backdrop.scene.menu_shown() <= 0.0:
 		# The first tap only brings the menu.
 		var touch := event as InputEventScreenTouch
 		if touch != null and touch.pressed:
-			_show_menu()
+			backdrop.scene.hurry()
 		return
 	super(event)
-
-
-## Fades to black, then does [param then].
-func _leave(then: Callable) -> void:
-	if _scene == null:
-		then.call()
-		return
-	_scene.scene.leave()
-	_then = then
 
 
 func _load_report() -> void:
@@ -240,8 +202,9 @@ func _tapped(at: Vector2) -> void:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	if _font == null or _menu_age < 0.0:
+	if _font == null:
 		return
+	_draw_background()
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
 	var glyph_h := float(_font.height)
 	var footer_top := size.y - (glyph_h + 3.0) * tiny
@@ -477,7 +440,7 @@ func _shown_seed() -> int:
 func _choose(key: String) -> void:
 	match key:
 		"continue":
-			_leave(func() -> void: continue_requested.emit(_games[0]))
+			continue_requested.emit(_games[0])
 		"heroes":
 			heroes_requested.emit()
 		"new", "replay":
@@ -486,7 +449,7 @@ func _choose(key: String) -> void:
 				_settings.world_seed = _shown_seed()
 				_settings.world_folder = "" if _games.is_empty() else _games[0].folder
 			_settings.save()
-			_leave(func() -> void: new_game_requested.emit())
+			new_game_requested.emit()
 		"copy":
 			DisplayServer.clipboard_set(str(_shown_seed()))
 			_copied_until = Time.get_ticks_msec() + 1500

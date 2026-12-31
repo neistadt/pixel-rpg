@@ -25,6 +25,21 @@ func test_it_fades_in_and_out_when_a_game_starts() -> void:
 	check(s.gone(), "then the game comes, also after a second tap")
 
 
+func test_a_tap_brings_the_menu_at_once() -> void:
+	var s := _scene()
+	s.advance(s.title.x + s.title.y)
+	eq(s.menu_shown(), 0.0, "the name comes first")
+	var hurried := _scene()
+	hurried.hurry()
+	eq(hurried.darkness(), 0.0, "the beach is there")
+	eq(hurried.title_shown(), 1.0, "and the name")
+	hurried.advance(hurried.menu.y)
+	eq(hurried.menu_shown(), 1.0, "and the menu right after")
+	var age := hurried.age
+	hurried.hurry()
+	eq(hurried.age, age, "another tap doesn't turn the scene back")
+
+
 func test_every_wave_and_flash_is_heard_for_as_long_as_it_shows() -> void:
 	var s := _scene()
 	var heard: Dictionary = {}

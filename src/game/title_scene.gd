@@ -20,6 +20,8 @@ var fade_in: float = 0.0
 var fade_out: float = 0.0
 ## When the name starts to appear, and how long that takes.
 var title: Vector2 = Vector2.ZERO
+## The same for the menu.
+var menu: Vector2 = Vector2.ZERO
 var thunder_after: float = 0.0
 ## Time in the loop and place (-1 to 1) of every flash.
 var lightning: Array[Vector2] = []
@@ -38,6 +40,8 @@ static func parse(text: String) -> TitleScene:
 	s.thunder_after = float(d.get("thunderAfter", 0.0))
 	var name_times: Array = d.get("title", [0.0, 0.0])
 	s.title = Vector2(float(name_times[0]), float(name_times[1]))
+	var menu_times: Array = d.get("menu", [0.0, 0.0])
+	s.menu = Vector2(float(menu_times[0]), float(menu_times[1]))
 	for flash_at: Array in d.get("lightning", []):
 		s.lightning.append(Vector2(float(flash_at[0]), float(flash_at[1])))
 	if s.loop <= 0.0 or s.wave_every <= 0.0 or absf(fposmod(s.loop / s.wave_every + 0.5, 1.0) - 0.5) > 0.001:
@@ -71,9 +75,9 @@ func advance(dt: float) -> PackedStringArray:
 	return due
 
 
-## Goes on to where the beach shows and the name is there.
+## Goes on to where the beach and the name are there and the menu comes.
 func hurry() -> void:
-	age = maxf(age, maxf(fade_in, title.x + title.y))
+	age = maxf(age, maxf(menu.x, maxf(fade_in, title.x + title.y)))
 
 
 ## A game starts: from now on it fades to black.
@@ -101,6 +105,11 @@ func darkness() -> float:
 ## How far the name has appeared, 0-1.
 func title_shown() -> float:
 	return smoothstep(0.0, maxf(title.y, 0.001), age - title.x)
+
+
+## How far the menu has appeared, 0-1.
+func menu_shown() -> float:
+	return smoothstep(0.0, maxf(menu.y, 0.001), age - menu.x)
 
 
 ## Which wave this is; the fraction is how far along it is.

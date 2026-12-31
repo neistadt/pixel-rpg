@@ -17,6 +17,10 @@ const TUTORIAL: Dictionary = {"tutorial:on": "TUTORIAL", "tutorial:off": "NO TUT
 ## The hero's and the heading's size, in button pixels.
 const HERO_SCALE := 3.0
 const HEADING_SCALE := 2.0
+## Between the edge of the panel and what is on it, in button pixels.
+const EDGE := 5.0
+## The notice is this much smaller than the buttons.
+const NOTICE := 0.67
 
 ## Button id ("sex:<id>", "race:<id>") -> label.
 var _sexes: Dictionary = {}
@@ -193,11 +197,13 @@ func _choose(key: String) -> void:
 
 ## What is typed, over the keyboard.
 func _draw_typing(size: Vector2) -> void:
-	var room := size.y - _keyboard()
+	var top := _area().position.y
+	var room := size.y - _keyboard() - top
 	var row := float(_font.height) + 8.0
 	var unit := maxf(1.0, floorf(minf(size.x * 0.8 / NAME_WIDE, room * 0.8 / (row * 3.0 + 8.0))))
-	var y := floorf((room - (row * 3.0 + 8.0) * unit) / 2.0)
+	var y := floorf(top + (room - (row * 3.0 + 8.0) * unit) / 2.0)
 	var x := size.x / 2.0
+	_draw_panel(Rect2(x - NAME_WIDE * unit / 2.0, y, NAME_WIDE * unit, (row * 3.0 + 2.0) * unit).grow(8.0 * unit), unit)
 	PixelText.draw(self, _font, ASK_NAME, Vector2(floorf(x - PixelText.width(_font, ASK_NAME) * unit / 2.0), y), unit, c_gold)
 	y = _draw_name(y + row * unit, unit, Acquaintances.clean(_typed.text), x - NAME_WIDE * unit / 2.0) + 4.0 * unit
 	_draw_button_row(y, unit, {"done": "DONE"}, "done", x)
@@ -219,7 +225,7 @@ func _draw_name(top: float, unit: float, called: String, left: float) -> float:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), c_background)
+	_draw_background()
 	if _font == null:
 		return
 	_choice_rects.clear()
@@ -236,13 +242,21 @@ func _draw() -> void:
 	var rows_h := row_count * (glyph_h + 8.0) + (row_count - 1.0) * gap
 	var units_w := maxf(maxf(maxf(_row_units(_races), _row_units(TUTORIAL)), name_w), PixelText.width(_font, heading_text) * HEADING_SCALE)
 	# The buttons under the hero, or beside it on a wide screen, so they are big enough for thumbs.
+	var area := _area()
 	var wide := size.x > size.y
 	var units_h := maxf(hero_h, rows_h) if wide else hero_h + rows_h
-	var column_w := size.x * 0.4 if wide else size.x
-	var unit := maxf(1.0, floorf(minf(column_w * 0.8 / units_w, size.y * 0.92 / units_h)))
+	var column_w := size.x * 0.44 if wide else size.x
+	# The notice is a little smaller than the rest, over the panel's whole width, below everything.
+	var notice_w := units_w * (2.0 if wide else 1.0) / NOTICE
+	var lines := PixelText.wrap(_notice, int(notice_w / (_font.width + 1))) if _notice != "" else PackedStringArray()
+	var notice_h := (lines.size() * (glyph_h + 3.0) * NOTICE + 4.0) if not lines.is_empty() else 0.0
+	var unit := maxf(1.0, floorf(minf(column_w * 0.9 / units_w, area.size.y * 0.94 / (units_h + notice_h + 2.0 * EDGE))))
 	var hero_x := size.x * 0.3 if wide else size.x / 2.0
 	var rows_x := size.x * 0.7 if wide else size.x / 2.0
-	var y := floorf((size.y - (hero_h if wide else units_h) * unit) / 2.0)
+	var top := floorf(area.position.y + (area.size.y - (units_h + notice_h) * unit) / 2.0)
+	var y := top + floorf((units_h - hero_h) * unit / 2.0) if wide else top
+	var panel_w := (rows_x - hero_x) + units_w * unit
+	_draw_panel(Rect2((hero_x + rows_x - panel_w) / 2.0, top, panel_w, (units_h + notice_h) * unit).grow(EDGE * unit), unit)
 
 	var heading := HEADING_SCALE * unit
 	var at := Vector2(floorf(hero_x - PixelText.width(_font, heading_text) * heading / 2.0), y)
@@ -251,7 +265,7 @@ func _draw() -> void:
 	y += (glyph_h + 6.0) * heading
 	_draw_hero_preview(y, HERO_SCALE * unit, hero_x)
 
-	y = floorf((size.y - rows_h * unit) / 2.0) if wide else y + (_hero_size.y + 2.0) * HERO_SCALE * unit
+	y = top + floorf((units_h - rows_h) * unit / 2.0) if wide else y + (_hero_size.y + 2.0) * HERO_SCALE * unit
 	if naming == null:
 		y = _draw_button_row(y, unit, _sexes, "sex:" + _settings.sex, rows_x) + gap * unit
 		y = _draw_button_row(y, unit, _races, "race:" + _settings.race, rows_x) + gap * unit
@@ -262,12 +276,8 @@ func _draw() -> void:
 	if naming == null:
 		y = _draw_button_row(y, unit, TUTORIAL, "tutorial:on" if _settings.tutorial else "tutorial:off", rows_x) + gap * unit
 	y = _draw_button_row(y, unit, {"back": "BACK", "start": "START" if naming == null else "CONTINUE"}, "start", rows_x)
-	if _notice != "":
-		var tiny := maxf(1.0, ceilf(unit * 0.6))
-		var line_h := (glyph_h + 3.0) * tiny
-		var lines := PixelText.wrap(_notice, int(column_w * 0.9 / ((_font.width + 1) * tiny)))
-		# At the bottom, below everything.
-		y = maxf(y, size.y - (lines.size() + 2.0) * line_h)
-		for line: String in lines:
-			PixelText.draw(self, _font, line, Vector2(floorf(rows_x - PixelText.width(_font, line) * tiny / 2.0), y), tiny, c_gold)
-			y += line_h
+	var tiny := maxf(1.0, floorf(unit * NOTICE))
+	y = top + units_h * unit + 2.0 * unit
+	for line: String in lines:
+		PixelText.draw(self, _font, line, Vector2(floorf((size.x - PixelText.width(_font, line) * tiny) / 2.0), y), tiny, c_gold)
+		y += (glyph_h + 3.0) * tiny
