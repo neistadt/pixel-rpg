@@ -186,6 +186,11 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
   It reads `latest.json` from the fixed `latest-build` release (CI rewrites it each main
   build), not the GitHub API: the API's 60 requests/hour per IP limit made checks fail (Dec 18).
+- Moving to a new app (Dec 31): the game gets a new package name, which Android takes for another app that starts empty. The old app's
+  last build offers it: once the release `latest-build` has `new-app.json` (`latest.json` plus `package` and `name`), the update button
+  installs that app and opens it. The new app's first start (`MoveIn`, `SavesReader.kt`) fetches worlds, gear, settings and TUNE values from the
+  old one (`SavesProvider.kt`, only for apps signed with the same key); what it has already stays, and it tries again until it worked.
+  The old app keeps its copy. The pass for bug reports is not handed over: players sign in again.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
   the previous build to `latest.json` (`notes`, last 20 builds), and the title screen lists
   every build newer than the installed one under the update button (a right-hand column in
