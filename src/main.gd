@@ -3,7 +3,7 @@ extends Node
 ## game or hero step -> title -> quit.
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
 ## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]] [--crashed (what is asked after a crash)]
@@ -71,6 +71,8 @@ func _start_screenshot(args: PackedStringArray) -> void:
 				title.build_override = arg.trim_prefix("--build=").to_int()
 			elif arg.begins_with("--report="):
 				title.report_override = arg.trim_prefix("--report=")
+			elif arg == "--from-play":
+				TitleView.from_play = true
 		_swap(title)
 		return
 	if args.has("--runs"):

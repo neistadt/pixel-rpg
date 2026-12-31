@@ -871,7 +871,7 @@ truth; propose changes via PR, don't silently diverge.
 - CI (`.github/workflows/godot.yml`): import, tests, a scripted smoke run of the game,
   builds the updater plugin, then a signed Gradle-based Android export. Pushes to `main`
   publish release `build-N` with N = 1000 + run number (above the old libGDX builds 1-9,
-  same package `com.neistadt.pixelrpg` and key, so old installs update in place).
+  then the package `com.neistadt.pixelrpg` and the same key, so old installs update in place).
 - Dev updater: the title screen checks for a newer `build-N` release. The native Android
   plugin `PixelUpdater` (`plugins/pixel_updater_android`, Kotlin, added to exports by
   `addons/pixel_updater`) downloads and installs it; without the plugin it opens the APK

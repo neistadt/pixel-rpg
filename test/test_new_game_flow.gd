@@ -50,3 +50,13 @@ func test_title_buttons() -> void:
 		var f := FileAccess.open(path, FileAccess.WRITE)
 		f.store_string(kept)
 		f.close()
+
+
+func test_the_version_from_google_play_has_no_update_button() -> void:
+	TitleView.from_play = true
+	var heard: Array[String] = []
+	var title := _title([] as Array[SavedGame], heard)
+	title._check_for_update()
+	check(title._available == null and not title._button_enabled, "it never asks GitHub for a build")
+	title.free()
+	TitleView.from_play = false
