@@ -353,6 +353,34 @@ func test_release_manifest_keeps_notes_newer_than_installed() -> void:
 	eq(ReleaseParser.from_manifest('{"build": 1063, "apk_url": "https://x/a.apk"}').notes.size(), 0, "old manifest")
 
 
+func test_release_manifest_names_the_new_app() -> void:
+	var latest := ReleaseParser.from_manifest('{"build": 1440, "apk_url": "https://x/a.apk", "package": "com.example.game", "name": "GAME"}', 1450)
+	eq(latest.package, "com.example.game", "package")
+	eq(latest.app_name, "GAME", "name")
+	eq(ReleaseParser.from_manifest('{"build": 1440, "apk_url": "https://x/a.apk"}').package, "", "an update of this app")
+
+
+func test_title_offers_the_new_app_whatever_its_build() -> void:
+	var title := TitleView.new()
+	title._build_number = 1450
+	title._apply_manifest('{"build": 1440, "apk_url": "https://x/a.apk", "package": "com.example.game", "name": "GAME"}')
+	eq(title._button_label, "GET GAME", "button")
+	check(title._button_enabled, "to tap")
+	check(not title._note_lines(30).is_empty(), "says that the saved games come along")
+	title._on_update_status("installed")
+	eq(title._button_label, "OPEN GAME", "then it opens it")
+	title._apply_manifest('{"build": 1440, "apk_url": "https://x/a.apk"}')
+	eq(title._button_label, "UP TO DATE", "an older build of this app is no update")
+	title.free()
+
+
+func test_moving_in_says_what_happened() -> void:
+	eq(MoveIn.lines("").size(), 0, "nothing to bring")
+	check(MoveIn.lines("brought:3")[0].contains("here now"), "brought")
+	check(MoveIn.lines("old_app_too_old")[1].contains("update it"), "the old app has to be updated")
+	check(MoveIn.lines("error:x")[1].contains("Keep it"), "failed: keep the old app")
+
+
 func test_pixel_text_wraps_at_spaces() -> void:
 	eq(PixelText.wrap("fix outdoor stutter now", 11), PackedStringArray(["fix outdoor", "stutter now"]), "wrap")
 	eq(PixelText.wrap("abcdefghij x", 4), PackedStringArray(["abcd", "efgh", "ij x"]), "long word cut")
@@ -376,5 +404,6 @@ func test_update_status_without_size_shows_megabytes() -> void:
 func test_update_status_other_states() -> void:
 	eq(UpdateStatus.parse("downloading").label, "DOWNLOADING...", "start")
 	near(UpdateStatus.parse("installing").fraction, 1.0)
+	eq(UpdateStatus.parse("installed").kind, "installed", "another app is there")
 	eq(UpdateStatus.parse("needs_permission").kind, "needs_permission", "permission")
 	eq(UpdateStatus.parse("error:timeout").label, "UPDATE FAILED - RETRY", "error")
