@@ -1,10 +1,9 @@
 class_name BugSender
 extends Node
-## Sends the [BugReport]s kept on the device to the server (github.com/neistadt/pixel-rpg-server), which files them on GitHub. It lets
-## this phone in by its [ReportPass]. A report is deleted once all of it is there. A lost connection in the middle neither loses it nor
+## Sends the [BugReport]s kept on the device to the server (github.com/neistadt/pixel-rpg-server), which keeps them for David. It lets this phone in by its [ReportPass]. A report is deleted once all of it is there. A lost connection in the middle neither loses it nor
 ## sends it twice: the server knows it by its id and goes on where it stopped.
 
-## A report went through (its issue's number), or nothing more is sent for now and why.
+## A report went through (its number at the server), or nothing more is sent for now and why.
 signal sent(number: int)
 signal stopped(why: String)
 
