@@ -184,15 +184,20 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Every push to `main` publishes release `build-N` (N = 1000 + run number) with the APK.
 - On the phone: the title screen's update button finds the newer `build-N` and installs it
   through the native `PixelUpdater` plugin (`plugins/pixel_updater_android`).
-  It reads `latest.json` from the fixed `latest-build` release (CI rewrites it each main
+  It reads `new-app.json` from the fixed `latest-build` release (CI rewrites it each main
   build), not the GitHub API: the API's 60 requests/hour per IP limit made checks fail (Dec 18).
-- Moving to a new app (Dec 31): the game gets a new package name, which Android takes for another app that starts empty. The old app's
-  last build offers it: once the release `latest-build` has `new-app.json` (`latest.json` plus `package` and `name`), the update button
-  installs that app and opens it. The new app's first start (`MoveIn`, `SavesReader.kt`) fetches worlds, gear, settings and TUNE values from the
-  old one (`SavesProvider.kt`, only for apps signed with the same key); what it has already stays, and it tries again until it worked.
-  The old app keeps its copy. The pass for bug reports is not handed over: players sign in again.
+- New name and package (David, Dec 31): the game is Faethorne, `com.indigosquall.faethorne`, before it goes to Google Play, where that can't
+  change any more. Android takes it for another app than Pixel RPG (`com.neistadt.pixelrpg`), so it starts empty. The old app's last build
+  offers the new one: it reads `new-app.json` in the release `latest-build`, installs what that names and opens it. The new app's first start
+  (`MoveIn`, `SavesReader.kt`) fetches worlds, gear, settings and TUNE values from the old one, which gives them only to apps signed with the
+  same key. What the new app has already stays, and it tries again until it worked. **Leave `latest.json` alone**: it is the old app's, and has
+  to keep pointing at its last build for phones that haven't got it yet. The pass for bug reports isn't handed over: players sign in again.
+- Two versions of every build: the APK from GitHub updates itself; the `.aab` is for Google Play (export preset "Google Play", feature
+  `play`, plugin flavor `play`), without update button, bot runs and the permission to install apps, which Play forbids (issue #1).
+  `scripts/check_play_bundle.sh` fails the build if that slips in. Same package, key and build number, so either installs over the other as
+  long as the number goes up. `scripts/screenshot.sh ... --title --from-play` shows its title. Uploading is by hand, in the Play Console.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
-  the previous build to `latest.json` (`notes`, last 20 builds), and the title screen lists
+  the previous build to `new-app.json` (`notes`, last 20 builds), and the title screen lists
   every build newer than the installed one under the update button (a right-hand column in
   landscape). PR titles are therefore what David reads on his phone: write them as short,
   plain descriptions of what changes in the game. `scripts/screenshot.sh ... --title
@@ -208,7 +213,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   process. Godot can't start twice in a process, so it killed the app as it opened. `Reopener.kt`
   in the updater plugin restarts the app instead. Play builds (issue #1) must keep this part.
   Reproduce on a device or emulator: start the game, press Home, then
-  `adb shell am start -f 0x10008000 -n com.neistadt.pixelrpg/com.godot.game.GodotAppLauncher`.
+  `adb shell am start -f 0x10008000 -n com.indigosquall.faethorne/com.godot.game.GodotAppLauncher`.
 - Fast local loop (Dec 17, 2026): Claude's workspace can now download Godot from GitHub
   releases. `scripts/setup_godot.sh` installs it (add `--templates` for exports) and
   `scripts/check.sh` runs import, unit tests and the smoke run in ~3 min. Agents run it before
@@ -229,7 +234,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 ## Infrastructure and secrets
 
 - Repo: `neistadt/pixel-rpg` (public). Releases host the APKs.
-- Android package `com.neistadt.pixelrpg`, signed with a permanent dev key (alias
+- Android package `com.indigosquall.faethorne` (until Dec 31, 2026 `com.neistadt.pixelrpg`), signed with a permanent dev key (alias
   `pixelrpg`). GitHub Secrets: `SIGNING_KEYSTORE_BASE64`, `SIGNING_PASSWORD`. A backup of the
   keystore and its password is in David's Google Drive folder "Pixel RPG". Never commit
   keys. Make a fresh upload key on a real computer before the first Play release.
@@ -238,10 +243,9 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 
 ## Open items
 
-- Issue #1: Play builds must not include the dev updater, the bot
-  runs (they download from GitHub too) or the install permission. When
-  moving to Play's internal testing track, Play's In-App Updates API can replace it.
-- Play Console registration ($25) and internal testing track, when ready.
+- Google Play, invite only (David, Dec 31): the internal testing track, for his nephews. Open: his Play Console account, handing Google
+  today's signing key when the app is created there (a new one would cut the way between both versions and the saved games), the first
+  upload by hand, then one button to send a build. Play's In-App Updates API can replace the update button later.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
 - Chunks (Dec 20): outdoor ground is baked in 32x32-cell chunks near the camera
