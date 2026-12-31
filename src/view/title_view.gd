@@ -19,6 +19,10 @@ signal runs_requested
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
 const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/latest.json"
+## The same for the game's new app. The game gets another package name, which Android takes for another app: once this
+## file is there, the button installs that one, and it fetches the saved games from here (SavesProvider.kt).
+const NEW_APP_URL := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/new-app.json"
+const MOVING: Array[String] = ["The game has a new app.", "Your saved games come along.", "After that you can remove this one."]
 const UPDATER := "PixelUpdater"
 ## Most note lines shown under the update button (older builds are cut first).
 const MAX_NOTE_LINES := 9
@@ -39,6 +43,8 @@ var _button_progress: float = -1.0
 var _button_rect: Rect2 = Rect2()
 var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
+## Whether the answer awaited is about the new app.
+var _asking_new_app: bool = false
 var _updater_connected: bool = false
 var _installing: bool = false
 ## Until when (msec) COPY shows it copied.
@@ -94,13 +100,21 @@ func _copy_report() -> void:
 
 func _check_for_update() -> void:
 	_set_button("CHECKING...", false)
+	_ask(true)
+
+
+func _ask(new_app: bool) -> void:
+	_asking_new_app = new_app
 	_http.cancel_request()
-	var err := _http.request(MANIFEST_URL, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
+	var err := _http.request(NEW_APP_URL if new_app else MANIFEST_URL, PackedStringArray(["User-Agent: pixel-rpg-updater"]))
 	if err != OK:
 		_set_button("CHECK FAILED (E%d) - RETRY" % err, true)
 
 
 func _on_releases(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if _asking_new_app and result == HTTPRequest.RESULT_SUCCESS and code == 404:
+		_ask(false)
+		return
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		_available = null
 		# Show why, so a phone screenshot is enough to diagnose it.
@@ -112,12 +126,20 @@ func _on_releases(result: int, code: int, _headers: PackedStringArray, body: Pac
 
 func _apply_manifest(text: String) -> void:
 	var latest := ReleaseParser.from_manifest(text, _build_number)
-	if latest != null and latest.build_number > _build_number:
+	if latest != null and latest.package != "":
+		_available = latest
+		_set_button("GET " + latest.app_name, true)
+	elif latest != null and latest.build_number > _build_number:
 		_available = latest
 		_set_button("UPDATE TO BUILD %d" % latest.build_number, true)
 	else:
 		_available = null
 		_set_button("UP TO DATE", false)
+
+
+## Goes to the new app if it is installed already.
+func _open_new_app() -> bool:
+	return _available.package != "" and Engine.has_singleton(UPDATER) and bool(Engine.get_singleton(UPDATER).call("openApp", _available.package))
 
 
 ## Uses the native PixelUpdater plugin (Android) to download and install in place.
@@ -142,6 +164,9 @@ func _on_update_status(status: String) -> void:
 		_button_progress = parsed.fraction
 		return
 	_installing = false
+	if parsed.kind == "installed" and _available != null:
+		_set_button("OPEN " + _available.app_name, true)
+		return
 	if parsed.kind == "error":
 		push_warning("Update failed: " + status)
 	_set_button(parsed.label, parsed.kind == "needs_permission" or parsed.kind == "error")
@@ -164,7 +189,8 @@ func _tapped(at: Vector2) -> void:
 		if not _button_enabled:
 			return
 		if _available != null:
-			_start_update(_available.apk_url)
+			if not _open_new_app():
+				_start_update(_available.apk_url)
 		else:
 			_check_for_update()
 	else:
@@ -277,9 +303,16 @@ func _draw() -> void:
 
 
 ## The update's notes as [text, is_heading] lines wrapped to [param max_chars], newest build
-## first, cut to MAX_NOTE_LINES. Empty while no update is offered.
+## first, cut to MAX_NOTE_LINES. Empty while no update is offered. While the game moves to its new app: about that instead.
 func _note_lines(max_chars: int) -> Array[Array]:
 	var lines: Array[Array] = []
+	var moving := MOVING if _available != null and _available.package != "" else MoveIn.news
+	if not moving.is_empty() and not _installing:
+		for line: String in moving:
+			var parts := PixelText.wrap(line, max_chars - 2)
+			for i: int in parts.size():
+				lines.append([("- " if i == 0 else "  ") + parts[i], false])
+		return lines
 	if _available == null or _installing:
 		return lines
 	# Whole changes only: stop at the first one that doesn't fit.
