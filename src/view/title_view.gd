@@ -262,14 +262,15 @@ func _draw() -> void:
 		# Short menus stand halfway up the sand.
 		y = floorf(minf(y, (y + size.y * SAND) / 2.0))
 
-	# Update notes at footer size: over the menu on tall screens, in a column on the right on wide ones.
-	var note_line_h := (glyph_h + 3.0) * tiny
+	# Update notes: over the menu on tall screens, on wide ones smaller in a column on the right, under the name.
+	var note := maxf(1.0, floorf(tiny * 0.7)) if wide else tiny
+	var note_line_h := (glyph_h + 3.0) * note
 	var notes_left := floorf(size.x * 0.66) if wide else 0.0
-	var notes := _note_lines(int(floorf((size.x - notes_left) * 0.9 / ((_font.width + 1) * tiny))))
+	var notes := _note_lines(int(floorf((size.x - notes_left) * 0.9 / ((_font.width + 1) * note))))
 	var notes_h := notes.size() * note_line_h
 	_choice_rects.clear()
 	_button_rect = Rect2()
-	var notes_y := y - notes_h - 6.0 * tiny
+	var notes_y := y - notes_h - 6.0 * note
 	if played:
 		_draw_who(y, small)
 		y += WHO * small
@@ -279,13 +280,13 @@ func _draw() -> void:
 		_draw_tall_rows(size, y, small, row_h)
 	var notes_w := 0.0
 	for line: Array in notes:
-		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * tiny)
+		notes_w = maxf(notes_w, PixelText.width(_font, str(line[0])) * note)
 	var notes_x := floorf(notes_left + (size.x - notes_left - notes_w) / 2.0)
 	if not notes.is_empty():
-		var panel := Rect2(notes_x, notes_y, notes_w, notes_h).grow(4.0 * tiny)
+		var panel := Rect2(notes_x, notes_y, notes_w, notes_h).grow(4.0 * note)
 		draw_rect(panel, Color(c_outline, 0.75))
 	for line: Array in notes:
-		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), tiny, c_gold if bool(line[1]) else c_white)
+		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), note, c_gold if bool(line[1]) else c_white)
 		notes_y += note_line_h
 
 	if _report != null:
