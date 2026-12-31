@@ -25,6 +25,7 @@ var _report_keyboard: int = -1
 func _ready() -> void:
 	# A crash report finds the log of the process that crashed by this.
 	print(CrashReport.first_line(BugReporter.build_number(), OS.get_process_id()))
+	MoveIn.run()
 	_bugs = BugReporter.new()
 	_bugs.screen = func() -> Node: return _current
 	add_child(_bugs)

@@ -9,6 +9,9 @@ class AvailableBuild:
 	var apk_url: String = ""
 	## What changed since the installed build, newest first: one entry per build.
 	var notes: Array[BuildNote] = []
+	## Only when the game has moved to another app: that app's package name, and what it is called.
+	var package: String = ""
+	var app_name: String = ""
 
 
 class BuildNote:
@@ -47,7 +50,7 @@ static func latest_build(releases_json: String, tag_prefix: String = "build-") -
 
 
 ## Reads CI's latest.json: {"build": N, "apk_url": "...", "notes": [{"build": N, "changes":
-## ["..."]}, ...]}. Notes are kept only for builds newer than [param installed_build].
+## ["..."]}, ...]}; new-app.json also has "package" and "name". Notes are kept only for builds newer than [param installed_build].
 ## Returns null when unusable.
 static func from_manifest(manifest_json: String, installed_build: int = 0) -> AvailableBuild:
 	var data: Variant = JSON.parse_string(manifest_json)
@@ -61,6 +64,8 @@ static func from_manifest(manifest_json: String, installed_build: int = 0) -> Av
 	var build := AvailableBuild.new()
 	build.build_number = number
 	build.apk_url = url
+	build.package = str(manifest.get("package", ""))
+	build.app_name = str(manifest.get("name", ""))
 	var notes: Variant = manifest.get("notes", [])
 	if typeof(notes) == TYPE_ARRAY:
 		var entries: Array = notes
