@@ -14,7 +14,7 @@ const FORMAT := 1
 var folder: String = ""
 var world_seed: int = 0
 var saved_at: int = 0
-## The hero's look: {"sex", "race", "seed"} (see [method HeroSprites.roll]).
+## The hero's look: {"sex", "race", "seed"} (see [method HeroSprites.roll]), and their "name" (none: saved before they had one).
 var look: Dictionary = {}
 ## Where the hero stands: in world px (tile * 16), or, in a dungeon, in px on its own map.
 var at: Vector2 = Vector2.ZERO
@@ -63,6 +63,10 @@ var fallen: Array = []
 ## The waypoints awake ([method Waypoints.to_dict]) and what was found ([method Discoveries.to_dict]; empty: saved before that counted).
 var waypoints: Dictionary = {}
 var found: Dictionary = {}
+## Who knows the hero's name ([method Acquaintances.to_data]).
+var known_to: Array = []
+## What the place is called, for the hero's card ("" = saved before there were cards).
+var place: String = ""
 
 
 ## The game [param w] as it is now, or null while there is nowhere to come back to.
@@ -109,7 +113,29 @@ static func of(w: GameWorld) -> SavedGame:
 	g.fallen = w.fallen.to_data()
 	g.waypoints = w.waypoints.to_dict()
 	g.found = w.discoveries.to_dict()
+	g.known_to = w.acquaintances.to_data()
+	g.place = place_of(w)
 	return g
+
+
+## What the place where the hero of [param w] is is called: the dungeon, fort or town, the first neighbor's home, or the zone.
+static func place_of(w: GameWorld) -> String:
+	if w.townsfolk.town() != null:
+		return w.townsfolk.town().story.name
+	var called := w.place_name()
+	if called != "":
+		return called
+	var home := w.map.home
+	var tile := Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin
+	if w.below == null and home != null and home.yard_area().has_point(tile) and w.mission.known_home(w) != null:
+		return w.mission.known_home(w).name
+	var plan := w.land.atlas.plan
+	var zone := plan.zone_at(Vector2i((Vector2(tile) / plan.cell_tiles).floor())) if w.below == null else WorldPlan.NO_ZONE
+	return plan.zones[zone].name if zone != WorldPlan.NO_ZONE else ""
+
+
+func hero_name() -> String:
+	return str(look.get("name", ""))
 
 
 ## The tile in the world whose land has to be there to go on.
@@ -180,7 +206,7 @@ func to_bytes() -> PackedByteArray:
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
 		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys, "food": food,
-		"fallen": fallen, "waypoints": waypoints, "found": found,
+		"fallen": fallen, "waypoints": waypoints, "found": found, "knownTo": known_to, "place": place,
 	})
 
 
@@ -224,6 +250,8 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.fallen = d.get("fallen", [])
 	g.waypoints = d.get("waypoints", {})
 	g.found = d.get("found", {})
+	g.known_to = d.get("knownTo", [])
+	g.place = str(d.get("place", ""))
 	return g
 
 

@@ -31,7 +31,7 @@ truth; propose changes via PR, don't silently diverge.
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
   Creation (`assets/characters/creation.json`; David, Dec 22: its own step (`HeroView`) after NEW
-  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero): the player picks male or female and a race
+  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero; its name is picked there too): the player picks male or female and a race
   (human, elf, orc); the rest is rolled from pools (hair style, brows, eyes, nose, mouth or
   orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
   magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the
@@ -265,7 +265,15 @@ truth; propose changes via PR, don't silently diverge.
   falls and every 10 seconds; the file before the newest is kept in case that one breaks. Living enemies
   and loot on the floor are new after closing the game; killed ones stay dead. Gear is saved for all games together.
   REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
-  dungeon start isn't saved. OTHER on the title looks through older games.
+  dungeon start isn't saved.
+- Heroes and their names (David, Dec 27 and 31): a hero is given a name when made (typed, up to 12 letters, or suggested to fit
+  the race); one from before is asked for it when played again. It is saved with the look. People call the hero a stranger until they
+  introduce themselves, which is an answer in the talk: the first neighbor's household, and each shopkeeper (`Acquaintances`,
+  `docs/quests.md`). Whoever passes by in the street never learns it yet. Bots have no name.
+- HEROES on the title (`HeroesView`; David, Dec 27): a card for each hero with name, level, place, when they were played, and
+  UP TO DATE or OLDER WORLD. A world only counts as older when it lacks something that only new worlds get: **add an entry to
+  `assets/content/world_changes.json` with every such change** (`WorldAge`). DELETE on a card asks first. The hero step says
+  whose world a new game or REPLAY costs. Moving a hero to a new world comes later.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
   played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
 - Size (David, Dec 24: twice as wide): about 10 minutes to walk across, 4096 tiles, some 70 to 80 zones; TUNE

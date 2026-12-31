@@ -1,7 +1,12 @@
 {
   "formatVersion": 1,
-  "notes": "Character creation: the player picks a sex and a race, and the rest is rolled from these pools. Parts stack in 'layers' order. A pool may list a part more than once to make it likelier. bare: what each sex has on under everything the hero can wear (see looks in armors.json).",
+  "notes": "Character creation: the player picks a sex and a race, and the rest is rolled from these pools. Parts stack in 'layers' order. A pool may list a part more than once to make it likelier. bare: what each sex has on under everything the hero can wear (see looks in armors.json). names: suggested for a new hero, 12 letters at most; not those of anybody in the game.",
   "bare": {"male": "underwear_male", "female": "underwear_female"},
+  "names": {
+    "human": {"male": ["Finn", "Leo", "Hugo", "Emil", "Anton", "Felix", "Theo", "Caspar", "Milo", "Robin"], "female": ["Clara", "Ida", "Frieda", "Romy", "Mara", "Juna", "Lotte", "Vera", "Nora", "Elin"]},
+    "elf": {"male": ["Kaelis", "Ithran", "Solen", "Mirion", "Vaelor", "Eloran", "Quillan", "Serith", "Naeris", "Oswin"], "female": ["Aria", "Sylra", "Elowen", "Nyssa", "Velia", "Caelia", "Orlina", "Lunara", "Tamsin", "Ariel"]},
+    "orc": {"male": ["Durgan", "Rakko", "Borzug", "Hogrim", "Tharg", "Ulgar", "Kurzag", "Brog", "Murdok", "Gnarl"], "female": ["Yagra", "Rokka", "Zugra", "Murga", "Shurra", "Gazna", "Dorga", "Khela", "Ursha", "Bruga"]}
+  },
   "layers": [
     "body",
     "boots",

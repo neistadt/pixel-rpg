@@ -202,7 +202,7 @@ func _run(w: GameWorld, to: Vector2, fast: float, dt: float) -> bool:
 
 func _say(w: GameWorld, key: String) -> void:
 	_bark_in = BARK_EVERY
-	w.mission.bark_by("child", w.mission.quest.next_line(key))
+	w.mission.bark_by("child", w.mission.quest.next_line(w, key))
 	w.sound("talk")
 
 

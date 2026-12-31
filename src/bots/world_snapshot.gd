@@ -30,7 +30,7 @@ static func take(w: GameWorld, ranged: bool, asleep: Dictionary = {}) -> Diction
 		"stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
 		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
 		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(), "quests": w.quests.to_dict(),
-		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "waypoints": w.waypoints.to_dict(), "found": w.discoveries.to_dict(), "pots": w.pots.to_data(), "entrances": w.respawn._entrances.duplicate(),
+		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "waypoints": w.waypoints.to_dict(), "found": w.discoveries.to_dict(), "knownTo": w.acquaintances.to_data(), "pots": w.pots.to_data(), "entrances": w.respawn._entrances.duplicate(),
 		"waiting": w._pending_spawns.duplicate(), "waitingZones": w._pending_zones.duplicate(),
 		"enemies": _pack_enemies(w, w.enemies, asleep), "spawned": _pack_enemies(w, w.spawned, asleep),
 		"arrows": _pack_hitters(w.arrows, _new_arrow()), "waves": _pack_hitters(w.waves, _new_wave()),
@@ -111,6 +111,7 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 		w.gear_changed = true
 	w.beaten = (s["beaten"] as Dictionary).duplicate(true)
 	w.fallen.apply_data(s.get("fallen", []))
+	w.acquaintances.apply_data(s.get("knownTo", []))
 	if s.has("waypoints") and w.waypoints.step == Waypoints.Step.NONE:
 		w.waypoints.apply_dict(s["waypoints"])
 		w.discoveries.apply_dict(s["found"])

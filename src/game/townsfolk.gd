@@ -228,7 +228,7 @@ func speak(w: GameWorld, p: Person) -> Quest.Talk:
 	talk.title = p.name
 	if p.role != "":
 		talk.title += ", " + _town.story.shops[p.role]
-	talk.pages = [p.lines[p.said % p.lines.size()]]
+	talk.pages = [Acquaintances.fill(p.lines[p.said % p.lines.size()], w.acquaintances.name_for(w, _key(p)))]
 	p.said += 1
 	if p.role == "inn" and w.land.atlas.plan.has_owners() and not w.land.atlas.knows_owners:
 		# The hero is a stranger here (David, Dec 24): from now on the map can show it.
@@ -236,9 +236,38 @@ func speak(w: GameWorld, p: Person) -> Quest.Talk:
 		w.land.atlas.knows_owners = true
 		w.note("lands", p.race)
 	_hand_out(w, p, talk)
+	# Shopkeepers are worth knowing; whoever passes by in the street stays a stranger.
+	if p.role != "" and w.acquaintances.can_meet(w, _key(p)):
+		var tales := w.land.store.tales
+		talk.ids = ["name", "bye"]
+		for id: String in talk.ids:
+			talk.answers.append(Acquaintances.fill(tales.greeting("hero_" + id, p.name), w.hero_name()))
 	w.note("folk", p.role if p.role != "" else p.who, p.said)
 	w.sound("talk")
 	return talk
+
+
+## Who that is in [Acquaintances].
+func _key(p: Person) -> String:
+	return "%s, %d %d" % [p.name, _town.corner.x, _town.corner.y]
+
+
+## What they say when the hero gave answer number [param index] in [param talk], or null: that was it.
+func answered(w: GameWorld, talk: Quest.Talk, index: int) -> Quest.Talk:
+	if not talk.is_last() or index < 0 or index >= talk.ids.size():
+		return talk
+	var id := talk.ids[index]
+	w.note("talk", id)
+	if id != "name" or speaker == null or _town == null:
+		w.sound("talkEnd")
+		return null
+	w.acquaintances.meet(w, _key(speaker), speaker.role)
+	var reply := Quest.Talk.new()
+	reply.who = talk.who
+	reply.title = talk.title
+	reply.pages = [Acquaintances.fill(w.land.store.tales.greeting("met", speaker.name), w.hero_name())]
+	w.sound("talk")
+	return reply
 
 
 ## Shopkeepers give the hero something to eat or drink, as long as there is no gold to pay with.

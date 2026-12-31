@@ -282,10 +282,12 @@ func test_every_story_is_whole_and_no_two_are_alike() -> void:
 			for key: String in story:
 				var lines: Array = story[key] if story[key] is Array else [story[key]]
 				for line: Variant in lines:
-					var text := str(line)
-					check(not text.contains("{") and text != "" and text.length() <= 165, "%s: %s" % [key, text])
-					for ch: String in text.to_upper():
-						check(ch == " " or font.glyphs.has(ch) or key == "belief", "%s: no letter %s" % [key, ch])
+					for called: String in ["", "Maximilianus"]:
+						var text := Acquaintances.fill(str(line), called)
+						check(not text.contains("{") and not text.contains("|") and text != "" and text.length() <= 165, "%s: %s" % [key, text])
+						check(called != "" or key in ["met", "hero_name"] or Acquaintances.fill(str(line), "") == str(line) or str(line).contains("["), "%s names a stranger: %s" % [key, line])
+						for ch: String in text.to_upper():
+							check(ch == " " or font.glyphs.has(ch) or key == "belief", "%s: no letter %s" % [key, ch])
 	check(told.size() >= 445, "%d of 450 told differently" % told.size())
 	check(beliefs.size() >= 20 and tempers.size() == 8, "%d beliefs, %d tempers" % [beliefs.size(), tempers.size()])
 	eq(_shared().mission.roll("elf", "grove", 7), _shared().mission.roll("elf", "grove", 7), "the same game tells the same")
@@ -317,6 +319,29 @@ func test_talking_waits_for_a_tap_and_stops_the_world() -> void:
 	_tap(w)
 	_read(w)
 	check(w.mission.talk.ids.has("offer"), "the offer still stands")
+
+
+func test_the_hero_introduces_themselves() -> void:
+	var w := _game(_store(911))
+	w.look["name"] = "Anna"
+	w.play_log.on = true
+	_tap(w)
+	_read(w)
+	eq(w.mission.talk.ids, ["storm", "all_right", "name"] as Array[String], "one more thing to say")
+	check(w.mission.talk.answers[2].contains("Anna"), w.mission.talk.answers[2])
+	_answer(w, "name")
+	check(w.mission.talk.pages[0].contains("Anna"), w.mission.talk.pages[0])
+	eq(w.mission.talk.ids, ["storm", "all_right"] as Array[String], "once is enough")
+	check(_logged(w, "introduced first home"), "that is noted")
+	check(not w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.what.contains("Anna")), "but not the name")
+	w.mission.quest.words["child_hopes"] = ["Hello[, {hero}|]."]
+	eq(w.mission.quest.next_line(w, "child_hopes"), "Hello, Anna.", "the child heard it, too")
+	# In another game nobody knows them.
+	var saved := SavedGame.from_bytes(SavedGame.of(w).to_bytes())
+	eq([saved.hero_name(), saved.known_to], ["Anna", [Mission.HOUSEHOLD]], "saved")
+	check(saved.place.ends_with("'s farm"), "where they are: " + saved.place)
+	w.acquaintances.reset()
+	eq(w.mission.quest.next_line(w, "child_hopes"), "Hello.", "a stranger")
 
 
 func test_the_shield_comes_with_a_lesson() -> void:
@@ -699,7 +724,7 @@ func test_nobody_looks_for_a_pet_that_is_home() -> void:
 	w.mission.story.erase("farewell")
 	w.mission.story["lines"] = 0
 	w.mission.settle(w)
-	var goodbyes: Array = w.mission.story["farewell"]
+	var goodbyes := (w.mission.story["farewell"] as Array).map(func(l: String) -> String: return Acquaintances.fill(l, ""))
 	for i: int in 6:
 		_tap(w)
 		_read(w)
