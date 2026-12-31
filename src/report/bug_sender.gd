@@ -15,7 +15,7 @@ const BLOCKED := "you can't send any"
 const FOR_ALL: Array[String] = [NO_CONNECTION, SIGNED_OUT, WAITING, BLOCKED]
 
 ## Where the server is (tests: a stand-in), where the pass is and where the reports wait.
-var server: String = "https://pixel-rpg-server.netlify.app"
+var server: String = "https://faethorne.indigosquall.com"
 var pass_path: String = ReportPass.PATH
 var folder: String = BugReport.FOLDER
 var _busy: bool = false
