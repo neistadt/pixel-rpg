@@ -332,9 +332,9 @@ func _draw_boat(on: Node2D, sea: Vector2) -> void:
 	var grip := boat + Vector2(-3.0, -2.0).rotated(-tilt)
 	var blade := grip + Vector2(15.0 + 7.0 * pull, 13.0 + 4.0 * cos(t * 2.6))
 	var wood := Color("#2a1b1e") * light
-	_line(on, grip, blade, 3, wood)
+	pixel_line(on, grip, blade, 3, wood)
 	on.draw_rect(Rect2(blade.round() - Vector2(3.0, 2.0), Vector2(7.0, 8.0)), wood)
-	_line(on, grip, blade, 1, Color("#ddb583") * light)
+	pixel_line(on, grip, blade, 1, Color("#ddb583") * light)
 	on.draw_rect(Rect2(blade.round() - Vector2(2.0, 1.0), Vector2(5.0, 6.0)), Color("#c08e5c") * light)
 
 
@@ -354,7 +354,7 @@ func _draw_wisps(on: Node2D, sea: Vector2, front: bool) -> void:
 			var at := sea + Vector2(cos(t * 1.3 + sin(t * 2.1) * 0.9) * reach * 1.25, -22.0 + sin(t * 1.9 + i) * reach * 0.62 + sin(t * 5.3) * 5.0)
 			var along := float(k) / WISP_LENGTH
 			if k < WISP_LENGTH - 1:
-				_line(on, last, at, 3 if along < 0.2 else 2 if along < 0.55 else 1, ramp[mini(3, floori(along * 4.0))])
+				pixel_line(on, last, at, 3 if along < 0.2 else 2 if along < 0.55 else 1, ramp[mini(3, floori(along * 4.0))])
 			last = at
 
 
@@ -389,18 +389,18 @@ func _bolt(on: Node2D, rng: RandomNumberGenerator, from: Vector2, to: Vector2, w
 		points.append(from.lerp(to, float(i) / steps) + Vector2(rng.randf_range(-8.0, 8.0), rng.randf_range(-3.0, 3.0)))
 	points.append(to)
 	for i: int in steps:
-		_line(on, points[i], points[i + 1], wide, edge)
+		pixel_line(on, points[i], points[i + 1], wide, edge)
 		if i > 0 and rng.randf() < 0.3:
 			var end := points[i] + Vector2(rng.randf_range(-26.0, 26.0), rng.randf_range(8.0, 24.0))
 			var bend := points[i].lerp(end, 0.5) + Vector2(rng.randf_range(-5.0, 5.0), 0.0)
-			_line(on, points[i], bend, maxi(1, wide - 2), edge)
-			_line(on, bend, end, 1, edge)
+			pixel_line(on, points[i], bend, maxi(1, wide - 2), edge)
+			pixel_line(on, bend, end, 1, edge)
 	for i: int in steps:
-		_line(on, points[i], points[i + 1], maxi(1, wide - 2), core)
+		pixel_line(on, points[i], points[i + 1], maxi(1, wide - 2), core)
 
 
 ## A line of whole pixels, [param wide] across.
-func _line(on: Node2D, from: Vector2, to: Vector2, wide: int, color: Color) -> void:
+static func pixel_line(on: Node2D, from: Vector2, to: Vector2, wide: int, color: Color) -> void:
 	var a := from.round()
 	var b := to.round()
 	var n := maxi(1, roundi(maxf(absf(b.x - a.x), absf(b.y - a.y))))
