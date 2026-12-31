@@ -1,12 +1,12 @@
 class_name TuningPanel
 extends PanelContainer
-## Dev-only tuning panel, built in code with Godot's UI controls. Values apply live and are
+## Dev-only tuning panel ([DevTools]), built in code with Godot's UI controls. Players have [SettingsPanel]. Values apply live and are
 ## saved on the device. Themed tabs (wrapping onto several rows) pick which group of
 ## controls the scrolling list shows; the last tab opened is remembered.
 
 ## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
 const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash", "Levels",
-		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies", "Settings"]
+		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies"]
 
 var _game: GameView
 var _ui_scale: float
@@ -255,6 +255,10 @@ func _tab_juice() -> void:
 	_toggle("Footsteps inside dungeons too", "steps_inside")
 	_slider("Birds volume (0 = off)", 0.0, 1.0, 0.05, "bird_volume")
 	_slider("Animals volume (0 = off)", 0.0, 1.0, 0.05, "animal_volume")
+	# Sound lags on some Android phones (the system adds its own delay): this shows how much.
+	var delay := Label.new()
+	delay.text = "Sound delay on this device: %d ms" % roundi(AudioServer.get_output_latency() * 1000.0)
+	_col.add_child(delay)
 
 
 func _tab_lighting() -> void:
@@ -403,96 +407,6 @@ func _tab_enemies() -> void:
 		visible = false
 	))
 	_col.add_child(boss_row)
-
-
-func _tab_settings() -> void:
-	var settings := _game.settings()
-	_col.add_child(TouchControls.TuneToggle.new("Attack button on the left (left-handed)",
-		settings.attack_side == ControlsLayout.Side.LEFT, _ui_scale, func(on: bool) -> void:
-			settings.attack_side = ControlsLayout.Side.LEFT if on else ControlsLayout.Side.RIGHT
-			settings.save()
-			_game.relayout()
-	))
-	_col.add_child(TouchControls.TuneToggle.new("Vibrate on attack", settings.haptics, _ui_scale,
-		func(on: bool) -> void:
-			settings.haptics = on
-			settings.save()
-	))
-	_col.add_child(TouchControls.TuneToggle.new("Sound effects", settings.sound, _ui_scale,
-		func(on: bool) -> void:
-			settings.sound = on
-			settings.save()
-			_game.apply_sound_settings()
-	))
-	# Sound lags on some Android phones (the system adds its own delay): this shows how much.
-	var delay := Label.new()
-	delay.text = "Sound delay on this device: %d ms" % roundi(AudioServer.get_output_latency() * 1000.0)
-	_col.add_child(delay)
-	var volume_title := "Effects volume"
-	_col.add_child(TouchControls.TuneSlider.new(0.0, 1.0, 0.05, settings.sfx_volume, _ui_scale,
-		func(v: float) -> String:
-			settings.sfx_volume = v
-			settings.save()
-			_game.apply_sound_settings()
-			_game.play_sound("pickup")
-			return "%s: %s" % [volume_title, _format(v, 0.05)],
-		"%s: %s" % [volume_title, _format(settings.sfx_volume, 0.05)]))
-	_bug_settings()
-	var margin_title := "Screen edge margin (curved corners)"
-	_col.add_child(TouchControls.TuneSlider.new(0.0, 0.1, 0.01, settings.edge_margin, _ui_scale,
-		func(v: float) -> String:
-			settings.edge_margin = v
-			settings.save()
-			_game.relayout()
-			return "%s: %s" % [margin_title, _format(v, 0.01)],
-		"%s: %s" % [margin_title, _format(settings.edge_margin, 0.01)]))
-
-
-## Signing in to send bug reports ([ReportPass]), and how hard to shake for one. Without having signed in there is no shaking.
-func _bug_settings() -> void:
-	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
-	if bugs == null:
-		return
-	if not bugs.signed_in.is_connected(_on_signed_in):
-		bugs.signed_in.connect(_on_signed_in)
-	var state := Label.new()
-	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.text = "Bug reports and ideas: on. Shake the phone to send one" if bugs.has_pass() else "Bug reports and ideas: off. Sign in to send them by shaking the phone"
-	_col.add_child(state)
-	if bugs.has_pass():
-		var settings := _game.settings()
-		var shake_title := "Shake the phone this hard to report a bug (g; 0 = off)"
-		_col.add_child(TouchControls.TuneSlider.new(0.0, 4.0, 0.25, settings.shake_force, _ui_scale,
-			func(v: float) -> String:
-				settings.shake_force = v
-				settings.save()
-				return "%s: %s" % [shake_title, _format(v, 0.25)],
-			"%s: %s" % [shake_title, _format(settings.shake_force, 0.25)]))
-		_col.add_child(_button("Sign out on this phone", func() -> void:
-			bugs.sign_out()
-			_show_tab(_tab)
-		))
-		return
-	var unfinished := ReportPass.unfinished()
-	if unfinished == "":
-		_col.add_child(_button("Sign in", func() -> void:
-			bugs.begin_sign_in()
-			_show_tab(_tab)
-		))
-		return
-	state.text = "Your letters are %s. The page in the browser asks whether they are the same. Come back here when you are done." % ReportPass.code(unfinished)
-	_col.add_child(_button("Open the sign-in page", func() -> void:
-		# From now on there is time again. If that had run out there are new letters to look at first.
-		if bugs.begin_sign_in() == ReportPass.code(unfinished):
-			bugs.open_sign_in_page()
-		else:
-			_show_tab(_tab)
-	))
-
-
-func _on_signed_in() -> void:
-	if is_visible_in_tree():
-		_show_tab(_tab)
 
 
 func _mode_picker() -> void:

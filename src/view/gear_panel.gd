@@ -1,6 +1,6 @@
 class_name GearPanel
 extends PanelContainer
-## Dev-only gear screen: the melee and ranged weapon sets, arrows to switch each slot between
+## Dev-only gear screen ([DevTools]): the melee and ranged weapon sets, arrows to switch each slot between
 ## the data's variants, up/down arrows to tweak their properties, and the quiver's arrow count
 ## (with a Fill button for testing). Saved on the device.
 

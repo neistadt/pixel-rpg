@@ -60,7 +60,8 @@ Keep it current when something important changes.
   thumbs (`src/view/touch_controls.gd`): a tap flips a big switch, only a sideways drag moves
   a slider, and up/down drags just scroll. Themed tabs (wrapping rows, `TuningPanel.TABS`,
   one `_tab_<name>()` builder each) pick the group shown; the last tab is remembered in
-  settings. New controls go in the fitting tab; rows must wrap, never widen the panel
+  settings. Only David and testers he picks have it, GEAR, LOG and BOT RUNS (Dec 31, `docs/bug-reports.md`, "Who gets the dev tools");
+  what every player may set (sound, left-handed, signing in...) is in `SettingsPanel`, from the title and the hero's menu. New controls go in the fitting tab; rows must wrap, never widen the panel
   (portrait phones cut off the right side otherwise).
 - HUD text, the TUNE button and the attack button stay inside the system safe area (notch)
   plus a "Screen edge margin" setting for curved corners; the hero is centered in that area. Defaults live in
