@@ -16,11 +16,11 @@ import sys
 
 REPO = "neistadt/pixel-rpg"
 LABELS = ["in-game bug", "in-game idea"]
-SERVER = "https://pixel-rpg-server.netlify.app"
+SERVER = "https://faethorne.indigosquall.com"
 STATES = {"new": "NEW", "approved": "approved", "progress": "in progress", "fixed": "fixed", "done": "done", "declined": "declined"}
 NAME = re.compile(r"[a-z0-9_-]{1,40}\.(?:webp|run|json|txt)")
 # As the server links them. Nothing else in an issue is fetched, whoever wrote it.
-FILE = re.compile(re.escape(SERVER) + r"/reports/[0-9a-f]{32}/([a-z0-9_-]+\.(?:webp|run|json|txt))\b")
+FILE = re.compile(r"https://(?:faethorne\.indigosquall\.com|pixel-rpg-server\.netlify\.app)/reports/[0-9a-f]{32}/([a-z0-9_-]+\.(?:webp|run|json|txt))\b")
 # Where the first reports have theirs (up to Dec 25, 2026). Goes with the branch once those are done.
 OLD_FILE = re.compile(rf"https://(?:github\.com/{REPO}/blob|raw\.githubusercontent\.com/{REPO})/bug-reports/(\d+/(?:bug\.run|screen\.webp))")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
