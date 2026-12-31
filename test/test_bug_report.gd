@@ -160,7 +160,6 @@ func test_the_popup_says_bug_or_idea() -> void:
 	var said: Array[Array] = []
 	view.written.connect(func(title: String, _words: String, is_idea: bool, with_more: bool) -> void: said.append([title, is_idea, with_more]))
 	view._has_play = false
-	view._is_private = true
 	view.choose(false)
 	check(view._note.text.contains(BugReportView.PRIVATE) and view._note.text.contains(BugReportView.NOTHING_TO_SHOW), "who reads it, and that nothing goes along")
 	view._title.text = "A dragon"
@@ -243,12 +242,11 @@ func test_signing_in() -> void:
 		s.answers = [answer]
 		bugs.finish_sign_in()
 		check(not bugs.has_pass() and ReportPass.unfinished() == new_pass, "not yet")
-	s.answers = [[200, {"name": "Ann", "state": "waiting", "private": true}]]
+	s.answers = [[200, {"name": "Ann", "state": "waiting"}]]
 	bugs.finish_sign_in()
-	check(ReportPass.is_private(), "only David reads hers")
 	check(bugs.has_pass() and ReportPass.read() == new_pass and ReportPass.unfinished() == "", "signed in")
 	bugs.sign_out()
-	check(not bugs.has_pass() and ReportPass.read() == "" and not ReportPass.is_private(), "signed out")
+	check(not bugs.has_pass() and ReportPass.read() == "", "signed out")
 	bugs.begin_sign_in()
 	s.answers = [[200, {"name": "Ann", "state": "blocked"}]]
 	bugs.finish_sign_in()

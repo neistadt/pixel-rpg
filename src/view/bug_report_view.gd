@@ -10,8 +10,7 @@ signal written(title: String, words: String, is_idea: bool, with_more: bool)
 
 const INCLUDE := "Include my world and my last minutes"
 const INCLUDE_PICTURE := "Include a picture of my screen"
-const PUBLIC := "Everybody can read it on GitHub, with your name there."
-const PRIVATE := "Only David can read it."
+const PRIVATE := "Only David can read it, unless he publishes it."
 const BUG_WORDS := "What happened? What should have happened?"
 const IDEA_WORDS := "What would you like in the game?"
 const NOTHING_TO_SHOW := "There is no game to include from here."
@@ -29,7 +28,6 @@ var _words: TextEdit
 var _include: MarginContainer
 var _with_more: bool = true
 var _has_play: bool = false
-var _is_private: bool = false
 var _is_idea: bool = false
 var _kinds: HBoxContainer
 var _note: Label
@@ -130,12 +128,11 @@ static func button(text: String, fill: Color, ink: Color, ui_scale: float, press
 	return b
 
 
-## Opens it. [param has_play]: there is a game whose last moments could go along. [param is_private]: only David will read it.
-func open(has_play: bool, is_private: bool) -> void:
+## Opens it. [param has_play]: there is a game whose last moments could go along.
+func open(has_play: bool) -> void:
 	_title.text = ""
 	_words.text = ""
 	_has_play = has_play
-	_is_private = is_private
 	choose(false)
 	_check()
 	visible = true
@@ -155,8 +152,7 @@ func choose(is_idea: bool) -> void:
 	_with_more = is_idea or _has_play
 	if _with_more:
 		_include.add_child(TouchControls.TuneToggle.new(INCLUDE_PICTURE if is_idea else INCLUDE, true, _ui_scale, func(on: bool) -> void: _with_more = on))
-	var who := PRIVATE if _is_private else PUBLIC
-	_note.text = who if _with_more else NOTHING_TO_SHOW + " " + who
+	_note.text = PRIVATE if _with_more else NOTHING_TO_SHOW + " " + PRIVATE
 
 
 ## A line at the top of the screen for a moment, once the popup is gone.

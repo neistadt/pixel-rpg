@@ -1,10 +1,9 @@
 class_name BugSender
 extends Node
-## Sends the [BugReport]s kept on the device to the server (github.com/neistadt/pixel-rpg-server), which files David's on GitHub
-## and keeps everybody else's for him. It lets this phone in by its [ReportPass]. A report is deleted once all of it is there. A lost connection in the middle neither loses it nor
+## Sends the [BugReport]s kept on the device to the server (github.com/neistadt/pixel-rpg-server), which keeps them for David. It lets this phone in by its [ReportPass]. A report is deleted once all of it is there. A lost connection in the middle neither loses it nor
 ## sends it twice: the server knows it by its id and goes on where it stopped.
 
-## A report went through (its number at the server, or its issue's), or nothing more is sent for now and why.
+## A report went through (its number at the server), or nothing more is sent for now and why.
 signal sent(number: int)
 signal stopped(why: String)
 
@@ -19,8 +18,6 @@ const FOR_ALL: Array[String] = [NO_CONNECTION, SIGNED_OUT, WAITING, BLOCKED]
 var server: String = "https://pixel-rpg-server.netlify.app"
 var pass_path: String = ReportPass.PATH
 var folder: String = BugReport.FOLDER
-## Only David can read what is sent from here ([method check] finds out).
-var is_private: bool = false
 var _busy: bool = false
 
 
@@ -74,7 +71,6 @@ func _send(path: String) -> String:
 func check(new_pass: String) -> String:
 	var me: Array = await _ask(HTTPClient.METHOD_GET, "/api/me", {}, new_pass)
 	var said := me[1] as Dictionary
-	is_private = said.get("private") == true
 	if int(me[0]) == 200 and said.get("state") == "approved":
 		return ""
 	return why_not(403 if int(me[0]) == 200 else int(me[0]), said)

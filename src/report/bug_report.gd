@@ -1,8 +1,8 @@
 class_name BugReport
 extends RefCounted
 ## A bug or an idea that a player sends from the game: their words, what they were playing on and, unless they say no, files. With a bug
-## that is all that is needed to see it again, and what happened last; with an idea only the picture. David's become GitHub issues,
-## everybody else's stay on the server for him; `scripts/bug_report.py` gets both (docs/bug-reports.md).
+## that is all that is needed to see it again, and what happened last; with an idea only the picture. The server keeps them
+## for David alone; `scripts/bug_report.py` gets them (docs/bug-reports.md).
 ##
 ## This only writes it and keeps it on the device; [BugSender] sends it.
 

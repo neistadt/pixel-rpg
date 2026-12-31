@@ -30,7 +30,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(GROUP)
 	add_child(sender)
-	sender.sent.connect(func(number: int) -> void: _say("Report sent: #%d" % number))
+	sender.sent.connect(func(number: int) -> void: _say("Sent to David: report %d" % number))
 	sender.stopped.connect(func(why: String) -> void: _say("Report kept for later: " + why))
 
 
@@ -59,7 +59,7 @@ func has_crash() -> bool:
 func ask_about_crash() -> void:
 	if _crash_view != null:
 		return
-	_crash_view = CrashReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0), ReportPass.is_private())
+	_crash_view = CrashReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
 	_crash_view.closed.connect(func() -> void:
 		_crash_view.queue_free()
 		_crash_view = null
@@ -111,10 +111,6 @@ func finish_sign_in() -> void:
 	if why == BugSender.BLOCKED:
 		_say("Signed in, but you can't send reports")
 	elif ReportPass.keep(new_pass):
-		if sender.is_private:
-			ReportPass.keep("yes", ReportPass.PRIVATE_PATH)
-		else:
-			ReportPass.forget(ReportPass.PRIVATE_PATH)
 		_has_pass = true
 		_say("Signed in. Shake the phone to report a bug or an idea" if why == "" else "Signed in. Your reports are sent once David has approved you")
 		sender.send_all()
@@ -123,7 +119,6 @@ func finish_sign_in() -> void:
 
 func sign_out() -> void:
 	ReportPass.forget()
-	ReportPass.forget(ReportPass.PRIVATE_PATH)
 	_has_pass = false
 
 
@@ -154,7 +149,7 @@ func open(keyboard: int = 0) -> void:
 		game.let_go()
 	# Screenshots are taken by a node that would stop too.
 	get_tree().paused = ui_scale <= 0.0
-	_view.open(game != null and (game.has_recent_play() or keyboard > 0), ReportPass.is_private())
+	_view.open(game != null and (game.has_recent_play() or keyboard > 0))
 
 
 ## Dev screenshots.

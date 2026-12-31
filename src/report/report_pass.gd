@@ -7,8 +7,6 @@ extends RefCounted
 const PATH := "user://report_pass"
 ## A pass waits here until somebody has signed in with it: the app may be closed while the browser is open.
 const NEW_PATH := "user://report_pass_new"
-## Is there while only David can read what this phone sends. Without it reports are public issues: those are his own.
-const PRIVATE_PATH := "user://report_pass_private"
 const BEGINS := "prpg_"
 const LETTERS := "abcdefghijklmnopqrstuvwxyz234567"
 const CODE_LETTERS := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -48,10 +46,6 @@ static func keep(what: String, path: String = PATH) -> bool:
 static func forget(path: String = PATH) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
-
-
-static func is_private() -> bool:
-	return FileAccess.file_exists(PRIVATE_PATH)
 
 
 ## The pass somebody is signing in with, or "".
