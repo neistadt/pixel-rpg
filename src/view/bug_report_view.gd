@@ -1,15 +1,19 @@
 class_name BugReportView
 extends CanvasLayer
-## The popup to report a bug, over whatever is on the screen (David, Dec 24): a title, what happened, and whether the
-## world and the last half minute go along (yes, unless the player says no). Everything under it stands still.
+## The popup to report a bug or send an idea (David, Dec 27), over whatever is on the screen (David, Dec 24): which of the two, a title,
+## what happened, and whether the world and the last half minute, or for an idea the picture, go along (yes, unless the player says no). Everything under it stands still.
 ## With the keyboard up it makes do with what is left of the screen.
 
 signal closed
-## [param with_play]: the world and the last half minute may go along.
-signal written(title: String, words: String, with_play: bool)
+## [param with_more]: the world and the last half minute may go along, or the picture if it is an idea.
+signal written(title: String, words: String, is_idea: bool, with_more: bool)
 
 const INCLUDE := "Include my world and my last minutes"
-const PUBLIC := "Everybody can read reports on GitHub, with your name there."
+const INCLUDE_PICTURE := "Include a picture of my screen"
+const PUBLIC := "Everybody can read it on GitHub, with your name there."
+const PRIVATE := "Only David can read it."
+const BUG_WORDS := "What happened? What should have happened?"
+const IDEA_WORDS := "What would you like in the game?"
 const NOTHING_TO_SHOW := "There is no game to include from here."
 
 var _ui_scale: float
@@ -23,7 +27,11 @@ var _told := CanvasLayer.new()
 var _words: TextEdit
 ## Where the switch goes, and what it says.
 var _include: MarginContainer
-var _with_play: bool = true
+var _with_more: bool = true
+var _has_play: bool = false
+var _is_private: bool = false
+var _is_idea: bool = false
+var _kinds: HBoxContainer
 var _note: Label
 var _done: Button
 var _cancel: Button
@@ -55,22 +63,17 @@ func _init(ui_scale: float) -> void:
 	fields.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	fields.add_theme_constant_override("separation", int(8 * ui_scale))
 	_box.add_child(fields)
-	var first := HBoxContainer.new()
-	fields.add_child(first)
-	var prefix := Label.new()
-	prefix.text = BugReport.TITLE_PREFIX.strip_edges()
-	prefix.add_theme_color_override("font_color", Color.html("#ffcd75"))
-	first.add_child(prefix)
+	_kinds = HBoxContainer.new()
+	_kinds.add_theme_constant_override("separation", int(8 * ui_scale))
+	fields.add_child(_kinds)
 	_title = LineEdit.new()
 	_title.placeholder_text = "Title"
 	_title.max_length = BugReport.MOST_TITLE
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.custom_minimum_size = Vector2(0, 44 * ui_scale)
 	_title.text_changed.connect(func(_t: String) -> void: _check())
 	_title.text_submitted.connect(func(_t: String) -> void: _words.grab_focus())
-	first.add_child(_title)
+	fields.add_child(_title)
 	_words = TextEdit.new()
-	_words.placeholder_text = "What happened? What should have happened?"
 	_words.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_words.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_words.custom_minimum_size = Vector2(0, 56 * ui_scale)
@@ -86,7 +89,7 @@ func _init(ui_scale: float) -> void:
 	buttons.add_child(_cancel)
 	_done = button("Send", Color.html("#ffcd75"), Color.html("#1a1c2c"), ui_scale, func() -> void:
 		close()
-		written.emit(_title.text, _words.text, _with_play)
+		written.emit(_title.text, _words.text, _is_idea, _with_more)
 	)
 	buttons.add_child(_done)
 	_include = MarginContainer.new()
@@ -127,20 +130,33 @@ static func button(text: String, fill: Color, ink: Color, ui_scale: float, press
 	return b
 
 
-## Opens it. [param has_play]: there is a game whose last moments could go along.
-func open(has_play: bool) -> void:
+## Opens it. [param has_play]: there is a game whose last moments could go along. [param is_private]: only David will read it.
+func open(has_play: bool, is_private: bool) -> void:
 	_title.text = ""
 	_words.text = ""
-	_with_play = has_play
-	for old: Node in _include.get_children():
-		old.queue_free()
-	if has_play:
-		_include.add_child(TouchControls.TuneToggle.new(INCLUDE, true, _ui_scale, func(on: bool) -> void: _with_play = on))
-	_note.text = PUBLIC if has_play else NOTHING_TO_SHOW + " " + PUBLIC
+	_has_play = has_play
+	_is_private = is_private
+	choose(false)
 	_check()
 	visible = true
 	_lay_out()
 	_title.grab_focus()
+
+
+## A bug or an idea? What was typed stays.
+func choose(is_idea: bool) -> void:
+	_is_idea = is_idea
+	for old: Node in _kinds.get_children() + _include.get_children():
+		old.queue_free()
+	for idea: bool in [false, true]:
+		var is_it := idea == is_idea
+		_kinds.add_child(button("Idea" if idea else "Bug", Color.html("#ffcd75" if is_it else "#333c57"), Color.html("#1a1c2c" if is_it else "#f4f4f4"), _ui_scale, choose.bind(idea)))
+	_words.placeholder_text = IDEA_WORDS if is_idea else BUG_WORDS
+	_with_more = is_idea or _has_play
+	if _with_more:
+		_include.add_child(TouchControls.TuneToggle.new(INCLUDE_PICTURE if is_idea else INCLUDE, true, _ui_scale, func(on: bool) -> void: _with_more = on))
+	var who := PRIVATE if _is_private else PUBLIC
+	_note.text = who if _with_more else NOTHING_TO_SHOW + " " + who
 
 
 ## A line at the top of the screen for a moment, once the popup is gone.

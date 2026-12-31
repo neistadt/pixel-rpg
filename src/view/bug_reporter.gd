@@ -30,8 +30,8 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_to_group(GROUP)
 	add_child(sender)
-	sender.sent.connect(func(number: int) -> void: _say("Bug report sent: #%d" % number))
-	sender.stopped.connect(func(why: String) -> void: _say("Bug report kept for later: " + why))
+	sender.sent.connect(func(number: int) -> void: _say("Report sent: #%d" % number))
+	sender.stopped.connect(func(why: String) -> void: _say("Report kept for later: " + why))
 
 
 func _ready() -> void:
@@ -59,7 +59,7 @@ func has_crash() -> bool:
 func ask_about_crash() -> void:
 	if _crash_view != null:
 		return
-	_crash_view = CrashReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
+	_crash_view = CrashReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0), ReportPass.is_private())
 	_crash_view.closed.connect(func() -> void:
 		_crash_view.queue_free()
 		_crash_view = null
@@ -109,16 +109,21 @@ func finish_sign_in() -> void:
 		return
 	ReportPass.forget(ReportPass.NEW_PATH)
 	if why == BugSender.BLOCKED:
-		_say("Signed in, but you can't send bug reports")
+		_say("Signed in, but you can't send reports")
 	elif ReportPass.keep(new_pass):
+		if sender.is_private:
+			ReportPass.keep("yes", ReportPass.PRIVATE_PATH)
+		else:
+			ReportPass.forget(ReportPass.PRIVATE_PATH)
 		_has_pass = true
-		_say("Signed in. Shake the phone to report a bug" if why == "" else "Signed in. Bug reports are sent once you are approved")
+		_say("Signed in. Shake the phone to report a bug or an idea" if why == "" else "Signed in. Your reports are sent once David has approved you")
 		sender.send_all()
 	signed_in.emit()
 
 
 func sign_out() -> void:
 	ReportPass.forget()
+	ReportPass.forget(ReportPass.PRIVATE_PATH)
 	_has_pass = false
 
 
@@ -149,7 +154,12 @@ func open(keyboard: int = 0) -> void:
 		game.let_go()
 	# Screenshots are taken by a node that would stop too.
 	get_tree().paused = ui_scale <= 0.0
-	_view.open(game != null and (game.has_recent_play() or keyboard > 0))
+	_view.open(game != null and (game.has_recent_play() or keyboard > 0), ReportPass.is_private())
+
+
+## Dev screenshots.
+func choose_idea() -> void:
+	_view.choose(true)
 
 
 func _make_view() -> void:
@@ -179,21 +189,17 @@ func close() -> bool:
 	return true
 
 
-func _on_written(title: String, words: String, with_play: bool) -> void:
-	if write(title, words, with_play).save() == "":
-		_say("The bug report could not be saved")
+func _on_written(title: String, words: String, is_idea: bool, with_more: bool) -> void:
+	if (write_idea(title, words, with_more) if is_idea else write(title, words, with_more)).save() == "":
+		_say("The report could not be saved")
 		return
-	_say("Sending the bug report...")
+	_say("Sending the report...")
 	sender.send_all()
 
 
 func write(title: String, words: String, with_play: bool) -> BugReport:
 	var game: GameView = screen.call() as GameView
-	var facts := {
-		"Build": build_number(),
-		"Device": device(),
-		"Screen": "%s (%s)" % [str(DisplayServer.window_get_size()), _name_of(game)],
-	}
+	var facts := _facts(game)
 	var run := game.recent_play() if with_play and game != null else null
 	var rows: Array[PlayLog.Row] = []
 	var along: Dictionary[String, PackedByteArray] = {}
@@ -212,6 +218,24 @@ func write(title: String, words: String, with_play: bool) -> BugReport:
 				along.erase(name)
 	_picture = null
 	return BugReport.write(title, words, facts, rows, along, "the player left it out" if not with_play and game != null and game.has_recent_play() else "there was none")
+
+
+## An idea needs no recording: the words and, unless the player says no, the picture.
+func write_idea(title: String, words: String, with_picture: bool) -> BugReport:
+	var along: Dictionary[String, PackedByteArray] = {}
+	var picture := _small(_picture) if with_picture else PackedByteArray()
+	if not picture.is_empty():
+		along["screen.webp"] = picture
+	_picture = null
+	return BugReport.write(title, words, _facts(screen.call() as GameView), [], along, "there was none" if with_picture else "the player left it out", true)
+
+
+func _facts(game: GameView) -> Dictionary:
+	return {
+		"Build": build_number(),
+		"Device": device(),
+		"Screen": "%s (%s)" % [str(DisplayServer.window_get_size()), _name_of(game)],
+	}
 
 
 static func build_number() -> int:

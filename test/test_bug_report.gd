@@ -97,9 +97,11 @@ func test_only_a_real_shake_counts() -> void:
 func test_every_title_starts_the_same() -> void:
 	eq(BugReport.title_of(" Hero stuck ", ""), "Hero stuck", "as typed")
 	eq(BugReport.title_of("[bug] Hero stuck", ""), "Hero stuck", "not twice")
+	eq(BugReport.title_of("[Idea] A dragon", ""), "A dragon", "nor the other one")
 	eq(BugReport.title_of("", "He fell\nand fell"), "He fell", "from the description")
 	eq(BugReport.title_of("", " "), BugReport.NO_TITLE, "nothing")
 	check(BugReport.write("Stuck", "", {}, [], {}).title == "[Bug] Stuck", "prefix")
+	check(BugReport.write("A dragon", "", {}, [], {}, "", true).title == "[Idea] A dragon", "an idea's")
 
 
 func _row(t: float, what: String) -> PlayLog.Row:
@@ -140,6 +142,35 @@ class PretendSender:
 	func _ask(_method: HTTPClient.Method, path: String, body: Dictionary, with_pass: String) -> Array:
 		asked.append([path, body, with_pass])
 		return answers.pop_front() if not answers.is_empty() else [201, {"number": 12}]
+
+
+func test_an_idea_brings_the_picture_and_nothing_else() -> void:
+	var bugs := BugReporter.new()
+	bugs.screen = func() -> Node: return bugs
+	for with_picture: bool in [true, false]:
+		bugs._picture = Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
+		var r := bugs.write_idea("A dragon", "To ride", with_picture)
+		eq([r.title, r.files.keys()], ["[Idea] A dragon", ["screen.webp"] if with_picture else []], "with the picture: %s" % with_picture)
+		check(r.body.begins_with("To ride") and r.body.contains("| Build |") and r.body.contains(BugReport.FILES) == with_picture, "what the server reads")
+	bugs.free()
+
+
+func test_the_popup_says_bug_or_idea() -> void:
+	var view := BugReportView.new(1.0)
+	var said: Array[Array] = []
+	view.written.connect(func(title: String, _words: String, is_idea: bool, with_more: bool) -> void: said.append([title, is_idea, with_more]))
+	view._has_play = false
+	view._is_private = true
+	view.choose(false)
+	check(view._note.text.contains(BugReportView.PRIVATE) and view._note.text.contains(BugReportView.NOTHING_TO_SHOW), "who reads it, and that nothing goes along")
+	view._title.text = "A dragon"
+	view._done.pressed.emit()
+	view.choose(true)
+	eq(view._title.text, "A dragon", "what was typed stays")
+	view._done.pressed.emit()
+	eq(said, [["A dragon", false, false], ["A dragon", true, true]] as Array[Array], "an idea can always bring the picture")
+	view._told.free()
+	view.free()
 
 
 func _waiting_report() -> BugReport:
@@ -212,11 +243,12 @@ func test_signing_in() -> void:
 		s.answers = [answer]
 		bugs.finish_sign_in()
 		check(not bugs.has_pass() and ReportPass.unfinished() == new_pass, "not yet")
-	s.answers = [[200, {"name": "Ann", "state": "waiting"}]]
+	s.answers = [[200, {"name": "Ann", "state": "waiting", "private": true}]]
 	bugs.finish_sign_in()
+	check(ReportPass.is_private(), "only David reads hers")
 	check(bugs.has_pass() and ReportPass.read() == new_pass and ReportPass.unfinished() == "", "signed in")
 	bugs.sign_out()
-	check(not bugs.has_pass() and ReportPass.read() == "", "signed out")
+	check(not bugs.has_pass() and ReportPass.read() == "" and not ReportPass.is_private(), "signed out")
 	bugs.begin_sign_in()
 	s.answers = [[200, {"name": "Ann", "state": "blocked"}]]
 	bugs.finish_sign_in()

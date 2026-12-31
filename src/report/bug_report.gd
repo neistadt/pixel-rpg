@@ -1,12 +1,13 @@
 class_name BugReport
 extends RefCounted
-## A bug a player reports from the game, as a GitHub issue: their words, what they were playing on, what happened last and,
-## unless they say no, files with what is needed to see it again. The server keeps those and links them in the issue;
-## `scripts/bug_report.py` gets them (docs/bug-reports.md).
+## A bug or an idea that a player sends from the game: their words, what they were playing on and, unless they say no, files. With a bug
+## that is all that is needed to see it again, and what happened last; with an idea only the picture. David's become GitHub issues,
+## everybody else's stay on the server for him; `scripts/bug_report.py` gets both (docs/bug-reports.md).
 ##
 ## This only writes it and keeps it on the device; [BugSender] sends it.
 
 const TITLE_PREFIX := "[Bug] "
+const IDEA_PREFIX := "[Idea] "
 const FOLDER := "user://bug_reports"
 const NO_TITLE := "No title"
 ## GitHub takes 256 and 65536 characters.
@@ -23,12 +24,12 @@ var files: Dictionary[String, PackedByteArray] = {}
 
 ## [param facts]: name -> text, for the table. [param rows]: what happened lately. [param along]: what goes along, empty if the player
 ## keeps it to themselves or there is nothing ([param why_not] says which).
-static func write(typed_title: String, words: String, facts: Dictionary, rows: Array[PlayLog.Row], along: Dictionary[String, PackedByteArray], why_not: String = "") -> BugReport:
+static func write(typed_title: String, words: String, facts: Dictionary, rows: Array[PlayLog.Row], along: Dictionary[String, PackedByteArray], why_not: String = "", is_idea: bool = false) -> BugReport:
 	var r := BugReport.new()
-	r.title = TITLE_PREFIX + title_of(typed_title, words)
+	r.title = (IDEA_PREFIX if is_idea else TITLE_PREFIX) + title_of(typed_title, words)
 	r.files = along
 	var text := words.strip_edges().left(MOST_WORDS)
-	var out: Array[String] = [text if text != "" else "_No description._", "", FILES if not along.is_empty() else "No recording: %s." % why_not, "", "| | |", "|---|---|"]
+	var out: Array[String] = [text if text != "" else "_No description._", "", FILES if not along.is_empty() else "No %s: %s." % ["picture" if is_idea else "recording", why_not], "", "| | |", "|---|---|"]
 	for key: String in facts:
 		out.append("| %s | %s |" % [key, _cell(str(facts[key]))])
 	if not along.is_empty() and not rows.is_empty():
@@ -42,8 +43,9 @@ static func write(typed_title: String, words: String, facts: Dictionary, rows: A
 ## What the player typed as a title, else the start of their description.
 static func title_of(typed: String, words: String) -> String:
 	var line := " ".join(typed.split("\n", false)).strip_edges()
-	if line.to_lower().begins_with(TITLE_PREFIX.strip_edges().to_lower()):
-		line = line.substr(TITLE_PREFIX.strip_edges().length()).strip_edges()
+	for prefix: String in [TITLE_PREFIX.strip_edges(), IDEA_PREFIX.strip_edges()]:
+		if line.to_lower().begins_with(prefix.to_lower()):
+			line = line.substr(prefix.length()).strip_edges()
 	if line == "":
 		line = words.strip_edges().get_slice("\n", 0).left(60).strip_edges()
 	return line.left(MOST_TITLE) if line != "" else NO_TITLE
