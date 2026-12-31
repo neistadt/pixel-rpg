@@ -1,6 +1,6 @@
 class_name ReportPass
 extends RefCounted
-## What lets this phone send bug reports ([BugSender]). The phone makes it up; signing in with GitHub in the browser tells the server
+## What lets this phone send bug reports ([BugSender]). The phone makes it up; signing in in the browser (Google, GitHub or a code from David) tells the server
 ## (github.com/neistadt/pixel-rpg-server) only its fingerprint and whose phone it is. From then on the pass counts, until David blocks the
 ## player or signs their phones out. It stays in the app's private storage: never in the repo, the app, a report or a log.
 

@@ -457,7 +457,7 @@ func _bug_settings() -> void:
 		bugs.signed_in.connect(_on_signed_in)
 	var state := Label.new()
 	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.text = "Bug reports: on. Shake the phone to send one" if bugs.has_pass() else "Bug reports: off. Sign in to send them by shaking the phone"
+	state.text = "Bug reports and ideas: on. Shake the phone to send one" if bugs.has_pass() else "Bug reports and ideas: off. Sign in to send them by shaking the phone"
 	_col.add_child(state)
 	if bugs.has_pass():
 		var settings := _game.settings()
@@ -475,7 +475,7 @@ func _bug_settings() -> void:
 		return
 	var unfinished := ReportPass.unfinished()
 	if unfinished == "":
-		_col.add_child(_button("Sign in with GitHub", func() -> void:
+		_col.add_child(_button("Sign in", func() -> void:
 			bugs.begin_sign_in()
 			_show_tab(_tab)
 		))

@@ -6,7 +6,7 @@ extends Node
 ## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--title [--manifest=<latest.json> --build=<installed>] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
-## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high)] [--crashed (what is asked after a crash)]
+## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]] [--crashed (what is asked after a crash)]
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -20,6 +20,8 @@ var _screenshot_frames: int = 0
 var _replay_from: float = -1.0
 ## Screenshots: how high the keyboard is under the popup to report a bug (px; -1 = no popup).
 var _report_keyboard: int = -1
+## The popup is about an idea.
+var _reports_idea: bool = false
 
 
 func _ready() -> void:
@@ -45,6 +47,7 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		if arg.begins_with("--report-bug"):
 			_bugs.ui_scale = 2.6
 			_report_keyboard = arg.trim_prefix("--report-bug").trim_prefix("=").to_int()
+	_reports_idea = args.has("--idea")
 	if args.has("--crashed"):
 		_bugs.ui_scale = 2.6
 		_bugs.ask_about_crash()
@@ -140,6 +143,8 @@ func _process(_delta: float) -> void:
 	_screenshot_frames += 1
 	if _report_keyboard >= 0 and _screenshot_frames == 120:
 		_bugs.open(_report_keyboard)
+		if _reports_idea:
+			_bugs.choose_idea()
 	var posed := game != null and game.pose != ""
 	if (posed and game.shot_ready) or (not posed and _screenshot_frames == 150) or _screenshot_frames == 590:
 		get_viewport().get_texture().get_image().save_png(_screenshot_path)

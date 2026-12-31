@@ -7,7 +7,7 @@ signal closed
 signal agreed
 
 const ASK := "The game crashed last time"
-const WHAT := "A report with your world and your last minutes helps to fix it. Everybody can read it on GitHub, with your name there."
+const WHAT := "A report with your world and your last minutes helps to fix it."
 
 
 func _init(ui_scale: float) -> void:
@@ -34,7 +34,7 @@ func _init(ui_scale: float) -> void:
 	ask.add_theme_color_override("font_color", Color.html("#ffcd75"))
 	box.add_child(ask)
 	var what := Label.new()
-	what.text = WHAT
+	what.text = "%s %s" % [WHAT, BugReportView.PRIVATE]
 	what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	what.add_theme_font_size_override("font_size", int(14 * ui_scale))
 	box.add_child(what)
