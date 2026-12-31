@@ -97,6 +97,7 @@ func test_mistakes_in_a_quest_are_found() -> void:
 	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["thanks"]["do"].append({"dance": true}), "isn't one of")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["thanks"]["do"].append({"mark": "moon"}), "no place 'moon'")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"][1]["when"] = [{"fact": "sheep_gone"}], "no fact 'sheep_gone'")
+	_rejected(func(d: Dictionary) -> void: _elder(d)["entries"][1]["when"] = [{"knows": "secret"}], "can't know 'secret'")
 	_rejected(func(d: Dictionary) -> void: _elder(d)["nodes"]["good"]["do"] = [{"start": "race"}], "nothing is said after 'race'")
 
 
@@ -252,7 +253,8 @@ func test_words_of_a_quest_are_picked_once() -> void:
 		different[str(words["lead"]) + str(words["where_to"])] = true
 		for key: String in book.quest.words():
 			for line: Variant in words[key] if words[key] is Array else [words[key]]:
-				check(not str(line).contains("{"), "all filled in: " + str(line))
+				for called: String in ["", "Anna"]:
+					check(not Acquaintances.fill(str(line), called).contains("{"), "all filled in: " + str(line))
 	check(different.size() > 15, "many ways to say it")
 	eq((book.roll(names, 1)["way"] as Array).size(), 6, "all of a list that is told line by line")
 	check(QuestBook.from(book.quest, {"lines": {"title": ["x"]}}) == null and PixelAssets.last_error.contains("without words"), "missing words are found")

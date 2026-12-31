@@ -4,8 +4,8 @@ extends RefCounted
 ## as graphs. It holds no words, only their keys, and no behavior, only conditions and effects from two
 ## fixed lists. [Quest] plays it, [QuestCheck] walks through all of it.
 
-const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "has", "holds", "left"]
-const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "start"]
+const CONDITIONS: Array[String] = ["stage", "fact", "race", "wears", "has", "holds", "left", "knows"]
+const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "start", "introduce"]
 ## What a goal looks like on the map: a cross at a place to go to, a green "!" where it can be turned
 ## in. Whoever has a quest to give is to get a yellow "?" (David, Dec 24), once there are more of them.
 const MARKS: Array[String] = ["spot", "turn_in"]
@@ -272,6 +272,8 @@ func _conditions(list: Array, where: String) -> Array[Term]:
 					_need(facts.has(one), "%s: no fact '%s'" % [where, one])
 				"wears":
 					_need(WORN.has(one), "%s: can't wear '%s'" % [where, one])
+				"knows":
+					_need(one == "name", "%s: can't know '%s'" % [where, one])
 				"has", "holds":
 					_need(OWNED.has(one), "%s: can't have '%s'" % [where, one])
 		out.append(t)
