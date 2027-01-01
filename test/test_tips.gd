@@ -39,6 +39,13 @@ func _run(w: GameWorld, seconds: float) -> void:
 		w.update(DT)
 
 
+## As [method GameView.swap_sets] does it.
+func _swap(w: GameWorld) -> void:
+	if w.gear.swap_set():
+		w.gear.give_to(w)
+		w.start_swap()
+
+
 func _foe(w: GameWorld, id: String, off: Vector2) -> Actors.Enemy:
 	var at := Vector2(w.player.x, w.player.y) + off * GridPhysics.TILE
 	var e := Actors.Enemy.new(w.def_by_id(id), at.x, at.y)
@@ -67,7 +74,7 @@ func test_each_scene_shows_the_move_it_teaches() -> void:
 			w.play_log.rows.clear()
 			w.tips.done.clear()
 			while player.age < t.scene.length - DT:
-				player.before_step(w, false, func() -> void: pass)
+				player.before_step(w, false, _swap.bind(w))
 				w.update(DT)
 				player.after_step(w)
 			check(w.tips.done.has(t.id), "%s, time %d: the move is made" % [t.id, round_no + 1])
@@ -76,11 +83,11 @@ func test_each_scene_shows_the_move_it_teaches() -> void:
 				check(hit, "%s, time %d: and it works" % [t.id, round_no + 1])
 			eq(w.player.hp, w.player.max_hp, t.id + ": nobody gets hurt")
 			# Starts over.
-			player.before_step(w, false, func() -> void: pass)
+			player.before_step(w, false, _swap.bind(w))
 			w.update(DT)
 			player.after_step(w)
 			while player.age >= t.scene.length - DT:
-				player.before_step(w, false, func() -> void: pass)
+				player.before_step(w, false, _swap.bind(w))
 				w.update(DT)
 				player.after_step(w)
 
@@ -234,3 +241,29 @@ func test_the_first_shield_from_anywhere_brings_the_tip_about_blocking() -> void
 	w.gear.find(w, "old_shield")
 	_run(w, 6.0)
 	check(w.tips.wanted != "block", "only once")
+
+
+func test_the_second_weapon_from_anywhere_brings_the_tip_about_swapping() -> void:
+	var w := _game(false)
+	_run(w, 1.0)
+	eq(w.tips.wanted, "", "one weapon, nothing to swap")
+	var foe := _foe(w, "wild_boar", Vector2(4.0, 0.0))
+	w.tips.seen["dash"] = true
+	w.tips.seen["swing"] = true
+	check(w.gear.find(w, "bow") and w.gear.has_two_weapons(), "found, in the empty place")
+	_run(w, 0.3)
+	eq(w.tips.wanted, "", "not in a fight")
+	w.enemies.erase(foe)
+	_run(w, 0.3)
+	eq(w.tips.wanted, "swap")
+	w.tips.read(w)
+	_run(w, 6.0)
+	check(w.tips.wanted != "swap", "only once")
+
+
+func test_who_swapped_already_is_not_told() -> void:
+	var w := _game(false)
+	w.gear.find(w, "bow")
+	_swap(w)
+	_run(w, 6.0)
+	check(w.tips.done.has("swap") and w.tips.wanted != "swap", "they know")
