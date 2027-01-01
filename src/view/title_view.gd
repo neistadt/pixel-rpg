@@ -8,8 +8,9 @@ extends PixelScreen
 ## seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
+## Top right are the player's settings, and with [DevTools] the bots' recorded runs.
 ## On the phone the top left corner copies a report of how the app last ended (see
-## [AppCrashReport]); it turns gold after a crash that wasn't copied yet, and sends it if the player signed in ([BugReporter]).
+## [AppCrashReport]); players only see it after a crash that wasn't copied yet, in gold, and sends it if the player signed in ([BugReporter]).
 
 signal continue_requested(game: SavedGame)
 signal heroes_requested
@@ -17,6 +18,8 @@ signal heroes_requested
 signal new_game_requested
 ## The recorded bot runs ([RunsView]).
 signal runs_requested
+## The player's settings ([SettingsView]).
+signal settings_requested
 
 ## The version from Google Play is updated by Play: it has no update button and no recorded bot runs.
 static var from_play: bool = OS.has_feature("play")
@@ -254,9 +257,7 @@ func _draw() -> void:
 
 	if _report != null:
 		_draw_report_button(size)
-
-	if not from_play:
-		_draw_runs_button(size)
+	_draw_right_corner(size)
 
 	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
 	_draw_text(_footer, Vector2(footer_x, footer_top), tiny, c_white)
@@ -407,6 +408,8 @@ func _draw_report_button(size: Vector2) -> void:
 	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
 	var crashed := _is_news and _report.latest_crash() > _settings.crash_seen
+	if not crashed and not _has_crash() and not DevTools.on():
+		return
 	var label := "CRASHED - COPY REPORT" if crashed else "APP REPORT"
 	if _has_crash():
 		crashed = true
@@ -420,16 +423,22 @@ func _draw_report_button(size: Vector2) -> void:
 	_choice_rects["report"] = rect.grow(6.0 * dp)
 
 
-## Top right, as small as the app report: the bots' recorded runs.
-func _draw_runs_button(size: Vector2) -> void:
+## Top right, as small as the app report: the settings, and under them the bots' recorded runs.
+func _draw_right_corner(size: Vector2) -> void:
 	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
 	var safe := DisplayServer.get_display_safe_area() if OS.has_feature("mobile") else Rect2i(Vector2i.ZERO, Vector2i(size))
-	var w := (PixelText.width(_font, "BOT RUNS") + 8.0) * unit
-	var at := Vector2(minf(size.x - 40.0 * dp, safe.end.x - 8.0 * dp) - w, maxf(40.0 * dp, safe.position.y + 8.0 * dp))
-	var rect := Rect2(at, Vector2(w, (float(_font.height) + 6.0) * unit))
-	_draw_box(rect, "BOT RUNS", unit, false)
-	_choice_rects["runs"] = rect.grow(6.0 * dp)
+	var end := Vector2(minf(size.x - 40.0 * dp, safe.end.x - 8.0 * dp), maxf(40.0 * dp, safe.position.y + 8.0 * dp))
+	var labels := {"settings": "SETTINGS"}
+	if DevTools.on() and not from_play:
+		labels["runs"] = "BOT RUNS"
+	for id: String in labels:
+		var label := str(labels[id])
+		var box := Vector2(PixelText.width(_font, label) + 8.0, _font.height + 6.0) * unit
+		var rect := Rect2(Vector2(end.x - box.x, end.y), box)
+		_draw_box(rect, label, unit, false)
+		_choice_rects[id] = rect.grow(6.0 * dp)
+		end.y += box.y + 12.0 * dp
 
 
 ## The seed of the game shown, or of the last world played (0 = none yet).
@@ -453,6 +462,8 @@ func _choose(key: String) -> void:
 		"copy":
 			DisplayServer.clipboard_set(str(_shown_seed()))
 			_copied_until = Time.get_ticks_msec() + 1500
+		"settings":
+			settings_requested.emit()
 		"runs":
 			runs_requested.emit()
 		"report":

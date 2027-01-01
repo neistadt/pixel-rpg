@@ -14,7 +14,7 @@ Players sign in, and **without that shaking does nothing** (David, Dec 24 and 25
 [`pixel-rpg-server`](https://github.com/neistadt/pixel-rpg-server) keeps the reports. David approves, names,
 blocks and signs out players on its page, and gets in with his own GitHub login.
 
-1. TUNE, Settings, "Sign in": the phone makes up its pass and shows four letters. The browser opens with the pass's fingerprint only.
+1. Settings (top right on the title, or in the menu behind the hero's face), "Sign in": the phone makes up its pass and shows four letters. The browser opens with the pass's fingerprint only.
 2. The player signs in there with Google or GitHub, or types a code that David made for them on the server's page (one phone, a week), and says that the letters are the same, so that nobody approves somebody else's phone.
 3. Back in the game it asks the server whether the pass counts now. A new player waits for David, unless they had a code; their reports wait
    on the phone.
@@ -28,6 +28,18 @@ there is no connection or the pass doesn't count, and go out with the next repor
 The server keeps the files. An issue that David publishes shows the picture and links the rest (David, Dec 25: hosted there, no walls of text and no
 action to tidy up). Anybody who can see the issue can open them. Files of reports that aren't
 published open only for David and Claude's key. If Netlify pauses the server, they can't be read until it is back.
+
+## Who gets the dev tools
+
+TUNE, GEAR, LOG, the debug map and overlay, BOT RUNS and the app report are only for David and whom he gives them to on the server's page (David,
+Dec 31: others play the game now). `DevTools` remembers on the phone what the server said:
+
+- When somebody signs in, and in the answer to every report. The game never asks just because it is opened (David), so it works offline, and taking the
+  tools away counts from that player's next report on. Signing out, or a pass that ended, takes them away too.
+- Without them the game's own TUNE values and gear count, and what was changed before stays saved for when they come back. A game
+  that is open keeps what it began with.
+- A report says which values its player really had, and is played again with those.
+- Run from the sources (screenshots, tests, bots) they are always there. `--player` shows the game as everybody else sees it.
 
 ## Crashes
 
@@ -89,5 +101,5 @@ menu, and at the moment of the report. On the same machine it plays back exactly
 
 ## Code
 
-`ShakeDetector` (how hard: TUNE Settings, 0 = off), `BugReport` (writes the issue), `CrashReport`, `BugSender` and `ReportPass`, in `src/report/`; `BugReporter`, `BugReportView` and `CrashReportView` in `src/view/`.
+`ShakeDetector` (how hard: Settings, 0 = never), `BugReport` (writes the issue), `CrashReport`, `BugSender` and `ReportPass`, in `src/report/`; `BugReporter`, `BugReportView` and `CrashReportView` in `src/view/`.
 `scripts/screenshot.sh ... --report-bug=900` shows the popup over a keyboard 900 px high.

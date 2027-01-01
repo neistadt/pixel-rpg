@@ -122,6 +122,8 @@ var up_button: Button
 ## Turns the debug map on or off, and tells whoever saves that: func().
 var debug_button: Button
 var debug_changed: Callable = Callable()
+## Is there a button for it ([DevTools])?
+var with_debug: bool = true
 var _menu: WarpMenu
 ## Switches the larger world's map to whose land is whose, once the hero knows.
 var lands_button: Button
@@ -206,17 +208,17 @@ func refresh(world: GameWorld, tuning: Tuning, screen: Vector2, safe: Rect2, uni
 		mini_rect = Rect2(roundf(safe.end.x - side - unit), safe.position.y + unit, side, side)
 	close_button.reset_size()
 	close_button.position = Vector2(safe.end.x - close_button.size.x, safe.position.y)
-	debug_button.visible = open and land.visible
+	debug_button.visible = open and land.visible and with_debug
 	debug_button.text = "DEBUG MAP: ON" if tuning.warp_map else "DEBUG MAP: OFF"
 	debug_button.reset_size()
 	debug_button.position = Vector2(safe.end.x - debug_button.size.x, close_button.position.y + close_button.size.y + unit * 3.0)
 	var told := world.land != null and (world.land.atlas.knows_owners or tuning.owners_on_map) and world.land.atlas.plan.has_owners()
 	if not told:
 		land.show_owners(false)
-	lands_button.visible = debug_button.visible and told
+	lands_button.visible = open and land.visible and told
 	lands_button.text = "LANDS: ON" if land.owners else "LANDS: OFF"
 	lands_button.reset_size()
-	lands_button.position = Vector2(safe.end.x - lands_button.size.x, debug_button.position.y + debug_button.size.y + unit * 3.0)
+	lands_button.position = Vector2(safe.end.x - lands_button.size.x, (debug_button if with_debug else close_button).get_rect().end.y + unit * 3.0)
 	# The larger world went away under the open map, or came.
 	if open and _opened_on_land != _on_land():
 		close()

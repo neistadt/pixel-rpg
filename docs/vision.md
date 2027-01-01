@@ -856,7 +856,7 @@ truth; propose changes via PR, don't silently diverge.
   numbers per sound in `assets/audio/sfx.json` (no audio files). Raw noise crackles "like fire"
   (David); `lowpass` softens it into water, as in the surf. Rules call
   `GameWorld.sound(id)`; `SoundFx` (view) plays the queue each frame on an "Effects" bus
-  (a "Music" bus exists for later). TUNE Settings: sound on/off and effects volume.
+  (a "Music" bus exists for later). Settings: sound on/off and effects volume.
   A sound can be put together from `layers`, and have `variants` for what is heard over and over.
 - Sounds outside (David, Dec 22: every surface a little different, never overpowering): each ground
   type names its footstep (`step` in terrain.json), played in time with the drawn walk
