@@ -648,7 +648,7 @@ func _draw_food_button(u: float) -> void:
 		return
 	var r := float(_layout.swap_radius)
 	_layout.place_food(_food_up)
-	var at := Vector2(_layout.swap_x, _layout.food_y)
+	var at := Vector2(_layout.food_x, _layout.food_y)
 	var fill := c_muted if _world.provisions.can_eat(_world) else c_shadow_dim
 	_draw_face(at, r, c_gold if _is_food_open() else fill, _textures.get("food:" + held[0].def.id, null), 1.3, 1.0, u)
 	_draw_count(at, r, _world.provisions.portions(), u)
