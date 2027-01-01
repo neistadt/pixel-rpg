@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "shatter",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#41A6F6",
+    "c": "#F4F4F4",
+    "d": "#73EFF7"
+  },
+  "pixels": [
+    "........aa........",
+    ".a.....abca.......",
+    "ada...abbca....aa.",
+    ".a...abbdcba..adda",
+    "....abbdcbbba..aa.",
+    "...abbddcbbbba....",
+    "...abddbcbbbbba...",
+    "...abddbcbbbbba...",
+    "...abddcbcbbbba...",
+    "..abbdbcbbccbba...",
+    "..abbdcbbbbbca....",
+    "..abbbcbbbbbba....",
+    "...abcbbbbbbba....",
+    "....acbbbbbbba..a.",
+    ".a..abbbbbbaa..ada",
+    "ada..abbbba.....a.",
+    ".a....abaa........",
+    ".......a.........."
+  ]
+}

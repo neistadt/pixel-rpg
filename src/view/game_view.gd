@@ -289,6 +289,7 @@ var _gear: GearPanel
 ## Where points are spent, the MENU's button to it, and the one on the HUD while there are
 ## points left (where it is, and the finger on it).
 var _stats: StatsView
+var _skills: SkillsView
 var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
 var _hero_menu: HeroMenu
@@ -314,6 +315,7 @@ var _child_for: String = ""
 var _talk_lift: float = 0.0
 var _neighbor_for: String = ""
 var _points_rect: Rect2 = Rect2()
+var _skill_rect: Rect2 = Rect2()
 var _points_index: int = -1
 var _gear_button: Button
 ## The minimap and world map, and the small button left of the minimap that TUNE, GEAR and
@@ -504,6 +506,13 @@ func _ready() -> void:
 		push_error("Bad spells: " + PixelAssets.last_error)
 	for spell: SpellDef in _world.magic.book:
 		_load_texture("spell:" + spell.id, "res://assets/" + spell.icon_path, {})
+	# Runs recorded before there were skills, and the tips, go on without.
+	var trees := _content("content/skills.json") if replay == null else replay.text("content/skills.json")
+	if trees != "" and demo == null:
+		_world.skills.book = SkillDef.parse(trees)
+		if _world.skills.book == null:
+			push_error("Bad skills: " + PixelAssets.last_error)
+		_world.skills.apply(_world)
 	_world.look = {"sex": sex, "race": race, "seed": look_seed, "name": called}
 	if live_bot != null:
 		_replayer = live_bot
@@ -825,9 +834,15 @@ func _build_ui() -> void:
 	_stats = StatsView.new(_font)
 	_stats.play = play_sound
 	_ui_layer.add_child(_stats)
+	_skills = SkillsView.new(_font)
+	_skills.play = play_sound
+	_skills.icon = _icon_at
+	_skills.dev = _dev
+	_ui_layer.add_child(_skills)
 	_hero_menu = HeroMenu.new(_font)
 	_hero_menu.play = play_sound
 	_hero_menu.points_wanted.connect(open_stats)
+	_hero_menu.skills_wanted.connect(open_skills)
 	_hero_menu.inventory_wanted.connect(open_inventory)
 	_hero_menu.tip_wanted.connect(show_tip)
 	_ui_layer.add_child(_hero_menu)
@@ -1215,6 +1230,9 @@ func close_map() -> bool:
 	if _stats.open:
 		_stats.close()
 		return true
+	if _skills.open:
+		_skills.close()
+		return true
 	if _inventory.open:
 		_inventory.back()
 		return true
@@ -1242,7 +1260,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _stats.open or _skills.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1284,6 +1302,20 @@ func _unit() -> float:
 func open_stats() -> void:
 	_release_controls()
 	_stats.show_for(_world)
+
+
+## The skill trees.
+func open_skills() -> void:
+	_release_controls()
+	_skills.show_for(_world)
+
+
+## A picture by its path in the assets, read once.
+func _icon_at(path: String) -> Texture2D:
+	var key := "at:" + path
+	if not _textures.has(key):
+		_load_texture(key, "res://assets/" + path, {})
+	return _textures.get(key, null)
 
 
 ## What the attack button shows, or null.
@@ -1387,7 +1419,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _skills.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1556,6 +1588,7 @@ func relayout() -> void:
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
 	_stats.refresh(_size, Rect2(_safe), _unit())
+	_skills.refresh(_size, Rect2(_safe), _unit())
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_quests.refresh(_size, Rect2(_safe), _unit())
@@ -1640,8 +1673,13 @@ func _update_cinematic(dt: float) -> void:
 	if _level_cue != "" and not _cinematic.showing():
 		_cinematic.start(_level_cue, _level_cue.trim_prefix("level:"))
 		var left := _world.stats.left(_world.leveling.level, tuning())
-		if left > 0:
+		var skills := _world.skills.any_to_learn(_world.leveling.level, tuning())
+		if left > 0 and skills:
+			_cinematic.subtitle = "New points and a skill!"
+		elif left > 0:
 			_cinematic.subtitle = "Spend your %s!" % ("%d points" % left if left > 1 else "new point")
+		elif skills:
+			_cinematic.subtitle = "Learn a skill!"
 		_level_cue = ""
 	_cinematic.bars = _opening.bars() if _opening != null else 0.0
 	_cinematic.darkness = _opening.darkness() if _opening != null else _world.mission.recovery.darkness()
@@ -1855,7 +1893,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _stats.open or _skills.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -1954,7 +1992,7 @@ func _step_world(dt: float) -> void:
 
 ## What makes the game stand still, for a crash report.
 func _menu_name() -> String:
-	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "spells": _spells.open, "travel": _travel.open,
+	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "skills": _skills.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "spells": _spells.open, "travel": _travel.open,
 		"tip": _tip.open, "lesson": _lesson.open, "TUNE": _panel.visible, "gear": _gear.visible, "log": _log.expanded}
 	for menu: String in menus:
 		if bool(menus[menu]):
@@ -2201,6 +2239,9 @@ func _input(event: InputEvent) -> void:
 	if _stats.open:
 		_stats.handle(event)
 		return
+	if _skills.open:
+		_skills.handle(event)
+		return
 	if _hero_menu.open:
 		_hero_menu.handle(event)
 		return
@@ -2225,7 +2266,7 @@ func _input(event: InputEvent) -> void:
 			for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 				if b.visible and b.get_global_rect().has_point(touch.position):
 					return
-			if _points_index < 0 and _points_rect.has_point(touch.position):
+			if _points_index < 0 and (_points_rect.has_point(touch.position) or _skill_rect.has_point(touch.position)):
 				_points_index = touch.index
 				return
 			if _map_index < 0 and _map.mini_rect.has_point(touch.position):
@@ -2239,7 +2280,7 @@ func _input(event: InputEvent) -> void:
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
-				_flick = Gestures.SpellFlick.new(touch.position, _layout.button_radius * 0.45, _weapon.spell_slots, _inward()) if _weapon.magic else null
+				_flick = Gestures.SpellFlick.new(touch.position, _layout.button_radius * 0.45, _world.magic.usable(_weapon).size(), _inward()) if _weapon.magic else null
 				_flick_at = touch.position
 				_swipe = Gestures.AttackSwipe.new(touch.position, _layout.button_radius * 0.9)
 				_press_attack()
@@ -2260,6 +2301,8 @@ func _input(event: InputEvent) -> void:
 				_points_index = -1
 				if _points_rect.has_point(touch.position):
 					open_stats()
+				elif _skill_rect.has_point(touch.position):
+					open_skills()
 			if touch.index == _map_index:
 				_map_index = -1
 				if _map.mini_rect.has_point(touch.position):
@@ -2294,7 +2337,7 @@ func _input(event: InputEvent) -> void:
 					_cast(Gestures.SpellFlick.LAST)
 				_note_act(HeroControls.RELEASE)
 				_world.release_attack()
-		elif key.pressed and _weapon.magic and key.keycode >= KEY_1 and key.keycode < KEY_1 + _weapon.spell_slots:
+		elif key.pressed and _weapon.magic and key.keycode >= KEY_1 and key.keycode < KEY_1 + _world.magic.usable(_weapon).size():
 			_press_attack()
 			_cast(key.keycode - KEY_1)
 			_note_act(HeroControls.RELEASE)
@@ -2333,7 +2376,7 @@ func _press_attack() -> void:
 ## Casts the spell in a slot, or the last one again ([Gestures.SpellFlick]'s answer).
 func _cast(slot: int) -> void:
 	var m := _world.magic
-	if slot == Gestures.SpellFlick.NONE or not m.open:
+	if slot == Gestures.SpellFlick.NONE or not m.open or slot >= m.usable(_weapon).size():
 		return
 	var id := m.on_tap(_weapon) if slot == Gestures.SpellFlick.LAST else m.usable(_weapon)[slot]
 	var number := m.book.find(m.find(id))
@@ -3204,8 +3247,8 @@ func _draw_archer(p: Actors.Player, origin: Vector2, s: float) -> void:
 func _draw_bow(pivot: Vector2, fc: Vector2, f: Vector2, k: int, origin: Vector2, s: float) -> void:
 	var p := _world.player
 	var level := _world.charge_level()
-	var full := p.holding and level >= _weapon.levels() and level > 0
-	var glint := p.holding and level > 0 and fmod(p.charge_time, _weapon.charge_time) < 0.12
+	var full := p.holding and level >= _world.charge_levels() and level > 0
+	var glint := p.holding and level > 0 and fmod(p.charge_time, _world.charge_step()) < 0.12
 	var source: Dictionary = _white_textures if glint else _textures
 	if source.has("weapon"):
 		var tex: Texture2D = source["weapon"]
@@ -3273,7 +3316,7 @@ func _draw_aim() -> void:
 	var dir := _world.shot_dir()
 	var start := Vector2(p.x, p.y + 4.0)
 	var target := _world.shot_target()
-	var length := _weapon.shot_range
+	var length := _world.shot_range()
 	if target != null:
 		length = Vector2(target.x - p.x, target.y - p.y).length() - target.radius
 	var color := Color(c_white, 0.5)
@@ -3434,8 +3477,11 @@ func _draw_sword(pose_value: Vector4, origin: Vector2, s: float) -> void:
 	# Flashes white as each charge level is reached. A plain weapon blinks when fully charged;
 	# an elemental one crackles instead (see _draw_blade_fx).
 	var level := _world.charge_level()
-	var full := p.holding and level >= _weapon.levels() and level > 0
-	var glint := p.holding and level > 0 and fmod(p.charge_time, _weapon.charge_time) < 0.12
+	var full := p.holding and level >= _world.charge_levels() and level > 0
+	var glint := p.holding and level > 0 and fmod(p.charge_time, _world.charge_step()) < 0.12
+	if _world.skills.riposte > 0.0:
+		# Now: strike back.
+		glint = int(_world.time * 14.0) % 2 == 0
 	if full and _weapon.element == "none":
 		glint = int(_world.time * 10.0) % 2 == 0
 	var source: Dictionary = _white_textures if glint else _textures
@@ -3506,7 +3552,7 @@ func _pixel_line(a: Vector2, b: Vector2, color: Color) -> void:
 func _draw_charge_ring() -> void:
 	var p := _world.player
 	var level := _world.charge_level()
-	var top := _weapon.levels()
+	var top := _world.charge_levels()
 	var color := c_levels[mini(level, c_levels.size() - 1)]
 	var full := level >= top
 	if full and int(_world.time * 10.0) % 2 == 0:
@@ -3976,13 +4022,14 @@ func _draw_sprite(key: String, x: float, y: float, flip_x: bool, flash: bool, or
 
 ## The swing: chunky pixels along the arc the sword has swept so far, fading out.
 func _draw_slashes() -> void:
+	_draw_pins()
 	# Bare hands: the punch is the arm itself (see _draw_punch_arm).
 	if _weapon.unarmed:
 		return
 	for sl: Actors.Slash in _world.slashes:
 		var t := sl.age / sl.duration
 		var alpha := 1.0 - maxf(0.0, (t - 0.5) / 0.5)
-		var color := Color(1, 1, 1, alpha)
+		var color := Color(c_gold if sl.strong else Color.WHITE, alpha)
 		var sweep := minf(1.0, sl.age / (sl.duration * 0.7))
 		var base := sl.dir.angle()
 		var half := deg_to_rad(sl.arc_degrees / 2.0)
@@ -3996,7 +4043,17 @@ func _draw_slashes() -> void:
 				var r := sl.attack_range * rr
 				var px := floorf(sl.x + cos(a) * r)
 				var py := floorf(sl.y + sin(a) * r)
-				draw_rect(Rect2(px, -(py + 1.0), 1.0, 1.0), color)
+				draw_rect(Rect2(px, -(py + 1.0), 1.0, 1.0) if not sl.strong else Rect2(px, -(py + 1.0), 2.0, 2.0), color)
+
+
+## Enemies nailed to the ground: an arrow stands in the ground through them.
+func _draw_pins() -> void:
+	for e: Actors.Enemy in _world.enemies:
+		if e.pinned > 0.0 and _visible_at(e.x, e.y):
+			_draw_arrow_sprite(Vector2(e.x, e.y + 6.0), Vector2.DOWN, _world_origin, float(_scale))
+			for side: float in [-1.0, 1.0]:
+				_pixel(Vector2(e.x + side * 3.0, e.y - e.radius), c_white)
+				_pixel(Vector2(e.x + side * 5.0, e.y - e.radius + 1.0), c_white)
 
 
 ## Shockwaves: a bright ring and a fainter one behind it, fading as they reach full size.
@@ -4013,6 +4070,8 @@ func _draw_waves() -> void:
 				_draw_fire_wave(w.x, w.y, r, fade)
 			"ice":
 				_draw_ice_wave(w.x, w.y, r, fade)
+			Magic.WIND:
+				_magic_look.draw_wind(self, w, r, fade)
 			_:
 				_draw_plain_wave(w.x, w.y, r, fade)
 
@@ -4099,7 +4158,7 @@ func _draw_debug_overlay() -> void:
 	draw_arc(pos, t.attack_range, 0.0, TAU, 24, c_shadow, -1.0)
 	if _world.has_shield():
 		var base := p.aim.angle()
-		var half := deg_to_rad(_world.shield.arc_degrees / 2.0)
+		var half := deg_to_rad(_world.shield_arc() / 2.0)
 		for edge: float in [base - half, base + half]:
 			draw_line(pos, Vector2(p.x + cos(edge) * 14.0, -(p.y + sin(edge) * 14.0)), c_gold, -1.0)
 	for e: Actors.Enemy in _world.enemies:
@@ -4164,9 +4223,9 @@ func _draw_ui() -> void:
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
-		var total := float(maxi(1, _weapon.levels()))
+		var total := float(maxi(1, _world.charge_levels()))
 		var frac := minf(1.0, (level + _world.charge_progress()) / total)
-		if level >= _weapon.levels():
+		if level >= _world.charge_levels():
 			frac = 1.0
 		var ring_color := c_levels[mini(level, c_levels.size() - 1)]
 		_hud.draw_arc(bpos, r + u * 2.0, -PI / 2.0, -PI / 2.0 + TAU * frac, 48, ring_color, u * 2.0)
@@ -4380,6 +4439,7 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 485:
 		_equipment.take("oak_staff")
 		apply_equipment(true)
+		_learn_spells()
 	if _smoke_frames > 485 and _smoke_frames < 498 and _smoke_frames % 3 == 0:
 		_world.player.cooldown = 0.0
 		_world.press_attack()
@@ -4388,6 +4448,10 @@ func _drive_smoke(dt: float) -> void:
 		open_spells()
 	if _smoke_frames == 499:
 		close_map()
+		# The skill trees: a level set, a skill learned and undone, all cleared.
+		open_skills()
+		for id: String in ["level:10", "tree:2", "skill:ward", "learn", "undo", "learn", "clear", "done"]:
+			_skills._choose(id)
 	# Empty hands: no shield, no bow, punching.
 	if _smoke_frames == 500:
 		_equipment.carry("")
@@ -4593,6 +4657,12 @@ func _drive_pose() -> void:
 				_frozen = true
 				shot_ready = true
 		return
+	if pose.begins_with("skills"):
+		_stage_skills(pose.get_slice("=", 1).split(","))
+		return
+	if pose.begins_with("skill_"):
+		_stage_skill(pose.trim_prefix("skill_"))
+		return
 	if pose.begins_with("magic"):
 		_stage_magic(pose.trim_prefix("magic").trim_prefix("_"))
 		return
@@ -4658,14 +4728,14 @@ func _drive_pose() -> void:
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.1
 			"full":
-				if level >= _weapon.levels():
+				if level >= _world.charge_levels():
 					_smoke_pose_at = _smoke_time + 0.3
 			"wave":
-				if level >= _weapon.levels():
+				if level >= _world.charge_levels():
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.22
 			"shot":
-				if level >= _weapon.levels():
+				if level >= _world.charge_levels():
 					_world.release_attack()
 					_smoke_pose_at = _smoke_time + 0.04
 			_:
@@ -4922,7 +4992,7 @@ func _draw_vitals(u: float) -> void:
 	var below := y + hp_h + u * 3.0
 	if tuning().magic_mana and _weapon.magic:
 		# Right under the health (David), blue. Its frame lights up when there is too little for a spell.
-		_draw_meter(Rect2(x, below, w, u * 4.0), _world.magic.mana / Magic.MOST_MANA, MagicLook.MANA, u, c_white if _world.magic.refused > 0.0 else c_outline)
+		_draw_meter(Rect2(x, below, w, u * 4.0), _world.magic.mana / _world.magic.most_mana, MagicLook.MANA, u, c_white if _world.magic.refused > 0.0 else c_outline)
 		below += u * 7.0
 	if tuning().stamina_enabled:
 		_draw_stamina(x, below, w, u)
@@ -4950,17 +5020,28 @@ func _draw_level(x: float, y: float, w: float, u: float) -> void:
 ## Points left to spend: a gold button that opens the screen for it.
 func _draw_points_button(x: float, y: float, u: float) -> void:
 	_points_rect = Rect2()
+	_skill_rect = Rect2()
 	var left := _world.stats.left(_world.leveling.level, tuning())
 	# Not in a boss fight: its health bar is there.
-	if left <= 0 or replay != null or _world.stats.defs.is_empty() or _world.map.door_locked:
+	if replay != null or _world.map.door_locked:
 		return
-	var label := "SPEND %d %s!" % [left, "POINT" if left == 1 else "POINTS"]
+	if left > 0 and not _world.stats.defs.is_empty():
+		_points_rect = _gold_button("SPEND %d %s!" % [left, "POINT" if left == 1 else "POINTS"], x, y, u)
+		y += u * 18.0
+	# Saving up for a dear one is fine, so it only comes back with new points.
+	var level := _world.leveling.level
+	if _world.skills.left(level, tuning()) > _world.skills.seen and _world.skills.any_to_learn(level, tuning()):
+		_skill_rect = _gold_button("LEARN A SKILL!", x, y, u)
+
+
+## Returns where a touch on it counts.
+func _gold_button(label: String, x: float, y: float, u: float) -> Rect2:
 	var r := Rect2(x - u, y, (PixelText.width(_font, label) + 8) * u, u * 13.0)
 	_hud.draw_rect(r, c_outline)
 	_hud.draw_rect(r.grow(-u), c_gold.lightened(0.25 + 0.25 * sin(_world.time * 4.0)))
 	PixelText.draw(_hud, _font, label, r.position + Vector2(4.0, 3.0) * u, u, c_outline)
 	# Bigger than drawn, for thumbs.
-	_points_rect = r.grow(u * 4.0)
+	return r.grow_individual(u * 4.0, u * 2.5, u * 4.0, u * 2.5)
 
 
 func _draw_stamina(x: float, y: float, w: float, u: float) -> void:
@@ -6703,6 +6784,8 @@ func _element_light(element: String) -> Color:
 			return Color(0.75, 1.0, 1.15)
 		"ice":
 			return Color(0.45, 0.75, 1.15)
+		Magic.WIND:
+			return Color(0.3, 0.5, 0.42)
 		"slime":
 			return Color(0.3, 0.85, 0.4)
 		"blast":
@@ -6912,9 +6995,79 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 	var level := _world.charge_level()
 	if level > 0:
 		var element := _world.quiver.element if _weapon.ranged else _weapon.element
-		var amount := float(level) / maxf(1.0, _weapon.levels())
+		var amount := float(level) / maxf(1.0, _world.charge_levels())
 		var color := Color(0.6, 0.55, 0.35) if element == "none" else _element_light(element)
 		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
+
+
+## Screenshots of the skill trees: the tree, what is picked in it, "dev" for the dev tools; "new" first: a hero of level 2.
+func _stage_skills(how: PackedStringArray) -> void:
+	if _smoke_frames == 60:
+		tuning().show_debug_overlay = false
+		_world.leveling.jump_to(_world, 2 if how.has("new") else 12)
+		if not how.has("new"):
+			for id: String in ["third_strike", "riposte", "heavy_hands", "blade_rush", "lightning", "ward"]:
+				_world.skills.learn(_world, id)
+		open_skills()
+		for d: String in how:
+			if _world.skills.book.find(d) != null:
+				_skills.turn_to(_world.skills.book.find(d).tree, d)
+			else:
+				_skills.turn_to(d)
+		if how.has("legend"):
+			_skills.turn_to("melee", "legend")
+		if how.has("dev"):
+			_skills.show_dev()
+	shot_ready = _smoke_frames > 65
+
+
+## Screenshots of skills in a fight: third, riposte, split, pin.
+func _stage_skill(what: String) -> void:
+	if _smoke_frames <= 60:
+		_stage_magic("")
+		return
+	var p := _world.player
+	if _smoke_frames == 61:
+		_world.skills.learned = {"third_strike": 1, "riposte": 1, "split_shot": 1, "pinning_shot": 1}
+		if what in ["split", "pin"]:
+			if not _world.gear.weapon().ranged:
+				swap_sets()
+	for e: Actors.Enemy in _world.enemies:
+		e.stun = maxf(e.stun, 0.5)
+		e.state = Actors.Enemy.State.IDLE
+	if _smoke_frames == 90:
+		match what:
+			"third", "riposte":
+				p.aim = Vector2(1.0, 0.0)
+				_world.enemies[0].x = p.x + 24.0
+				if what == "third":
+					_world.skills.combo = 2
+					_world.skills.since_swing = 0.1
+				else:
+					_world.skills.riposte = 0.5
+				_world.press_attack()
+				_world.release_attack()
+				_smoke_pose_at = INF
+			"split":
+				_world.press_attack()
+				_smoke_pose_at = INF
+			_:
+				for e: Actors.Enemy in _world.enemies:
+					_world.pin(e)
+				_smoke_pose_at = _smoke_time + 0.2
+	if what == "split" and p.holding and p.charge_time > _world.charge_step() * 1.2:
+		_world.release_attack()
+	if _smoke_pose_at == INF and (not _world.slashes.is_empty() and _world.slashes[0].age > 0.04 or not _world.arrows.is_empty() and absf(_world.arrows[0].x - p.x) > 30.0):
+		_smoke_pose_at = _smoke_time
+	if _smoke_frames > 90 and _smoke_time >= _smoke_pose_at:
+		_frozen = true
+		shot_ready = true
+
+
+func _learn_spells() -> void:
+	_world.leveling.jump_to(_world, 8)
+	for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
+		_world.skills.learn(_world, id)
 
 
 ## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
@@ -6925,6 +7078,9 @@ func _stage_magic(what: String) -> void:
 	tuning().show_debug_overlay = false
 	if _smoke_frames == 60:
 		_world.clear_enemies()
+		_learn_spells()
+		# No buttons over the picture.
+		_world.leveling.level = 1
 		tuning().enemy_count = 0
 		tuning().big_text = false
 		p.aim = Vector2(1.0, -0.2)
@@ -6947,7 +7103,7 @@ func _stage_magic(what: String) -> void:
 		elif what.begins_with("wheel"):
 			var at := Vector2(_layout.button_x, _layout.button_y)
 			_button_index = 1
-			_flick = Gestures.SpellFlick.new(at, _layout.button_radius * 0.45, _weapon.spell_slots, _inward())
+			_flick = Gestures.SpellFlick.new(at, _layout.button_radius * 0.45, _world.magic.usable(_weapon).size(), _inward())
 			_flick_at = at + (_flick.ways[int(what.right(1))] * _layout.button_radius if what != "wheel" else Vector2.ZERO)
 			m.cooling = {"frost_ring": 3.0}
 			_world.press_attack()
@@ -6958,7 +7114,7 @@ func _stage_magic(what: String) -> void:
 			if what == "shattered":
 				m.ward = 1
 				m.absorb(_world, "pose")
-			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
+			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "gale": 0.1, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
 	if _smoke_frames > 75 and (_smoke_pose_at <= 0.0 or _smoke_time >= _smoke_pose_at):
 		_frozen = true
 		shot_ready = true

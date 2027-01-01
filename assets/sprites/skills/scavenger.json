@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "scavenger",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#8A5A3C",
+    "d": "#A7F070",
+    "e": "#F4F4F4",
+    "f": "#38B764"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "...........aa.....",
+    "..........abba....",
+    "..........acba....",
+    ".........acaa.a...",
+    "........aca..ada..",
+    ".....a.aca..addda.",
+    "....aeaca...adddda",
+    "....aeca...adddddd",
+    "....aeeea...aaaaaa",
+    ".....aaa......afa.",
+    "..............afa.",
+    "......aa....aafa..",
+    ".....affaaaaffda..",
+    ".....addffffdda...",
+    "......aaddddaa....",
+    "........aaaa......"
+  ]
+}

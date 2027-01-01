@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "executioner",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#94B0C2",
+    "c": "#FFCD75",
+    "d": "#8A5A3C",
+    "e": "#F4F4F4",
+    "f": "#B13E53"
+  },
+  "pixels": [
+    "..................",
+    "...a....aa....a...",
+    "..aba..acca..aba..",
+    "..abbaaaddaaabba..",
+    ".aebbbbaddabbbbea.",
+    ".aebbbbbddbbbbbea.",
+    "aebbbbbbddbbbbbbea",
+    "aebbbbbbddbbbbbbea",
+    "aebbbbbbddbbbbbbea",
+    ".aebbbbbddbbbbbea.",
+    ".aebbbbaddabbbbea.",
+    "..abbaaaddaaabba..",
+    "..aba..adda..aba..",
+    ".afa...adda...a...",
+    "..afa..adda..afa..",
+    "...a...adda...a...",
+    ".......adda.......",
+    "........aa........"
+  ]
+}

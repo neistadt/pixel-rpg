@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "deep_quiver",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#94B0C2",
+    "d": "#FFCD75",
+    "e": "#8A5A3C"
+  },
+  "pixels": [
+    ".....a..a..a......",
+    "....abaabaaba.....",
+    "...abbbbbbbbba....",
+    "....acaacaaca.....",
+    "....acaacaaca.....",
+    "....acaacaaca.....",
+    "....acaacaaca.....",
+    "...addddddddda....",
+    "...aeeeeeeeeea....",
+    "...aeeeeeeeeea....",
+    "....aeeeeeeeea....",
+    "....aeeeeeeeea....",
+    "....aeeeeeeea.....",
+    "....aedddddda.....",
+    ".....aeeeeeea.....",
+    ".....aeeeeeea.....",
+    ".....aeeeeeea.....",
+    "......aaaaaa......"
+  ]
+}

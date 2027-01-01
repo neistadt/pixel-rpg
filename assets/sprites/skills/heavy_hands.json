@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "heavy_hands",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#F4F4F4",
+    "c": "#D99A6C",
+    "d": "#8A5A3C",
+    "e": "#B13E53"
+  },
+  "pixels": [
+    "..................",
+    "................a.",
+    "...............aba",
+    "..............aba.",
+    "....aaaaaaaaaaba..",
+    "...accdcdcdccaa...",
+    "...accdcdcdcca....",
+    "...accdcdcdcca.aaa",
+    "...accdcdcdccaabbb",
+    "...accccccccca.aaa",
+    "...accccccccca....",
+    "...acccccccccaa...",
+    "....aeeeeeeeaaba..",
+    "....aeeeeeeea.aba.",
+    "....aeeeeeeea..aba",
+    "....aeeeeeeea...a.",
+    ".....aaaaaaa......",
+    ".................."
+  ]
+}

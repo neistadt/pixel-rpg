@@ -14,7 +14,7 @@ const FRAME_EVERY := 240
 const MOST_BYTES := 64 * 1024 * 1024
 ## The rules' data a recording brings along, so that later changes don't change the run.
 const CONTENT: Array[String] = ["content/enemies.json", "content/animals.json", "content/weapons.json",
-	"content/shields.json", "content/arrows.json", "content/pickups.json", "content/stats.json", "content/spells.json"]
+	"content/shields.json", "content/arrows.json", "content/pickups.json", "content/stats.json", "content/spells.json", "content/skills.json"]
 const INTS_PER_CHANGE := 6
 ## What [member info] says "kind" is for the last moments of a player's game, sent with a bug ([PlayRecorder]).
 const REPORT := "report"

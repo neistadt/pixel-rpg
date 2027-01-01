@@ -197,5 +197,11 @@
   "discoveryXp": 1.0,
   "pointsPerLevel": 2,
   "pointStrength": 1.0,
-  "critDamage": 2.0
+  "critDamage": 2.0,
+  "skillPointsPerLevel": 1,
+  "comboTime": 1.0,
+  "riposteTime": 0.8,
+  "rollingTime": 1.0,
+  "pinTime": 2.0,
+  "splitDegrees": 14
 }

@@ -209,8 +209,8 @@ func _draw_button_face(at: Vector2) -> void:
 		draw_texture_rect(icon, Rect2((at - size / 2.0).round(), size), false)
 	if w.player.holding and w.player.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := w.charge_level()
-		var full := level >= w.weapon.levels()
-		var part := 1.0 if full else (level + w.charge_progress()) / maxi(1, w.weapon.levels())
+		var full := level >= w.charge_levels()
+		var part := 1.0 if full else (level + w.charge_progress()) / maxi(1, w.charge_levels())
 		draw_arc(at, r + u * 2.5, -PI / 2.0, -PI / 2.0 + TAU * part, 48, c_rings[mini(level, c_rings.size() - 1)], u * 3.0)
 
 

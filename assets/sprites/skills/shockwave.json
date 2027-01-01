@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "shockwave",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#F4F4F4",
+    "c": "#FFCD75",
+    "d": "#566C86",
+    "e": "#94B0C2",
+    "f": "#EF7D57"
+  },
+  "pixels": [
+    "..................",
+    "........aa........",
+    ".......abba.......",
+    ".......abba.......",
+    "......acccca......",
+    ".....addbbdda.....",
+    "...aadaabbaadaa...",
+    "..adda.abba.adda..",
+    "..adaaaebbeaaada..",
+    ".adaaeeabbaeeaada.",
+    "adaaeaaabbaaaeaada",
+    "adaaeaacbbcaaeaada",
+    "adaeaacaaaacaaeada",
+    ".aaeaca....acaeaa.",
+    ".aaaacaaaaaacaaaa.",
+    "affffffffffffffffa",
+    ".aaaaaaaaaaaaaaaa.",
+    ".................."
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "lingering_magic",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#EF7D57",
+    "d": "#94B0C2",
+    "e": "#3A3568",
+    "f": "#F4F4F4",
+    "g": "#FFCD75"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "......a...........",
+    ".....aba..........",
+    ".....abba.........",
+    "....abbba.........",
+    "...aabcbba.aaaa...",
+    "..abaccbbbadddda..",
+    "..abbcccbbddeedda.",
+    ".abbccccbddefeedda",
+    ".abbccgccdeegggeda",
+    "abbcccgccdeeeeeeda",
+    ".abbcgggcddeeeedda",
+    ".abbcgggcbddeedda.",
+    "..abbbbbbaadddda..",
+    "...aaaaaa..aaaa...",
+    "..................",
+    ".................."
+  ]
+}

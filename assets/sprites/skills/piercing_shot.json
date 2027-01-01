@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "piercing_shot",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#38B764",
+    "c": "#A7F070",
+    "d": "#F4F4F4",
+    "e": "#B13E53",
+    "f": "#8A5A3C"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "........aa........",
+    ".......abba.......",
+    "......acccba......",
+    ".....acccccba.....",
+    "....abcccccbbaa...",
+    ".aa.abcccccbbada..",
+    "aeeaabcccccbbaada.",
+    "afffffffffffffffda",
+    "aeeaabbbbbbbbaada.",
+    ".aa.abbbbbbbbada..",
+    ".....abbbbbbaea...",
+    "......abbbbaaeea..",
+    ".......abba.aea...",
+    "........aa.aea....",
+    "............a.....",
+    ".................."
+  ]
+}

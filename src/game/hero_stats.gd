@@ -112,6 +112,15 @@ func take_all_back(w: GameWorld) -> void:
 			pass
 
 
+## Never more placed than the level gives.
+func fit(w: GameWorld) -> void:
+	var used := 0
+	for id: String in placed:
+		used += points(id)
+	if used > (w.leveling.level - 1) * w.tuning().points_per_level:
+		take_all_back(w)
+
+
 func _change(w: GameWorld, id: String, by: int) -> void:
 	var p := w.player
 	var hp_before := p.max_hp

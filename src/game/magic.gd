@@ -18,7 +18,13 @@ const GLINT := 0.2
 const SHATTER := 0.5
 const REFUSE := 0.3
 
-## All there is to cast (every hero knows all of it, for now).
+## What a wave of wind (Gale) is made of: it harms nobody.
+const WIND := "wind"
+## The wind carries fire from a burning enemy to others so near (world px).
+const FIRE_JUMPS := 44.0
+const BLOWN_STUN := 0.4
+
+## All there is to cast. Fire Bolt everybody can (David, Jan 1); the others have to be learned ([Skills]).
 var book: Array[SpellDef] = []
 ## Ids of the spells in the slots, "" = empty.
 var slots: Array[String] = []
@@ -30,6 +36,8 @@ var held: float = 0.0
 ## Spell id -> seconds until it can be cast again. Or what is left of the mana.
 var cooling: Dictionary = {}
 var mana: float = MOST_MANA
+## With Deep Well.
+var most_mana: float = MOST_MANA
 ## Blows the ward still takes (0 = none).
 var ward: int = 0
 # For drawing.
@@ -51,7 +59,7 @@ func find(id: String) -> SpellDef:
 	return null
 
 
-## The four slots. Until somebody changes them: the first spells there are.
+## The four slots, "" = empty. At first: all spells there are, of which [method forget] leaves those the hero knows.
 func equipped() -> Array[String]:
 	if book.is_empty() and slots.is_empty():
 		return ["", "", "", ""]
@@ -61,14 +69,39 @@ func equipped() -> Array[String]:
 	return slots
 
 
-## The spells that [param weapon] can cast.
+## The spells that [param weapon] can cast: what is in its slots, without the empty ones. If those are all empty, the
+## first others, so that there is always something.
 func usable(weapon: WeaponDef) -> Array[String]:
-	return equipped().slice(0, weapon.spell_slots)
+	var filled := func(id: String) -> bool: return id != ""
+	var here := equipped().slice(0, weapon.spell_slots).filter(filled)
+	return here if not here.is_empty() else equipped().filter(filled).slice(0, weapon.spell_slots)
+
+
+## A new spell goes into the first empty slot, if there is one.
+func take_up(id: String) -> void:
+	var free := equipped().find("")
+	if free >= 0 and not slots.has(id):
+		slots[free] = id
+
+
+## Empties the slots of spells that [param skills] don't have (any more), and ends a ward of theirs.
+func forget(skills: Skills) -> void:
+	if book.is_empty():
+		return
+	for i: int in equipped().size():
+		if slots[i] != "" and not skills.knows_spell(slots[i]):
+			slots[i] = ""
+	if slots.all(func(id: String) -> bool: return id == "") and not book.is_empty():
+		slots[0] = book[0].id
+	if last != "" and not skills.knows_spell(last):
+		last = ""
+	if ward > 0 and not skills.knows_spell("ward"):
+		ward = 0
 
 
 ## Puts a spell in slot [param i]; from another slot it changes places with what was here.
 func equip(w: GameWorld, i: int, id: String) -> bool:
-	if i < 0 or i >= equipped().size() or find(id) == null or slots[i] == id:
+	if i < 0 or i >= equipped().size() or find(id) == null or slots[i] == id or not w.skills.knows_spell(id):
 		return false
 	var from := slots.find(id)
 	if from >= 0:
@@ -136,7 +169,7 @@ func is_ready(id: String, t: Tuning) -> bool:
 ## Casts a spell for the hero of [param w]. False if they can't now.
 func cast(w: GameWorld, id: String) -> bool:
 	var d := find(id)
-	if d == null or not w.weapon.magic or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0:
+	if d == null or not w.skills.knows_spell(id) or not w.weapon.magic or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0:
 		return false
 	var t := w.tuning()
 	if not is_ready(id, t):
@@ -154,20 +187,25 @@ func cast(w: GameWorld, id: String) -> bool:
 	w.player.cooldown = t.attack_cooldown
 	since_cast = 0.0
 	w.note("attack", "spell " + id)
+	var far := w.skills.more("far_reach")
 	match d.kind:
 		"bolt":
-			_bolt(w, d)
+			_bolt(w, d, far)
 		"ring":
-			w.waves.append(Actors.Wave.new(w.player.x, w.player.y, d.radius, d.damage, d.knockback, d.element))
+			w.waves.append(Actors.Wave.new(w.player.x, w.player.y, d.radius * far, d.damage, d.knockback, d.element))
 			w.sound("wave")
 			w.shake = maxf(w.shake, t.screen_shake * 1.5)
+		"wind":
+			w.waves.append(Actors.Wave.new(w.player.x, w.player.y, d.radius * far, 0, d.knockback, WIND))
+			w.sound("gale")
+			w.shake = maxf(w.shake, t.screen_shake)
 		"ward":
 			ward = maxi(1, t.ward_hits)
 			glint = GLINT
 			shattered = INF
 			w.sound("ward")
 		"chain":
-			if not _chain(w, d):
+			if not _chain(w, d, far):
 				# Nobody to strike: it costs nothing.
 				return true
 	if t.magic_mana:
@@ -177,12 +215,12 @@ func cast(w: GameWorld, id: String) -> bool:
 	return true
 
 
-func _bolt(w: GameWorld, d: SpellDef) -> void:
+func _bolt(w: GameWorld, d: SpellDef, far: float) -> void:
 	var p := w.player
-	var target := _nearest(w, Vector2(p.x, p.y), d.reach, [])
+	var target := _nearest(w, Vector2(p.x, p.y), d.reach * far, [])
 	var dir := Vector2(target.x - p.x, target.y - p.y - 4.0).normalized() if target != null else p.aim
 	_face(p, dir)
-	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, d.speed, d.reach)
+	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, d.speed, d.reach * far)
 	a.damage = d.damage
 	a.knockback = d.knockback
 	a.element = d.element
@@ -194,12 +232,12 @@ func _bolt(w: GameWorld, d: SpellDef) -> void:
 
 
 ## Strikes the nearest enemy and jumps on from there. False if there is nobody: then it crackles into the air.
-func _chain(w: GameWorld, d: SpellDef) -> bool:
+func _chain(w: GameWorld, d: SpellDef, far: float) -> bool:
 	var p := w.player
 	var at := Vector2(p.x, p.y + 4.0)
 	var way := PackedVector2Array([at])
 	var struck: Array[Actors.Enemy] = []
-	var target := _nearest(w, at, d.reach, struck)
+	var target := _nearest(w, at, d.reach * far, struck)
 	w.sound("zap")
 	if target == null:
 		way.append(at + p.aim * 36.0)
@@ -212,7 +250,7 @@ func _chain(w: GameWorld, d: SpellDef) -> bool:
 		way.append(to)
 		if struck.size() > d.jumps:
 			break
-		target = _nearest(w, to, d.jump_reach, struck)
+		target = _nearest(w, to, d.jump_reach * far, struck)
 	# Found first, struck then: a blow must not move who comes next.
 	for i: int in struck.size():
 		var push := way[i + 1] - way[i]
@@ -221,6 +259,41 @@ func _chain(w: GameWorld, d: SpellDef) -> bool:
 	w.note("chain", d.id, struck.size())
 	w._impact(1.2)
 	return true
+
+
+## The wind reaches [param e]: it is blown along [param away], and if it burns, the fire goes over to those around it.
+static func blow(w: GameWorld, e: Actors.Enemy, away: Vector2, push: float) -> void:
+	if e.sitting() or e.hopping():
+		return
+	if e.burn > 0.0:
+		var caught := 0
+		for other: Actors.Enemy in w.enemies:
+			if other != e and other.burn <= 0.0 and w._hittable(other) and not other.attached() and Vector2(other.x - e.x, other.y - e.y).length() - other.radius <= FIRE_JUMPS:
+				w.apply_element(other, "fire")
+				caught += 1
+		if caught > 0:
+			w.note("spread", "fire", caught)
+	if e.attached():
+		Clingers.jump_off(w, e, away)
+		return
+	if e.def.immovable or e.airborne():
+		return
+	var force := w.tuning().knockback * push * (GameWorld.REFERENCE_MASS / e.def.mass)
+	e.vx = away.x * force
+	e.vy = away.y * force
+	e.stun = maxf(e.stun, BLOWN_STUN)
+	if e.state == Actors.Enemy.State.WINDUP or e.state == Actors.Enemy.State.DASH:
+		e.state = Actors.Enemy.State.REST
+		e.timer = 0.5
+
+
+## What enemies threw turns around in the wind.
+static func blow_shots(w: GameWorld, wind: Actors.Wave) -> void:
+	for b: Actors.Shot in w.shots:
+		var out := Vector2(b.x - wind.x, b.y - wind.y)
+		if out.length() <= wind.radius() and b.dir.dot(out) < 0.0:
+			b.dir = out.normalized() if out.length() > 0.01 else -b.dir
+			w.note("skill", "gale")
 
 
 static func _face(p: Actors.Player, dir: Vector2) -> void:
@@ -289,7 +362,7 @@ func update(w: GameWorld, dt: float) -> void:
 		cooling[id] = float(cooling[id]) - dt
 		if float(cooling[id]) <= 0.0:
 			cooling.erase(id)
-	mana = minf(MOST_MANA, mana + w.tuning().mana_refill * dt)
+	mana = minf(most_mana, mana + w.tuning().mana_refill * w.skills.more("wellspring") * dt)
 	glint = maxf(0.0, glint - dt)
 	refused = maxf(0.0, refused - dt)
 	shattered += dt
@@ -312,7 +385,7 @@ func update(w: GameWorld, dt: float) -> void:
 func rest() -> void:
 	let_go()
 	cooling.clear()
-	mana = MOST_MANA
+	mana = most_mana
 	ward = 0
 	_wish = ""
 

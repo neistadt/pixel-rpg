@@ -34,6 +34,7 @@ const FIELDS: Array[String] = [
 	"worldTiles", "zoneTiles", "zoneSmallest", "zoneLargest", "riverAmount", "dangerPockets", "dungeonDensity", "mountainDungeonDensity", "fortDensity", "passTiles", "forestShare", "territoryShare", "treeAmount", "treesStopShots", "branchAmount", "branchBlows", "treeFade", "treeShadows", "beachStart", "bareStart", "homeFitsRace", "quietRoad", "talkByItself", "childLeash", "worldsKept",
 	"xpFactor", "xpFirstLevel", "xpCurve", "levelUpHeals", "shyAnimalsXp", "xpNumbers", "discoveryXp",
 	"pointsPerLevel", "pointStrength", "critDamage",
+	"skillPointsPerLevel", "comboTime", "riposteTime", "rollingTime", "pinTime", "splitDegrees",
 ]
 
 var move_speed: float = 0.0
@@ -342,6 +343,16 @@ var shy_animals_xp: bool = true
 var points_per_level: int = 2
 var point_strength: float = 1.0
 var crit_damage: float = 2.0
+## Points for the skill trees for each level ([Skills]).
+var skill_points_per_level: int = 1
+## Quick swings no further apart than this are in a row (Third Strike), and how long there is to strike back after a block
+## (Riposte) and to shoot after a dash (Rolling Shot), in seconds.
+var combo_time: float = 1.0
+var riposte_time: float = 0.8
+var rolling_time: float = 1.0
+## Seconds a Pinning Shot holds, and the angle between Split Shot's arrows.
+var pin_time: float = 2.0
+var split_degrees: float = 14.0
 ## "+4 XP" floats up from beaten enemies.
 var xp_numbers: bool = true
 ## Scales the XP for finding zones, dungeons, forts and towns.

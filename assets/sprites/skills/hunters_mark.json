@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "hunters_mark",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#EF7D57",
+    "d": "#F4F4F4"
+  },
+  "pixels": [
+    "........aa........",
+    ".......abba.......",
+    ".......abba.......",
+    ".....aabbbbaa.....",
+    "....abbabbabba....",
+    "...abaa.aa.aaba...",
+    "...aba.acca.aba...",
+    ".aaba.acaaca.abaa.",
+    "abbbbacaddacabbbba",
+    "abbbbacaddacabbbba",
+    ".aaba.acaaca.abaa.",
+    "...aba.acca.aba...",
+    "...abaa.aa.aaba...",
+    "....abbabbabba....",
+    ".....aabbbbaa.....",
+    ".......abba.......",
+    ".......abba.......",
+    "........aa........"
+  ]
+}

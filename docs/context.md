@@ -268,6 +268,9 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Generation itself is still one whole map; per-chunk generation is the next step.
 - Magic to try out (Dec 31): staff, wand, four spells and the wheel (vision "Magic, a first version"). Next, once David
   has played it: what spells cost and how fast mana comes back, the spells themselves, how staffs, wands and spells are found, and bots that cast.
+- Skill trees (Jan 1, vision "Skill trees"): tiers 1 and 2 and the passives are there to play with. David's order from here, each step when he
+  asks: a new beginning in which players meet bow and magic, then tiers 3 to 5 and faster leveling tuned with bots, then the masters. Claude's
+  numbers are first guesses; bots learn melee and ranged skills, no magic yet.
 - Quests as data (Dec 24, `docs/quests.md`): the first mission runs on `Quest`/`QuestDef`. The list of
   quests, the tracked one and its marks on the map are there (`QuestLog`; poses `home=quests`, and `map`, `mini`, `quests` with `_back`: the pet on
   the way home; `quests_done`, `yard_news`: it can be turned in; `mini_near`: a little way from the ruins). Next, when David asks: a second quest with its

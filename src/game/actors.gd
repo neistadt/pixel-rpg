@@ -54,6 +54,8 @@ class Enemy:
 	var hp: int = 1
 	## Punch damage that hasn't added up to a whole hit point yet.
 	var chip: float = 0.0
+	## Seconds it is still nailed to the ground; below zero: since it got loose (see [method GameWorld.pin]).
+	var pinned: float = -10.0
 	## It died of its own sting (a bee): the hero didn't beat it.
 	var stung_out: bool = false
 	var flash: float = 0.0
@@ -270,6 +272,8 @@ class Slash:
 	var attack_range: float
 	var duration: float = DURATION
 	var age: float = 0.0
+	## Twice as hard as usual ([Skills]).
+	var strong: bool = false
 
 	func _init(px: float, py: float, direction: Vector2, arc: float, reach: float, seconds: float = DURATION) -> void:
 		x = px
@@ -298,6 +302,10 @@ class Arrow:
 	var burst: bool
 	## Fired from a piercing quiver: every enemy it hits bleeds.
 	var bleeds: bool = false
+	## Nails whom it hits to the ground (Pinning Shot).
+	var pins: bool = false
+	## It came out of the quiver and hasn't hit anybody yet (Split Shot's side arrows don't).
+	var counts: bool = false
 	## The charge level it was fired at (for drawing).
 	var level: int
 	## The spell it is ([member SpellDef.id]), "" = an arrow.

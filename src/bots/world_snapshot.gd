@@ -29,7 +29,7 @@ static func take(w: GameWorld, second: bool, asleep: Dictionary = {}) -> Diction
 		"fort": _storey(w), "food": _pack_food(w.provisions), "keys": w.keyring.to_data(),
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
 		"magic": w.magic.to_snapshot(), "stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
-		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
+		"points": w.stats.placed.duplicate(), "skills": w.skills.to_snapshot(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
 		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(), "quests": w.quests.to_dict(),
 		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "waypoints": w.waypoints.to_dict(), "found": w.discoveries.to_dict(), "knownTo": w.acquaintances.to_data(), "pots": w.pots.to_data(), "entrances": w.respawn._entrances.duplicate(),
 		"waiting": w._pending_spawns.duplicate(), "waitingZones": w._pending_zones.duplicate(),
@@ -97,6 +97,9 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 	if s.has("magic"):
 		w.magic.apply_snapshot(s["magic"])
 	w.stats.placed = (s["points"] as Dictionary).duplicate()
+	if s.has("skills"):
+		w.skills.apply_snapshot(s["skills"])
+	w.skills.apply(w)
 	_unpack(w.swim, Swimming.new(), s["swim"])
 	_unpack(w.mud, Mud.new(), s.get("mud", {}))
 	w.ashore.beaten = (s.get("ashore", {}) as Dictionary).duplicate()

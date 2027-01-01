@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "far_reach",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#8B76E8",
+    "c": "#C9B6FF",
+    "d": "#FFCD75",
+    "e": "#F4F4F4"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    ".............a....",
+    "............aba...",
+    "........aa...aba..",
+    ".......acca..aba..",
+    "...aa...aaca.adba.",
+    "..abba...aca.adda.",
+    ".abebba..aacaaddda",
+    "abbbbbbaaddddddddd",
+    "abbbbbba.aacaaddda",
+    ".abbbba...acaadda.",
+    "..abba...aca.adba.",
+    "...aa...aaca.aba..",
+    ".......acca..aba..",
+    "........aa..aba...",
+    ".............a....",
+    ".................."
+  ]
+}
