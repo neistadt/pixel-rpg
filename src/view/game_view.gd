@@ -412,15 +412,13 @@ func _ready() -> void:
 			_equipment.apply_dict(resume.gear)
 	else:
 		_equipment.apply_dict(replay.gear)
-	# Screenshots: "--weapon=fists,bow" fills both sets (the last one is in use); "no_bow"
-	# empties the ranged set, "--shield=none" the left hand.
-	for id: String in weapon_override.split(",", false):
-		if id == "no_bow":
-			_equipment.ranged_index = -1
-			_equipment.ranged_active = false
-		for i: int in _equipment.weapons.size():
-			if _equipment.weapons[i].id == id:
-				_equipment.weapon_index = i
+	# Screenshots: "--weapon=bow" puts it in hand, "--weapon=storm_sword,willow_wand" carries just these two (the last one
+	# in hand; "none" = nothing there), "--shield=none" empties the left hand.
+	var wanted := weapon_override.split(",", false)
+	if wanted.size() == 1:
+		_equipment.take(wanted[0])
+	elif wanted.size() == 2:
+		_equipment.carry(wanted[0], wanted[1], true)
 	if shield_override == "none":
 		_equipment.shield_index = -1
 	for i: int in _equipment.shields.size():
@@ -590,7 +588,7 @@ func world() -> GameWorld:
 	return _world
 
 
-## Switches between the melee and ranged weapon sets (SWAP button, Q key, gear screen).
+## Switches between the two weapons (SWAP button, Q key, gear screen).
 func swap_sets() -> void:
 	if not _equipment.can_swap():
 		return
@@ -702,7 +700,7 @@ func apply_equipment(reload_art: bool) -> void:
 	var shield := _world.shield
 	if shield.sprite_path != "":
 		_load_texture("shield", "res://assets/" + shield.sprite_path, shield.palette_override)
-	# ATK shows the weapon in use, SWAP the other set's.
+	# ATK shows the weapon in use, SWAP the other one.
 	_load_icon("atk_icon", _weapon)
 	_load_icon("swap_icon", _equipment.other_weapon())
 
@@ -1330,8 +1328,7 @@ func _inward() -> float:
 func give_magic() -> void:
 	for id: String in ["oak_staff", "willow_wand"]:
 		_equipment.find(_world, id)
-	_equipment.wear(_world, "oak_staff", true)
-	_equipment.ranged_active = false
+	_equipment.take("oak_staff")
 	apply_equipment(true)
 
 
@@ -1408,7 +1405,7 @@ func start_gear_lesson() -> void:
 		_world.tips.read(_world)
 		return
 	var item_name := str(_equipment.item(id).get("display_name"))
-	var lesson := GearLesson.parse(PixelAssets.read_text(GearLesson.PATH), id, item_name, _equipment.worn(_equipment.place_of(id)) == "", _equipment.item(id) is ArmorDef)
+	var lesson := GearLesson.parse(PixelAssets.read_text(GearLesson.PATH), id, item_name, _equipment.worn(_equipment.place_of(id)) == "", _equipment.item(id) is ArmorDef, _equipment.item(id) is WeaponDef and _equipment.has_two_weapons())
 	if lesson == null:
 		push_error("Bad lesson: " + PixelAssets.last_error)
 		_world.tips.read(_world)
@@ -1968,7 +1965,7 @@ func _menu_name() -> String:
 func _play_own_step(dt: float) -> void:
 	if _recorder != null:
 		_recorder.step_rate = tuning().step_rate
-		_recorder.before_step(_world, _equipment.ranged_active)
+		_recorder.before_step(_world, _equipment.second_active)
 	_update_rules(dt)
 	if _recorder != null:
 		_recorder.after_step(dt)
@@ -1978,7 +1975,7 @@ func _update_rules(dt: float) -> void:
 	_world.update(dt)
 	if _world.swap_requested:
 		_world.swap_requested = false
-		if _equipment.ranged_active:
+		if _weapon.ranged:
 			swap_sets()
 
 
@@ -1987,7 +1984,7 @@ func recent_play() -> RunRecording:
 	if _recorder == null or _world.land == null:
 		return null
 	save_land()
-	return _recorder.recording(_world, _equipment.ranged_active, _world.land.store.folder())
+	return _recorder.recording(_world, _equipment.second_active, _world.land.store.folder())
 
 
 ## Is there anything for [method recent_play]? Without making it.
@@ -2018,7 +2015,7 @@ func report_state() -> Dictionary:
 	var saved := SavedGame.of(_world)
 	return {
 		"saved": bytes_to_var(saved.to_bytes()) if saved != null else null,
-		"now": WorldSnapshot.take(_world, _equipment.ranged_active),
+		"now": WorldSnapshot.take(_world, _equipment.second_active),
 		"tuning": tuning().to_dict(),
 	}
 
@@ -2063,7 +2060,7 @@ func _step_replay(dt: float) -> void:
 
 
 func _play_step(dt: float) -> void:
-	_replayer.before_step(_world, _equipment.ranged_active, swap_sets)
+	_replayer.before_step(_world, _equipment.second_active, swap_sets)
 	_update_rules(dt)
 	_replayer.after_step(_world)
 
@@ -4359,7 +4356,7 @@ func _drive_smoke(dt: float) -> void:
 				e.hp = 0
 	# Bow with each kind of arrow, swipe-aimed, then the longsword.
 	if _smoke_frames == 360:
-		_select_weapon("bow")
+		_equipment.take("bow")
 		_equipment.cycle_arrows(1)
 		_equipment.adjust_arrows("pierce", 1)
 		apply_equipment(true)
@@ -4377,11 +4374,11 @@ func _drive_smoke(dt: float) -> void:
 		if brute != null:
 			_world.drop_loot(brute, Vector2(_world.player.x, _world.player.y))
 	if _smoke_frames == 480:
-		_select_weapon("longsword")
+		_equipment.take("longsword")
 		apply_equipment(true)
 	# A staff: every spell, the wheel, and the screen for them.
 	if _smoke_frames == 485:
-		_select_weapon("oak_staff")
+		_equipment.take("oak_staff")
 		apply_equipment(true)
 	if _smoke_frames > 485 and _smoke_frames < 498 and _smoke_frames % 3 == 0:
 		_world.player.cooldown = 0.0
@@ -4393,9 +4390,8 @@ func _drive_smoke(dt: float) -> void:
 		close_map()
 	# Empty hands: no shield, no bow, punching.
 	if _smoke_frames == 500:
-		_select_weapon("fists")
+		_equipment.carry("")
 		_equipment.shield_index = -1
-		_equipment.cycle_ranged(-1)
 		apply_equipment(true)
 	if _smoke_frames > 500 and _smoke_frames < 560 and _smoke_frames % 10 == 0:
 		_world.queue_attack()
@@ -4456,12 +4452,6 @@ func _drive_beach() -> void:
 		400:
 			print("SMOKE OK beach frames=%d tile=%s hp=%d" % [_smoke_frames, _world.map.origin, _world.player.hp])
 			get_tree().quit()
-
-
-func _select_weapon(id: String) -> void:
-	for i: int in _equipment.weapons.size():
-		if _equipment.weapons[i].id == id:
-			_equipment.weapon_index = i
 
 
 ## Screenshots: one enemy of each kind around the hero, burning, frozen, shocked or bleeding, so
@@ -4939,8 +4929,8 @@ func _draw_vitals(u: float) -> void:
 		below += u * 7.0
 	_draw_level(x, below, w, u)
 	below += u * 10.0
-	# Only with a bow in the ranged set.
-	if _equipment.ranged_weapon() != null:
+	# Only with a bow, in hand or behind SWAP.
+	if _equipment.has_bow():
 		_draw_quiver(x, below, u)
 		below += u * 11.0
 	_draw_points_button(x, below, u)
@@ -5015,7 +5005,7 @@ func _draw_quiver(x: float, y: float, u: float) -> void:
 	PixelText.draw(_hud, _font, label, Vector2(tx, y), u, color)
 
 
-## The SWAP button above ATK, showing the other set's weapon. Dimmed while a swap or an
+## The SWAP button above ATK, showing the other weapon. Dimmed while a swap or an
 ## attack cooldown runs.
 func _draw_swap_button(u: float) -> void:
 	if not _equipment.can_swap() or not _textures.has("swap_icon"):
@@ -5045,7 +5035,7 @@ func _draw_face(at: Vector2, r: float, fill: Color, tex: Texture2D, share: float
 	_hud.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## Swapping sets: either both buttons flip over like coins, showing the new weapon on their
+## Swapping weapons: either both buttons flip over like coins, showing the new weapon on their
 ## back, or (TUNE) the two buttons spin around each other and trade places. The swap arrows
 ## turn meanwhile.
 func _draw_swap_anim(bpos: Vector2, r: float, fill: Color, spos: Vector2, sr: float, swap_fill: Color, u: float) -> void:
@@ -5521,6 +5511,7 @@ func _stage_opening() -> void:
 
 ## Screenshots of the inventory: "inventory" with the tunic on, "inventory=off" without it,
 ## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one, "compare" one held against what is worn,
+## "pair" a sword and a wand carried (the other weapons in the bag), "pair_shield" a closer look at the shield then, "pair_room" a third weapon to equip, "pair_vs" and "pair_vs2" one held against each,
 ## "keys" the keyring with the key to the den, "ring" the screen with it, "keys_none" and "keys_many" without and with more,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
@@ -5549,6 +5540,14 @@ func _stage_inventory() -> void:
 		if what in ["keys", "ring", "keys_many"]:
 			for i: int in 5 if what == "keys_many" else 1:
 				_world.keyring._add(Rescue.KEY, {"ruins": ["the Leaning Pillars", "Old Tollgate", "the Broken Hall"][i % 3]}, i % 2 == 1)
+		if what.begins_with("pair"):
+			_equipment.find(_world, "longsword")
+			_equipment.carry("short_sword", "willow_wand" if what == "pair" else "bow")
+			for id: String in ["willow_wand", "bow", "oak_staff", "longsword"]:
+				if not _equipment.items().has(id):
+					_equipment.found.append(id)
+			apply_equipment(true)
+			_world.gains.clear()
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
 		open_inventory()
@@ -5560,6 +5559,10 @@ func _stage_inventory() -> void:
 		elif what == "compare":
 			_inventory.look_at_item(Rescue.TUNIC)
 			_inventory._choose("compare")
+		elif what.begins_with("pair_"):
+			_inventory.look_at_item(Mission.SHIELD if what == "pair_shield" else "longsword")
+			for press: String in {"pair_room": ["wear"], "pair_vs": ["compare"], "pair_vs2": ["compare", "compare"]}.get(what, []):
+				_inventory._choose(press)
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
 				_equipment.put_in(_world, "longsword", 15)
@@ -5567,7 +5570,7 @@ func _stage_inventory() -> void:
 	shot_ready = _smoke_frames > 40
 
 
-## Screenshots of the lesson about the inventory: "lesson=3" at its fourth step, "lesson_bare=4" with no shirt on, "lesson_sword=5" about a sword.
+## Screenshots of the lesson about the inventory: "lesson=3" at its fourth step, "lesson_bare=4" with no shirt on, "lesson_sword=5" about a third weapon.
 func _stage_lesson() -> void:
 	tuning().show_debug_overlay = false
 	if _smoke_frames == 3:
@@ -5576,6 +5579,8 @@ func _stage_lesson() -> void:
 		_equipment.take_shield(Mission.SHIELD)
 		if pose.begins_with("lesson_bare"):
 			_equipment.wear(_world, "ragged_shirt", false)
+		if pose.begins_with("lesson_sword"):
+			_equipment.take("bow")
 		_equipment.found.append("longsword" if pose.begins_with("lesson_sword") else Rescue.TUNIC)
 		apply_equipment(true)
 		start_gear_lesson()
@@ -6119,10 +6124,7 @@ func _stage_town() -> void:
 			_world.provisions.add(_world, food, _tales.food_name(town.story, food))
 		_world.gains.clear()
 		if parts[2] == "swap":
-			for i: int in _equipment.weapons.size():
-				if _equipment.weapons[i].ranged:
-					_equipment.ranged_index = i
-			_equipment.melee_index = 0
+			_equipment.carry("storm_sword", "bow")
 			apply_equipment(true)
 		_food_open = parts[2] not in ["pouch", "swap", "bite"]
 		_world.provisions.tipsy = 3.0 if parts[2] == "drunk" else 0.0

@@ -11,7 +11,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 	print("Seed %d, %s, %.1f s, build %d" % [r.world_seed, r.look, r.seconds(), int(r.info.get("build", 0))])
-	print("Worn: %s, %s, %s, %s" % [r.gear.get("melee", ""), r.gear.get("ranged", ""), r.gear.get("shield", ""), r.gear.get("clothes", {})])
+	print("Worn: %s, %s, %s" % [" + ".join(Equipment.hands_of(r.gear)), r.gear.get("shield", ""), r.gear.get("clothes", {})])
 	for frame: Array in r.frames:
 		var s: Dictionary = frame[1]
 		var hero: Dictionary = s["player"]

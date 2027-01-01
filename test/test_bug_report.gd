@@ -18,11 +18,11 @@ func _play(run: BotRun, recorder: PlayRecorder, seconds: float) -> void:
 		c.apply(run.world, run.swap)
 		c.thumb = Vector2i(c.offset())
 		c.fine = 1
-		recorder.before_step(run.world, run.gear.ranged_active)
+		recorder.before_step(run.world, run.gear.second_active)
 		run.world.update(run.dt)
 		if run.world.swap_requested:
 			run.world.swap_requested = false
-			if run.gear.ranged_active:
+			if run.gear.weapon().ranged:
 				run.swap()
 		recorder.after_step(run.dt)
 
@@ -34,7 +34,7 @@ func test_the_last_half_minute_can_be_played_again() -> void:
 	recorder.step_rate = roundi(1.0 / run.dt)
 	_play(run, recorder, 36.0)
 	run.world.save_land()
-	var bytes := recorder.recording(run.world, run.gear.ranged_active, run._folder).to_bytes()
+	var bytes := recorder.recording(run.world, run.gear.second_active, run._folder).to_bytes()
 	run.clean_up()
 	check(bytes.size() < 1500000, "small enough to send, not %d bytes" % bytes.size())
 	var r := RunRecording.from_bytes(bytes)

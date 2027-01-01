@@ -131,7 +131,7 @@ var gains: Array[Actors.Gain] = []
 var arrows_left: int = 0
 ## Blinks the quiver count after trying to shoot with it empty.
 var quiver_flash: float = 0.0
-## Set when an empty quiver should swap to the melee set (TUNE toggle); the view does the swap.
+## Set when an empty quiver should swap to the other weapon (TUNE toggle); the view does the swap.
 var swap_requested: bool = false
 ## What a ranged weapon fires (the quiver): element, burst size, pierce, damage.
 var quiver: ArrowDef = ArrowDef.basic()
@@ -475,13 +475,13 @@ func _out_of_arrows() -> void:
 		swap_requested = true
 
 
-## The hero switched weapon sets (see [Equipment]): any charge is dropped and attacks wait
+## The hero switched to the other weapon (see [Equipment]): any charge is dropped and attacks wait
 ## out TUNE "Weapon swap time".
 func start_swap() -> void:
 	cancel_charge()
 	_attack_buffer = 0.0
 	player.cooldown = maxf(player.cooldown, _tuning.weapon_swap_time)
-	note("swap", "bow" if weapon.ranged else "magic" if weapon.magic else "melee")
+	note("swap", "%s %s" % ["bow" if weapon.ranged else "magic" if weapon.magic else "melee", weapon.id])
 	swap_requested = false
 
 
@@ -3233,13 +3233,13 @@ func _spawn_swarm(def: EnemyDef, at: Vector2, count: int) -> void:
 
 ## What the hero has and has room for, as [Loot] sees it.
 func loot_need() -> Loot.Need:
-	var bow := gear == null or gear.ranged_weapon() != null
+	var bow := gear == null or gear.has_bow()
 	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0, magic.mana, Magic.MOST_MANA if uses_mana() else 0.0)
 
 
 ## Whether the hero fights with a staff or a wand, in hand or a swap away, and its spells cost mana.
 func uses_mana() -> bool:
-	return tuning().magic_mana and (weapon.magic or gear != null and gear.melee_weapon() != null and gear.melee_weapon().magic)
+	return tuning().magic_mana and (weapon.magic or gear != null and gear.magic_weapon() != null)
 
 
 ## Rolls what a beaten enemy drops and pops it out of the body at [param at] (see [Drops]).

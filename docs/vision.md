@@ -192,7 +192,7 @@ truth; propose changes via PR, don't silently diverge.
   one level down. In the water: no attacks, dashes or shield; stamina only drains, and never
   refills. Out of breath (tired), the hero won't go in.
 - Weight: every weapon, shield and arrow has a `weight` in kg in its data. The hero carries both
-  weapon sets, what they wear, what is in the bag and the arrows left (`GameWorld.carried_weight`, shown on the
+  weapons, the shield, what they wear, what is in the bag and the arrows left (`GameWorld.carried_weight`, shown on the
   gear screen and in the inventory). Stamina drains by TUNE Stamina "Swimming cost per second"
   (6 of 100) plus 0.5 per kg: about 8 s with the starting gear (12 kg), 16 s with nothing.
 - The way out: any shore, or up a small cliff (one level), the reverse of jumping in. So every
@@ -660,12 +660,15 @@ truth; propose changes via PR, don't silently diverge.
   speed, momentum (knockback), range, aim cone and charge speed; the arrows
   (`assets/content/arrows.json`, the Quiver slot) carry element, burst radius, pierce and
   damage.
-- Weapon sets (Dec 19, David): the hero carries a melee set (sword, plus a shield when a hand
-  is free) and a ranged set (bow and the quiver's arrows), both picked on the gear screen. A
-  SWAP button above ATK (showing the other set's weapon; Q on a keyboard) switches between
-  them; attacks wait out TUNE "Weapon swap time" (0.25 s) and any charge is dropped.
+- Any two weapons (Jan 1, David; before, one place was for a sword or staff and one for a bow): sword, bow, staff and wand in
+  any pair, also two of a kind (Claude's call). A SWAP button above ATK (showing the other weapon; Q on a keyboard) switches between
+  them; attacks wait out TUNE "Weapon swap time" (0.25 s) and any charge is dropped. Claude's calls:
+  - The one shield goes along and is up whenever the weapon in hand leaves a hand for it: swords but the longsword, wands, fists.
+  - A find goes in an empty place, and what is in hand stays there. With two carried it goes in the bag; equipping it asks which
+    one makes room, dropping it on a place in the inventory answers that. Dragging one place onto the other trades them.
+  - Games saved before keep what they had: the sword or staff is weapon 1, the bow weapon 2 (`Equipment.hands_of`).
 - Magic, a first version to try out (Dec 31, David; to be revamped): a staff or a wand (`type: magic` in `weapons.json`)
-  takes the sword's place, so there are still two sets and SWAP still goes to the bow. A staff has four spell slots and
+  is one of the two weapons. A staff has four spell slots and
   takes both hands; a wand has two and leaves one for the shield. Hold ATK and a wheel opens with the spells around the
   button, each a pizza slice in the spell's color, in a fan from the side toward the middle of the screen over the top,
   where the thumb doesn't cover them, and the button shrinks away under it. A spell is grey until it can be cast again
@@ -680,7 +683,7 @@ truth; propose changes via PR, don't silently diverge.
   enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
   Poses `magic...` of `scripts/screenshot.sh`.
 - Quiver: holds TUNE "Quiver size" arrows (20); every shot spends one, an empty bow can't draw
-  and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to melee, off).
+  and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to the other weapon, off).
   It refills on respawn. Arrow types are still picked on the gear screen; switching types in
   play comes later. Limited arrows are the ranged nerf: melee stays the main way to fight.
 - Drops (Dec 19, David): beaten enemies sometimes drop a heart (+1 HP) or an arrow bundle (+4),
@@ -692,10 +695,10 @@ truth; propose changes via PR, don't silently diverge.
   are collected by walking over them (only with room for them), and blink then fade after TUNE
   "Pickups fade after" (15 s). `scripts/balance.sh drops` simulates drop frequency per enemy and play
   style (`tools/balance_drops.gd`).
-- Empty slots (Dec 19, David): the sword, shield, bow and arrow slots can each be empty. An
-  empty melee hand is Fists (`type: unarmed` in weapons.json): a short jab that can't charge
+- Empty slots (Dec 19, David): both weapon places, the shield and the arrows can each be empty. An
+  empty hand is Fists (`type: unarmed` in weapons.json): a short jab that can't charge
   and does TUNE "Punch damage" (0.34 of a hit; fractions add up per enemy). The SWAP button
-  shows only when the ranged set has a bow, and shows a fist when the melee set is empty. No
+  shows with two weapons, or with a single one that can run out (bow, staff, wand): then it shows a fist. No
   arrows equipped: the bow can't shoot and the quiver reads NONE.
   The arms are their own pieces (`arms` in `assets/characters/parts.json`: each arm's pixels
   and shoulder per direction). A punch lifts the punching arm out of the body sprite (the gap

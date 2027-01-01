@@ -130,7 +130,7 @@ func test_arrows_and_both_sets_count_as_weight() -> void:
 	var gear := Equipment.new(WeaponDef.parse_all(asset("content/weapons.json")), ShieldDef.parse_all(asset("content/shields.json")), ArrowDef.parse_all(asset("content/arrows.json")))
 	near(gear.weight(), 10.0, 0.001, "sword 3, shield 5, bow 2")
 	gear.swap_set()
-	near(gear.weight(), 10.0, 0.001, "the set not in use is carried too")
+	near(gear.weight(), 10.0, 0.001, "the weapon not in use is carried too")
 	gear.cycle_shield(-1)
 	near(gear.weight(), 5.0, 0.001, "without the shield")
 	var world := _lake(_tuning())
@@ -140,7 +140,7 @@ func test_arrows_and_both_sets_count_as_weight() -> void:
 	near(world.carried_weight(), 7.0, 0.001, "20 arrows weigh 2 kg")
 	world.arrows_left = 0
 	near(world.carried_weight(), 5.0, 0.001, "shot arrows are gone")
-	gear.cycle_ranged(1)
+	gear.cycle_place(1, 1)
 	near(gear.arrow_weight(), 0.0, 0.001, "no bow, no quiver")
 
 

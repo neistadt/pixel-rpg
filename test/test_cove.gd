@@ -134,7 +134,7 @@ func test_no_tree_hides_the_sword() -> void:
 
 func test_the_sword_lies_there_until_it_is_taken() -> void:
 	var w := _game(_store(42))
-	check(w.weapon.unarmed and not w.has_shield() and w.gear.ranged_weapon() == null, "nothing in hand")
+	check(w.weapon.unarmed and not w.has_shield() and not w.gear.has_bow(), "nothing in hand")
 	eq(w.pickups.size(), 1, "the sword")
 	var sword := w.pickups[0]
 	for _i: int in 120 * 20:
@@ -447,7 +447,7 @@ func test_who_is_beaten_and_what_is_carried_is_saved() -> void:
 	_guard(w, "stubborn_crab").hp = 0
 	w.update(1.0 / 120.0)
 	var g := SavedGame.from_bytes(SavedGame.of(w).to_bytes())
-	eq(str(g.gear["melee"]), "short_sword", "the gear")
+	eq(str(g.gear["hands"][0]), "short_sword", "the gear")
 	var gear := _gear()
 	gear.apply_dict(g.gear)
 	check(not gear.can_swap() and not gear.shield_equipped(), "and only that")

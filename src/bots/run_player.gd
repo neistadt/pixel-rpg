@@ -56,16 +56,16 @@ func waiting(w: GameWorld) -> bool:
 
 
 ## Before the world's next step.
-func before_step(w: GameWorld, ranged_now: bool, swap: Callable) -> void:
+func before_step(w: GameWorld, second_now: bool, swap: Callable) -> void:
 	_waited = waiting(w)
 	if _handed:
 		return
 	if _going_to >= 0:
 		if _waited:
 			return
-		_arrive(w, ranged_now, swap)
+		_arrive(w, second_now, swap)
 	if _frame < run.frames.size() and int(run.frames[_frame][0]) == step:
-		_correct(w, run.frames[_frame][1], ranged_now, swap)
+		_correct(w, run.frames[_frame][1], second_now, swap)
 		_frame += 1
 	_read(step)
 	controls.apply(w, swap)
@@ -94,14 +94,14 @@ func _read(at: int) -> void:
 		pressing = false
 
 
-func _correct(w: GameWorld, s: Dictionary, ranged_now: bool, swap: Callable) -> void:
+func _correct(w: GameWorld, s: Dictionary, second_now: bool, swap: Callable) -> void:
 	if not WorldSnapshot.fits(w, s):
 		# Lost track altogether (another build's rules): start again from here.
 		corrections += 1
 		_go(w, _frame)
 		return
 	var was := Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * GridPhysics.TILE
-	if bool(s["ranged"]) != ranged_now:
+	if bool(s["ranged"]) != second_now:
 		swap.call()
 	WorldSnapshot.put(w, s)
 	var off := was.distance_to(Vector2(w.player.x, w.player.y) + Vector2(w.map.origin) * GridPhysics.TILE)
@@ -136,7 +136,7 @@ func _go(w: GameWorld, frame: int) -> void:
 		w.resume(w.land, game)
 
 
-func _arrive(w: GameWorld, ranged_now: bool, swap: Callable) -> void:
+func _arrive(w: GameWorld, second_now: bool, swap: Callable) -> void:
 	_frame = _going_to
 	_going_to = -1
 	step = int(run.frames[_frame][0])
@@ -145,7 +145,7 @@ func _arrive(w: GameWorld, ranged_now: bool, swap: Callable) -> void:
 	w.cues.clear()
 	w.sounds.clear()
 	var s: Dictionary = run.frames[_frame][1]
-	if bool(s["ranged"]) != ranged_now:
+	if bool(s["ranged"]) != second_now:
 		swap.call()
 	if WorldSnapshot.fits(w, s):
 		WorldSnapshot.put(w, s)
