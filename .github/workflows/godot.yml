@@ -19,6 +19,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.number.outputs.number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,9 +56,11 @@ jobs:
       # Builds are numbered from 1000 so they sort after the old libGDX builds (build-1..9),
       # which lets the libGDX app's updater install the Godot version in place.
       - name: Stamp build number and time
+        id: number
         run: |
           BUILD=$((1000 + ${{ github.run_number }}))
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "number=$BUILD" >> "$GITHUB_OUTPUT"
           echo "{\"build\": $BUILD, \"time\": $(date +%s)}" > build_info.json
           sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
           sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
@@ -210,3 +214,13 @@ jobs:
               --title "Latest build pointer" --notes "new-app.json points the in-app updater at the newest build-N release."
           fi
           gh release upload latest-build build/new-app.json --clobber
+
+  # Each build of main goes to the testers on Google Play by itself (David, Jan 1).
+  play:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/play.yml
+    with:
+      build: ${{ needs.build.outputs.number }}
+    secrets:
+      PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}

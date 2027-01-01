@@ -199,8 +199,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   `scripts/check_play_bundle.sh` fails the build if that slips in. Google signs what it hands out with its own key (David, Jan 1: the
   default, no export of ours), and ours is only the upload key. So neither version installs over the other: switching means uninstalling,
   which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title.
-- Sending a build to the testers (David, Jan 1): only when he says so, with the workflow "Send to Google Play" (`play.yml`, by hand, the
-  newest build or a number). `scripts/send_to_play.py` uploads that release's `.aab` to internal testing, with the update notes since the
+- Every build of main goes to the testers on Google Play by itself (David, Jan 1: his nephews may get every change), through the workflow
+  "Send to Google Play" (`play.yml`, called by `godot.yml`; by hand for the newest build or a number). `scripts/send_to_play.py` uploads that release's `.aab` to internal testing, with the update notes since the
   build that is there. It signs in with the secret `PLAY_SERVICE_ACCOUNT`, a Google service account that may only release Faethorne to
   testing. Until the app's setup in the Play Console is complete Google may take drafts only; then a tap there publishes it.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
