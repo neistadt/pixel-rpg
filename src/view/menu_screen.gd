@@ -20,7 +20,9 @@ var play: Callable = Callable()
 var _font: PixelAssets.PixelFont
 var _screen: Vector2 = Vector2.ONE
 var _safe: Rect2 = Rect2()
+## Screen pixels per art pixel: the game's own, or fewer if the screen wouldn't fit ([method needs]).
 var _unit: float = 1.0
+var _game_unit: float = 1.0
 ## Button id -> tap area, filled while drawing.
 var _rects: Dictionary = {}
 var _taps := TouchControls.TapFilter.new(16.0)
@@ -35,6 +37,7 @@ func _open() -> void:
 	open = true
 	visible = true
 	_rects.clear()
+	_fit()
 	queue_redraw()
 
 
@@ -46,9 +49,27 @@ func close() -> void:
 func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
 	_screen = screen
 	_safe = safe
-	_unit = unit
+	_game_unit = unit
+	_fit()
 	if open:
 		queue_redraw()
+
+
+## The room everything on it takes, in art pixels (ZERO = it adapts by itself). The game's unit goes by the short side only, so
+## tablets have less room along the long one than phones.
+func needs() -> Vector2:
+	return Vector2.ZERO
+
+
+func _fit() -> void:
+	_unit = fitting(_game_unit, _safe.size, needs() if open else Vector2.ZERO)
+
+
+## The largest whole unit up to [param unit] with which [param needed] art pixels fit in [param room].
+static func fitting(unit: float, room: Vector2, needed: Vector2) -> float:
+	if needed.x <= 0.0 or needed.y <= 0.0:
+		return unit
+	return clampf(floorf(minf(room.x / needed.x, room.y / needed.y)), 1.0, unit)
 
 
 func handle(event: InputEvent) -> void:

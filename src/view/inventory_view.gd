@@ -6,8 +6,13 @@ extends MenuScreen
 
 const TILE := 26.0
 const PITCH := 29.0
+## Between what is worn and the bag, side by side, and the title over them.
+const GAP := 10.0
+const HEAD := 32.0
 ## The bag's pockets fill column by column, so they keep their places when the phone is turned.
 const BAG_ROWS := 2
+const COLUMNS_SIDEWAYS := 5
+const COLUMNS_UPRIGHT := 6
 ## A worn item's square with its name under it, and the room for the longest name.
 const PLACE_H := 35.0
 const PLACE_W := 34.0
@@ -125,6 +130,25 @@ func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
 	_last_tick = now
 
 
+func needs() -> Vector2:
+	return room_for(_screen.x > _screen.y)
+
+
+## What is worn and the bag, side by side or one over the other, with a little room around them.
+static func room_for(wide: bool) -> Vector2:
+	var places := SIDEWAYS if wide else UPRIGHT
+	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H)
+	var bag := _bag_size(wide)
+	var foot := BUTTON + 2.0
+	if wide:
+		return Vector2(worn.x + GAP + bag.x + 4.0, HEAD + maxf(worn.y, bag.y + foot))
+	return Vector2(maxf(worn.x, bag.x) + 4.0, HEAD + worn.y + bag.y + foot)
+
+
+static func _bag_size(wide: bool) -> Vector2:
+	return Vector2((COLUMNS_SIDEWAYS if wide else COLUMNS_UPRIGHT) * PITCH - (PITCH - TILE), 12.0 + BAG_ROWS * PITCH + 5.0)
+
+
 func tick(dt: float) -> void:
 	_touch.tick(dt)
 	var most := float(columns_of(_world.gear.pocketed(), _columns()) - _columns())
@@ -145,7 +169,7 @@ func tick(dt: float) -> void:
 
 
 func _columns() -> int:
-	return 5 if _screen.x > _screen.y else 6
+	return COLUMNS_SIDEWAYS if _screen.x > _screen.y else COLUMNS_UPRIGHT
 
 
 ## How many columns the bag has: those on the screen, and more once it is full. There is always a free pocket.
@@ -291,16 +315,15 @@ func _draw() -> void:
 	var wide := _screen.x > _screen.y
 	var places := SIDEWAYS if wide else UPRIGHT
 	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H) * u
-	var bag := Vector2(_columns() * PITCH - (PITCH - TILE), 12.0 + BAG_ROWS * PITCH + 5.0) * u
-	var foot := (BUTTON + 2.0) * u
-	var head := 32.0 * u
-	var total := head + (maxf(worn.y, bag.y + foot) if wide else worn.y + bag.y + foot)
+	var bag := _bag_size(wide) * u
+	var head := HEAD * u
+	var total := room_for(wide).y * u
 	var middle := _safe.get_center().x
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Inventory", y, u * 2.0, c_gold)
 	_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 19.0 * u, u, c_muted)
 	y += head
-	var gap := 10.0 * u
+	var gap := GAP * u
 	var worn_at := Vector2(roundf(middle - (worn.x + gap + bag.x if wide else worn.x) / 2.0), y)
 	var bag_at := Vector2(worn_at.x + worn.x + gap, y) if wide else Vector2(roundf(middle - bag.x / 2.0), y + worn.y)
 	_worn_area = Rect2(worn_at, worn)
