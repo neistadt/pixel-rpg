@@ -1,0 +1,36 @@
+name: Send to Google Play
+
+# By hand only, so that the testers get a build when David says so: Actions > Send to Google Play > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number (empty: the newest)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency: play
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Send
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+        run: |
+          set -o pipefail
+          [ -n "$PLAY_SERVICE_ACCOUNT" ] || { echo "::error::The secret PLAY_SERVICE_ACCOUNT is missing."; exit 1; }
+          mkdir build && cd build
+          gh release download latest-build --pattern new-app.json
+          [ -n "$BUILD" ] || BUILD=$(jq .build new-app.json)
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::Not a build number: $BUILD"; exit 1; }
+          gh release download "build-$BUILD" --pattern "faethorne-build-$BUILD.aab"
+          ../scripts/check_play_bundle.sh "faethorne-build-$BUILD.aab"
+          ../scripts/send_to_play.py "faethorne-build-$BUILD.aab" "$BUILD" new-app.json | tee -a "$GITHUB_STEP_SUMMARY"
