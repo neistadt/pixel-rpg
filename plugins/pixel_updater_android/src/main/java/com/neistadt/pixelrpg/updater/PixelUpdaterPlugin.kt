@@ -7,11 +7,11 @@ import org.godotengine.godot.plugin.SignalInfo
 import org.godotengine.godot.plugin.UsedByGodot
 
 /**
- * Godot singleton "PixelUpdater": updates the app ([Updater], not in the version for Google Play), tells how it last ended
+ * Godot singleton "PixelUpdater": updates the app ([Updater], through Google Play in the version for it), tells how it last ended
  * ([AppReport]), keeps it from vanishing when reopened ([Reopener]) and brings the saved games over from the old app.
  * An update reports its progress with the update_status signal:
  * "downloading", "progress:<bytes>:<total bytes, or -1 if unknown>", "installing",
- * "needs_permission" or "error:<message>".
+ * "needs_permission" or "error:<message>". [findUpdate] is answered with "available:<build>" or "none".
  */
 class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
 
@@ -42,6 +42,12 @@ class PixelUpdaterPlugin(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot
     fun downloadAndInstall(url: String) {
         updater.start(activity ?: return status("error:no activity"), url)
+    }
+
+    /** Asks Google Play for a newer build, in the version it installed. */
+    @UsedByGodot
+    fun findUpdate() {
+        updater.find(activity ?: return)
     }
 
     /** Fetches the saved games from the game's old app, on its first start (see [SavesReader.bring]). */

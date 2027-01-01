@@ -52,11 +52,17 @@ func test_title_buttons() -> void:
 		f.close()
 
 
-func test_the_version_from_google_play_has_no_update_button() -> void:
+func test_the_version_from_google_play_updates_through_it() -> void:
 	TitleView.from_play = true
 	var heard: Array[String] = []
 	var title := _title([] as Array[SavedGame], heard)
 	title._check_for_update()
 	check(title._available == null and not title._button_enabled, "it never asks GitHub for a build")
+	check(not title._has_update_button(), "no button while there is nothing newer")
+	title._on_update_status("available:1460")
+	check(title._has_update_button() and title._button_enabled, "a button for the build that Play has")
+	eq(title._button_label, "UPDATE TO BUILD 1460", "which one")
+	title._on_update_status("none")
+	check(not title._has_update_button(), "gone again")
 	title.free()
 	TitleView.from_play = false

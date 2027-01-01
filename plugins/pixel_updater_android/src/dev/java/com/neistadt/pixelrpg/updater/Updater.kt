@@ -20,7 +20,7 @@ import java.util.concurrent.Executors
 
 /**
  * Downloads a newer APK of this app and hands it to Android's installer. Only in the version from GitHub: Google Play forbids
- * apps to update themselves, so the one for Play has the empty Updater of src/play instead.
+ * apps to update themselves, so the one for Play has the Updater of src/play, which leaves it to Play.
  */
 class Updater(private val status: (String) -> Unit) {
 
@@ -29,6 +29,10 @@ class Updater(private val status: (String) -> Unit) {
     init {
         tell = status
     }
+
+    /** Nothing: the title reads from GitHub whether there is a newer build. */
+    @Suppress("UNUSED_PARAMETER")
+    fun find(act: Activity) = Unit
 
     fun start(act: Activity, url: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !act.packageManager.canRequestPackageInstalls()) {
