@@ -68,6 +68,8 @@ var c_levels: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Colo
 
 var _store: Stores.TuningStore
 var _settings: Stores.Settings
+## TUNE, GEAR, LOG and the debug map are there ([DevTools]). It stays as it was when the game was opened.
+var _dev: bool = DevTools.on()
 var _sfx: SoundFx
 var _cinematic: Cinematic
 ## The scene at the start of the larger world while it plays, else null.
@@ -290,6 +292,7 @@ var _stats: StatsView
 var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
 var _hero_menu: HeroMenu
+var _settings_panel: SettingsPanel
 var _inventory: InventoryView
 var _quests: QuestsView
 ## Where to travel from a waypoint, and what waypoints look like.
@@ -339,7 +342,7 @@ func settings() -> Stores.Settings:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"))
+	_store = Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json"), _dev)
 	_settings = Stores.Settings.new()
 	_sfx = SoundFx.new(PixelAssets.read_text("res://assets/audio/sfx.json") if demo == null else "{}")
 	if demo == null:
@@ -397,7 +400,9 @@ func _ready() -> void:
 		push_error("Bad arrows: " + PixelAssets.last_error)
 	_equipment = Equipment.new(weapons, shields, arrows, ArmorDef.parse_all(PixelAssets.read_text("res://assets/content/armors.json")))
 	if replay == null:
-		Stores.EquipmentStore.load_into(_equipment)
+		# What GEAR changed, like TUNE's values. And games saved without their gear had it only there.
+		if _dev or (resume != null and resume.gear.is_empty()):
+			Stores.EquipmentStore.load_into(_equipment)
 		if resume != null and not resume.gear.is_empty():
 			_equipment.apply_dict(resume.gear)
 	else:
@@ -669,7 +674,7 @@ func apply_equipment(reload_art: bool) -> void:
 	_dress(_equipment.looks(str(_sex_race_seed[0])))
 	_equipment.give_to(_world)
 	# Self-playing runs (CI, screenshots) never overwrite the gear saved on a device.
-	if not smoke and replay == null:
+	if not smoke and replay == null and _dev:
 		Stores.EquipmentStore.save(_equipment)
 	if not reload_art:
 		return
@@ -776,6 +781,7 @@ func _build_ui() -> void:
 	add_child(_ui_layer)
 	_map = MapView.new(_font, _terrain, _cinematic, ui_scale)
 	_map.warp = warp_to
+	_map.with_debug = _dev
 	if replay == null:
 		_map.debug_changed = _store.save
 	_panel = TuningPanel.new(self, ui_scale)
@@ -817,6 +823,16 @@ func _build_ui() -> void:
 	_hero_menu.inventory_wanted.connect(open_inventory)
 	_hero_menu.tip_wanted.connect(show_tip)
 	_ui_layer.add_child(_hero_menu)
+	_settings_panel = SettingsPanel.new(_settings, ui_scale)
+	_settings_panel.visible = false
+	_settings_panel.changed.connect(func() -> void:
+		apply_sound_settings()
+		relayout()
+	)
+	_settings_panel.volume_tried.connect(play_sound.bind("pickup"))
+	_settings_panel.closed.connect(func() -> void: _settings_panel.visible = false)
+	_hero_menu.settings_wanted.connect(open_settings)
+	_ui_layer.add_child(_settings_panel)
 	_inventory = InventoryView.new(_font)
 	_inventory.play = play_sound
 	_inventory.icon = item_icon
@@ -891,6 +907,13 @@ func _release_controls() -> void:
 		_world.cancel_charge()
 	if _recorder != null:
 		_recorder.pause()
+
+
+## The player's settings.
+func open_settings() -> void:
+	_release_controls()
+	_settings_panel.rebuild()
+	_settings_panel.visible = true
 
 
 ## The full-screen world map.
@@ -1074,7 +1097,7 @@ func _update_storm(dt: float) -> void:
 		_sfx.play(id)
 	_storm.visible = storm.playing()
 	if storm.playing():
-		_storm.refresh(_size, _base_scale(), tuning().screen_shake)
+		_storm.refresh(_size, _base_scale(), tuning().screen_shake if _settings.screen_shake else 0.0)
 	elif storm.done():
 		_end_storm()
 
@@ -1194,6 +1217,9 @@ func close_map() -> bool:
 	if _hero_menu.open:
 		_hero_menu.close()
 		return true
+	if _settings_panel.visible:
+		_settings_panel.visible = false
+		return true
 	var was_open := _map.open
 	_map.close()
 	return was_open
@@ -1203,16 +1229,16 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
 		_replay_bar.visible = not covered
 		_replay_bar.refresh(Rect2(_safe), _unit())
 		return
-	_menu_button.visible = not screen_open and not covered
-	var shown := screen_open or (_menu_open and not covered)
-	_hero_button.visible = _menu_button.visible
+	_hero_button.visible = not screen_open and not covered
+	_menu_button.visible = _dev and _hero_button.visible
+	var shown := _dev and (screen_open or (_menu_open and not covered))
 	# The lesson takes the taps itself.
 	for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE if _lesson.open else Control.MOUSE_FILTER_STOP
@@ -1325,7 +1351,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1477,6 +1503,7 @@ func relayout() -> void:
 		_tune_button.reset_size()
 		_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
+		_settings_panel.set_insets(_safe.position.x, _safe.position.y, w - _safe.end.x, h - _safe.end.y)
 		_gear_button.reset_size()
 		_hero_button.reset_size()
 		_log.button.reset_size()
@@ -1614,7 +1641,7 @@ func _update_eyes(dt: float) -> void:
 	_eyes_map = map
 
 
-## Applies Settings "Sound effects" and "Effects volume".
+## Applies the player's "Sound effects" and "Effects volume".
 func apply_sound_settings() -> void:
 	_sfx.set_volume(_settings.sound, _settings.sfx_volume)
 
@@ -1791,7 +1818,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -1890,7 +1917,7 @@ func _step_world(dt: float) -> void:
 
 ## What makes the game stand still, for a crash report.
 func _menu_name() -> String:
-	var menus := {"map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "travel": _travel.open,
+	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "travel": _travel.open,
 		"tip": _tip.open, "lesson": _lesson.open, "TUNE": _panel.visible, "gear": _gear.visible, "log": _log.expanded}
 	for menu: String in menus:
 		if bool(menus[menu]):
@@ -2103,7 +2130,7 @@ func _update_move_target() -> void:
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
 ## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
 func _input(event: InputEvent) -> void:
-	if _starting or _panel.visible or _gear.visible or _log.expanded:
+	if _starting or _settings_panel.visible or _panel.visible or _gear.visible or _log.expanded:
 		return
 	if _replay_bar != null and not _map.open:
 		# Only the minimap; the buttons take their own taps.
@@ -2272,7 +2299,7 @@ func _draw() -> void:
 func _draw_world() -> void:
 	var s := float(_scale)
 	var shake_offset := Vector2.ZERO
-	if _world.shake > 0.0:
+	if _world.shake > 0.0 and _settings.screen_shake:
 		shake_offset = Vector2(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0)) * _world.shake
 	# Snap to whole screen pixels so art pixels never land between screen pixels.
 	var cam := ((_cam_base + shake_offset) * s).round() / s
@@ -4398,7 +4425,7 @@ func _drive_pose() -> void:
 	if pose.begins_with("lesson"):
 		_stage_lesson()
 		return
-	if pose.begins_with("tip") or pose == "hero_menu":
+	if pose.begins_with("tip") or pose in ["hero_menu", "settings"]:
 		_stage_tip()
 		return
 	if pose.begins_with("home"):
@@ -5433,7 +5460,7 @@ func _stage_lesson() -> void:
 
 
 ## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;
-## "hero_menu" the player's menu.
+## "hero_menu" the player's menu, "settings" their settings.
 func _stage_tip() -> void:
 	tuning().show_debug_overlay = false
 	if _smoke_frames == 3 and pose.begins_with("tip"):
@@ -5443,6 +5470,8 @@ func _stage_tip() -> void:
 		for id: String in ["swing", "dash", "spin"]:
 			_world.tips.seen[id] = true
 		open_hero_menu()
+		if pose == "settings":
+			_hero_menu._choose("settings")
 	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
 
 

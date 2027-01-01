@@ -79,6 +79,11 @@ func _notification(what: int) -> void:
 		sender.send_all()
 
 
+## Another screen: they may have been changed on the one before.
+func read_settings() -> void:
+	_settings = Stores.Settings.new()
+
+
 func has_pass() -> bool:
 	return _has_pass
 
@@ -119,6 +124,7 @@ func finish_sign_in() -> void:
 
 func sign_out() -> void:
 	ReportPass.forget()
+	DevTools.give(false)
 	_has_pass = false
 
 

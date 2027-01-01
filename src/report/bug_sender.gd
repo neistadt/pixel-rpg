@@ -8,7 +8,7 @@ signal sent(number: int)
 signal stopped(why: String)
 
 const NO_CONNECTION := "no connection"
-const SIGNED_OUT := "this phone was signed out, sign in again in TUNE, Settings"
+const SIGNED_OUT := "this phone was signed out, sign in again in Settings"
 const WAITING := "you still have to be approved"
 const BLOCKED := "you can't send any"
 ## After these the next report would fare no better.
@@ -60,6 +60,7 @@ func _send(path: String) -> String:
 	var whole := report.to_dict()
 	whole["id"] = path.get_file().get_basename()
 	var got: Array = await _ask(HTTPClient.METHOD_POST, "/api/bug-reports", whole, ReportPass.read(pass_path))
+	DevTools.learn(int(got[0]), got[1] as Dictionary)
 	if int(got[0]) != 200 and int(got[0]) != 201:
 		return why_not(int(got[0]), got[1] as Dictionary)
 	DirAccess.remove_absolute(path)
@@ -71,6 +72,8 @@ func _send(path: String) -> String:
 func check(new_pass: String) -> String:
 	var me: Array = await _ask(HTTPClient.METHOD_GET, "/api/me", {}, new_pass)
 	var said := me[1] as Dictionary
+	if int(me[0]) == 200:
+		DevTools.learn(200, said)
 	if int(me[0]) == 200 and said.get("state") == "approved":
 		return ""
 	return why_not(403 if int(me[0]) == 200 else int(me[0]), said)

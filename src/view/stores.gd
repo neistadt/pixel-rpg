@@ -8,13 +8,19 @@ class TuningStore:
 	const PATH := "user://tuning.json"
 	var defaults: Tuning
 	var current: Tuning
+	var _dev: bool
 
 	## Only the values changed in the panel are saved, and each wins until its own default in
 	## defaults.json changes (see [method Tuning.with_overrides]).
-	func _init(defaults_json: String) -> void:
+	## Without [param dev] ([DevTools]) the game's own values count and what is saved stays as it is, for when they come back.
+	func _init(defaults_json: String, dev: bool = DevTools.on()) -> void:
 		defaults = Tuning.from_dict(PixelAssets.parse_json(defaults_json))
+		_dev = dev
+		if not _dev:
+			defaults.show_debug_overlay = false
+			defaults.warp_map = false
 		current = defaults.duplicate_tuning()
-		if FileAccess.file_exists(PATH):
+		if _dev and FileAccess.file_exists(PATH):
 			var saved: Dictionary = PixelAssets.parse_json(FileAccess.get_file_as_string(PATH))
 			if saved.has("overrides"):
 				var kept: Dictionary = saved["overrides"]
@@ -26,6 +32,8 @@ class TuningStore:
 		save()
 
 	func save() -> void:
+		if not _dev:
+			return
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
@@ -63,6 +71,8 @@ class Settings:
 	## Sound effects on, and their volume (0-1).
 	var sound: bool = true
 	var sfx_volume: float = 0.8
+	## The picture shakes with big hits (how much: TUNE Juice).
+	var screen_shake: bool = true
 	## The hero last made for a new game ([HeroView]): sex and race ids from
 	## assets/characters/creation.json, and the seed that rolled the rest of the look.
 	var sex: String = "male"
@@ -95,6 +105,7 @@ class Settings:
 			haptics = bool(d.get("haptics", true))
 			sound = bool(d.get("sound", true))
 			sfx_volume = float(d.get("sfxVolume", 0.8))
+			screen_shake = bool(d.get("screenShake", true))
 			sex = str(d.get("sex", "male"))
 			race = str(d.get("race", "human"))
 			look_seed = int(d.get("lookSeed", 1))
@@ -113,5 +124,5 @@ class Settings:
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "screenShake": screen_shake, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen}))
 		f.close()
