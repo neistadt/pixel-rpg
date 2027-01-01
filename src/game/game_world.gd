@@ -153,6 +153,8 @@ var tips: Tips = Tips.new()
 var mission: Mission = Mission.new()
 ## The people of the town around the hero.
 var townsfolk: Townsfolk = Townsfolk.new()
+## The hero's spells.
+var magic: Magic = Magic.new()
 ## The keys the hero has found.
 var keyring: Keyring = Keyring.new()
 ## The food and drink the hero carries.
@@ -289,10 +291,11 @@ func enemy_defs() -> Array[EnemyDef]:
 ## How fast the game runs right now (1 = normal): slow motion holds its tuned speed, then
 ## eases back to normal over its last half.
 func time_scale() -> float:
+	var wheel := magic.time_scale(_tuning.wheel_slow_motion)
 	if slow_motion_left <= 0.0 or _slow_motion_length <= 0.0:
-		return 1.0
+		return wheel
 	var k := clampf(slow_motion_left / (_slow_motion_length * 0.5), 0.0, 1.0)
-	return lerpf(1.0, _tuning.slow_motion_scale, smoothstep(0.0, 1.0, k))
+	return minf(wheel, lerpf(1.0, _tuning.slow_motion_scale, smoothstep(0.0, 1.0, k)))
 
 
 ## Starts slow motion (TUNE "Boss death in slow motion").
@@ -329,15 +332,21 @@ func note(kind: String, what: String = "", amount: float = 0.0) -> void:
 
 ## Buffered briefly, so a press slightly before the cooldown ends still counts.
 func queue_attack() -> void:
+	if weapon.magic:
+		magic.cast(self, magic.on_tap(weapon))
+		return
 	_attack_buffer = ATTACK_BUFFER
 
 
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
-## a bow starts drawing and shoots on release.
+## a bow starts drawing and shoots on release; a staff or wand opens the wheel of spells (see [method cast]).
 func press_attack() -> void:
 	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or waypoints.step != Waypoints.Step.NONE or mission.start(self) or waypoints.touch(self):
 		return
 	player.charge_time = 0.0
+	if weapon.magic:
+		magic.press()
+		return
 	if weapon.ranged:
 		if arrows_left <= 0 or not arrows_equipped:
 			_out_of_arrows()
@@ -353,6 +362,9 @@ func press_attack() -> void:
 ## The attack button came up: release the charged move for the level reached, if any, or
 ## loose the arrow.
 func release_attack() -> void:
+	if weapon.magic:
+		magic.let_go()
+		return
 	var was_holding := player.holding
 	var level := charge_level()
 	cancel_charge()
@@ -362,6 +374,12 @@ func release_attack() -> void:
 		return
 	if level > 0:
 		_charged_attack(weapon.charged[level - 1], level == weapon.levels())
+
+
+## Casts spell number [param spell] of [member Magic.book], picked while the attack button is down.
+func cast(spell: int) -> void:
+	if magic.open and spell >= 0 and spell < magic.book.size():
+		magic.cast(self, magic.book[spell].id)
 
 
 ## A swipe while drawing: the shot goes that way (world, y up), still locking onto an enemy
@@ -463,7 +481,7 @@ func start_swap() -> void:
 	cancel_charge()
 	_attack_buffer = 0.0
 	player.cooldown = maxf(player.cooldown, _tuning.weapon_swap_time)
-	note("swap", "bow" if weapon.ranged else "melee")
+	note("swap", "bow" if weapon.ranged else "magic" if weapon.magic else "melee")
 	swap_requested = false
 
 
@@ -485,7 +503,9 @@ func _update_arrows(dt: float) -> void:
 				_end_arrow(a)
 				break
 			if _tuning.trees_stop_shots and map.tree_stops(nx, ny):
-				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
+				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) and a.spell != "":
+					woods.burn(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)))
+				elif map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 					woods.shrug_off(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)), "arrow")
 				else:
 					note("tree", "arrow")
@@ -497,7 +517,7 @@ func _update_arrows(dt: float) -> void:
 				if e.aloft() or a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
 					continue
 				a.hits.append(e)
-				_hit(e, a.dir, a.damage, a.knockback, a.element, "arrow")
+				_hit(e, a.dir, a.damage, a.knockback, a.element, a.spell if a.spell != "" else "arrow")
 				if a.bleeds:
 					apply_bleed(e)
 				landed = true
@@ -517,11 +537,17 @@ func _update_arrows(dt: float) -> void:
 func _end_arrow(a: Actors.Arrow) -> void:
 	a.done = true
 	if a.burst:
-		waves.append(Actors.Wave.new(a.x, a.y, a.aoe_radius, ELEMENT_WAVE_DAMAGE, ELEMENT_WAVE_KNOCKBACK, a.element))
+		var burst := Actors.Wave.new(a.x, a.y, a.aoe_radius, ELEMENT_WAVE_DAMAGE, ELEMENT_WAVE_KNOCKBACK, a.element)
+		if a.spell != "":
+			# Whom it hit had the whole of it already.
+			burst.hits.assign(a.hits)
+			sound("burst")
+		waves.append(burst)
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
 
 
 func cancel_charge() -> void:
+	magic.let_go()
 	player.holding = false
 	player.charge_time = 0.0
 
@@ -814,6 +840,7 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	quests.reset()
 	keyring.keys.clear()
 	provisions.reset()
+	magic.reset()
 	waypoints.reset()
 	discoveries.reset()
 	acquaintances.reset()
@@ -833,6 +860,8 @@ func resume(stream: LandStream, game: SavedGame) -> void:
 	quests.apply_dict(game.quests)
 	keyring.apply_data(game.keys)
 	provisions.apply_data(game.food, stream.store.foods)
+	if not game.magic.is_empty():
+		magic.apply_dict(game.magic)
 	waypoints.apply_dict(game.waypoints)
 	if game.found.is_empty():
 		discoveries.from_atlas(stream.atlas)
@@ -1293,6 +1322,8 @@ func shield_hit(what: String) -> void:
 func update(dt: float) -> void:
 	if paused or _follow_land() or mission.talk != null or waypoints.is_away(self, dt):
 		return
+	if magic.open:
+		magic.held += dt
 	var scale := time_scale()
 	slow_motion_left = maxf(0.0, slow_motion_left - dt)
 	dt *= scale
@@ -1354,6 +1385,7 @@ func update(dt: float) -> void:
 	_update_player(dt)
 	Stairwell.update(self)
 	FortSite.update(self)
+	magic.update(self, dt)
 	_update_arrows(dt)
 	_update_shots(dt)
 	_update_chunks(dt)
@@ -2438,6 +2470,9 @@ func _hurt_player(damage: int, source: String = "hit", attack: float = INF) -> b
 	var p := player
 	# Nothing hurts the hero while a boss dies, or while they go under.
 	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0:
+		return false
+	if magic.absorb(self, _kind_of(source)):
+		p.invulnerable = INVULN_TIME
 		return false
 	damage -= _spared(damage, source, attack)
 	if damage <= 0:

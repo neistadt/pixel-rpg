@@ -125,9 +125,9 @@ func _is_time(w: GameWorld, t: TipDef) -> bool:
 			return w.has_shield() and _foes(w, reach, false) == 0
 		"muddy":
 			# Once they have the breath for it.
-			return w.mud.coat > 0.3 and not w.weapon.unarmed and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7
+			return w.mud.coat > 0.3 and not w.weapon.unarmed and w.weapon.levels() > 0 and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7
 		"foe_near", "crowd":
-			return not w.weapon.unarmed and not w.weapon.ranged and _foes(w, reach, false) >= t.foes
+			return not w.weapon.unarmed and w.weapon.levels() > 0 and not w.weapon.ranged and _foes(w, reach, false) >= t.foes
 	return false
 
 

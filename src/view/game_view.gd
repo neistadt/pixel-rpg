@@ -295,6 +295,11 @@ var _hero_menu: HeroMenu
 var _settings_panel: SettingsPanel
 var _inventory: InventoryView
 var _quests: QuestsView
+var _spells: SpellsView
+var _magic_look := MagicLook.new()
+## The thumb on the attack button with a staff or wand in hand, and where it is now.
+var _flick: Gestures.SpellFlick = null
+var _flick_at: Vector2 = Vector2.ZERO
 ## Where to travel from a waypoint, and what waypoints look like.
 var _travel: TravelView
 var _waypoint_look := WaypointLook.new()
@@ -496,6 +501,11 @@ func _ready() -> void:
 		start = RunRecording.unpack_arena(replay.arena)
 	_world = GameWorld.new(start, tuning(), _defs, seed_value)
 	_world.sight.background = true
+	_world.magic.book = SpellDef.parse_all(_content("content/spells.json"))
+	if _world.magic.book.is_empty():
+		push_error("Bad spells: " + PixelAssets.last_error)
+	for spell: SpellDef in _world.magic.book:
+		_load_texture("spell:" + spell.id, "res://assets/" + spell.icon_path, {})
 	_world.look = {"sex": sex, "race": race, "seed": look_seed, "name": called}
 	if live_bot != null:
 		_replayer = live_bot
@@ -845,6 +855,11 @@ func _build_ui() -> void:
 	_quests.play = play_sound
 	_quests.icon = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
 	_ui_layer.add_child(_quests)
+	_hero_menu.spells_wanted.connect(open_spells)
+	_spells = SpellsView.new(_font)
+	_spells.play = play_sound
+	_spells.icon = spell_icon
+	_ui_layer.add_child(_spells)
 	_travel = TravelView.new(_font)
 	_travel.play = play_sound
 	_travel.icon = _map.icon("waypoint")
@@ -1211,6 +1226,9 @@ func close_map() -> bool:
 	if _quests.open:
 		_quests.close()
 		return true
+	if _spells.open:
+		_spells.close()
+		return true
 	if _travel.open:
 		_travel.close()
 		return true
@@ -1229,7 +1247,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1296,6 +1314,30 @@ func open_quests() -> void:
 	_quests.show_for(_world)
 
 
+## The spells in the hero's slots.
+func open_spells() -> void:
+	_release_controls()
+	_spells.show_for(_world, _inward())
+
+
+func spell_icon(id: String) -> Texture2D:
+	return _textures.get("spell:" + id, null)
+
+
+## Which way the middle of the screen is from the attack button: -1 left, 1 right.
+func _inward() -> float:
+	return -1.0 if _layout.button_x * 2 > _layout.width else 1.0
+
+
+## To try out magic (TUNE), until there are staffs and wands to be found: a staff in hand, a wand in the bag.
+func give_magic() -> void:
+	for id: String in ["oak_staff", "willow_wand"]:
+		_equipment.find(_world, id)
+	_equipment.wear(_world, "oak_staff", true)
+	_equipment.ranged_active = false
+	apply_equipment(true)
+
+
 ## The waypoints to travel to, once the hero touched one.
 func _update_travel() -> void:
 	if not _world.waypoints.asked:
@@ -1351,7 +1393,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1523,6 +1565,7 @@ func _refresh_map() -> void:
 	_hero_menu.refresh(_size, Rect2(_safe), _unit())
 	_inventory.refresh(_size, Rect2(_safe), _unit())
 	_quests.refresh(_size, Rect2(_safe), _unit())
+	_spells.refresh(_size, Rect2(_safe), _unit())
 	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
@@ -1818,7 +1861,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _stats.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -1917,7 +1960,7 @@ func _step_world(dt: float) -> void:
 
 ## What makes the game stand still, for a crash report.
 func _menu_name() -> String:
-	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "travel": _travel.open,
+	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "spells": _spells.open, "travel": _travel.open,
 		"tip": _tip.open, "lesson": _lesson.open, "TUNE": _panel.visible, "gear": _gear.visible, "log": _log.expanded}
 	for menu: String in menus:
 		if bool(menus[menu]):
@@ -1987,7 +2030,8 @@ func report_state() -> Dictionary:
 func _note_act(act: int, number: int = 0) -> void:
 	if _recorder != null:
 		_recorder.controls.acts |= act
-		_recorder.controls.stat = number
+		if act & (HeroControls.POINT | HeroControls.TALK | HeroControls.EAT | HeroControls.CAST):
+			_recorder.controls.stat = number
 
 
 ## The same for a swipe. Returns the direction as it is written down, so that it comes out the same.
@@ -2128,7 +2172,7 @@ func _update_move_target() -> void:
 
 ## Multi-touch: a finger on the attack button attacks; the first finger anywhere else steers.
 ## Both work at the same time. Desktop: mouse steers (emulated touch), Space/J attacks (hold
-## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, M opens the map.
+## to charge), K dash-attacks, L dashes where you steer, Q swaps weapon sets, 1 to 4 cast spells, M opens the map.
 func _input(event: InputEvent) -> void:
 	if _starting or _settings_panel.visible or _panel.visible or _gear.visible or _log.expanded:
 		return
@@ -2172,6 +2216,9 @@ func _input(event: InputEvent) -> void:
 	if _quests.open:
 		_quests.handle(event)
 		return
+	if _spells.open:
+		_spells.handle(event)
+		return
 	if _travel.open:
 		_travel.handle(event)
 		return
@@ -2198,6 +2245,8 @@ func _input(event: InputEvent) -> void:
 				return
 			if _layout.hits_button(touch.position) and _button_index < 0:
 				_button_index = touch.index
+				_flick = Gestures.SpellFlick.new(touch.position, _layout.button_radius * 0.45, _weapon.spell_slots, _inward()) if _weapon.magic else null
+				_flick_at = touch.position
 				_swipe = Gestures.AttackSwipe.new(touch.position, _layout.button_radius * 0.9)
 				_press_attack()
 			elif _move_index < 0:
@@ -2208,6 +2257,9 @@ func _input(event: InputEvent) -> void:
 				_double_tap.up(_now())
 			if touch.index == _button_index:
 				_button_index = -1
+				if _flick != null and not touch.canceled:
+					_cast(_flick.release(touch.position, _world.magic.held))
+				_flick = null
 				_note_act(HeroControls.RELEASE)
 				_world.release_attack()
 			if touch.index == _points_index:
@@ -2222,6 +2274,11 @@ func _input(event: InputEvent) -> void:
 		var drag := event as InputEventScreenDrag
 		if drag.index == _move_index:
 			_move_pos = drag.position
+		elif drag.index == _button_index and _flick != null:
+			var before := _flick.pick(_flick_at)
+			_flick_at = drag.position
+			if _flick.pick(_flick_at) != before and _settings.haptics:
+				Input.vibrate_handheld(10)
 		elif drag.index == _button_index and _swipe != null and _weapon.ranged:
 			# With a bow a swipe off the button aims the shot instead of dashing.
 			var aim := _swipe.move(drag.position)
@@ -2239,8 +2296,15 @@ func _input(event: InputEvent) -> void:
 			if key.pressed:
 				_press_attack()
 			else:
+				if _weapon.magic:
+					_cast(Gestures.SpellFlick.LAST)
 				_note_act(HeroControls.RELEASE)
 				_world.release_attack()
+		elif key.pressed and _weapon.magic and key.keycode >= KEY_1 and key.keycode < KEY_1 + _weapon.spell_slots:
+			_press_attack()
+			_cast(key.keycode - KEY_1)
+			_note_act(HeroControls.RELEASE)
+			_world.release_attack()
 		elif key.pressed and key.keycode == KEY_K:
 			_dash(_world.player.aim, true)
 		elif key.pressed and key.keycode == KEY_L:
@@ -2270,6 +2334,19 @@ func _press_attack() -> void:
 	_world.press_attack()
 	if _settings.haptics:
 		Input.vibrate_handheld(12)
+
+
+## Casts the spell in a slot, or the last one again ([Gestures.SpellFlick]'s answer).
+func _cast(slot: int) -> void:
+	var m := _world.magic
+	if slot == Gestures.SpellFlick.NONE or not m.open:
+		return
+	var id := m.on_tap(_weapon) if slot == Gestures.SpellFlick.LAST else m.usable(_weapon)[slot]
+	var number := m.book.find(m.find(id))
+	if number < 0:
+		return
+	_note_act(HeroControls.CAST, number)
+	_world.cast(number)
 
 
 func _dash(dir: Vector2, strike: bool) -> void:
@@ -2329,6 +2406,7 @@ func _draw_world() -> void:
 	_draw_shots()
 	_draw_chunks()
 	_draw_arrows()
+	_magic_look.draw_bolts(self, _world.magic, _world.time)
 	_draw_aim()
 	_draw_slashes()
 	_draw_claws()
@@ -2766,7 +2844,9 @@ func _draw_player(origin: Vector2, s: float) -> void:
 	var feet := Vector2(_world.player.x, -(_world.player.y - _world.player.radius - 1.0))
 	if glow >= 0.0:
 		LevelUpFx.draw_behind(self, feet, glow)
+	_magic_look.draw_ward(self, _world, true)
 	_draw_player_body(origin + Vector2(0.0, -lift * s), s)
+	_magic_look.draw_ward(self, _world, false)
 	if glow >= 0.0:
 		LevelUpFx.draw_front(self, feet, glow)
 	if lift > 0.0:
@@ -2802,7 +2882,7 @@ func _draw_player_body(origin: Vector2, s: float) -> void:
 	var sword_dir := Vector2(sword.z, sword.w)
 	# Each hand is in front of the body or behind it depending on the way the hero faces;
 	# a sword pointing up the screen also goes behind.
-	var sword_behind := _hand(true).z < 0.5 or sword_dir.y > 0.7
+	var sword_behind := _hand(true).z < 0.5 or (sword_dir.y > 0.7 and not _weapon.magic)
 	if not _world.slashes.is_empty() or (_world.is_dashing() and p.dash_strike):
 		sword_behind = sword_dir.y > 0.7
 	var shield_behind := _hand(false).z < 0.5
@@ -3178,6 +3258,9 @@ func _draw_arrows() -> void:
 	var s := float(_scale)
 	var origin := _world_origin
 	for a: Actors.Arrow in _world.arrows:
+		if a.spell != "":
+			_magic_look.draw_fireball(self, a, _world.time)
+			continue
 		var tail := Vector2(a.x, a.y) - a.dir * 8.0
 		if a.burst:
 			_draw_blade_fx(tail - a.dir * 6.0, a.dir, a.element, 10.0)
@@ -3327,6 +3410,14 @@ func _sword_pose() -> Vector4:
 		dir = p.aim
 		# A little further out to the side, so it shows even when pointing up past the head.
 		return Vector4(p.x + r.x * 1.5 + dir.x * 6.0, p.y + r.y + dir.y * 5.0, dir.x, dir.y)
+	elif _weapon.magic:
+		# A staff stands beside the hero and goes up as they cast; a wand points up and out.
+		var r := _hand(true)
+		var up := 5.0 if _world.magic.since_cast < 0.2 or _world.magic.is_wheel_up() else 0.0
+		if PaperDoll.direction_for(p.aim) == "side":
+			# In front of them, clear of the face.
+			r.x = signf(p.aim.x) * 6.0
+		return Vector4(p.x + r.x * 1.3, p.y + r.y + up, 0.0 if _weapon.two_handed else signf(r.x), 1.0)
 	else:
 		# At rest the sword hand holds it point outward: to that side when facing up or
 		# down, forward when facing sideways.
@@ -4066,6 +4157,17 @@ func _draw_ui() -> void:
 		_draw_vitals(u)
 		_draw_boss_bar(u)
 		return
+	if _weapon.magic and _world.magic.is_wheel_up():
+		# Nothing else near the thumb while the wheel is open.
+		var picked := _flick.pick(_flick_at) if _flick != null else -1
+		_magic_look.draw_wheel(_hud, _world, bpos, r, _inward(), picked, u, Rect2(_safe), _font, spell_icon,
+			func(at: Vector2, size: float, face: Color, tex: Texture2D) -> void: _draw_face(at, size, face, tex, 1.35, 1.0, u, ""))
+		_draw_face(bpos, r * MagicLook.MIDDLE, fill if picked < 0 else c_shadow_dim, _textures.get("atk_icon", null), 1.3, 1.0, u)
+		_draw_vitals(u)
+		_draw_boss_bar(u)
+		if replay == null:
+			_draw_joystick(u)
+		return
 	var p_hold := _world.player
 	if p_hold.holding and p_hold.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := _world.charge_level()
@@ -4087,6 +4189,12 @@ func _draw_ui() -> void:
 		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk"] else near), null), 1.3, 1.0, u)
 	elif _world.waypoints.near(_world) != null:
 		_draw_face(bpos, r, c_gold, _textures.get("do:waypoint", null), 1.3, 1.0, u)
+	elif _weapon.magic:
+		# What a tap casts, and how long until it can.
+		var next := _world.magic.on_tap(_weapon)
+		var shake := Vector2(sin(_world.magic.refused * 60.0) * u * 1.5, 0.0) if _world.magic.refused > 0.0 else Vector2.ZERO
+		_draw_face(bpos + shake, r, c_gold if _button_index >= 0 else c_shadow, spell_icon(next), 1.25, 1.0, u)
+		MagicLook.draw_recharge(_hud, bpos + shake, r - u * 2.0, _world.magic.recharge(next, tuning()))
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
 	_draw_swap_button(u)
@@ -4273,6 +4381,18 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 480:
 		_select_weapon("longsword")
 		apply_equipment(true)
+	# A staff: every spell, the wheel, and the screen for them.
+	if _smoke_frames == 485:
+		_select_weapon("oak_staff")
+		apply_equipment(true)
+	if _smoke_frames > 485 and _smoke_frames < 498 and _smoke_frames % 3 == 0:
+		_world.player.cooldown = 0.0
+		_world.press_attack()
+		_cast(_smoke_frames / 3 % Magic.SLOTS)
+	if _smoke_frames == 498:
+		open_spells()
+	if _smoke_frames == 499:
+		close_map()
 	# Empty hands: no shield, no bow, punching.
 	if _smoke_frames == 500:
 		_select_weapon("fists")
@@ -4484,6 +4604,9 @@ func _drive_pose() -> void:
 			if _smoke_frames == 66:
 				_frozen = true
 				shot_ready = true
+		return
+	if pose.begins_with("magic"):
+		_stage_magic(pose.trim_prefix("magic").trim_prefix("_"))
 		return
 	if pose.begins_with("punch"):
 		_stage_punch()
@@ -4810,6 +4933,9 @@ func _draw_vitals(u: float) -> void:
 	var below := y + hp_h + u * 3.0
 	if tuning().stamina_enabled:
 		_draw_stamina(x, below, w, u)
+		below += u * 7.0
+	if tuning().magic_mana and _weapon.magic:
+		_draw_meter(Rect2(x, below, w, u * 4.0), _world.magic.mana / Magic.MOST_MANA, MagicLook.WARD[2], u)
 		below += u * 7.0
 	_draw_level(x, below, w, u)
 	below += u * 10.0
@@ -6751,6 +6877,12 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		# Like the fire ring itself, stays bright before it fades.
 		var fade := sqrt(maxf(0.0, 1.0 - w.age / Actors.Wave.DURATION))
 		_add_light(lights, Vector2(w.x, w.y), w.radius() * 1.5 + 12.0, _element_light(w.element) * 1.2 * fade, origin, s)
+	for b: Actors.Bolt in _world.magic.bolts:
+		for i: int in range(1, b.way.size()):
+			_add_light(lights, b.way[i], 44.0, _element_light("electric") * (1.0 - b.age / Actors.Bolt.DURATION), origin, s)
+			_add_light(lights, (b.way[i] + b.way[i - 1]) / 2.0, 34.0, _element_light("electric") * (1.0 - b.age / Actors.Bolt.DURATION), origin, s)
+	if _world.magic.ward > 0:
+		_add_light(lights, MagicLook.heart(p), 34.0, Color(0.5, 0.42, 0.85) * (1.2 if _world.magic.glint > 0.0 else 0.6), origin, s)
 	for b: Actors.Blast in _world.blasts:
 		_add_light(lights, Vector2(b.x, b.y), b.radius * 1.8, _element_light("blast") * (b.light * (1.0 - b.age / Actors.Blast.DURATION)), origin, s)
 	for sh: Actors.Shot in _world.shots:
@@ -6781,6 +6913,53 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		var amount := float(level) / maxf(1.0, _weapon.levels())
 		var color := Color(0.6, 0.55, 0.35) if element == "none" else _element_light(element)
 		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
+
+
+## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
+## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen), "magic_menu".
+func _stage_magic(what: String) -> void:
+	var p := _world.player
+	var m := _world.magic
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 60:
+		_world.clear_enemies()
+		tuning().enemy_count = 0
+		tuning().big_text = false
+		p.aim = Vector2(1.0, -0.2)
+		if not is_outdoors():
+			var room := _world.map.boss_room
+			p.x = (room.position.x + room.size.x / 2) * GridPhysics.TILE
+			p.y = (room.position.y + room.size.y / 2) * GridPhysics.TILE
+			_world.camera = Vector2(p.x, p.y)
+		for at: Vector2 in [Vector2(62.0, 4.0), Vector2(92.0, 34.0), Vector2(104.0, -22.0), Vector2(-44.0, 26.0), Vector2(-30.0, -36.0)]:
+			var e := Actors.Enemy.new(_world.def_by_id("red_slime" if at.x < 0.0 else "slime"), p.x + at.x, p.y + at.y)
+			_world.enemies.append(e)
+	for e: Actors.Enemy in _world.enemies:
+		e.stun = maxf(e.stun, 0.5)
+		e.state = Actors.Enemy.State.IDLE
+	if _smoke_frames == 70:
+		if what == "spells":
+			open_spells()
+		elif what == "menu":
+			open_hero_menu()
+		elif what.begins_with("wheel"):
+			var at := Vector2(_layout.button_x, _layout.button_y)
+			_button_index = 1
+			_flick = Gestures.SpellFlick.new(at, _layout.button_radius * 0.45, _weapon.spell_slots, _inward())
+			_flick_at = at + (_flick.ways[int(what.right(1))] * _layout.button_radius if what != "wheel" else Vector2.ZERO)
+			m.cooling = {"frost_ring": 3.0}
+			_world.press_attack()
+			_smoke_pose_at = _smoke_time + 0.3
+		elif what != "":
+			var id := {"burst": "fire_bolt", "shattered": "ward"}.get(what, what) as String
+			m.cast(_world, id)
+			if what == "shattered":
+				m.ward = 1
+				m.absorb(_world, "pose")
+			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
+	if _smoke_frames > 75 and (_smoke_pose_at <= 0.0 or _smoke_time >= _smoke_pose_at):
+		_frozen = true
+		shot_ready = true
 
 
 ## Screenshots of a pip swarm: five stuck on the hero, one flying in, one tensing, and a

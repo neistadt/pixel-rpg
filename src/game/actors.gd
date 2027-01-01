@@ -300,6 +300,8 @@ class Arrow:
 	var bleeds: bool = false
 	## The charge level it was fired at (for drawing).
 	var level: int
+	## The spell it is ([member SpellDef.id]), "" = an arrow.
+	var spell: String = ""
 	var done: bool = false
 	var hits: Array[Actors.Enemy] = []
 
@@ -338,6 +340,17 @@ class Wave:
 	func radius() -> float:
 		var t := clampf(age / DURATION, 0.0, 1.0)
 		return max_radius * (1.0 - (1.0 - t) * (1.0 - t))
+
+
+## Lightning from one point to the next, for drawing; its hits are applied when it starts.
+class Bolt:
+	extends RefCounted
+	const DURATION := 0.3
+	var way: PackedVector2Array
+	var age: float = 0.0
+
+	func _init(points: PackedVector2Array) -> void:
+		way = points
 
 
 ## An enemy dying (one without a burst or a boss shatter), for drawing: it flashes white,

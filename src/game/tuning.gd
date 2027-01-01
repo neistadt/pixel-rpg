@@ -21,7 +21,7 @@ const FIELDS: Array[String] = [
 	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty", "swimming", "swimDrain", "swimDrainPerKg", "mudSlow", "mudLasts", "drunkSway",
-	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "dropRateFactor", "dropNeedBoost",
+	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "magicMana", "manaRefill", "spellCooldown", "wardHits", "wheelSlowMotion", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "armorStrength", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
@@ -313,6 +313,15 @@ var quiver_size: int = 20
 var weapon_swap_time: float = 0.25
 ## Open question: trying to shoot with an empty quiver swaps to the melee set.
 var empty_quiver_swaps: bool = false
+## Open question: spells cost mana, of which there is 100 and so much comes back per second, instead of each having a
+## cooldown (times [member spell_cooldown]).
+var magic_mana: bool = false
+var mana_refill: float = 9.0
+var spell_cooldown: float = 1.0
+## Blows a ward takes before it shatters.
+var ward_hits: int = 3
+## How fast the game runs while the wheel of spells is open (1 = no slow motion).
+var wheel_slow_motion: float = 0.35
 ## Scales every enemy's drop chance (see [Loot]).
 var drop_rate_factor: float = 1.0
 ## How much the hero's need raises the drop chance: 1 doubles it on 1 HP or an empty quiver.

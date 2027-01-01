@@ -254,6 +254,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   outdoors is 192x192 (TUNE Outdoors "Outdoor size") and is built in the background while you
   are in the dungeon (`BackgroundMaker`), with the ground around its door baked ahead.
   Generation itself is still one whole map; per-chunk generation is the next step.
+- Magic to try out (Dec 31): staff, wand, four spells and the wheel (vision "Magic, a first version"). Next, once David
+  has played it: cooldowns or mana, the spells themselves, how staffs, wands and spells are found, and bots that cast.
 - Quests as data (Dec 24, `docs/quests.md`): the first mission runs on `Quest`/`QuestDef`. The list of
   quests, the tracked one and its marks on the map are there (`QuestLog`; poses `home=quests`, and `map`, `mini`, `quests` with `_back`: the pet on
   the way home; `quests_done`, `yard_news`: it can be turned in; `mini_near`: a little way from the ruins). Next, when David asks: a second quest with its

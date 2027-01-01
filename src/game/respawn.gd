@@ -74,6 +74,7 @@ func revive(w: GameWorld) -> void:
 	p.hp = p.max_hp
 	w.refill_quiver()
 	w.stamina.refill()
+	w.magic.rest()
 	if w.land != null and not (w.below != null and w.tuning().respawn_on_floor):
 		var fell := w.below.front() if w.below != null else Vector2i(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)) + w.map.origin
 		var by := w.waypoints.nearest(fell) if w.tuning().wake_at_waypoint else ""

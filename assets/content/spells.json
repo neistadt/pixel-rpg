@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "notes": "The spells a staff or a wand casts (Magic), in the order of the spell slots they start in. does: one short line. kind: bolt (flies at the nearest enemy and bursts: speed, range, radius of the burst), chain (strikes the nearest enemy in range and jumps on to jumps more, each within jumpRange of the last), ring (an area around the hero: radius) or ward (takes TUNE \"Hits a ward takes\" blows for the hero, then shatters). element: as in weapons.json. Distances in world px (16 per tile). cooldown: seconds until it can be cast again (a ward's starts when it shatters). mana: what it costs of 100 instead, with TUNE \"Mana instead of cooldowns\".",
+  "spells": [
+    {"id": "fire_bolt", "name": "Fire Bolt", "does": "Bursts where it hits and burns", "kind": "bolt", "element": "fire", "icon": "sprites/spells/fire_bolt.json", "damage": 1, "knockback": 1.0, "speed": 230, "range": 170, "radius": 30, "cooldown": 0.8, "mana": 12},
+    {"id": "lightning", "name": "Lightning", "does": "Jumps from enemy to enemy", "kind": "chain", "element": "electric", "icon": "sprites/spells/lightning.json", "damage": 2, "knockback": 0.6, "range": 110, "jumps": 3, "jumpRange": 64, "cooldown": 4, "mana": 25},
+    {"id": "frost_ring", "name": "Frost Ring", "does": "Freezes everybody around you", "kind": "ring", "element": "ice", "icon": "sprites/spells/frost_ring.json", "damage": 1, "knockback": 1.0, "radius": 64, "cooldown": 7, "mana": 35},
+    {"id": "ward", "name": "Ward", "does": "Takes hits for you, then shatters", "kind": "ward", "element": "none", "icon": "sprites/spells/ward.json", "cooldown": 12, "mana": 45}
+  ]
+}

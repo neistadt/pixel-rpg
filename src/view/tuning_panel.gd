@@ -5,7 +5,7 @@ extends PanelContainer
 ## controls the scrolling list shows; the last tab opened is remembered.
 
 ## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
-const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Stamina", "Dash", "Levels",
+const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Magic", "Stamina", "Dash", "Levels",
 		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies"]
 
 var _game: GameView
@@ -169,6 +169,17 @@ func _tab_weapons() -> void:
 	_slider("Pickups fade after (s; 0 = never)", 0.0, 60.0, 5.0, "pickup_lifetime")
 	_slider("Punch damage, no weapon (share of a hit)", 0.1, 1.0, 0.05, "punch_damage")
 	_slider("Armor strength (x its defense)", 0.0, 3.0, 0.25, "armor_strength")
+
+
+func _tab_magic() -> void:
+	_col.add_child(_button("Take a staff (a wand goes in the bag)", func() -> void:
+		_game.give_magic()
+		visible = false))
+	_toggle("Mana instead of cooldowns", "magic_mana")
+	_slider("Cooldowns (x each spell's)", 0.0, 3.0, 0.1, "spell_cooldown")
+	_slider("Mana back per second (of 100)", 1.0, 40.0, 1.0, "mana_refill")
+	_slider("Hits a ward takes", 1.0, 10.0, 1.0, "ward_hits")
+	_slider("Game speed while the wheel is open (1 = no slow motion)", 0.1, 1.0, 0.05, "wheel_slow_motion")
 
 
 func _tab_stamina() -> void:

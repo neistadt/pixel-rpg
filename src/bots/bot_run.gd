@@ -78,6 +78,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	world = GameWorld.new(map, tuning, rules.enemies, order.seed_value)
 	world.pickup_defs = rules.pickups
 	world.stats.defs = rules.stats
+	world.magic.book = rules.spells
 	world.look = look_for(order.seed_value)
 	world.play_log.on = true
 	var style := rules.bots.style(order.style)

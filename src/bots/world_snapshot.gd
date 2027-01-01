@@ -27,7 +27,7 @@ static func take(w: GameWorld, ranged: bool, asleep: Dictionary = {}) -> Diction
 		"door": w.map.door_locked, "met": w._boss_introduced.has(w.map),
 		"fort": _storey(w), "food": _pack_food(w.provisions), "keys": w.keyring.to_data(),
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
-		"stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
+		"magic": w.magic.to_snapshot(), "stamina": _pack(w.stamina, Stamina.new()), "leveling": _pack(w.leveling, Leveling.new()),
 		"points": w.stats.placed.duplicate(), "swim": _pack(w.swim, Swimming.new()), "mud": _pack(w.mud, Mud.new()),
 		"gear": w.gear.to_dict() if w.gear != null else {}, "ashore": w.ashore.beaten.duplicate(), "mission": w.mission.to_snapshot(), "quests": w.quests.to_dict(),
 		"beaten": w.beaten.duplicate(true), "fallen": w.fallen.to_data(), "waypoints": w.waypoints.to_dict(), "found": w.discoveries.to_dict(), "knownTo": w.acquaintances.to_data(), "pots": w.pots.to_data(), "entrances": w.respawn._entrances.duplicate(),
@@ -91,6 +91,8 @@ static func put(w: GameWorld, s: Dictionary) -> void:
 	_unpack(w.player, Actors.Player.new(0.0, 0.0), s["player"])
 	_unpack(w.stamina, Stamina.new(), s["stamina"])
 	_unpack(w.leveling, Leveling.new(), s["leveling"])
+	if s.has("magic"):
+		w.magic.apply_snapshot(s["magic"])
 	w.stats.placed = (s["points"] as Dictionary).duplicate()
 	_unpack(w.swim, Swimming.new(), s["swim"])
 	_unpack(w.mud, Mud.new(), s.get("mud", {}))
