@@ -9,6 +9,8 @@ enum Side { LEFT, RIGHT }
 ## One row of the panel that the food button opens, and the room around the rows (font pixels).
 const FOOD_ROW := Vector2(172.0, 34.0)
 const FOOD_PAD := 4.0
+## How far the white arrows reach out around the SWAP button (font pixels).
+const SWAP_ARROWS := 5.75
 
 var width: int = 1
 var height: int = 1
@@ -20,6 +22,7 @@ var swap_x: int = 0
 var swap_y: int = 0
 var swap_radius: int = 1
 ## The food button, as big as SWAP: in its place until there is something to swap, then above it ([method place_food]).
+var food_x: int = 0
 var food_y: int = 0
 var home_x: int = 0
 var home_y: int = 0
@@ -50,7 +53,7 @@ func place_food(up: float) -> void:
 
 
 func hits_food(p: Vector2) -> bool:
-	return p.distance_to(Vector2(swap_x, food_y)) <= swap_radius * 1.2
+	return p.distance_to(Vector2(food_x, food_y)) <= swap_radius * 1.2
 
 
 ## The panel with [param count] things to eat: above the food button on an upright screen, else beside it towards the
@@ -59,9 +62,9 @@ func food_panel(count: int, s: float) -> Rect2:
 	var room := _food_room(count) * s
 	if height > width:
 		# Its frame stays on the screen as well.
-		var left := clampf(swap_x - room.x / 2.0, safe.position.x + 2.0 * s, maxf(safe.position.x + 2.0 * s, safe.end.x - room.x - 2.0 * s))
+		var left := clampf(food_x - room.x / 2.0, safe.position.x + 2.0 * s, maxf(safe.position.x + 2.0 * s, safe.end.x - room.x - 2.0 * s))
 		return Rect2(Vector2(left, food_y - food_gap_above() - room.y).round(), room)
-	var x := button_x + food_gap() if swap_x * 2 < width else button_x - food_gap() - room.x
+	var x := button_x + food_gap() if food_x * 2 < width else button_x - food_gap() - room.x
 	var y := clampf(food_y - room.y / 2.0, safe.position.y, maxf(safe.position.y, safe.end.y - room.y))
 	return Rect2(Vector2(x, y).round(), room)
 
@@ -85,7 +88,7 @@ func food_gap_above() -> float:
 func food_scale(unit: float, count: int) -> float:
 	var space := Vector2(safe.size.x, food_y - food_gap_above() - safe.position.y)
 	if height <= width:
-		space = Vector2((safe.end.x - button_x if swap_x * 2 < width else button_x - safe.position.x) - food_gap(), safe.size.y)
+		space = Vector2((safe.end.x - button_x if food_x * 2 < width else button_x - safe.position.x) - food_gap(), safe.size.y)
 	# The frame around it is two wide.
 	var fits := space / (_food_room(count) + Vector2.ONE * 4.0)
 	return maxf(1.0, floorf(minf(unit, minf(fits.x, fits.y))))
@@ -140,8 +143,10 @@ static func compute(w: int, h: int, side: int, safe_area: Rect2i = Rect2i()) -> 
 		l.button_x = sx + inset
 		l.home_x = sx + sw - int(short_side * 0.3)
 	l.swap_radius = int(r * 0.6)
-	# In line with the attack button on the side of the screen's edge.
-	l.swap_x = l.button_x + (r - l.swap_radius) * (1 if side == Side.RIGHT else -1)
+	# In line with the attack button on the side of the screen's edge, SWAP with the arrows around it (David, Jan 1).
+	var out := 1 if side == Side.RIGHT else -1
+	l.food_x = l.button_x + (r - l.swap_radius) * out
+	l.swap_x = l.button_x + (r - l.swap_radius - roundi(SWAP_ARROWS * maxi(2, short_side / 180))) * out
 	l.swap_y = y - int(r * 2.3)
 	l.place_food(0.0)
 	return l
