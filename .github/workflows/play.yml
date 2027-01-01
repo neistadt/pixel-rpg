@@ -1,15 +1,7 @@
 name: Send to Google Play
 
-# Every build of main goes to the testers (godot.yml calls this). By hand: Actions > Send to Google Play > Run workflow.
+# Only when David says so (Jan 1): he plays a build in the red test app first. Actions > Send to Google Play > Run workflow.
 on:
-  workflow_call:
-    inputs:
-      build:
-        type: string
-        required: true
-    secrets:
-      PLAY_SERVICE_ACCOUNT:
-        required: true
   workflow_dispatch:
     inputs:
       build:
@@ -17,7 +9,8 @@ on:
         required: false
 
 permissions:
-  contents: read
+  # For on-play.json.
+  contents: write
 
 # One at a time. Of those that wait only the newest goes, with the notes of them all.
 concurrency: play
@@ -43,3 +36,6 @@ jobs:
           gh release download "build-$BUILD" --pattern "faethorne-build-$BUILD.aab"
           ../scripts/check_play_bundle.sh "faethorne-build-$BUILD.aab"
           ../scripts/send_to_play.py "faethorne-build-$BUILD.aab" "$BUILD" new-app.json | tee -a "$GITHUB_STEP_SUMMARY"
+          # The red test app says by this how far Google Play is behind.
+          cat on-play.json
+          gh release upload latest-build on-play.json --clobber

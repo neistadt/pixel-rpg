@@ -49,6 +49,17 @@ func newest() -> int:
 	return 0 if builds.is_empty() else builds[0].number
 
 
+## Where the newest build on Google Play is from here, in words. "Versions" are the builds that changed something for players.
+## [param on_play]: 0 if that couldn't be found out.
+func behind(on_play: int) -> String:
+	if on_play <= 0:
+		return "Google Play: couldn't check"
+	var count := builds.filter(func(b: Build) -> bool: return b.number > on_play).size()
+	if count == 0:
+		return "Google Play has all of this"
+	return "Google Play is %d %s behind (build %d)" % [count, "version" if count == 1 else "versions", on_play]
+
+
 ## How many changes came after build [param seen].
 func unread(seen: int) -> int:
 	var count := 0

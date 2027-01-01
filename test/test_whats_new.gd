@@ -14,6 +14,15 @@ func test_only_what_came_since_is_unread() -> void:
 	eq(WhatsNew.parse("{\"builds\": []}").newest(), 0, "a build that wasn't made by CI")
 
 
+func test_how_far_google_play_is_behind() -> void:
+	var news := WhatsNew.parse(NEWS)
+	eq(news.behind(1460), "Google Play has all of this")
+	eq(news.behind(1470), "Google Play has all of this", "only things behind the scenes came since")
+	eq(news.behind(1457), "Google Play is 1 version behind (build 1457)")
+	eq(news.behind(1451), "Google Play is 2 versions behind (build 1451)")
+	eq(news.behind(0), "Google Play: couldn't check")
+
+
 func test_day_by_day() -> void:
 	var told: Array = WhatsNew.parse(NEWS).days(1456, 0).map(func(d: WhatsNew.Day) -> Array: return [d.label, d.unread, d.changes.size()])
 	eq(told, [["JANUARY 1, 2027", true, 1], ["JANUARY 1, 2027", false, 2], ["DECEMBER 31, 2026", false, 1]])

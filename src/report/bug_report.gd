@@ -59,6 +59,11 @@ static func history(rows: Array[PlayLog.Row]) -> Array[String]:
 	return out
 
 
+## Which of the two apps this is.
+static func app() -> String:
+	return "from Google Play" if TitleView.from_play else "Faethorne Test" if TitleView.is_test else "run from the sources"
+
+
 ## For a report from outside a game.
 static func last_world() -> String:
 	var last := Stores.Settings.new().world_seed

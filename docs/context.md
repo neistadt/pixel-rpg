@@ -193,18 +193,20 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   (`MoveIn`, `SavesReader.kt`) fetches worlds, gear, settings and TUNE values from the old one, which gives them only to apps signed with the
   same key. What the new app has already stays, and it tries again until it worked. **Leave `latest.json` alone**: it is the old app's, and has
   to keep pointing at its last build for phones that haven't got it yet. The pass for bug reports isn't handed over: players sign in again.
-- Two versions of every build: the APK from GitHub updates itself; the `.aab` is for Google Play (export preset "Google Play", feature
+- Two apps from every build (David, Jan 1). "Faethorne Test" (`com.indigosquall.faethorne.test`, red icon, "TEST BUILD" on the title, feature
+  `test`) is the APK from GitHub, for David to play a change first; it updates itself and installs next to the real one, with heroes of its own.
+  Its WHAT'S NEW says how many versions Google Play is behind, from `on-play.json` in the release `latest-build`, which `play.yml` writes.
+  The `.aab` is the real one, for Google Play (export preset "Google Play", feature
   `play`, plugin flavor `play`), without bot runs, our own updater and the permission to install apps, which Play forbids (issue #1).
   Its update button only shows while Google Play has a newer build, and opens Play's in-app update (`src/play/.../Updater.kt`).
   `scripts/check_play_bundle.sh` fails the build if that slips in. Google signs what it hands out with its own key (David, Jan 1: the
-  default, no export of ours), and ours is only the upload key. So neither version installs over the other: switching means uninstalling,
-  which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title.
-- Every build of main goes to the testers on Google Play by itself (David, Jan 1: his nephews may get every change), through the workflow
-  "Send to Google Play" (`play.yml`, called by `godot.yml`; by hand for the newest build or a number). `scripts/send_to_play.py` uploads that release's `.aab` to internal testing, with the update notes since the
+  default, no export of ours), and ours is only the upload key. The Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title.
+- Google Play gets a build only when David says so, once he has played it in Faethorne Test (Jan 1; for an hour before that every merge went
+  there). "Publish" means: run the workflow "Send to Google Play" (`play.yml`) for the newest build of main, or the number he names. `scripts/send_to_play.py` uploads that release's `.aab` to internal testing, with the update notes since the
   build that is there. It signs in with the secret `PLAY_SERVICE_ACCOUNT`, a Google service account that may only release Faethorne to
   testing. Until the app's setup in the Play Console is complete Google may take drafts only; then a tap there publishes it.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
-  the previous build to `new-app.json` (`notes`, last 20 builds), and the title screen lists
+  the previous build to `new-app.json` (`notes`, last 60 builds), and the title screen lists
   every build newer than the installed one under the update button (a right-hand column in
   landscape). PR titles are therefore what David reads on his phone: write them as short,
   plain descriptions of what changes in the game. `scripts/screenshot.sh ... --title

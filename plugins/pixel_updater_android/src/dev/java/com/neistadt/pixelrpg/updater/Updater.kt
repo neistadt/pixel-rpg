@@ -37,7 +37,7 @@ class Updater(private val status: (String) -> Unit) {
     fun start(act: Activity, url: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !act.packageManager.canRequestPackageInstalls()) {
             act.runOnUiThread {
-                Toast.makeText(act, "Allow installs from Faethorne, then come back and tap Update", Toast.LENGTH_LONG).show()
+                Toast.makeText(act, "Allow installs from Faethorne Test, then come back and tap Update", Toast.LENGTH_LONG).show()
                 act.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${act.packageName}")))
             }
             status("needs_permission")

@@ -4,7 +4,7 @@ extends Node
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
 ## `-- --player`: as somebody without the dev tools ([DevTools]).
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--whats-new=1453 (read up to that build)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--whats-new=1453 (read up to that build) --on-play=1450 (what Google Play has)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
 ## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]]
@@ -72,6 +72,9 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		settings.ui_scale_override = 2.6
 		_swap(settings)
 		return
+	for arg: String in args:
+		if arg.begins_with("--on-play="):
+			WhatsNewView.on_play_override = arg.trim_prefix("--on-play=").to_int()
 	for arg: String in args:
 		if arg.begins_with("--whats-new="):
 			_show_whats_new(arg.trim_prefix("--whats-new=").to_int())
