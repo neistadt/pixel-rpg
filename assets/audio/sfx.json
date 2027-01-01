@@ -52,6 +52,9 @@
   "burst": {"layers": [
     {"wave": "noise", "freq": 2200, "freqEnd": 260, "sustain": 0.04, "decay": 0.24, "volume": 0.32},
     {"wave": "triangle", "freq": 200, "freqEnd": 60, "sustain": 0.03, "decay": 0.18, "volume": 0.28}]},
+  "gale": {"layers": [
+    {"wave": "noise", "freq": 500, "freqEnd": 2600, "attack": 0.08, "sustain": 0.12, "decay": 0.4, "volume": 0.34},
+    {"wave": "noise", "freq": 1800, "freqEnd": 300, "sustain": 0.1, "decay": 0.35, "volume": 0.16}]},
   "zap": {"variants": 3, "layers": [
     {"wave": "saw", "freq": 1900, "freqEnd": 240, "sustain": 0.03, "decay": 0.16, "volume": 0.2, "noise": 0.5, "vibrato": 0.3, "vibratoRate": 60},
     {"wave": "noise", "freq": 6000, "freqEnd": 1800, "sustain": 0.02, "decay": 0.2, "volume": 0.22}]},

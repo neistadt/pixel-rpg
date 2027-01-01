@@ -79,6 +79,7 @@ func reward(w: GameWorld, e: Actors.Enemy) -> void:
 	var amount := 0 if e.stung_out else worth(e.def, w.tuning())
 	if not e.stung_out:
 		w.note("beaten", e.def.id, amount)
+		w.skills.beaten(w)
 	if amount <= 0:
 		return
 	if w.tuning().xp_numbers:
@@ -100,6 +101,22 @@ func add(w: GameWorld, amount: int) -> void:
 func skip_ahead(w: GameWorld) -> void:
 	if level < MAX_LEVEL:
 		add(w, maxi(1, cost(level, w.tuning()) - xp))
+
+
+## For the dev tools: straight to a level, up or down, with the points for it. Points placed or spent beyond what it gives
+## all come back.
+func jump_to(w: GameWorld, to: int) -> void:
+	to = clampi(to, 1, MAX_LEVEL)
+	var all := 0
+	for n: int in range(1, to):
+		all += cost(n, w.tuning())
+	restore(to, 0, all)
+	w.stats.fit(w)
+	w.skills.fit(w)
+	w.player.hp = w.player.max_hp
+	w.log_event("hero set to level %d" % to)
+	w.note("debug", "level", to)
+	w.save_wanted = true
 
 
 func update(w: GameWorld, dt: float) -> void:

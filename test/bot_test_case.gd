@@ -30,6 +30,8 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 	w.pickup_defs = rules.pickups
 	w.stats.defs = rules.stats
 	w.magic.book = rules.spells
+	w.skills.book = rules.skills
+	w.skills.apply(w)
 	w.look = r.look
 	w.mission.book = rules.mission
 	gear.give_to(w)

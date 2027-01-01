@@ -36,7 +36,7 @@ func _run(w: GameWorld, seconds: float) -> void:
 
 
 func test_spell_data() -> void:
-	eq(SpellDef.parse_all(asset("content/spells.json")).size(), 4, "four spells")
+	eq(SpellDef.parse_all(asset("content/spells.json")).size(), 5, "five spells")
 	eq(SpellDef.parse_all('{"spells": [{"id": "x", "kind": "bolt"}]}').size(), 0, "a bolt that goes nowhere is rejected")
 	eq(SpellDef.parse_all('{"spells": [{"id": "x", "kind": "song"}]}').size(), 0, "no such kind")
 

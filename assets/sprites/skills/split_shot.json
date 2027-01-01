@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "split_shot",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#F4F4F4",
+    "c": "#94B0C2",
+    "d": "#B13E53",
+    "e": "#8A5A3C"
+  },
+  "pixels": [
+    "..................",
+    "..........aaa.....",
+    ".........abbba....",
+    "........aaccba....",
+    "......aaccaaba....",
+    "...aaaccaa..a.....",
+    "..adccaa.....a....",
+    "..adda......aba...",
+    "..addaaaaaaaaaba..",
+    "..aeeeeeeeeeeeeba.",
+    "..addaaaaaaaaaba..",
+    "..adda......aba...",
+    "..adccaa.....a....",
+    "...aaaccaa..a.....",
+    "......aaccaaba....",
+    "........aaccba....",
+    ".........abbba....",
+    "..........aaa....."
+  ]
+}

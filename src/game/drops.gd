@@ -79,7 +79,7 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	var p := w.player
 	var heal := mini(k.def.heal, p.max_hp - p.hp)
 	var more := mini(k.def.arrows, w.quiver_size() - w.arrows_left)
-	var mana := minf(k.def.mana, Magic.MOST_MANA - w.magic.mana) if w.uses_mana() else 0.0
+	var mana := minf(k.def.mana, w.magic.most_mana - w.magic.mana) if w.uses_mana() else 0.0
 	# A bottle isn't wasted on the last drop missing.
 	if heal <= 0 and more <= 0 and mana < 1.0:
 		return false

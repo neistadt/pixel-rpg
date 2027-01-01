@@ -7,7 +7,7 @@ const SLOT := 30.0
 ## From the button in the middle to the slots around it, and the room they take all together.
 const OUT := 44.0
 const FAN := Vector2(106.0, 80.0)
-const ROW_H := 25.0
+const ROW_H := 23.0
 const GAP := 16.0
 const LIST_W := 170.0
 
@@ -31,6 +31,9 @@ func _choose(id: String) -> void:
 		close()
 	elif id.begins_with("slot:"):
 		_picked = int(id.trim_prefix("slot:"))
+	elif not _world.skills.knows_spell(id.trim_prefix("spell:")):
+		if play.is_valid():
+			play.call("empty")
 	elif _world.magic.equip(_world, _picked, id.trim_prefix("spell:")) and play.is_valid():
 		play.call("pickup")
 
@@ -92,12 +95,13 @@ func _draw_slots(middle: Vector2) -> void:
 func _draw_spell(d: SpellDef, r: Rect2) -> void:
 	var u := _unit
 	var here := _world.magic.equipped()[_picked] == d.id
+	var known := _world.skills.knows_spell(d.id)
 	_rects["spell:" + d.id] = r
 	draw_rect(r, c_gold if here else c_outline)
 	draw_rect(r.grow(-u), c_box)
-	_draw_icon(d.id, r.position + Vector2(12.0 * u, r.size.y / 2.0), 1.0)
-	_text(d.display_name, r.position + Vector2(25.0, 2.0) * u, u, c_white)
-	_text(d.does, r.position + Vector2(25.0, 13.0) * u, maxf(1.0, floorf(u * 0.6)), c_muted)
+	_draw_icon(d.id, r.position + Vector2(12.0 * u, r.size.y / 2.0), 1.0 if known else 0.3)
+	_text(d.display_name, r.position + Vector2(25.0, 2.0) * u, u, c_white if known else c_dim)
+	_text(d.does if known else "Learn it under Skills", r.position + Vector2(25.0, 13.0) * u, maxf(1.0, floorf(u * 0.6)), c_muted)
 
 
 func _draw_icon(id: String, at: Vector2, alpha: float) -> void:

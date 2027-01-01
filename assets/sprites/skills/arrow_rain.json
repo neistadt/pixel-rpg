@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "arrow_rain",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#94B0C2",
+    "d": "#F4F4F4",
+    "e": "#FFCD75"
+  },
+  "pixels": [
+    "...aaa.......aaa..",
+    "..abcba.....abcba.",
+    "..abcba.aaa.abcba.",
+    "...aca.abcba.aca..",
+    "...aca.abcba.aca..",
+    "...aca..aca..aca..",
+    "...aca..aca..aca..",
+    "..aacaa.aca.aacaa.",
+    ".adacadaacaadacada",
+    "..adcdaaacaaadcda.",
+    "...adaadacadaada..",
+    "....a..adcda..a...",
+    "........ada.......",
+    ".........a........",
+    "...aaa..aaa..aaa..",
+    "..aeeeaaeeeaaeeea.",
+    "...aaa..aaa..aaa..",
+    ".................."
+  ]
+}

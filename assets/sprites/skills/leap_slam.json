@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "leap_slam",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#FFCD75",
+    "c": "#F4F4F4",
+    "d": "#EF7D57"
+  },
+  "pixels": [
+    "......aaaaaa......",
+    ".....abbbbbba.....",
+    ".....abcbbbba.....",
+    ".....abcbbbba.....",
+    ".....abcbbbba.....",
+    ".....abcbbbba.....",
+    "...aaabcbbbbaaa...",
+    "..abbbbcbbbbbbba..",
+    "...abbbcbbbbbba...",
+    "....abbbbbbbba....",
+    ".....abbbbbaa.....",
+    "..a...abbba....a..",
+    ".ada...aba....ada.",
+    "ada.a...a....a.ada",
+    ".aaadaaaaaaaadaaa.",
+    ".adddddddddddddda.",
+    "..aaaaaaaaaaaaaa..",
+    ".................."
+  ]
+}

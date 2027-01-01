@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "gale",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#F4F4F4",
+    "c": "#73EFF7",
+    "d": "#3AA08C"
+  },
+  "pixels": [
+    "..........aaa.....",
+    ".........abbba....",
+    "........abaaaba...",
+    "........aba.aba...",
+    ".aaaaaaaaaaaabaa..",
+    "abbbbbbbbbbbbccca.",
+    ".aaaaaaaaaaacaaaca",
+    "..adddddda.aca.aca",
+    ".aaaaaaaaaaaaaaaca",
+    "accccccccccccccca.",
+    ".aaaaaaaaaaaaaaa..",
+    "...adddddddda.....",
+    ".aaaaaaaaaaa......",
+    "adddddddddda......",
+    ".aaaaaaaaaada.....",
+    "......ada.ada.....",
+    "......adaaada.....",
+    ".......addda......"
+  ]
+}

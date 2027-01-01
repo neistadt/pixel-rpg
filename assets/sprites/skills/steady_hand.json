@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "steady_hand",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#8A5A3C",
+    "c": "#B8794F",
+    "d": "#F4F4F4",
+    "e": "#D99A6C"
+  },
+  "pixels": [
+    ".......aaaa.......",
+    "......abccca......",
+    "......adaabca.....",
+    ".....ada..abca....",
+    ".....ada...abca...",
+    "....ada....abca...",
+    "...ada......abca..",
+    ".aada.......abda..",
+    "aeeeaaaaaaaaabcda.",
+    "aeeebbbbbbbbbbbbda",
+    "aeeeaaaaaaaaabcda.",
+    "aeeeda......abda..",
+    ".aaaada....abca...",
+    "....ada....abca...",
+    ".....ada..abca....",
+    "......adaabca.....",
+    "......abccca......",
+    ".......aaaa......."
+  ]
+}

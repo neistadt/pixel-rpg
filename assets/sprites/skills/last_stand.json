@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "last_stand",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#FFCD75",
+    "c": "#B13E53",
+    "d": "#EF7D57"
+  },
+  "pixels": [
+    ".........a........",
+    "....a...aba...a...",
+    "...aba..aba..aba..",
+    "....aaaa.a.aaaa...",
+    "...acccca.acccca..",
+    "..accddccacccccca.",
+    ".accdccccaccccccca",
+    ".accccccacccccccca",
+    ".accccccacccccccca",
+    ".acccccccaccccccca",
+    "..acccccccaccccca.",
+    "...accccccacccca..",
+    "....accccacccca...",
+    ".....acccaccca....",
+    "......accccca.....",
+    ".......accca......",
+    "........aca.......",
+    ".........a........"
+  ]
+}

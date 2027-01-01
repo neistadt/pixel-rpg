@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "blink",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#5B4BB0",
+    "c": "#8B76E8",
+    "d": "#FFCD75",
+    "e": "#F4F4F4"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "..aa....aa....aa..",
+    ".abba..acca..adda.",
+    ".abba..acca..adda.",
+    ".abba..acca..adda.",
+    ".aaaa..aaaa..aaaa.",
+    "abbbbaaccccaaeeeea",
+    "abbbbaaccccaaeeeea",
+    "abbbbaaccccaaeeeea",
+    "abbbbaaccccaaeeeea",
+    "abbbbaaccccaaeeeea",
+    "abaabaacaacaaeaaea",
+    "abaabaacaacaaeaaea",
+    "abaabaacaacaaeaaea",
+    "abaabaacaacaaeaaea",
+    ".a..a..a..a..a..a.",
+    ".................."
+  ]
+}

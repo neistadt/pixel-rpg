@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "hundred_arrows",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#F4F4F4",
+    "c": "#B13E53",
+    "d": "#94B0C2",
+    "e": "#8A5A3C"
+  },
+  "pixels": [
+    ".........a........",
+    "..aa....aba.......",
+    ".accaaaaaaba......",
+    ".adddddddddba.....",
+    ".accaaaaaaba.a....",
+    "..aa.aa.aba.aba...",
+    "....accaaaaaaaba..",
+    "....aeeeeeeeeeeba.",
+    "....accaaaaaaaba..",
+    "..aa.aa.aba.aba...",
+    ".accaaaaaaba.a....",
+    ".adddddddddba.....",
+    ".accaaaaaaba.a....",
+    "..aa.aa.aba.aba...",
+    "....accaaaaaaaba..",
+    "....aeeeeeeeeeeba.",
+    "....accaaaaaaaba..",
+    ".....aa.....aba..."
+  ]
+}

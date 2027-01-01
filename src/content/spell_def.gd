@@ -2,7 +2,7 @@ class_name SpellDef
 extends RefCounted
 ## A spell defined as data (assets/content/spells.json): what it does is in [Magic].
 
-const KINDS: Array[String] = ["bolt", "chain", "ring", "ward"]
+const KINDS: Array[String] = ["bolt", "chain", "ring", "wind", "ward"]
 
 var id: String = ""
 var display_name: String = ""
@@ -67,6 +67,6 @@ func _is_valid() -> bool:
 			return speed > 0.0 and reach > 0.0 and radius > 0.0
 		"chain":
 			return reach > 0.0 and jumps >= 0 and (jumps == 0 or jump_reach > 0.0)
-		"ring":
+		"ring", "wind":
 			return radius > 0.0
 	return true

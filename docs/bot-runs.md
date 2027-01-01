@@ -100,6 +100,8 @@ the hero stronger goes into that order.
   knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end;
   `walked`, `again`: patches of 3x3 tiles they came to outdoors while nobody bothered them, and those of them they had left
   less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`; `skipped`: the tips it tapped away).
+  `trees`: the skills it had learned in the end, "heavy_hands:2" = two upgrades. What each style learns, in order, is `learns` under `styles` in
+  `bots.json`; fights that start at a level begin with what that level's points buy.
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).
 - `events`: everything that happened (below), with the hero's health, level, place and tile then.
 
@@ -118,6 +120,11 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `attack` | swing, charged N, shot N, punch, dash strike, spell and its id (`spells.json`) | |
 | `chain` | the spell that jumped from enemy to enemy | how many it struck |
 | `ward` | what the hero's ward took for them; shattered, with the last one it could | |
+| `skill` | id of the skill from the trees ([Skills]) that just did its work (third_strike, riposte, blade_rush, split_shot, rolling_shot, pinning_shot: pinned somebody, piercing_shot, scavenger, gale: blew somebody away) | |
+| `learn` | id of the skill or passive learned | points in its tree now |
+| `unlearn` | id: undone right after learning it; or all: the trees were cleared | |
+| `spread` | fire: a gale carried it on | to how many |
+| `debug` | level: the dev tools set the hero's level | the level |
 | `spell` | slot N and the spell the player put there (bots don't use magic yet: nobody can find a staff) | |
 | `hit` | enemy | damage |
 | `armor` | enemy whose armor stopped it | |

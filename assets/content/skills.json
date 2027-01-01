@@ -1,0 +1,64 @@
+{
+  "formatVersion": 1,
+  "notes": "The skill trees (Skills, SkillBook). tiers: opens = points spent in the tree until its skills can be learned, cost = what each of them takes. skills: does, how (the gesture) and icon for the screen; side 0 is left (or up), 1 right; needs: a skill of the same side to learn first; spell: goes on the wheel (spells.json); later: shown, but not built yet, so nobody can learn it; forms: the two to pick from, once built. What a skill does is in GameWorld and Magic, by its id. passives: steps = what each upgrade makes it, shows = how that reads, upgrade number n costs n points.",
+  "tiers": [{"opens": 0, "cost": 1}, {"opens": 3, "cost": 2}, {"opens": 8, "cost": 3}, {"opens": 15, "cost": 4}, {"opens": 24, "cost": 5}],
+  "trees": [
+    {"id": "melee", "name": "Melee", "icon": "sprites/sword_diag.json",
+      "skills": [
+        {"id": "third_strike", "name": "Third Strike", "does": "Every third quick swing hits twice as hard.", "how": "Tap, tap, tap", "tier": 1, "side": 0, "icon": "sprites/skills/third_strike.json"},
+        {"id": "riposte", "name": "Riposte", "does": "Strike back right after a block for double damage.", "how": "Tap after a block", "tier": 1, "side": 1, "icon": "sprites/skills/riposte.json"},
+        {"id": "blade_rush", "name": "Blade Rush", "does": "A dash strike that kills lets you dash again at once.", "how": "Swipe, swipe", "tier": 2, "side": 0, "icon": "sprites/skills/blade_rush.json"},
+        {"id": "shockwave", "name": "Shockwave", "does": "Slam the ground and throw back everyone near.", "how": "Hold to the third charge", "tier": 2, "side": 1, "icon": "sprites/skills/shockwave.json"},
+        {"id": "whirlwind", "name": "Whirlwind", "does": "Keep spinning while you walk, until stamina runs out.", "how": "Tap on after a spin", "tier": 3, "side": 0, "later": true, "forms": [{"name": "Vortex", "does": "pulls enemies in"}, {"name": "Cyclone", "does": "throws them outward"}], "icon": "sprites/skills/whirlwind.json"},
+        {"id": "ram", "name": "Ram", "does": "Your dash shoves enemies instead of passing through.", "how": "Double-tap to dash", "tier": 3, "side": 1, "later": true, "forms": [{"name": "Plow", "does": "carries them along"}, {"name": "Wall Breaker", "does": "walls stun and hurt them"}], "icon": "sprites/skills/ram.json"},
+        {"id": "executioner", "name": "Executioner", "does": "Charged hits do double to burning, frozen, stunned or bleeding enemies.", "how": "Works by itself", "tier": 4, "side": 0, "later": true, "forms": [{"name": "Relentless", "does": "a kill refills stamina"}, {"name": "Contagion", "does": "a kill spreads the burn, ice, shock or bleeding"}], "icon": "sprites/skills/executioner.json"},
+        {"id": "leap_slam", "name": "Leap Slam", "does": "Jump over enemies and land with a Shockwave.", "how": "Full charge, then dash", "tier": 4, "side": 1, "needs": "shockwave", "later": true, "forms": [{"name": "Crater", "does": "the ground there slows"}, {"name": "Aftershock", "does": "a second, wider wave"}], "icon": "sprites/skills/leap_slam.json"},
+        {"id": "blade_dance", "name": "Blade Dance", "does": "Flash through up to six enemies, untouchable.", "how": "Full charge, then swipe", "tier": 5, "side": 0, "needs": "blade_rush", "later": true, "icon": "sprites/skills/blade_dance.json"},
+        {"id": "last_stand", "name": "Last Stand", "does": "Near death, 8 seconds of huge, free swings that nothing can stop.", "how": "By itself, every 2 minutes", "tier": 5, "side": 1, "later": true, "icon": "sprites/skills/last_stand.json"}
+      ],
+      "passives": [
+        {"id": "heavy_hands", "name": "Heavy Hands", "does": "Your blows knock back farther.", "steps": [15, 30, 45], "shows": "+{n}%", "icon": "sprites/skills/heavy_hands.json"},
+        {"id": "quick_charge", "name": "Quick Charge", "does": "Charged moves are ready sooner.", "steps": [10, 20, 30], "shows": "{n}% sooner", "icon": "sprites/skills/quick_charge.json"},
+        {"id": "wide_guard", "name": "Wide Guard", "does": "Your shield covers more.", "steps": [10, 20, 30], "shows": "+{n} degrees", "icon": "sprites/skills/wide_guard.json"},
+        {"id": "battle_hunger", "name": "Battle Hunger", "does": "Each enemy you beat gives stamina.", "steps": [5, 10, 15], "shows": "+{n}", "icon": "sprites/skills/battle_hunger.json"}
+      ]},
+    {"id": "ranged", "name": "Ranged", "icon": "sprites/bow_icon.json",
+      "skills": [
+        {"id": "split_shot", "name": "Split Shot", "does": "A power shot becomes three arrows in a fan.", "how": "Hold to the first draw", "tier": 1, "side": 0, "icon": "sprites/skills/split_shot.json"},
+        {"id": "rolling_shot", "name": "Rolling Shot", "does": "The first shot after a dash is fully drawn.", "how": "Dash, then tap", "tier": 1, "side": 1, "icon": "sprites/skills/rolling_shot.json"},
+        {"id": "pinning_shot", "name": "Pinning Shot", "does": "An aimed shot nails its target to the ground.", "how": "Swipe to aim", "tier": 2, "side": 0, "icon": "sprites/skills/pinning_shot.json"},
+        {"id": "piercing_shot", "name": "Piercing Shot", "does": "A full draw goes through enemies and makes them bleed.", "how": "Hold to the second draw", "tier": 2, "side": 1, "icon": "sprites/skills/piercing_shot.json"},
+        {"id": "arrow_rain", "name": "Arrow Rain", "does": "Arrows pour down on a whole group.", "how": "Full draw, then swipe", "tier": 3, "side": 0, "needs": "split_shot", "later": true, "forms": [{"name": "Hail", "does": "wider, all at once"}, {"name": "Downpour", "does": "smaller, goes on for 3 s"}], "icon": "sprites/skills/arrow_rain.json"},
+        {"id": "caltrops", "name": "Caltrops", "does": "Your dash leaves a trail that slows whoever follows.", "how": "Double-tap to dash", "tier": 3, "side": 1, "later": true, "forms": [{"name": "Thorns", "does": "they bleed too"}, {"name": "Tar", "does": "burns when fire touches it"}], "icon": "sprites/skills/caltrops.json"},
+        {"id": "ricochet", "name": "Ricochet", "does": "Power shots jump on to three more enemies.", "how": "Hold to the first draw", "tier": 4, "side": 0, "later": true, "forms": [{"name": "Hungry Arrow", "does": "each jump hits harder"}, {"name": "Homecoming", "does": "the arrow returns to you"}], "icon": "sprites/skills/ricochet.json"},
+        {"id": "hunters_mark", "name": "Hunter's Mark", "does": "Your first arrow marks an enemy. All you do hurts it 30% more.", "how": "Works by itself", "tier": 4, "side": 1, "later": true, "forms": [{"name": "Next Prey", "does": "the mark jumps on at death"}, {"name": "Weak Point", "does": "every third hit is critical"}], "icon": "sprites/skills/hunters_mark.json"},
+        {"id": "hundred_arrows", "name": "Hundred Arrows", "does": "After 10 hits unhurt, 6 seconds of rapid shots that cost no arrows.", "how": "Works by itself", "tier": 5, "side": 0, "later": true, "icon": "sprites/skills/hundred_arrows.json"},
+        {"id": "heartseeker", "name": "Heartseeker", "does": "One giant arrow through everything in its line, while time slows.", "how": "Hold for a third draw", "tier": 5, "side": 1, "needs": "piercing_shot", "later": true, "icon": "sprites/skills/heartseeker.json"}
+      ],
+      "passives": [
+        {"id": "steady_hand", "name": "Steady Hand", "does": "You draw the bow faster.", "steps": [10, 20, 30], "shows": "{n}% faster", "icon": "sprites/skills/steady_hand.json"},
+        {"id": "scavenger", "name": "Scavenger", "does": "Arrows that hit may come back to you.", "steps": [15, 30, 45], "shows": "{n}%", "icon": "sprites/skills/scavenger.json"},
+        {"id": "deep_quiver", "name": "Deep Quiver", "does": "You carry more arrows.", "steps": [5, 10, 15], "shows": "+{n}", "icon": "sprites/skills/deep_quiver.json"},
+        {"id": "long_eye", "name": "Long Eye", "does": "Arrows fly farther and faster.", "steps": [10, 20, 30], "shows": "+{n}%", "icon": "sprites/skills/long_eye.json"}
+      ]},
+    {"id": "magic", "name": "Magic", "icon": "sprites/staff_diag.json",
+      "skills": [
+        {"id": "lightning", "name": "Lightning", "does": "Jumps from enemy to enemy.", "how": "Spell on the wheel", "tier": 1, "side": 0, "spell": "lightning", "icon": "sprites/spells/lightning.json"},
+        {"id": "ward", "name": "Ward", "does": "Takes three hits for you, then shatters.", "how": "Spell on the wheel", "tier": 1, "side": 1, "spell": "ward", "icon": "sprites/spells/ward.json"},
+        {"id": "frost_ring", "name": "Frost Ring", "does": "Freezes everybody around you.", "how": "Spell on the wheel", "tier": 2, "side": 0, "spell": "frost_ring", "icon": "sprites/spells/frost_ring.json"},
+        {"id": "gale", "name": "Gale", "does": "Blows enemies and their shots away. Spreads fire.", "how": "Spell on the wheel", "tier": 2, "side": 1, "spell": "gale", "icon": "sprites/spells/gale.json"},
+        {"id": "living_flame", "name": "Living Flame", "does": "Your Fire Bolt grows up. No extra slot needed.", "how": "Changes Fire Bolt", "tier": 3, "side": 0, "later": true, "forms": [{"name": "Explosion", "does": "bursts twice as wide"}, {"name": "Scorch", "does": "leaves burning ground"}], "icon": "sprites/skills/living_flame.json"},
+        {"id": "blink", "name": "Blink", "does": "Vanish and appear a short way off, through enemies.", "how": "Spell on the wheel", "tier": 3, "side": 1, "later": true, "forms": [{"name": "Cold Trail", "does": "freezes where you were"}, {"name": "Decoy", "does": "an image they attack"}], "icon": "sprites/skills/blink.json"},
+        {"id": "shatter", "name": "Shatter", "does": "Your next hit breaks a frozen enemy for triple damage.", "how": "Works by itself", "tier": 4, "side": 0, "needs": "frost_ring", "later": true, "forms": [{"name": "Ice Shards", "does": "splinters hit the others"}, {"name": "Deep Cold", "does": "freezes the others"}], "icon": "sprites/skills/shatter.json"},
+        {"id": "mirror_ward", "name": "Mirror Ward", "does": "Your Ward fights back.", "how": "Changes Ward", "tier": 4, "side": 1, "needs": "ward", "later": true, "forms": [{"name": "Reflect", "does": "sends each blow back"}, {"name": "Nova", "does": "bursts when it shatters"}], "icon": "sprites/skills/mirror_ward.json"},
+        {"id": "meteor", "name": "Meteor", "does": "A burning rock falls on the thickest crowd.", "how": "Spell, nearly all your mana", "tier": 5, "side": 0, "later": true, "icon": "sprites/skills/meteor.json"},
+        {"id": "slow_time", "name": "Slow Time", "does": "For 4 seconds everything crawls but you.", "how": "Spell, nearly all your mana", "tier": 5, "side": 1, "later": true, "icon": "sprites/skills/slow_time.json"}
+      ],
+      "passives": [
+        {"id": "deep_well", "name": "Deep Well", "does": "You hold more mana.", "steps": [15, 30, 45], "shows": "+{n}", "icon": "sprites/skills/deep_well.json"},
+        {"id": "wellspring", "name": "Wellspring", "does": "Mana comes back faster.", "steps": [20, 40, 60], "shows": "+{n}%", "icon": "sprites/skills/wellspring.json"},
+        {"id": "lingering_magic", "name": "Lingering Magic", "does": "Burning, freezing and stunning last longer.", "steps": [15, 30, 45], "shows": "+{n}%", "icon": "sprites/skills/lingering_magic.json"},
+        {"id": "far_reach", "name": "Far Reach", "does": "Spells reach farther.", "steps": [10, 20, 30], "shows": "+{n}%", "icon": "sprites/skills/far_reach.json"}
+      ]}
+  ]
+}

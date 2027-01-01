@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "riposte",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#FFCD75",
+    "c": "#F4F4F4",
+    "d": "#41A6F6",
+    "e": "#73EFF7"
+  },
+  "pixels": [
+    "..................",
+    "................a.",
+    "...............aba",
+    "..aaaaaaaaa...abca",
+    ".addddddddda.abca.",
+    ".adeddcddddaabca..",
+    ".adeddcddddabca...",
+    ".adeddcddddbca....",
+    ".adeddcdddbca.....",
+    ".adeddcdddda..a...",
+    ".adeddcddddaaaba..",
+    "..adddcdddaabaa...",
+    "...addcdda..aa....",
+    "...addcdda..aba...",
+    "....addda....a....",
+    ".....ada..........",
+    "......a...........",
+    ".................."
+  ]
+}

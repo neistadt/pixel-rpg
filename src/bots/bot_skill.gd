@@ -46,6 +46,8 @@ class Style:
 	var melee: bool = true
 	var bow: bool = false
 	var points: Array[String] = []
+	## What it learns from the skill trees, in this order (a passive once for each upgrade).
+	var learns: Array[String] = []
 
 
 ## Everything in the file.
@@ -104,6 +106,7 @@ static func parse(text: String) -> Book:
 				PixelAssets.last_error = "Bot style '%s' puts points into unknown '%s'" % [s.id, stat]
 				return null
 			s.points.append(stat)
+		s.learns.assign(item.get("learns", []))
 		if s.id == "" or not (s.melee or s.bow):
 			PixelAssets.last_error = "Bot style '%s' is invalid" % s.id
 			return null

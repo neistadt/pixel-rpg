@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "name": "long_eye",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#FFCD75",
+    "c": "#F4F4F4",
+    "d": "#38B764"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "....aaaaaaaaa.....",
+    "...abbbbbbbbba....",
+    "....aaaaaaaaa.....",
+    "....acccccccca....",
+    "...accccddcccca...",
+    "..accccdcddcccca..",
+    ".accccddaaddcccca.",
+    "acccccddaaddccccca",
+    ".accccddaaddcccca.",
+    "..accccddddcccca..",
+    "...accccddcccca...",
+    "....acccccccca....",
+    ".....aaaaaaaa.....",
+    "..................",
+    "..................",
+    ".................."
+  ]
+}
