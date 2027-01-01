@@ -63,6 +63,8 @@ var fallen: Array = []
 ## The waypoints awake ([method Waypoints.to_dict]) and what was found ([method Discoveries.to_dict]; empty: saved before that counted).
 var waypoints: Dictionary = {}
 var found: Dictionary = {}
+## Their spells ([method Magic.to_dict]; empty: saved before there were any).
+var magic: Dictionary = {}
 ## Who knows the hero's name ([method Acquaintances.to_data]).
 var known_to: Array = []
 ## What the place is called, for the hero's card ("" = saved before there were cards).
@@ -113,6 +115,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.fallen = w.fallen.to_data()
 	g.waypoints = w.waypoints.to_dict()
 	g.found = w.discoveries.to_dict()
+	g.magic = w.magic.to_dict()
 	g.known_to = w.acquaintances.to_data()
 	g.place = place_of(w)
 	return g
@@ -206,7 +209,7 @@ func to_bytes() -> PackedByteArray:
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
 		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys, "food": food,
-		"fallen": fallen, "waypoints": waypoints, "found": found, "knownTo": known_to, "place": place,
+		"fallen": fallen, "waypoints": waypoints, "found": found, "knownTo": known_to, "magic": magic, "place": place,
 	})
 
 
@@ -250,6 +253,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.fallen = d.get("fallen", [])
 	g.waypoints = d.get("waypoints", {})
 	g.found = d.get("found", {})
+	g.magic = d.get("magic", {})
 	g.known_to = d.get("knownTo", [])
 	g.place = str(d.get("place", ""))
 	return g

@@ -1,11 +1,12 @@
 class_name HeroMenu
 extends MenuScreen
 ## The player's own menu, behind the button with their face by the minimap (David, Dec 23): what
-## there is to manage: points, inventory, quests, settings and the tutorial.
+## there is to manage: points, inventory, spells (for who has a staff or a wand), quests, settings and the tutorial.
 
 signal points_wanted
 signal inventory_wanted
 signal quests_wanted
+signal spells_wanted
 signal settings_wanted
 ## Watch the tip of a move again.
 signal tip_wanted(id: String)
@@ -34,6 +35,9 @@ func _choose(id: String) -> void:
 	elif id == "quests":
 		close()
 		quests_wanted.emit()
+	elif id == "spells":
+		close()
+		spells_wanted.emit()
 	elif id == "settings":
 		close()
 		settings_wanted.emit()
@@ -76,8 +80,16 @@ func _draw() -> void:
 	_button("points", "Points" if free <= 0 else "Spend %d %s!" % [free, "point" if free == 1 else "points"], Rect2(left, y, w - side - 5.0 * u, BUTTON * u), true, c_gold if free > 0 else c_box)
 	y += row
 	var half := floorf((w - 5.0 * u) / 2.0)
-	_button("inventory", "Inventory", Rect2(left, y, half, BUTTON * u), true, c_box)
-	_button("quests", "Quests", Rect2(left + w - half, y, half, BUTTON * u), true, c_box)
+	if _world.gear != null and _world.gear.has_magic():
+		# The longest word gets the most room.
+		var wide := floorf((w - 10.0 * u) * 0.38)
+		var rest := floorf((w - 10.0 * u - wide) / 2.0)
+		_button("inventory", "Inventory", Rect2(left, y, wide, BUTTON * u), true, c_box)
+		_button("spells", "Spells", Rect2(left + wide + 5.0 * u, y, rest, BUTTON * u), true, c_box)
+		_button("quests", "Quests", Rect2(left + w - rest, y, rest, BUTTON * u), true, c_box)
+	else:
+		_button("inventory", "Inventory", Rect2(left, y, half, BUTTON * u), true, c_box)
+		_button("quests", "Quests", Rect2(left + w - half, y, half, BUTTON * u), true, c_box)
 	y += row
 	if not moves.is_empty():
 		_centered("Watch a move again", y + 1.0 * u, u, c_muted)

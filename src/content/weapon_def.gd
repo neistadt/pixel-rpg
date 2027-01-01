@@ -56,6 +56,9 @@ var two_handed: bool = false
 var reach: float = 1.0
 ## Fires arrows from the quiver instead of swinging.
 var ranged: bool = false
+## Casts spells instead of swinging (a staff or a wand, see [Magic]), from this many slots.
+var magic: bool = false
+var spell_slots: int = 0
 ## Nothing in hand (Fists): weak punches that can't charge.
 var unarmed: bool = false
 ## Ranged: arrow speed (world px/s), knockback multiplier, how far arrows fly (world px), and
@@ -78,7 +81,7 @@ func duplicate_def() -> WeaponDef:
 	var w := WeaponDef.new()
 	for prop: String in ["id", "display_name", "sprite_path", "grip", "diagonal_sprite_path", "icon_path", "diagonal_grip",
 			"swing", "dash_strike", "element", "aoe_radius", "charge_time", "charge_levels", "two_handed", "reach",
-			"ranged", "unarmed", "arrow_speed", "momentum", "shot_range", "aim_cone", "weight"]:
+			"ranged", "unarmed", "magic", "spell_slots", "arrow_speed", "momentum", "shot_range", "aim_cone", "weight"]:
 		w.set(prop, get(prop))
 	w.charged = charged.duplicate()
 	w.palette_override = palette_override.duplicate()
@@ -115,6 +118,8 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.two_handed = int(item.get("hands", 1)) == 2
 		w.reach = float(item.get("reach", 1.0))
 		w.ranged = str(item.get("type", "melee")) == "ranged"
+		w.magic = str(item.get("type", "melee")) == "magic"
+		w.spell_slots = clampi(int(item.get("spellSlots", 0)), 0, Magic.SLOTS)
 		w.unarmed = str(item.get("type", "melee")) == "unarmed"
 		w.arrow_speed = float(item.get("arrowSpeed", 260.0))
 		w.momentum = float(item.get("momentum", 1.0))
@@ -122,6 +127,8 @@ static func parse_all(text: String) -> Array[WeaponDef]:
 		w.aim_cone = float(item.get("aimConeDegrees", 60.0))
 		var valid := w.id != "" and ELEMENTS.has(w.element) and w.aoe_radius > 0.0 and w.charge_time > 0.0 and w.reach > 0.0
 		if w.ranged and (w.arrow_speed <= 0.0 or w.shot_range <= 0.0):
+			valid = false
+		if w.magic and w.spell_slots < 1:
 			valid = false
 		var swing_data: Dictionary = item.get("swing", {})
 		w.swing = _move(swing_data, "swing")

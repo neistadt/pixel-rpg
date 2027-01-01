@@ -51,3 +51,49 @@ class DoubleTap:
 		_last_was_tap = not _ignore_next_up and time - _down_at <= TAP_TIME
 		_ignore_next_up = false
 		_up_at = time
+
+
+## A press on the attack button with a staff or wand in hand ([Magic]): a flick picks the spell on that side of the
+## wheel, sliding back to the middle picks none, and a quick tap asks for the last one again.
+class SpellFlick:
+	extends RefCounted
+	const NONE := -1
+	const LAST := -2
+	## A touch this short is a tap (s).
+	const TAP_TIME := 0.22
+	var start: Vector2
+	var threshold: float
+	var ways: Array[Vector2]
+
+	## [param inward]: as in [method ways_for].
+	func _init(at: Vector2, min_distance: float, count: int, inward: float) -> void:
+		start = at
+		threshold = min_distance
+		ways = ways_for(count, inward)
+
+	## Where each slot lies (screen, y down): up, toward the middle of the screen ([param inward]: -1 left, 1 right),
+	## down, outward. A wand has the first two, so they stay where a staff has them.
+	static func ways_for(count: int, inward: float) -> Array[Vector2]:
+		var all: Array[Vector2] = [Vector2.UP, Vector2(inward, 0.0), Vector2.DOWN, Vector2(-inward, 0.0)]
+		return all.slice(0, count)
+
+	## The slot that the thumb at [param to] points at, or [constant NONE].
+	func pick(to: Vector2) -> int:
+		var off := to - start
+		if off.length() < threshold:
+			return NONE
+		var best := NONE
+		# Away from all of them is nowhere.
+		var nearest := 0.3
+		for i: int in ways.size():
+			var along := off.normalized().dot(ways[i])
+			if along > nearest:
+				nearest = along
+				best = i
+		return best
+
+	## What lifting the thumb at [param to] casts, after [param seconds]: a slot, [constant LAST] or [constant NONE].
+	func release(to: Vector2, seconds: float) -> int:
+		if to.distance_to(start) < threshold:
+			return LAST if seconds <= TAP_TIME else NONE
+		return pick(to)

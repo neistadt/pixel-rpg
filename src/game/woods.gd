@@ -136,6 +136,11 @@ func shrug_off(w: GameWorld, cell: Vector2i, what: String) -> void:
 	w.note("branches", what)
 
 
+## A spell bursts on the branches in [param cell].
+func burn(w: GameWorld, cell: Vector2i) -> void:
+	_hit(w, cell, 1)
+
+
 func _hit(w: GameWorld, cell: Vector2i, blows: int) -> void:
 	if w.weapon.unarmed or w.weapon.ranged:
 		shrug_off(w, cell, "punch")

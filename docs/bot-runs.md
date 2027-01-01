@@ -115,7 +115,10 @@ evaluated. Add the kind here. A kind never changes its meaning.
 
 | Kind | What | Amount |
 |---|---|---|
-| `attack` | swing, charged N, shot N, punch, dash strike | |
+| `attack` | swing, charged N, shot N, punch, dash strike, spell and its id (`spells.json`) | |
+| `chain` | the spell that jumped from enemy to enemy | how many it struck |
+| `ward` | what the hero's ward took for them; shattered, with the last one it could | |
+| `spell` | slot N and the spell the player put there (bots don't use magic yet: nobody can find a staff) | |
 | `hit` | enemy | damage |
 | `armor` | enemy whose armor stopped it | |
 | `beaten` | enemy | XP |
@@ -129,7 +132,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `roused` | animal the hero stayed too close to (red "!"): it goes for them | |
 | `backed off` | animal that left off because the hero backed away in time | |
 | `tired` | what used up the stamina | |
-| `dash`, `hop`, `swap` | how, to what | |
+| `dash`, `hop`, `swap` | how, to what (bow, melee, magic) | |
 | `gear` | on, off and the item: equipped or put in the bag in the inventory (bots put on armor with more defense within a second); found, on / found, bag and the item: a find that went on by itself (nothing to replace) or in the bag; compare and the item | |
 | `drowned` | "mud" if in mud | |
 | `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |

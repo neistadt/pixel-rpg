@@ -4,7 +4,7 @@ extends RefCounted
 ## (the gear screen). Holds its own copies, so tweaks never change the loaded data.
 ##
 ## Two weapon sets: a melee set (a sword, plus a shield when it leaves a hand free) and a ranged
-## set (a bow and the quiver's arrows). One is in use; the SWAP button above ATK switches.
+## set (a bow and the quiver's arrows). A staff or a wand takes the sword's place (David, Dec 31). One is in use; the SWAP button above ATK switches.
 
 ## Every slot, in the order the gear screen lists them. 
 const SLOTS: Array[String] = ["Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots", "Right hand", "Left hand", "Quiver"]
@@ -301,6 +301,10 @@ func details(id: String) -> Array[Array]:
 	elif def is WeaponDef:
 		var w := def as WeaponDef
 		out.append(["Hands", "Both" if w.two_handed else "One", null])
+		if w.magic:
+			out.append(["Spells", str(w.spell_slots), float(w.spell_slots)])
+			out.append(["Weight", "%.1f kg" % w.weight, -w.weight])
+			return out
 		if w.element != "none":
 			out.append(["Element", w.element.capitalize(), null])
 		out.append(["Range", "%.0f tiles" % (w.shot_range / GridPhysics.TILE), w.shot_range] if w.ranged else ["Reach", "x%.1f" % w.reach, w.reach])
@@ -431,6 +435,11 @@ func defense() -> float:
 ## Whether something for [param place] was found, worn or not.
 func has_any(place: String) -> bool:
 	return items().any(func(id: String) -> bool: return place_of(id) == place and not _is_rag(id))
+
+
+## Whether they have a staff or a wand, in hand or in the bag.
+func has_magic() -> bool:
+	return items().any(func(id: String) -> bool: return item(id) is WeaponDef and (item(id) as WeaponDef).magic)
 
 
 ## The defense of what is worn in one place.
@@ -611,6 +620,8 @@ func cycle_arrows(step: int) -> void:
 ## The equipped weapon's tweakable properties, in the order the gear screen lists them.
 func weapon_props(target: WeaponDef = null) -> Array[String]:
 	var w := target if target != null else weapon()
+	if w.magic:
+		return NO_PROPS
 	if w.ranged:
 		return ["arrow_speed", "momentum", "shot_range", "aim_cone", "charge_levels", "charge_time"]
 	return ["element", "aoe_radius", "reach", "charge_levels", "charge_time"]
@@ -628,7 +639,7 @@ func adjust_weapon(prop: String, step: int, target: WeaponDef = null) -> void:
 			w.reach = clampf(snappedf(w.reach + 0.1 * step, 0.1), 0.5, 3.0)
 		"charge_levels":
 			var top := WeaponDef.RANGED_LEVELS if w.ranged else w.charged.size()
-			w.charge_levels = clampi(w.charge_levels + step, 1, top)
+			w.charge_levels = clampi(w.charge_levels + step, mini(1, top), top)
 		"charge_time":
 			w.charge_time = clampf(snappedf(w.charge_time + 0.05 * step, 0.05), 0.2, 2.0)
 		"arrow_speed":

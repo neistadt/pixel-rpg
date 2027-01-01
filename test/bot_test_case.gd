@@ -29,6 +29,7 @@ func _watched(r: RunRecording, gear: Equipment) -> GameWorld:
 	var w := GameWorld.new(map, Tuning.from_dict(r.tuning), rules.enemies, r.world_seed)
 	w.pickup_defs = rules.pickups
 	w.stats.defs = rules.stats
+	w.magic.book = rules.spells
 	w.look = r.look
 	w.mission.book = rules.mission
 	gear.give_to(w)

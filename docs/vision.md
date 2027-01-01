@@ -660,6 +660,17 @@ truth; propose changes via PR, don't silently diverge.
   is free) and a ranged set (bow and the quiver's arrows), both picked on the gear screen. A
   SWAP button above ATK (showing the other set's weapon; Q on a keyboard) switches between
   them; attacks wait out TUNE "Weapon swap time" (0.25 s) and any charge is dropped.
+- Magic, a first version to try out (Dec 31, David; to be revamped): a staff or a wand (`type: magic` in `weapons.json`)
+  takes the sword's place, so there are still two sets and SWAP still goes to the bow. A staff has four spell slots and
+  takes both hands; a wand has two and leaves one for the shield. Hold ATK and a wheel opens with the spells around the
+  button; flick toward one to cast it, slide back to the middle to cast none, and tap to cast the last one again (never
+  a ward). No charging: a long press is for the wheel (David). The world runs slower while the wheel is open, for a moment
+  only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
+  Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
+  of hits (TUNE, 3) before it shatters (David). Every hero knows all of them for now; what is in the slots is picked on
+  the Spells screen of the character menu, which is there once they have a staff or a wand. Those can't be found yet: TUNE
+  "Magic" hands them out. Open question there: a cooldown per spell (David's pick of Dec 17, the default) or mana.
+  Poses `magic...` of `scripts/screenshot.sh`.
 - Quiver: holds TUNE "Quiver size" arrows (20); every shot spends one, an empty bow can't draw
   and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to melee, off).
   It refills on respawn. Arrow types are still picked on the gear screen; switching types in

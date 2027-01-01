@@ -18,6 +18,8 @@ const POINT := 32
 const TALK := 64
 ## Eats number [member stat] of what the hero carries ([member Provisions.held]).
 const EAT := 128
+## Casts spell number [member stat] of [member Magic.book], while the attack button is down.
+const CAST := 256
 ## [member way] counts in this many steps around the circle.
 const WAYS := 256
 ## The same for a player's thumbs, and the parts of a px that [member thumb] is in then: too fine to feel.
@@ -67,8 +69,10 @@ func apply(w: GameWorld, swap: Callable) -> void:
 	if acts & SWIPE:
 		if w.weapon.ranged:
 			w.aim_shot(swipe_dir())
-		else:
+		elif not w.weapon.magic:
 			w.dash(swipe_dir(), true)
+	if acts & CAST:
+		w.cast(stat)
 	if acts & RELEASE:
 		w.release_attack()
 	if acts & EAT and stat < w.provisions.held.size():
