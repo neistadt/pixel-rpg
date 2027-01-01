@@ -3,8 +3,12 @@ extends RefCounted
 ## A tip of the tutorial, defined as data (assets/content/tips.json, which explains every entry).
 
 ## What can bring one up (see [Tips]).
-const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "has_shield", "two_weapons", "bow_in_hand", "magic_in_hand"]
-const ACTS: Array[String] = ["press", "release", "swipe", "walk", "stop", "throw", "swap", "cast"]
+const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "has_shield", "two_weapons", "bow_in_hand", "magic_in_hand", ASKED]
+const ACTS: Array[String] = ["press", "release", "swipe", "walk", "stop", "throw", "swap", "double_tap", "flick", "cast"]
+## What the steering thumb does; the rest is the other one's.
+const STEERING: Array[String] = ["walk", "stop", "double_tap"]
+## Never comes up by itself, only from a play button.
+const ASKED := "asked"
 
 
 ## Something the thumb does in the scene.
@@ -13,6 +17,10 @@ class Act:
 	var at: float = 0.0
 	var what: String = ""
 	var way: Vector2 = Vector2.ZERO
+	## Waits until the charge is so far.
+	var level: int = 0
+	## What is flicked to.
+	var spell: String = ""
 	## The word beside the thumb from now on (null: stays).
 	var say: Variant = null
 
@@ -32,8 +40,12 @@ class Scene:
 	var pair: bool = false
 	## A bow in hand.
 	var bow: bool = false
-	## A wand or staff in hand, their own if they carry one.
+	## A staff or wand, their own if they have one; or always a staff, which has room for all the spells.
 	var magic: bool = false
+	var staff: bool = false
+	## The skills they have here, and the spells in the slots.
+	var learned: Array[String] = []
+	var spells: Array[String] = ["fire_bolt"]
 	var hero: Vector2 = Vector2.ZERO
 	var foes: Array[Thing] = []
 	var loot: Thing = null
@@ -46,10 +58,6 @@ class Scene:
 	var stamina: bool = false
 	var length: float = 0.0
 	var acts: Array[Act] = []
-
-	## The steering thumb plays it, not the one on the attack button.
-	func steers() -> bool:
-		return does("walk")
 
 	func does(what: String) -> bool:
 		return acts.any(func(a: Act) -> bool: return a.what == what)
@@ -107,7 +115,7 @@ static func parse(json: String) -> Book:
 		t.after.assign(item.get("after", []))
 		t.done_by.assign(item.get("doneBy", []))
 		t.scene = _scene(item.get("scene", {}))
-		if t.id == "" or t.title == "" or t.text == "" or not WHENS.has(t.when) or (t.distance <= 0.0 and not t.when.contains("mud")) or t.scene == null or t.after.any(func(a: String) -> bool: return book.by_id(a) == null):
+		if t.id == "" or t.title == "" or t.text == "" or not WHENS.has(t.when) or (t.distance <= 0.0 and not t.when.contains("mud") and t.when != ASKED) or t.scene == null or t.after.any(func(a: String) -> bool: return book.by_id(a) == null):
 			PixelAssets.last_error = "Tip '%s' is invalid" % t.id
 			return null
 		book.tips.append(t)
@@ -122,7 +130,11 @@ static func _scene(d: Dictionary) -> Scene:
 	s.bare = str(d.get("gear", "")) == "fists"
 	s.pair = str(d.get("gear", "")) == "pair"
 	s.bow = str(d.get("gear", "")) == "bow"
-	s.magic = str(d.get("gear", "")) == "magic"
+	s.staff = str(d.get("gear", "")) == "staff"
+	s.magic = s.staff or str(d.get("gear", "")) == "magic"
+	s.learned.assign(d.get("learned", []))
+	if d.has("spells"):
+		s.spells.assign(d["spells"])
 	s.hero = _point(d.get("hero", []))
 	s.mud = _point(d.get("mud", []))
 	s.muddy = bool(d.get("muddy", false))
@@ -139,6 +151,8 @@ static func _scene(d: Dictionary) -> Scene:
 		act.at = float(a.get("at", 0.0))
 		act.what = str(a.get("act", ""))
 		act.way = _point(a.get("way", []))
+		act.level = int(a.get("level", 0))
+		act.spell = str(a.get("spell", ""))
 		act.say = a.get("say", null)
 		if not ACTS.has(act.what) or act.at < last or act.at >= s.length:
 			return null

@@ -470,17 +470,30 @@ func _draw_panel(x: float, y: float, w: float, h: float, tall: bool) -> void:
 	var line := y + 16.0
 	line = _lines(d.does if d != null else "A master teaches it to whoever fills this tree.", in_x, line, w - 12.0, c_white if tall else c_muted)
 	var needed: Array[String] = []
+	var beside := false
+	var along := in_x
+	var needed_at := 0.0
 	if d != null:
-		if d.how != "":
+		needed = _missing(d) if not _here().basics.has(d) else needed
+		beside = not tall and d.how != "" and not needed.is_empty() and line + 14.0 > y + h - 24.0
+		if beside:
+			# No line is left for what is needed: it goes on the right of how it is done, or in its place.
+			var long := -8.0
+			for what: String in needed:
+				long += 16.0 + PixelText.width(_font, what) * _read / _unit
+			along = x + w - 6.0 - long
+			needed_at = line - 1.0
+			if in_x + (PixelText.width(_font, d.how) + 6.0) * _read / _unit > along:
+				along = in_x
+		if d.how != "" and not (beside and along == in_x):
 			line = _lines(d.how, in_x, line + 1.0, w - 12.0, c_gold)
 		if not d.steps.is_empty():
 			line = _lines(_upgrades(d), in_x, line + 1.0, w - 12.0, c_gold)
-		needed = _missing(d) if not _here().basics.has(d) else needed
 	if not needed.is_empty() and not tall:
-		var along := in_x
+		needed_at = needed_at if beside else line
 		for what: String in needed:
-			_box(along, line + 2.0, 5.0, 5.0, c_dim)
-			_text(what, _at(along + 8.0, line + 2.0), _read, c_white)
+			_box(along, needed_at + 2.0, 5.0, 5.0, c_dim)
+			_text(what, _at(along + 8.0, needed_at + 2.0), _read, c_white)
 			along += 16.0 + PixelText.width(_font, what) * _read / _unit
 	elif not needed.is_empty():
 		line = _lines("You need", in_x, line + 4.0, w - 12.0, c_muted)
