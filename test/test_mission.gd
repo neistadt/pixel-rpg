@@ -531,6 +531,7 @@ func _unlock(w: GameWorld) -> void:
 	check(w.keyring.has(Rescue.KEY), "also in a game from before there was one")
 	var door := home.den.doorstep().position + Vector2i(0, 2) - w.map.origin
 	check(w.map.is_solid(door.x, door.y), "still shut")
+	r.ice.left = 0.0
 	_place(w, home.den.doorstep().position + Vector2i(0, 1))
 	_run(w, 0.1)
 	check(not w.map.is_solid(door.x, door.y), "the key fits")
@@ -617,6 +618,7 @@ func test_the_pet_calls_until_the_den_is_open() -> void:
 	_run(w, 9.0)
 	eq(_said(w, "pet calls"), 6, "more often when they walk away")
 	w.mission.rescue.step = Rescue.Step.OPENED
+	w.mission.rescue.ice.left = 0.0
 	_place(w, home.den.doorstep().position + Vector2i(0, 1))
 	_run(w, 12.0)
 	check(not w.mission.rescue.is_locked(), "open")
@@ -1269,3 +1271,114 @@ func test_games_from_before_the_hunter_go_on_to_the_ruins() -> void:
 	w.player.y += (w.map.home.arena().y - w.map.home.hunter.y) * GridPhysics.TILE
 	_run(w, 1.0)
 	eq(w.mission.goal(w), "ruins", "also for those who find them alone")
+
+
+# ------------------------------------------------------------------ the wand and the ice
+
+## To the gate from before it (y up).
+const TOWARD := Vector2(0, 1)
+
+
+## Before the den's gate, with the chest opened.
+func _at_ice(gear: Callable = Callable()) -> GameWorld:
+	var w := _in_ruins(true)
+	w.magic.book = SpellDef.parse_all(asset("content/spells.json"))
+	w.gear.carry("short_sword", "bow")
+	if gear.is_valid():
+		gear.call(w)
+	w.gear.give_to(w)
+	_run(w, 0.1)
+	w.enemies.clear()
+	w.mission.rescue.step = Rescue.Step.BEATEN
+	w.mission.rescue.open_chest(w)
+	_place(w, w.map.home.den.doorstep().position)
+	w.player.aim = -TOWARD
+	return w
+
+
+func test_the_chest_holds_a_wand_for_who_has_no_magic() -> void:
+	var w := _at_ice()
+	check(w.gear.bag().has(Rescue.WAND) and w.weapon.id == "short_sword", "in the bag: two are carried")
+	check(w.mission._has_happened("wand_found"), "and the words say so")
+	eq(w.gear.to_try(), Rescue.WAND, "the lesson is about it")
+	var alone := _at_ice(func(a: GameWorld) -> void: a.gear.carry("short_sword"))
+	check(alone.gear.magic_weapon() != null and alone.weapon.id == "short_sword", "into an empty hand's place")
+	var own := _at_ice(func(a: GameWorld) -> void: a.gear.carry("short_sword", "oak_staff"))
+	check(not own.gear.items().has(Rescue.WAND) and not own.mission._has_happened("wand_found"), "none for who has a staff")
+
+
+func test_fire_melts_the_ice_and_the_key_fits() -> void:
+	var w := _at_ice()
+	var r := w.mission.rescue
+	_run(w, 1.0)
+	eq(r.step, Rescue.Step.OPENED, "the key is no use yet")
+	w.gear.wear(w, Rescue.WAND, true, Equipment.WEAPON_PLACES[0])
+	check(w.weapon.magic, "in hand")
+	for _i: int in 3:
+		check(r.ice.is_there(w), "still ice")
+		w.queue_attack()
+		_run(w, 1.2)
+	check(not r.ice.is_there(w), "three bolts, though the hero looks away")
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, 1))
+	_run(w, 0.1)
+	eq(r.step, Rescue.Step.UNLOCKED, "the gate opens")
+	check(w.play_log.rows.any(func(row: PlayLog.Row) -> bool: return row.kind == "ice" and row.what == "gone" and row.amount < 30), "logged")
+
+
+func test_a_sword_and_arrows_only_chip_the_ice() -> void:
+	var w := _at_ice()
+	var r := w.mission.rescue
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, 1))
+	for _i: int in 12:
+		w.player.aim = TOWARD
+		w.queue_attack()
+		_run(w, 0.5)
+	check(r.ice.left < DenIce.THICK and r.ice.left >= DenIce.CORE - 0.01, "chipped: %.2f" % r.ice.left)
+	w.gear.second_active = true
+	w.gear.give_to(w)
+	check(r.ice.struck(w, r.gate_at(w, w.map.home) + Vector2(0.0, 2.0), "none"), "stops an arrow")
+	_run(w, 5.0)
+	near(r.ice.left, DenIce.THICK, 0.01, "grown back")
+	eq(r.step, Rescue.Step.OPENED)
+
+
+func test_the_lesson_comes_again_before_the_ice() -> void:
+	var w := _at_ice()
+	w.tips.book = TipDef.parse(asset("content/tips.json"))
+	w.tips.restart(true)
+	w.tips.seen[Tips.GEAR] = true
+	w.gear.found.append("longsword")
+	_run(w, 0.3)
+	check(w.tips.wanted == Tips.GEAR and w.tips.about == Rescue.WAND, "about the wand, not the newest thing")
+	w.tips.read(w)
+	_run(w, 8.0)
+	check(w.tips.wanted != Tips.GEAR, "once a visit")
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, -18))
+	_run(w, 0.2)
+	_place(w, w.map.home.den.doorstep().position)
+	w.tips.wanted = ""
+	_run(w, 6.0)
+	eq(w.tips.about, Rescue.WAND, "and on the next")
+
+
+func test_ice_is_saved_and_old_games_go_on() -> void:
+	var w := _at_ice()
+	w.mission.rescue.ice.left = 2.0
+	var kept := Rescue.new()
+	kept.apply_dict(w.mission.rescue.to_dict())
+	check(kept.ice.left == 2.0 and kept.gave_wand, "saved")
+	kept.apply_dict({"step": Rescue.Step.OPENED, "chest": [0, 0]})
+	eq(kept.ice.left, 0.0, "the key was found before there was ice")
+	kept.apply_dict({"step": Rescue.Step.GUARDED, "chest": [0, 0]})
+	eq(kept.ice.left, DenIce.THICK, "still ahead")
+
+
+func test_nobody_is_stuck_before_the_ice() -> void:
+	var w := _at_ice()
+	w.gear.found.erase(Rescue.WAND)
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, 1))
+	for _i: int in 24:
+		w.player.aim = TOWARD
+		w.queue_attack()
+		_run(w, 0.5)
+	check(not w.mission.rescue.ice.is_there(w), "without any magic, steel gets through")

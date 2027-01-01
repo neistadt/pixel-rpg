@@ -1409,7 +1409,7 @@ func _update_tips() -> void:
 
 ## Leads the player through the inventory with something from their bag.
 func start_gear_lesson() -> void:
-	var id := _equipment.to_try()
+	var id := _world.tips.about if _world.tips.about != "" else _equipment.to_try()
 	if id == "":
 		_world.tips.read(_world)
 		return
@@ -2802,6 +2802,9 @@ func _draw_bark(u: float) -> void:
 	for line: String in lines:
 		wide = maxi(wide, PixelText.width(_font, line))
 	var box := Rect2(top - Vector2(wide / 2.0 + 4.0, lines.size() * 9.0 + 6.0) * u, Vector2(wide + 8.0, lines.size() * 9.0 + 5.0) * u)
+	if m.barker == "hero":
+		# Their own thoughts are at their feet: what they are about is mostly ahead.
+		box.position.y = (_world_origin.y + (-at.y + 11.0) * float(_scale))
 	# At the edge when they are out of sight.
 	box.position.y = clampf(box.position.y, _safe.position.y + 4.0 * u, maxf(_safe.end.y - 4.0 * u - box.size.y, _safe.position.y + 4.0 * u))
 	box.position.x = clampf(box.position.x, _safe.position.x + 4.0 * u, maxf(_safe.end.x - 4.0 * u - box.size.x, _safe.position.x + 4.0 * u))
@@ -5878,6 +5881,9 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		if _talk.open:
 			_talk.hurry()
 		return
+	if what.begins_with("ice"):
+		_pose_ice(what, home)
+		return
 	r.step = Rescue.Step.BEATEN if what == "gate" else Rescue.Step.UNLOCKED
 	r._placed = true
 	if what == "gate":
@@ -5909,6 +5915,28 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		shot_ready = true
 
 
+## The frozen gate: "ice" (just seen), "ice_chip" (a sword), "ice_cast" (the bolt flies), "ice_mid", "ice_thin", "ice_gone".
+func _pose_ice(what: String, home: Homestead) -> void:
+	var r := _world.mission.rescue
+	var ice := r.ice
+	if _smoke_frames == 20:
+		r.step = Rescue.Step.BEATEN if what in ["ice", "ice_chip"] else Rescue.Step.OPENED
+		_equipment.carry("short_sword" if what in ["ice", "ice_chip"] else Rescue.WAND, "bow")
+		apply_equipment(true)
+		_world.player.aim = Vector2(0, 1)
+		var at := Mission._spot(_world, home.den.doorstep().position) + Vector2(8.0, 10.0 if what == "ice_chip" else -44.0 if what == "ice_cast" else -12.0)
+		_world.player.x = at.x
+		_world.player.y = at.y
+		r._calls_in = 99.0
+		ice.left = {"ice_mid": 2.0, "ice_thin": 1.0, "ice_gone": 1.0}.get(what, DenIce.THICK)
+	elif _smoke_frames == 40 and what in ["ice_chip", "ice_cast", "ice_gone"]:
+		_world.mission.bark_left = 0.0
+		_world.queue_attack()
+	var arrows := _world.arrows
+	shot_ready = _world.mission.bark_left > 0.0 and _smoke_frames > 60 if what in ["ice", "ice_mid", "ice_thin"] else ice.since_hit < INF and ice.since_hit > 0.05 if what == "ice_chip" else ice.since_gone < INF and ice.since_gone > 0.3 if what == "ice_gone" else not arrows.is_empty() and arrows[0].range_left < 145.0
+	_frozen = shot_ready
+
+
 ## "camp" (the hunter has something to say), "camp_talk", "camp_shoot" (an arrow flies), "camp_fall", "camp_down".
 func _pose_camp(what: String) -> void:
 	var m := _world.mission
@@ -5938,7 +5966,7 @@ func _pose_camp(what: String) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests", "trip_show" (its SHOW MAP) for the way to town; "kid_..." for [method _pose_child]; "camp_..." for [method _pose_camp].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "ice_..." for [method _pose_ice]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests", "trip_show" (its SHOW MAP) for the way to town; "kid_..." for [method _pose_child]; "camp_..." for [method _pose_camp].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5969,7 +5997,7 @@ func _stage_home() -> void:
 			_equipment.carry("bow", "short_sword")
 			_equipment.arrow_index = 0
 		apply_equipment(true)
-		var to := home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" or what.begins_with("ice") else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
@@ -5985,7 +6013,7 @@ func _stage_home() -> void:
 		m.child.reset()
 		m.child.step = MissionChild.Step.HOME
 	var up_to: int = {"hello": 0, "answers": 0, "met": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"]:
+	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"] or what.begins_with("ice"):
 		_pose_rescue(what, home)
 		return
 	if what.begins_with("trip"):

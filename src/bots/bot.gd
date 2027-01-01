@@ -57,6 +57,8 @@ var learning: BotLearning
 var style: BotSkill.Style
 ## It fights with a bow as well: by its style, or since the hunter gave it one.
 var _has_bow: bool = false
+## What it put in the bag to have room for the wand.
+var _for_wand: String = ""
 ## What it is doing, for the log: "fight", "heal", or what [member BotGuide.aim] says.
 var doing: String = ""
 var _view: Vector2
@@ -385,6 +387,13 @@ func _is_with_pet(w: GameWorld) -> bool:
 		return false
 	doing = "pet"
 	_let_go(w)
+	if r.ice.is_there(w):
+		_melt(w)
+		return true
+	if _for_wand != "":
+		# The fight goes on with what it knows.
+		w.gear.wear(w, _for_wand, true, w.gear.place_of(w.gear.magic_weapon().id) if w.gear.magic_weapon() != null else "")
+		_for_wand = ""
 	var to := Vector2(r.x, r.y) - hero
 	# In and out in one line with the door.
 	var aside := Vector2(signf(door.x - hero.x), 0.0) if absf(hero.x - door.x) > 4.0 and absf(hero.y - door.y) > T else Vector2.ZERO
@@ -395,6 +404,29 @@ func _is_with_pet(w: GameWorld) -> bool:
 	else:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 	return true
+
+
+## Ice on the gate: takes the wand in hand, out of the bag if it is there, and casts at it.
+func _melt(w: GameWorld) -> void:
+	_want = Vector2.ZERO
+	if w.player.cooldown > 0.0 or not _later.is_empty() or _step < _tap_at:
+		return
+	_tap_at = _step + _steps(0.6)
+	if w.weapon.magic:
+		_controls.acts |= HeroControls.PRESS | HeroControls.CAST | HeroControls.RELEASE
+		_controls.stat = maxi(0, w.magic.book.find(w.magic.find(w.magic.on_tap(w.weapon))))
+	elif w.gear.magic_weapon() != null:
+		_controls.acts |= HeroControls.SWAP
+	elif w.gear.magic_in_bag() != "":
+		# What it fights with stays.
+		for place: String in Equipment.WEAPON_PLACES:
+			var id := w.gear.worn(place)
+			if _for_wand == "" and id != "" and (w.gear.item(id) as WeaponDef).ranged == style.melee:
+				_for_wand = id
+				w.gear.wear(w, w.gear.magic_in_bag(), true, place)
+	else:
+		_want = Vector2(0.0, TURN)
+		_tap_attack(w)
 
 
 ## Puts on armor from the bag that is better than what they wear (a player does it in the inventory).
