@@ -202,8 +202,9 @@ func _draw_swap(at: Vector2) -> Vector2:
 	var u := _unit
 	var attack := at + Vector2(0.0, 12.0 * u)
 	_draw_button_face(attack, 15.0)
-	var swap := at + Vector2(5.0, -20.0) * u
 	var r := 9.0 * u
+	# Its arrows end where the attack button does.
+	var swap := at + Vector2(15.0 - 9.0 - ControlsLayout.SWAP_ARROWS, -20.0) * u
 	draw_circle(swap, r, c_dim)
 	draw_circle(swap, r - u, c_gold if _player.taps_swap() else c_muted)
 	_draw_icon(swap, r * 1.6, _game.swap_icon())
