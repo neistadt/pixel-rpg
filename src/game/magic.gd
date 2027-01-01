@@ -333,7 +333,7 @@ func apply_dict(d: Dictionary) -> void:
 	reset()
 	equipped()
 	var stored: Array = d.get("slots", [])
-	if stored.size() == SLOTS:
+	if stored.size() == SLOTS and not book.is_empty():
 		for i: int in SLOTS:
 			slots[i] = str(stored[i]) if find(str(stored[i])) != null else ""
 	last = str(d.get("last", "")) if find(str(d.get("last", ""))) != null else ""

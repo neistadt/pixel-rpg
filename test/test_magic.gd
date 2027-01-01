@@ -172,6 +172,9 @@ func test_slots() -> void:
 	eq(kept.equipped(), w.magic.equipped(), "kept")
 	kept.apply_dict({"slots": ["gone", "ward", "", "fire_bolt"]})
 	eq(kept.equipped(), ["", "ward", "", "fire_bolt"] as Array[String], "a spell that is no more leaves its slot empty")
+	var bare := Magic.new()
+	bare.apply_dict(w.magic.to_dict())
+	eq(bare.equipped(), ["", "", "", ""] as Array[String], "no spells at all: no slots to fill")
 
 
 func test_thumbs_cast_the_same() -> void:
