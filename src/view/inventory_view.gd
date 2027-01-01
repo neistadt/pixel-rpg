@@ -1,21 +1,22 @@
 class_name InventoryView
-extends MenuScreen
-## The inventory, opened from the player's own menu (David, Dec 24): what the hero wears around their
+extends MenuPage
+## The tab with the inventory (David, Dec 24): what the hero wears around their
 ## picture, and the bag, which scrolls left and right once it is full. A tap on an item opens a closer look at it
 ## with EQUIP or UNEQUIP and arrows to the other items. Items can also be dragged on, off and around the bag.
 
 const TILE := 26.0
 const PITCH := 29.0
-## Between what is worn and the bag, side by side, and the title over them.
-const GAP := 10.0
-const HEAD := 32.0
+## Between what is worn and the bag, side by side, and the line over them, upright.
+const GAP := 8.0
+const HEAD := 20.0
 ## The bag's pockets fill column by column, so they keep their places when the phone is turned.
 const BAG_ROWS := 2
 const COLUMNS_SIDEWAYS := 5
 const COLUMNS_UPRIGHT := 6
-## A worn item's square with its name under it, and the room for the longest name.
+## A worn item's square with its name under it, and the room for the longest name; sideways it is tighter.
 const PLACE_H := 35.0
 const PLACE_W := 34.0
+const PLACE_W_SIDEWAYS := 31.0
 const HERO_SCALE := 3.0
 ## The closer look: its width, the zoomed picture, and the height of one line about the item. It grows with the lines.
 const CARD_W := 178.0
@@ -32,7 +33,7 @@ const SIDEWAYS: Array[Array] = [["Weapon 1", "Helmet", "", "", "Amulet", "Shield
 	["Quiver", "Gloves", "", "", "Leggings", "Boots"]]
 
 ## The picture of an item: func(id: String) -> Texture2D.
-var icon: Callable = Callable()
+var item_icon: Callable = Callable()
 ## The hero as they look now: func() -> Texture2D.
 var hero: Callable = Callable()
 
@@ -43,7 +44,6 @@ var c_worse := Color.html("#ef6a5a")
 var key_defs: Array[KeyDef] = []
 var key_icon: Callable = Callable()
 
-var _world: GameWorld
 ## The keyring is open, at which page.
 var _keys_open: bool = false
 var _keys_page: int = 0
@@ -72,8 +72,7 @@ var _worn_area: Rect2 = Rect2()
 var _bag_area: Rect2 = Rect2()
 
 
-func show_for(world: GameWorld) -> void:
-	_world = world
+func show_page() -> void:
 	_look = ""
 	_keys_open = false
 	_held = ""
@@ -84,8 +83,8 @@ func show_for(world: GameWorld) -> void:
 	_open()
 
 
-## Android's back: first the closer look, then the inventory.
-func back() -> void:
+## Android's back: closes the closer look or the keyring.
+func back() -> bool:
 	if _choosing:
 		_choosing = false
 	elif _look != "":
@@ -93,7 +92,12 @@ func back() -> void:
 	elif _keys_open:
 		_keys_open = false
 	else:
-		close()
+		return false
+	return true
+
+
+func is_covered() -> bool:
+	return _look != "" or _keys_open
 
 
 ## Opens the closer look at an item, or closes it ("").
@@ -139,19 +143,20 @@ func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
 	_last_tick = now
 
 
-func needs() -> Vector2:
-	return room_for(_screen.x > _screen.y)
-
-
-## What is worn and the bag, side by side or one over the other, with a little room around them.
-static func room_for(wide: bool) -> Vector2:
+## The places around the hero.
+static func _worn_size(wide: bool) -> Vector2:
 	var places := SIDEWAYS if wide else UPRIGHT
-	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H)
+	return Vector2(places[0].size() * (PLACE_W_SIDEWAYS if wide else PLACE_W), places.size() * PLACE_H)
+
+
+## What is worn and the bag, side by side or one over the other.
+static func room_for(wide: bool) -> Vector2:
+	var worn := _worn_size(wide)
 	var bag := _bag_size(wide)
-	var foot := BUTTON + 2.0
 	if wide:
-		return Vector2(worn.x + GAP + bag.x + 4.0, HEAD + maxf(worn.y, bag.y + foot))
-	return Vector2(maxf(worn.x, bag.x) + 4.0, HEAD + worn.y + bag.y + foot)
+		# The keyring is under the bag.
+		return Vector2(worn.x + GAP + bag.x, maxf(worn.y, bag.y + 5.0 + PLACE_H))
+	return Vector2(maxf(worn.x, bag.x), HEAD + worn.y + bag.y)
 
 
 static func _bag_size(wide: bool) -> Vector2:
@@ -178,7 +183,7 @@ func tick(dt: float) -> void:
 
 
 func _columns() -> int:
-	return COLUMNS_SIDEWAYS if _screen.x > _screen.y else COLUMNS_UPRIGHT
+	return COLUMNS_SIDEWAYS if _is_wide() else COLUMNS_UPRIGHT
 
 
 ## How many columns the bag has: those on the screen, and more once it is full. There is always a free pocket.
@@ -300,8 +305,6 @@ func _choose(id: String) -> void:
 		look_at_item("")
 		return
 	match id:
-		"done":
-			close()
 		"wear" when _needs_room(_look):
 			_choosing = not _choosing
 		"wear":
@@ -360,19 +363,16 @@ func _draw() -> void:
 	_rects.clear()
 	_place_rects.clear()
 	_pocket_rects.clear()
-	draw_rect(Rect2(Vector2.ZERO, _screen), c_back)
 	var u := _unit
-	var wide := _screen.x > _screen.y
+	var wide := _is_wide()
 	var places := SIDEWAYS if wide else UPRIGHT
-	var worn := Vector2(places[0].size() * PLACE_W, places.size() * PLACE_H) * u
+	var worn := _worn_size(wide) * u
 	var bag := _bag_size(wide) * u
-	var head := HEAD * u
-	var total := room_for(wide).y * u
 	var middle := _safe.get_center().x
-	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
-	_centered("Inventory", y, u * 2.0, c_gold)
-	_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 19.0 * u, u, c_muted)
-	y += head
+	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - room_for(wide).y * u) / 2.0))
+	if not wide:
+		_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 2.0 * u, u, c_muted)
+		y += HEAD * u
 	var gap := GAP * u
 	var worn_at := Vector2(roundf(middle - (worn.x + gap + bag.x if wide else worn.x) / 2.0), y)
 	var bag_at := Vector2(worn_at.x + worn.x + gap, y) if wide else Vector2(roundf(middle - bag.x / 2.0), y + worn.y)
@@ -381,16 +381,13 @@ func _draw() -> void:
 	# The bag first: what scrolls out of it goes under the rest.
 	_draw_bag(bag_at, bag.x)
 	_draw_worn(places, worn_at)
-	# In the gap under the hero, or beside the title.
+	# In the gap under the hero, or under the bag, beside what else there is to know.
 	var ring := Vector2(roundf(middle - TILE * u / 2.0), worn_at.y + (UPRIGHT.size() - 1) * PLACE_H * u)
 	if wide:
-		ring = Vector2(bag_at.x + bag.x - TILE * u, bag_at.y - 34.0 * u)
+		ring = bag_at + Vector2(bag.x - TILE * u, bag.y + 5.0 * u)
+		_text("Health %d/%d" % [_world.player.hp, _world.player.max_hp], Vector2(bag_at.x, ring.y + 4.0 * u), u, c_muted)
+		_text("Defense %d" % roundi(_world.defense()), Vector2(bag_at.x, ring.y + 15.0 * u), u, c_muted)
 	_draw_ring(Rect2(ring.floor(), Vector2.ONE * TILE * u))
-	var done := 50.0 * u
-	var foot_y := bag_at.y + bag.y
-	_small_text("Tap: closer look", Vector2(bag_at.x, foot_y + 3.0 * u), c_dim)
-	_small_text("Drag: put on, move", Vector2(bag_at.x, foot_y + 11.0 * u), c_dim)
-	_button("done", "DONE", Rect2(bag_at.x + bag.x - done, foot_y, done, BUTTON * u), true, c_box)
 	if _touch.doing == BagTouch.Doing.CARRYING:
 		# A little above the finger, to be seen.
 		_picture(_held, Rect2(_touch.at - Vector2(TILE, TILE * 1.5) * u, Vector2.ONE * TILE * 2.0 * u))
@@ -402,7 +399,8 @@ func _draw() -> void:
 
 func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	var u := _unit
-	var room := Vector2(places[0].size() * PLACE_W, mini(places.size(), 4) * PLACE_H) * u
+	var cell := PLACE_W_SIDEWAYS if _is_wide() else PLACE_W
+	var room := Vector2(places[0].size() * cell, mini(places.size(), 4) * PLACE_H) * u
 	var tex: Texture2D = hero.call()
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
@@ -415,11 +413,11 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 			var place := str(places[row][column])
 			if place == "":
 				continue
-			var r := Rect2((at + Vector2(column * PLACE_W + (PLACE_W - TILE) / 2.0, row * PLACE_H) * u).floor(), Vector2.ONE * TILE * u)
+			var r := Rect2((at + Vector2(column * cell + (cell - TILE) / 2.0, row * PLACE_H) * u).floor(), Vector2.ONE * TILE * u)
 			var id := _world.gear.worn(place)
 			_place_rects[place] = r.grow(u)
 			_tile(id, r, 1.0, carrying and _fits(_held, place))
-			var s := _small_scale()
+			var s := _read
 			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_gold if place == in_hand else c_muted if id != "" else c_dim)
 
 
@@ -433,7 +431,7 @@ func _draw_ring(r: Rect2) -> void:
 	if tex != null:
 		var size := tex.get_size() * u
 		draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false, Color(1.0, 1.0, 1.0, 1.0 if many > 0 else 0.3))
-	var s := _small_scale()
+	var s := _read
 	if many > 1:
 		var count := str(many)
 		_small_text(count, Vector2(r.end.x - PixelText.width(_font, count) * s - 2.0 * u, r.end.y - 7.0 * s - 2.0 * u), c_white)
@@ -442,7 +440,7 @@ func _draw_ring(r: Rect2) -> void:
 
 
 func _keys_shown() -> int:
-	return KEYS_SHOWN - int(_screen.x > _screen.y)
+	return KEYS_SHOWN - int(_is_wide())
 
 
 func _key_pages() -> int:
@@ -629,7 +627,7 @@ func _draw_choice() -> void:
 		draw_rect(box.grow(-u), c_box)
 		_picture(id, box.grow(-2.0 * u))
 		_centered(place, at.y + side + 2.0 * u, u, c_muted, middle)
-		_centered(str(_world.gear.item(id).get("display_name")), at.y + side + 12.0 * u, _small_scale(), c_white, middle)
+		_centered(str(_world.gear.item(id).get("display_name")), at.y + side + 12.0 * u, _read, c_white, middle)
 		# The whole half of the card, names and all.
 		_rects["room:" + place] = Rect2(at.x + w * 0.5 * i, at.y, w * 0.5, (COMPARED - 4.0) * u)
 	_centered("Tap the one for the bag", at.y + COMPARED * u, u, c_muted, at.x + w / 2.0)
@@ -669,7 +667,7 @@ func _draw_comparison(rows: Array[Array], place: String, at: Vector2, w: float) 
 		_picture(ids[i], box.grow(-2.0 * u))
 		_centered("On now" if i == 0 else "This one", at.y + side + 2.0 * u, u, c_muted, middle)
 		var id_name := str(_world.gear.item(ids[i]).get("display_name"))
-		var s := _small_scale()
+		var s := _read
 		_centered(id_name, at.y + side + 12.0 * u, s, c_gold if i == 1 else c_white, middle)
 	var y := at.y + COMPARED * u
 	for row: Array in rows:
@@ -688,7 +686,7 @@ func _tile(id: String, r: Rect2, seen: float, chosen: bool) -> void:
 	draw_rect(r, Color(c_gold if chosen else c_outline, seen))
 	draw_rect(r.grow(-_unit), Color(c_box if id != "" and not is_carried else c_box.lerp(c_back, 0.65), seen))
 	if id != "" and not is_carried:
-		var tex: Texture2D = icon.call(id)
+		var tex: Texture2D = item_icon.call(id)
 		if tex != null:
 			# Small ones twice as large.
 			var size := tex.get_size() * _unit
@@ -699,16 +697,12 @@ func _tile(id: String, r: Rect2, seen: float, chosen: bool) -> void:
 
 ## An item as large as fits in [param r].
 func _picture(id: String, r: Rect2) -> void:
-	var tex: Texture2D = icon.call(id)
+	var tex: Texture2D = item_icon.call(id)
 	if tex == null:
 		return
 	var size := tex.get_size() * maxf(1.0, floorf(minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())))
 	draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false)
 
 
-func _small_scale() -> float:
-	return maxf(1.0, floorf(_unit * 0.7))
-
-
 func _small_text(line: String, at: Vector2, color: Color) -> void:
-	_text(line, at, _small_scale(), color)
+	_text(line, at, _read, color)

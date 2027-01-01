@@ -293,7 +293,8 @@ var _stats: StatsView
 var _skills: SkillsView
 var _hero_button: Button
 ## The player's own menu behind that button (points, tutorial; David, Dec 23), and the tip on screen.
-var _hero_menu: HeroMenu
+## The character screen, whose tabs the four others are.
+var _book: HeroBook
 var _settings_panel: SettingsPanel
 var _inventory: InventoryView
 var _quests: QuestsView
@@ -833,22 +834,30 @@ func _build_ui() -> void:
 	_hero_button.modulate = Color(1, 1, 1, 0.85)
 	_hero_button.custom_minimum_size = Vector2(60, 44) * ui_scale
 	_ui_layer.add_child(_hero_button)
-	_hero_button.pressed.connect(open_hero_menu)
-	_stats = StatsView.new(_font)
-	_stats.play = play_sound
-	_ui_layer.add_child(_stats)
+	_hero_button.pressed.connect(open_book)
+	_inventory = InventoryView.new(_font)
+	_inventory.item_icon = item_icon
+	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
+	_inventory.key_icon = _key_icon
+	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_skills = SkillsView.new(_font)
-	_skills.play = play_sound
-	_skills.icon = _icon_at
 	_skills.dev = _dev
-	_ui_layer.add_child(_skills)
-	_hero_menu = HeroMenu.new(_font)
-	_hero_menu.play = play_sound
-	_hero_menu.points_wanted.connect(open_stats)
-	_hero_menu.skills_wanted.connect(open_skills)
-	_hero_menu.inventory_wanted.connect(open_inventory)
-	_hero_menu.tip_wanted.connect(show_tip)
-	_ui_layer.add_child(_hero_menu)
+	_skills.spells_wanted.connect(open_spells)
+	_stats = StatsView.new(_font)
+	_stats.settings_wanted.connect(open_settings)
+	_quests = QuestsView.new(_font)
+	_quests.mark = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
+	_quests.map_wanted.connect(_show_on_map)
+	var pages: Array[MenuPage] = [_inventory, _skills, _stats, _quests]
+	for page: MenuPage in pages:
+		page.play = play_sound
+		page.video_wanted.connect(show_tip.bind(true))
+	_book = HeroBook.new(_font, pages, _icon_at)
+	_ui_layer.add_child(_book)
+	_spells = SpellsView.new(_font)
+	_spells.play = play_sound
+	_spells.icon = spell_icon
+	_ui_layer.add_child(_spells)
 	_settings_panel = SettingsPanel.new(_settings, ui_scale)
 	_settings_panel.visible = false
 	_settings_panel.changed.connect(func() -> void:
@@ -856,26 +865,12 @@ func _build_ui() -> void:
 		relayout()
 	)
 	_settings_panel.volume_tried.connect(play_sound.bind("pickup"))
+	_settings_panel.tips_switched.connect(func(on: bool) -> void:
+		_world.tips.restart(on)
+		_world.note("tip", "on" if on else "off")
+	)
 	_settings_panel.closed.connect(func() -> void: _settings_panel.visible = false)
-	_hero_menu.settings_wanted.connect(open_settings)
 	_ui_layer.add_child(_settings_panel)
-	_inventory = InventoryView.new(_font)
-	_inventory.play = play_sound
-	_inventory.icon = item_icon
-	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
-	_inventory.key_icon = _key_icon
-	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
-	_ui_layer.add_child(_inventory)
-	_hero_menu.quests_wanted.connect(open_quests)
-	_quests = QuestsView.new(_font)
-	_quests.play = play_sound
-	_quests.icon = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
-	_ui_layer.add_child(_quests)
-	_hero_menu.spells_wanted.connect(open_spells)
-	_spells = SpellsView.new(_font)
-	_spells.play = play_sound
-	_spells.icon = spell_icon
-	_ui_layer.add_child(_spells)
 	_travel = TravelView.new(_font)
 	_travel.play = play_sound
 	_travel.icon = _map.icon("waypoint")
@@ -943,6 +938,7 @@ func _release_controls() -> void:
 ## The player's settings.
 func open_settings() -> void:
 	_release_controls()
+	_settings_panel.tips = _world.tips
 	_settings_panel.rebuild()
 	_settings_panel.visible = true
 
@@ -951,6 +947,13 @@ func open_settings() -> void:
 func open_map() -> void:
 	_release_controls()
 	_map.show_full()
+
+
+## The map around a tile of the larger world, from the list of quests.
+func _show_on_map(tile: Vector2i) -> void:
+	_book.close()
+	open_map()
+	_map.look_at_tile(tile)
 
 
 ## Straight to a tile of the larger world (the debug map).
@@ -1230,29 +1233,17 @@ func close_map() -> bool:
 	if _tip.open:
 		_tip.close()
 		return true
-	if _stats.open:
-		_stats.close()
-		return true
-	if _skills.open:
-		_skills.close()
-		return true
-	if _inventory.open:
-		_inventory.back()
-		return true
-	if _quests.open:
-		_quests.close()
+	if _settings_panel.visible:
+		_settings_panel.visible = false
 		return true
 	if _spells.open:
 		_spells.close()
 		return true
+	if _book.open:
+		_book.back()
+		return true
 	if _travel.open:
 		_travel.close()
-		return true
-	if _hero_menu.open:
-		_hero_menu.close()
-		return true
-	if _settings_panel.visible:
-		_settings_panel.visible = false
 		return true
 	var was_open := _map.open
 	_map.close()
@@ -1263,7 +1254,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _stats.open or _skills.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1301,16 +1292,10 @@ func _unit() -> float:
 	return float(maxi(2, int(minf(_size.x, _size.y)) / 180))
 
 
-## The screen to spend points on.
-func open_stats() -> void:
+## The character screen at the tab [param tab] ("" = the one it was left at).
+func open_book(tab: String = "") -> void:
 	_release_controls()
-	_stats.show_for(_world)
-
-
-## The skill trees.
-func open_skills() -> void:
-	_release_controls()
-	_skills.show_for(_world)
+	_book.show_for(_world, tab)
 
 
 ## A picture by its path in the assets, read once.
@@ -1328,24 +1313,6 @@ func attack_icon() -> Texture2D:
 
 func swap_icon() -> Texture2D:
 	return _textures.get("swap_icon", null)
-
-
-## The player's own menu.
-func open_hero_menu() -> void:
-	_release_controls()
-	_hero_menu.show_for(_world)
-
-
-## What the hero found, to put on and take off.
-func open_inventory() -> void:
-	_release_controls()
-	_inventory.show_for(_world)
-
-
-## The hero's quests, to look at and to track one.
-func open_quests() -> void:
-	_release_controls()
-	_quests.show_for(_world)
 
 
 ## The spells in the hero's slots.
@@ -1405,17 +1372,20 @@ func _key_icon(def: KeyDef) -> Texture2D:
 	return _textures.get(path, null)
 
 
-## Pauses the game for the tip [param id].
-func show_tip(id: String) -> void:
+## Pauses the game for the tip [param id]. [param again]: from a play button, not because it is time for it.
+func show_tip(id: String, again: bool = false) -> void:
 	var def := _world.tips.book.by_id(id) if _world.tips.book != null else null
 	if def == null:
 		return
 	_release_controls()
-	_tip.show_tip(def, _equipment.to_dict(), tuning(), _world.look)
+	_tip.show_tip(def, _equipment.to_dict(), tuning(), _world.look, again)
+	if again:
+		_world.note("video", def.of)
 
 
 func _on_tip_closed(no_more: bool) -> void:
-	# Not one from the menu.
+	if _tip.again:
+		return
 	if _world.tips.wanted != "" and _tip.was_skipped():
 		_world.note(Tips.SKIPPED, _world.tips.wanted)
 	_world.tips.read(_world)
@@ -1426,7 +1396,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _skills.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _spells.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1459,7 +1429,7 @@ func _area_of_thing(at: String) -> Rect2:
 		"hero_button":
 			return _hero_button.get_global_rect() if _hero_button.visible else Rect2()
 		"inventory":
-			return _hero_menu.area_of(at) if _hero_menu.open else Rect2()
+			return _book.area_of("tab:inventory") if _book.open else Rect2()
 		"item", "place":
 			return _inventory.area_of("item:" + _lesson.lesson.item) if _inventory.open else Rect2()
 	return _inventory.area_of(at) if _inventory.open else Rect2()
@@ -1468,10 +1438,9 @@ func _area_of_thing(at: String) -> Rect2:
 func _on_lesson_tapped(at: String) -> void:
 	match at:
 		"hero_button":
-			open_hero_menu()
+			open_book()
 		"inventory":
-			_hero_menu.close()
-			open_inventory()
+			_book.turn_to("inventory")
 			_inventory.reveal(_lesson.lesson.item)
 		"item":
 			_inventory.look_at_item(_lesson.lesson.item)
@@ -1609,11 +1578,7 @@ func relayout() -> void:
 ## around it (TUNE can resize the minimap or turn it off).
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
-	_stats.refresh(_size, Rect2(_safe), _unit())
-	_skills.refresh(_size, Rect2(_safe), _unit())
-	_hero_menu.refresh(_size, Rect2(_safe), _unit())
-	_inventory.refresh(_size, Rect2(_safe), _unit())
-	_quests.refresh(_size, Rect2(_safe), _unit())
+	_book.refresh(_size, Rect2(_safe), _unit())
 	_spells.refresh(_size, Rect2(_safe), _unit())
 	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
@@ -1915,7 +1880,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _settings_panel.visible or _map.open or _stats.open or _skills.open or _hero_menu.open or _inventory.open or _quests.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -2014,7 +1979,7 @@ func _step_world(dt: float) -> void:
 
 ## What makes the game stand still, for a crash report.
 func _menu_name() -> String:
-	var menus := {"settings": _settings_panel.visible, "map": _map.open, "points": _stats.open, "skills": _skills.open, "hero": _hero_menu.open, "bag": _inventory.open, "quests": _quests.open, "spells": _spells.open, "travel": _travel.open,
+	var menus := {"settings": _settings_panel.visible, "map": _map.open, "spells": _spells.open, "points": _stats.open, "skills": _skills.open, "bag": _inventory.open, "quests": _quests.open, "travel": _travel.open,
 		"tip": _tip.open, "lesson": _lesson.open, "TUNE": _panel.visible, "gear": _gear.visible, "log": _log.expanded}
 	for menu: String in menus:
 		if bool(menus[menu]):
@@ -2258,23 +2223,11 @@ func _input(event: InputEvent) -> void:
 	if _talk.open:
 		_talk.handle(event)
 		return
-	if _stats.open:
-		_stats.handle(event)
-		return
-	if _skills.open:
-		_skills.handle(event)
-		return
-	if _hero_menu.open:
-		_hero_menu.handle(event)
-		return
-	if _inventory.open:
-		_inventory.handle(event)
-		return
-	if _quests.open:
-		_quests.handle(event)
-		return
 	if _spells.open:
 		_spells.handle(event)
+		return
+	if _book.open:
+		_book.handle(event)
 		return
 	if _travel.open:
 		_travel.handle(event)
@@ -2322,9 +2275,9 @@ func _input(event: InputEvent) -> void:
 			if touch.index == _points_index:
 				_points_index = -1
 				if _points_rect.has_point(touch.position):
-					open_stats()
+					open_book("stats")
 				elif _skill_rect.has_point(touch.position):
-					open_skills()
+					open_book("skills")
 			if touch.index == _map_index:
 				_map_index = -1
 				if _map.mini_rect.has_point(touch.position):
@@ -4522,9 +4475,12 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 499:
 		close_map()
 		# The skill trees: a level set, a skill learned and undone, all cleared.
-		open_skills()
-		for id: String in ["level:10", "tree:2", "skill:ward", "learn", "undo", "learn", "clear", "done"]:
+		open_book("skills")
+		for id: String in ["level:10", "tree:2", "skill:ward", "learn", "undo", "learn", "clear"]:
 			_skills._choose(id)
+		for tab: String in HeroBook.TABS:
+			_book.turn_to(tab)
+		_book.close()
 	# Empty hands: no shield, no bow, punching.
 	if _smoke_frames == 500:
 		_equipment.carry("")
@@ -4580,10 +4536,10 @@ func _drive_beach() -> void:
 				push_error("SCRIPT ERROR: no tip on the beach")
 			close_map()
 		375:
-			open_hero_menu()
+			open_book()
 		380:
 			close_map()
-			open_inventory()
+			open_book("inventory")
 		385:
 			close_map()
 		400:
@@ -4694,7 +4650,7 @@ func _drive_pose() -> void:
 			_world.leveling.restore(6, 100, 0)
 			for id: String in ["health", "damage", "damage", "stamina"]:
 				_world.stats.place(_world, id)
-			open_stats()
+			open_book("stats")
 			for id: String in ["crit", "crit", "damage"]:
 				_world.stats.place(_world, id)
 		shot_ready = _smoke_frames > 65
@@ -5704,7 +5660,7 @@ func _stage_inventory() -> void:
 			_world.gains.clear()
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
-		open_inventory()
+		open_book("inventory")
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
 			_inventory.look_at_item(Rescue.TUNIC if what == "look" else "bow")
@@ -5745,7 +5701,7 @@ func _stage_lesson() -> void:
 
 
 ## Screenshots of the tutorial: "tip=spin=1.8" shows that tip, so many seconds into its scene;
-## "hero_menu" the player's menu, "settings" their settings.
+## "hero_menu" the character screen as it opens, "settings" the settings.
 func _stage_tip() -> void:
 	tuning().show_debug_overlay = false
 	if _smoke_frames == 3 and pose.begins_with("tip"):
@@ -5754,9 +5710,10 @@ func _stage_tip() -> void:
 		_world.tips.on = true
 		for id: String in ["swing", "dash", "spin"]:
 			_world.tips.seen[id] = true
-		open_hero_menu()
+		_world.leveling.restore(4, 100, 400)
+		open_book()
 		if pose == "settings":
-			_hero_menu._choose("settings")
+			_stats._choose("settings")
 	shot_ready = _smoke_frames > 5 and (not _tip.open or _tip.at(pose.get_slice("=", 2).to_float()))
 
 
@@ -5981,7 +5938,7 @@ func _pose_camp(what: String) -> void:
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests" for the way to town; "kid_..." for [method _pose_child]; "camp_..." for [method _pose_camp].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests", "trip_show" (its SHOW MAP) for the way to town; "kid_..." for [method _pose_child]; "camp_..." for [method _pose_camp].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -6032,7 +5989,7 @@ func _stage_home() -> void:
 		_pose_rescue(what, home)
 		return
 	if what.begins_with("trip"):
-		# The quest to the first big town: offered ("trip", "trip_talk"), and taken on ("trip_map", "trip_mini", "trip_quests").
+		# The quest to the first big town: offered ("trip", "trip_talk"), and taken on ("trip_map", "trip_mini", "trip_quests", "trip_show").
 		if _smoke_frames == 20:
 			m.child.step = MissionChild.Step.HOME
 			m.rescue.step = Rescue.Step.HOME
@@ -6048,8 +6005,10 @@ func _stage_home() -> void:
 			_talk.hurry()
 		if _smoke_frames == 45 and what == "trip_map":
 			open_map()
-		if _smoke_frames == 45 and what == "trip_quests":
-			open_quests()
+		if _smoke_frames == 45 and what in ["trip_quests", "trip_show"]:
+			open_book("quests")
+		if _smoke_frames == 50 and what == "trip_show":
+			_quests._choose("map")
 		shot_ready = _smoke_frames > 80
 		return
 	if what in ["wake", "wake_talk", "wake_up"]:
@@ -6103,7 +6062,7 @@ func _stage_home() -> void:
 		m.rescue.step = Rescue.Step.HOME
 		m.quest.stage = "done"
 	if what == "quests" and _smoke_frames == 40:
-		open_quests()
+		open_book("quests")
 	if what == "again" and _smoke_frames == 30:
 		m.start(_world)
 	if what == "map" and _smoke_frames == 34:
@@ -7107,7 +7066,7 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
 
 
-## Screenshots of the skill trees: the tree, what is picked in it, "dev" for the dev tools; "new" first: a hero of level 2.
+## Screenshots of the skill trees: the tree, what is picked in it, a basic too ("spin", and "spin,video": its video), "dev" for the dev tools; "new" first: a hero of level 2.
 func _stage_skills(how: PackedStringArray) -> void:
 	if _smoke_frames == 60:
 		tuning().show_debug_overlay = false
@@ -7115,17 +7074,21 @@ func _stage_skills(how: PackedStringArray) -> void:
 		if not how.has("new"):
 			for id: String in ["third_strike", "riposte", "heavy_hands", "blade_rush", "lightning", "ward"]:
 				_world.skills.learn(_world, id)
-		open_skills()
+		open_book("skills")
 		for d: String in how:
-			if _world.skills.book.find(d) != null:
-				_skills.turn_to(_world.skills.book.find(d).tree, d)
+			var def := _world.skills.book.find(d)
+			def = def if def != null else _world.skills.book.basic(d)
+			if def != null:
+				_skills.turn_to(def.tree, d)
 			else:
 				_skills.turn_to(d)
 		if how.has("legend"):
 			_skills.turn_to("melee", "legend")
 		if how.has("dev"):
 			_skills.show_dev()
-	shot_ready = _smoke_frames > 65
+		if how.has("video"):
+			_skills._choose("video:" + _world.tips.book.showing(how[0]).id)
+	shot_ready = _smoke_frames > 65 and (not _tip.open or _tip.at(1.8))
 
 
 ## Screenshots of skills in a fight: third, riposte, split, pin.
@@ -7178,7 +7141,7 @@ func _learn_spells() -> void:
 
 
 ## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
-## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen), "magic_menu".
+## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen).
 func _stage_magic(what: String) -> void:
 	var p := _world.player
 	var m := _world.magic
@@ -7205,8 +7168,6 @@ func _stage_magic(what: String) -> void:
 	if _smoke_frames == 70:
 		if what == "spells":
 			open_spells()
-		elif what == "menu":
-			open_hero_menu()
 		elif what.begins_with("wheel"):
 			var at := Vector2(_layout.button_x, _layout.button_y)
 			_button_index = 1

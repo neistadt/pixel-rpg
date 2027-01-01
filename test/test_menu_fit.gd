@@ -1,7 +1,6 @@
 extends TestCase
 ## The menus fit on every shape of screen, tablets too.
 
-const STATS := 6
 const SPELLS := 5
 
 
@@ -11,15 +10,98 @@ func test_menus_fit_on_tablets_and_phones() -> void:
 		for room: Vector2 in [size, Vector2(size.y, size.x)]:
 			var wide := room.x > room.y
 			var game_unit := float(maxi(2, int(size.y) / 180))
-			for needed: Vector2 in [InventoryView.room_for(wide), StatsView.room_for(wide, STATS), SpellsView.room_for(wide, SPELLS), SkillsView.room_for(wide)]:
+			for needed: Vector2 in [HeroBook.room_for(wide), SpellsView.room_for(wide, SPELLS)]:
 				var unit := MenuScreen.fitting(game_unit, room, needed)
 				check(needed.x * unit <= room.x and needed.y * unit <= room.y, "%s fits in %s" % [needed, room])
 				check(unit >= 4.0, "and can be read")
 
 
 func test_the_usual_phone_keeps_its_size() -> void:
-	for needed: Vector2 in [InventoryView.room_for(true), StatsView.room_for(true, STATS), SpellsView.room_for(true, SPELLS), SkillsView.room_for(true)]:
+	for needed: Vector2 in [HeroBook.room_for(true), SpellsView.room_for(true, SPELLS)]:
 		eq(MenuScreen.fitting(6.0, Vector2(2300, 1080), needed), 6.0, "sideways, beside the camera")
-	for needed: Vector2 in [InventoryView.room_for(false), StatsView.room_for(false, STATS), SpellsView.room_for(false, SPELLS), SkillsView.room_for(false)]:
-		eq(MenuScreen.fitting(6.0, Vector2(1080, 2250), needed), 6.0, "upright")
+	eq(MenuScreen.fitting(6.0, Vector2(1080, 2250), SpellsView.room_for(false, SPELLS)), 6.0, "upright")
+	eq(MenuScreen.fitting(6.0, Vector2(1080, 2250), HeroBook.room_for(false)), 5.0, "the tabs take a little more")
 	eq(MenuScreen.fitting(6.0, Vector2(300, 200), Vector2.ZERO), 6.0, "what adapts by itself")
+
+
+func test_the_tabs_and_their_pages_fit() -> void:
+	var stats := StatDef.parse_all(asset("content/stats.json"))
+	for wide: bool in [false, true]:
+		# The least room there is, and more than it takes.
+		for room: Vector2 in [HeroBook.room_for(wide), HeroBook.room_for(wide) * 1.3]:
+			var safe := Rect2(Vector2(30.0, 50.0), room * 4.0)
+			var page := HeroBook.page_in(safe, 4.0, wide)
+			check(safe.encloses(page), "the page is on the screen")
+			check(page.position.x - safe.position.x >= 160.0 if wide else safe.end.y - page.end.y >= 116.0, "with room for the tabs")
+			for needed: Vector2 in [InventoryView.room_for(wide), StatsView.room_for(wide, stats)]:
+				check(needed.x * 4.0 <= page.size.x and needed.y * 4.0 <= page.size.y, "%s fits in %s" % [needed, page.size / 4.0])
+
+
+func _book(w: GameWorld) -> HeroBook:
+	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
+	var pages: Array[MenuPage] = [InventoryView.new(font), SkillsView.new(font), StatsView.new(font), QuestsView.new(font)]
+	var book := HeroBook.new(font, pages, func(_path: String) -> Texture2D: return null)
+	book.refresh(Vector2(1080, 2250), Rect2(0, 0, 1080, 2250), 6.0)
+	return book
+
+
+func _world() -> GameWorld:
+	var t := defaults()
+	t.enemy_count = 0
+	var w := GameWorld.new(DungeonMap.generate(48, 48, 3), t, EnemyDef.parse_all(asset("content/enemies.json")), 3)
+	w.stats.defs = StatDef.parse_all(asset("content/stats.json"))
+	w.skills.book = SkillDef.parse(asset("content/skills.json"))
+	return w
+
+
+func test_the_character_screen_opens_where_it_was_left() -> void:
+	var w := _world()
+	var book := _book(w)
+	book.show_for(w)
+	eq(book.tab, "inventory", "first the inventory")
+	book.turn_to("stats")
+	check(book.page().open and not book._pages["inventory"].open, "one page at a time")
+	book.back()
+	check(not book.open and not book.page().open, "closed")
+	book.show_for(w)
+	eq(book.tab, "stats", "the one used last")
+	book.show_for(w, "skills")
+	eq(book.tab, "skills", "or the one asked for")
+	(book.page() as SkillsView).show_dev()
+	book.back()
+	check(book.open, "back first closes what lies over the page")
+	book.free()
+
+
+func test_a_tab_tells_of_new_points_until_it_was_looked_at() -> void:
+	var w := _world()
+	var t := w.tuning()
+	var book := _book(w)
+	w.leveling.restore(3, 0, 0)
+	book.show_for(w)
+	eq([book.badge("skills"), book.badge("stats"), book.badge("quests")], [2 * t.skill_points_per_level, 2 * t.points_per_level, 0], "to spend")
+	book.turn_to("stats")
+	eq(book.badge("stats"), 2 * t.points_per_level, "still there while it is open")
+	book.turn_to("inventory")
+	eq(book.badge("stats"), 0, "looked at")
+	w.leveling.restore(4, 0, 0)
+	eq(book.badge("stats"), 3 * t.points_per_level, "there are new ones")
+	book.free()
+
+
+func test_points_can_be_taken_back_until_the_screen_is_closed() -> void:
+	var w := _world()
+	var book := _book(w)
+	w.leveling.restore(3, 0, 0)
+	book.show_for(w, "stats")
+	book.page()._choose("add")
+	book.turn_to("quests")
+	book.turn_to("stats")
+	book.page()._choose("take")
+	eq(w.stats.points("health"), 0, "also after a look at another tab")
+	book.page()._choose("add")
+	book.close()
+	book.show_for(w, "stats")
+	book.page()._choose("take")
+	eq(w.stats.points("health"), 1, "kept")
+	book.free()

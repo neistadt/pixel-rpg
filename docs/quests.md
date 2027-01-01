@@ -27,6 +27,7 @@ classDiagram
   class Quest {
     id
     title word key
+    from word key, who gave it
     start stage
     places[]
     facts[]
@@ -68,7 +69,7 @@ classDiagram
 
 - **Stages**: the quest is in one at a time. Its first goal that isn't reached yet is the place to go to, once that
   place is marked on the map. `final` stages end the quest; there can be several.
-- **The list of quests** (`QuestsView`, from the hero's menu) shows a quest from the first stage that has goals: its `title`, the
+- **The list of quests** (`QuestsView`, a tab of the character screen) shows a quest from the first stage that has goals: its `title`, who it is `from`, the
   `text` of each goal reached so far and of the next one, and in the end the `text` of its final stage.
 - **Tracked** is one quest at a time; the map shows where that one goes on. A new quest is tracked by itself if no other
   is, and when the tracked one is over the next one is. The player can also track none.

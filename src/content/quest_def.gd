@@ -103,6 +103,8 @@ class Talk:
 var id: String = ""
 ## Its name in the list of quests (word key).
 var title: String = ""
+## Who it is from, for that list (word key, "" = nobody in particular).
+var from: String = ""
 ## The quest that has to be over before anybody speaks of this one ("" = none).
 var after: String = ""
 var start: String = ""
@@ -130,6 +132,8 @@ static func from_dict(d: Dictionary) -> QuestDef:
 ## The keys of all words it needs.
 func words() -> Array[String]:
 	var out: Dictionary[String, bool] = {title: true}
+	if from != "":
+		out[from] = true
 	for s: Stage in stages.values():
 		if s.final:
 			out[s.text] = true
@@ -158,6 +162,7 @@ func told_one_by_one() -> Array[String]:
 func _read(d: Dictionary) -> void:
 	id = str(d.get("id", ""))
 	title = str(d.get("title", ""))
+	from = str(d.get("from", ""))
 	after = str(d.get("after", ""))
 	start = str(d.get("start", ""))
 	places.assign(d.get("places", []))

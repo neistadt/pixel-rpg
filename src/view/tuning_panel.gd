@@ -233,7 +233,7 @@ func _tab_levels() -> void:
 func _tab_skills() -> void:
 	_col.add_child(_button("Skill trees (DEV there sets the level and clears them)", func() -> void:
 		visible = false
-		_game.open_skills()
+		_game.open_book("skills")
 	))
 	_slider("Skill points for each level", 0.0, 10.0, 1.0, "skill_points_per_level")
 	_slider("Third Strike: seconds between swings in a row", 0.4, 3.0, 0.1, "combo_time")
