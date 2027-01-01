@@ -5,7 +5,7 @@
   "title": "title",
   "start": "new",
   "places": ["home", "hunter", "ruins"],
-  "facts": ["hunter_asked", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
+  "facts": ["hunter_asked", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "wand_found", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
@@ -122,6 +122,6 @@
     },
     "lead": {"speaker": "child", "entries": [{"goto": "arrived"}], "nodes": {"arrived": {"lines": ["child_arrives"], "do": [{"fact": "child_home"}]}}},
     "sign": {"speaker": "sign", "entries": [{"goto": "sign"}], "nodes": {"sign": {"lines": ["sign"]}}},
-    "chest": {"speaker": "chest", "entries": [{"goto": "chest"}], "nodes": {"chest": {"lines": ["chest"]}}}
+    "chest": {"speaker": "chest", "entries": [{"when": [{"fact": "wand_found"}], "goto": "wand"}, {"goto": "chest"}], "nodes": {"chest": {"lines": ["chest"]}, "wand": {"lines": ["chest", "wand"]}}}
   }
 }

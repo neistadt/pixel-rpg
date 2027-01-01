@@ -50,7 +50,7 @@ for a while, head for big dark places nearby, don't like to turn back or wade, a
 the map. They don't rush (David, Dec 23): they find their feet first, go to see a pond, a wood, tall grass or mud the first time
 (`sights` in `bots.json`), and stroll on over ground they haven't walked on yet, there and in each new part of the land for a while (`curious` in `bots.json`,
 seconds; sooner over when there is nothing fresh left nearby). They walk up to forts but don't go in yet. When they see the signpost they read it, speak to the child there and follow it home, take on the first
-mission, stay for the lesson, shoot the hunter's pack down on the way, beat the guardian in the ruins, open its chest, let the pet run into their shield and bring it
+mission, stay for the lesson, shoot the hunter's pack down on the way, beat the guardian in the ruins, open its chest, melt the ice on the den with the wand from it, let the pet run into their shield and bring it
 home (`BotGuide._errand`, `Bot._is_with_pet`), before anything else they might look for.
 
 They learn (`BotLearning`; David, Dec 23). A new game starts with someone who can move and tap ATK, and
@@ -171,7 +171,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `talk` | met new, met asked, met search, met done: spoke to the neighbor, and how far the mission was; or the answer given: storm, all_right, what_happened, offer, ruins (asks about them), not_now, where, more, practice, train or no_training (the offer to whoever has a shield already), truth (what they know about the storm, at the end), name (tells it, see `introduced`), bye | met: how many times by now |
 | `introduced` | who the hero told their name: first home, or the role of a shopkeeper (inn, smith...); never the name itself. Bots have none, so they are never asked | how many know it by now |
 | `hunter` | met and how far the mission was; asks (the hero is to shoot down the pack); pack down; left (walked off before that) | shots so far |
-| `gift` | what somebody gave the hero besides shields and armor (bow, arrows), or kept own instead of it | |
+| `gift` | what the hero was given besides shields and armor (bow, arrows; willow_wand from the chest), or kept own instead of it (kept own magic) | |
+| `ice` | on the den's gate: met (the hero saw it; how far the mission was, `Rescue.Step`); chipped (by anything but fire, once in a while); melts (a Fire Bolt hit it); gone | melts: bolts still needed; gone: seconds before it with a wand or staff of their own (wanted: under 30) |
 | `mission` | marked home, marked hunter (the camp on the way), marked ruins (on the map); pet and which one is lost; stage asked, search, done, and of the quest to town going, arrived; marked town, town found; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
 | `quest` | tracks and the id of the quest (`first_mission`, `first_town`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |

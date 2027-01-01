@@ -15,6 +15,8 @@ const FACTS: Dictionary[String, Step] = {"guardian_beaten": Step.BEATEN, "chest_
 const GUARDIAN := "stone_guardian"
 const TUNIC := "padded_tunic"
 const KEY := "den_key"
+## The chest holds it for whoever has no magic weapon yet (David, Jan 1).
+const WAND := "willow_wand"
 ## How near the hero has to be (px): to open the chest, the door with the key, and to scare the pet.
 const CHEST_REACH := 26.0
 const DOOR_REACH := 30.0
@@ -74,6 +76,9 @@ var _met_boss: bool = false
 var _fell: Vector2 = Vector2.ZERO
 var _flown: float = POP
 var _swims: bool = false
+## What keeps the gate shut besides its lock, and whether the wand was in the chest.
+var ice := DenIce.new()
+var gave_wand: bool = false
 ## Until the pet calls again, and since it last did (s).
 var _calls_in: float = 1.0
 var called: float = INF
@@ -93,6 +98,8 @@ func reset() -> void:
 	_swims = false
 	_calls_in = 1.0
 	called = INF
+	ice.reset()
+	gave_wand = false
 
 
 ## The land moved under everybody by [param by] px.
@@ -110,7 +117,7 @@ func is_friend() -> bool:
 
 ## What happened of it, as facts of the [Quest].
 func has_happened(fact: String) -> bool:
-	return FACTS.has(fact) and step >= FACTS[fact]
+	return gave_wand if fact == "wand_found" else FACTS.has(fact) and step >= FACTS[fact]
 
 
 ## The pet is somewhere on this map.
@@ -162,9 +169,10 @@ func update(w: GameWorld, home: Homestead, dt: float) -> void:
 			w.keyring.make_up(KEY, _key_words(w), not is_locked())
 	mood_time += dt
 	_throw_chest(w, dt)
+	ice.update(w, dt)
 	if step == Step.GUARDED:
 		_guard(w, home)
-	elif step == Step.OPENED:
+	elif step == Step.OPENED and not ice.is_there(w):
 		_try_key(w, home)
 	if step == Step.BEATEN or step == Step.OPENED:
 		_call_for_help(w, home, dt)
@@ -260,14 +268,23 @@ static func _free_spot(w: GameWorld, home: Homestead, from: Vector2i) -> Vector2
 	return best
 
 
-## The chest is opened: something to wear, and the key.
+## The chest is opened: something to wear, the key, and a wand.
 func open_chest(w: GameWorld) -> void:
 	step = Step.OPENED
+	var before := w.gains.size()
 	if w.gear != null:
 		w.gear.find(w, TUNIC)
+		gave_wand = not w.gear.has_magic() and w.gear.find(w, WAND)
 	w.keyring.find(w, KEY, _key_words(w))
 	w.sound("pickup")
 	w.note("mission", "chest " + (TUNIC if w.gear != null and w.gear.items().has(TUNIC) else "nothing"))
+	# What is new, one line above the other.
+	for i: int in range(before, w.gains.size()):
+		w.gains[i].y += (i - before) * 9.0
+	if gave_wand:
+		w.note("gift", WAND)
+	elif w.gear != null:
+		w.note("gift", "kept own magic")
 	w.save_wanted = true
 
 
@@ -525,7 +542,7 @@ func _stay_home(w: GameWorld, home: Homestead, dt: float) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"step": step, "chest": [chest.x, chest.y]}
+	return {"step": step, "chest": [chest.x, chest.y], "ice": ice.to_dict(), "wand": gave_wand}
 
 
 func apply_dict(d: Dictionary) -> void:
@@ -533,13 +550,15 @@ func apply_dict(d: Dictionary) -> void:
 	step = int(d.get("step", Step.GUARDED)) as Step
 	var at: Array = d.get("chest", [0, 0])
 	chest = Vector2i(int(at[0]), int(at[1]))
+	ice.apply_dict(d.get("ice", {}), step >= Step.OPENED)
+	gave_wand = bool(d.get("wand", false))
 	if step == Step.FRIEND:
 		mood = Mood.WITH_HERO
 
 
 ## Everything, also what is going on right now (recorded runs).
 func to_snapshot() -> Array:
-	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss, _fell, _flown, _swims, _calls_in, called]
+	return [x, y, vx, vy, stride, faces_left, mood, mood_time, _dir, _runs, _trail, _placed, _met_boss, _fell, _flown, _swims, _calls_in, called, ice.to_snapshot()]
 
 
 func apply_snapshot(s: Array) -> void:
@@ -563,3 +582,5 @@ func apply_snapshot(s: Array) -> void:
 	if s.size() > 17:
 		_calls_in = float(s[16])
 		called = float(s[17])
+	if s.size() > 18:
+		ice.apply_snapshot(s[18])

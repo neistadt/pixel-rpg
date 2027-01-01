@@ -219,6 +219,9 @@ func _bolt(w: GameWorld, d: SpellDef, far: float) -> void:
 	var p := w.player
 	var target := _nearest(w, Vector2(p.x, p.y), d.reach * far, [])
 	var dir := Vector2(target.x - p.x, target.y - p.y - 4.0).normalized() if target != null else p.aim
+	var ice := w.mission.rescue.ice.target(w) if target == null and d.element == "fire" and w.tuning().auto_aim else Vector2.INF
+	if ice != Vector2.INF:
+		dir = (ice - Vector2(p.x, p.y + 4.0)).normalized()
 	_face(p, dir)
 	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, d.speed, d.reach * far)
 	a.damage = d.damage

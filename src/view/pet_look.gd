@@ -9,6 +9,9 @@ const C_HEART := Color("e0405a")
 const C_SHINE := Color("ffd0d8")
 const C_STAR := Color("ffe27a")
 const C_WARN := Color("ffcd75")
+const C_STEAM := Color("f4fcff")
+const C_ICE := Color("6eb8e8")
+const STEAMS := 1.2
 const C_EYES := Color("ffe9a8")
 ## A little heart, 7 px wide.
 const HEART: Array[String] = [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."]
@@ -20,6 +23,8 @@ var _counts: Dictionary = {}
 var wet: float = 0.0
 var in_mud: bool = false
 var _gate: ImageTexture = null
+## The ice on it, from thin to thick.
+var _ice: Array[ImageTexture] = []
 var _chests: Array[ImageTexture] = []
 
 
@@ -30,6 +35,9 @@ static func _texture(path: String) -> ImageTexture:
 func _load(w: GameWorld) -> void:
 	if _gate == null:
 		_gate = _texture("den_gate")
+		var thick := PixelAssets.parse_frames(PixelAssets.read_text("res://assets/sprites/home/den_ice.json"))
+		for name: String in ["thin", "mid", "full"]:
+			_ice.append(PixelAssets.make_texture((thick[name] as Array)[0] as PixelAssets.IndexedSprite))
 		_chests = [_texture("treasure"), _texture("treasure_open")]
 	var id := str(w.mission.story["pet"])
 	if id == _for or w.mission.book == null:
@@ -86,8 +94,15 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 			for k: int in 2:
 				on.draw_rect(Rect2(eyes + Vector2(k * 5.0, 0.0), Vector2(2.0, 2.0)), C_EYES)
 		# It throws itself against the bars as it calls.
-		var shove := roundf(sin(r.called * 45.0)) if r.called < Rescue.RATTLES else 0.0
+		var iced := r.ice.is_there(w)
+		var shove := roundf(sin(r.called * 45.0)) if r.called < Rescue.RATTLES and not iced else 0.0
 		on.draw_texture(_gate, Vector2(door.x + shove, -door.y - _gate.get_height()))
+		if iced:
+			var jolt := 1.0 if r.ice.since_hit < 0.08 else 0.0
+			on.draw_texture(_ice[clampi(ceili(r.ice.left - 0.001) - 1, 0, 2)], Vector2(door.x + jolt, -door.y - _gate.get_height()))
+			_draw_glints(on, w.time, door)
+	if door.y + 1.0 >= low and door.y + 1.0 < high and w._in_fort != home.den:
+		_draw_steam(on, r.ice, door)
 	if r.has_chest(w):
 		var spot := r.chest_at(w)
 		var at := Vector2(spot.x, spot.y)
@@ -99,6 +114,40 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 			on.draw_texture(tex, Vector2(at.x - tex.get_width() / 2.0, -at.y + 8.0 - tex.get_height() - spot.z).round())
 	if shows(w) and r.y >= low and r.y < high:
 		_draw_pet(on, w, r)
+
+
+## Light wanders over the ice.
+static func _draw_glints(on: Node2D, time: float, door: Vector2) -> void:
+	for i: int in 3:
+		var beat := fmod(time * 0.7 + i * 0.37, 1.0)
+		if beat > 0.25:
+			continue
+		var turn := floori(time * 0.7 + i * 0.37)
+		var at := Vector2(door.x + 3.0 + (turn * 11 + i * 9) % 26, -door.y - 5.0 - (turn * 7 + i * 13) % 26)
+		var size := 2.0 if beat > 0.08 and beat < 0.18 else 1.0
+		on.draw_rect(Rect2(at - Vector2(size, 0.0), Vector2(size * 2.0 + 1.0, 1.0)), Color.WHITE)
+		on.draw_rect(Rect2(at - Vector2(0.0, size), Vector2(1.0, size * 2.0 + 1.0)), Color.WHITE)
+
+
+## Steam where fire just met the ice, more of it once all of it is gone, and shards that fall.
+static func _draw_steam(on: Node2D, ice: DenIce, door: Vector2) -> void:
+	var gone := ice.since_gone < STEAMS
+	var age := ice.since_gone if gone else ice.since_fire
+	if age >= STEAMS:
+		return
+	for i: int in 16 if gone else 8:
+		var k := clampf((age - i % 4 * 0.06) / (STEAMS - 0.2), 0.0, 1.0)
+		if k <= 0.0 or k >= 1.0:
+			continue
+		var wide := roundf(2.0 + 4.0 * k)
+		var at := Vector2(door.x + 2.0 + i * 13 % 28 + sin(age * 4.0 + i) * 2.0, -door.y - 4.0 - i * 7 % 22 - k * 20.0).round()
+		on.draw_rect(Rect2(at, Vector2(wide, wide)), Color(C_STEAM, 0.75 * (1.0 - k)))
+	if not gone:
+		return
+	for i: int in 10:
+		var t := age * 1.6
+		var at := Vector2(door.x + 2.0 + i * 3.0 + (i % 5 - 2) * 9.0 * t, minf(-door.y + 2.0 + i % 3, -door.y - 8.0 - i * 5 % 20 - 20.0 * t + 90.0 * t * t)).round()
+		on.draw_rect(Rect2(at, Vector2(2.0, 2.0)), Color(C_ICE, clampf(2.4 - 2.0 * age, 0.0, 1.0)))
 
 
 func _picture(w: GameWorld, r: Rescue) -> String:

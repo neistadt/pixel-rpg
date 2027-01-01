@@ -130,7 +130,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Its fight, its pet, the lesson, the hunter's camp and the child who leads the hero home are code (`Rescue`, `Mission`, `HunterCamp`, `MissionChild`).
+Its fight, its pet, the lesson, the hunter's camp, the ice on the den and the child who leads the hero home are code (`Rescue`, `Mission`, `HunterCamp`, `DenIce`, `MissionChild`).
 In `search` the first goal is the hunter, who marks the ruins; it is over as soon as they are known in any way (`ruins_known`). `Mission` also says where the neighbor stands.
 
 ## The way to the first big town
