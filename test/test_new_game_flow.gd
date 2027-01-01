@@ -62,6 +62,7 @@ func test_the_version_from_google_play_updates_through_it() -> void:
 	title._on_update_status("available:1460")
 	check(title._has_update_button() and title._button_enabled, "a button for the build that Play has")
 	eq(title._button_label, "UPDATE TO BUILD 1460", "which one")
+	eq(title._note_lines(40).size(), 0, "and nothing else about it")
 	title._on_update_status("none")
 	check(not title._has_update_button(), "gone again")
 	title.free()
