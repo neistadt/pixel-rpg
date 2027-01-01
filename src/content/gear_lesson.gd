@@ -22,13 +22,14 @@ var steps: Array[Step] = []
 var _now: int = 0
 
 
-## [param bare]: nothing is worn where the item goes. [param armor]: it is armor. Null if the data is invalid.
-static func parse(json: String, item_id: String, item_name: String, bare: bool, armor: bool) -> GearLesson:
+## [param bare]: nothing is worn where the item goes. [param armor]: it is armor.
+## [param two]: it is a weapon and the hero carries two already. Null if the data is invalid.
+static func parse(json: String, item_id: String, item_name: String, bare: bool, armor: bool, two: bool = false) -> GearLesson:
 	var out := GearLesson.new()
 	out.item = item_id
 	for entry: Dictionary in PixelAssets.parse_json(json).get("steps", []):
 		var only := str(entry.get("only", ""))
-		if only != "" and not only in ["bare" if bare else "worn", "armor" if armor else "other"]:
+		if only != "" and not only in ["bare" if bare else "worn", "armor" if armor else "other", "two" if two else ""]:
 			continue
 		var s := Step.new()
 		s.id = str(entry.get("id", ""))

@@ -27,8 +27,8 @@ const COMPARED := 58.0
 const KEYS_SHOWN := 3
 ## Where the places are drawn around the hero, row by row; "" = the hero's room.
 const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", "", "", "Shirt"], ["Gloves", "", "", "", "Belt"],
-	["Leggings", "", "", "", "Boots"], ["Weapon", "Shield", "", "Bow", "Quiver"]]
-const SIDEWAYS: Array[Array] = [["Weapon", "Helmet", "", "", "Amulet", "Shield"], ["Bow", "Coat", "", "", "Shirt", "Belt"],
+	["Leggings", "", "", "", "Boots"], ["Weapon 1", "Weapon 2", "", "Shield", "Quiver"]]
+const SIDEWAYS: Array[Array] = [["Weapon 1", "Helmet", "", "", "Amulet", "Shield"], ["Weapon 2", "Coat", "", "", "Shirt", "Belt"],
 	["Quiver", "Gloves", "", "", "Leggings", "Boots"]]
 
 ## The picture of an item: func(id: String) -> Texture2D.
@@ -49,8 +49,11 @@ var _keys_open: bool = false
 var _keys_page: int = 0
 ## The item looked at closely ("" = none).
 var _look: String = ""
-## Held against what is worn in its place.
+## Held against what is worn in its place; of two weapons against the other one.
 var _comparing: bool = false
+var _other_one: bool = false
+## A third weapon is to be equipped: which of the two makes room?
+var _choosing: bool = false
 ## Where the lines about it are.
 var _details_area: Rect2 = Rect2()
 var _compare_area: Rect2 = Rect2()
@@ -83,7 +86,9 @@ func show_for(world: GameWorld) -> void:
 
 ## Android's back: first the closer look, then the inventory.
 func back() -> void:
-	if _look != "":
+	if _choosing:
+		_choosing = false
+	elif _look != "":
 		_look = ""
 	elif _keys_open:
 		_keys_open = false
@@ -95,6 +100,8 @@ func back() -> void:
 func look_at_item(id: String) -> void:
 	_look = id
 	_comparing = false
+	_other_one = false
+	_choosing = false
 
 
 ## Scrolls the bag to an item.
@@ -109,6 +116,8 @@ func reveal(id: String) -> void:
 func area_of(id: String) -> Rect2:
 	if id == "compare":
 		return _compare_area if _look != "" else Rect2()
+	if id == "room":
+		return super.area_of("room:" + _world.gear.place_of(_look)) if _choosing else Rect2()
 	if id == "details":
 		return _details_area if _look != "" else Rect2()
 	if id.begins_with("item:"):
@@ -232,13 +241,42 @@ func _pocket_at(pos: Vector2) -> int:
 	return -1
 
 
+func _place_at(pos: Vector2) -> String:
+	for place: String in _place_rects:
+		if (_place_rects[place] as Rect2).has_point(pos):
+			return place
+	return ""
+
+
+## Whether the item can go in that place.
+func _fits(id: String, place: String) -> bool:
+	var kind := _world.gear.kind_of(id)
+	return Equipment.WEAPON_PLACES.has(place) if kind == Equipment.WEAPON else place == kind
+
+
+## A weapon from the bag, and both places are taken.
+func _needs_room(id: String) -> bool:
+	return _world.gear.kind_of(id) == Equipment.WEAPON and not _world.gear.is_worn(id) and _world.gear.has_two_weapons()
+
+
 ## Lets go of an item: over the hero it is put on, over the bag it goes in that pocket. Elsewhere it stays where it was.
+## A weapon goes in the place it is dropped on; over the rest of the hero the player is asked which of the two makes room.
 func _drop(id: String, pos: Vector2) -> void:
 	var gear := _world.gear
 	var was_on := gear.is_worn(id)
 	if _worn_area.has_point(pos):
-		if not was_on:
-			_wear(id, true)
+		var place := _place_at(pos)
+		var there := _fits(id, place)
+		if was_on:
+			if there and gear.worn(place) != id:
+				gear.trade_places(_world)
+				if play.is_valid():
+					play.call("pickup")
+		elif _needs_room(id) and not there:
+			look_at_item(id)
+			_choosing = true
+		else:
+			_wear(id, true, place)
 	elif _bag_area.has_point(pos):
 		var pocket := _pocket_at(pos)
 		if pocket < 0:
@@ -248,26 +286,38 @@ func _drop(id: String, pos: Vector2) -> void:
 			play.call("empty")
 
 
-func _wear(id: String, on: bool) -> void:
-	if _world.gear.wear(_world, id, on) and play.is_valid():
+func _wear(id: String, on: bool, place: String = "") -> void:
+	if _world.gear.wear(_world, id, on, place) and play.is_valid():
 		play.call("pickup" if on else "empty")
 
 
 ## What a button does.
 func _choose(id: String) -> void:
+	if id == "room":
+		id = "room:" + _world.gear.place_of(_look)
+	if id.begins_with("room:"):
+		_wear(_look, true, id.trim_prefix("room:"))
+		look_at_item("")
+		return
 	match id:
 		"done":
 			close()
+		"wear" when _needs_room(_look):
+			_choosing = not _choosing
 		"wear":
 			_wear(_look, not _world.gear.is_worn(_look))
 			_look = ""
 		"compare":
-			_comparing = not _comparing
-			if _comparing:
+			# What it replaces by itself, then the other of the two, then back.
+			var more := _comparing and not _other_one and _needs_room(_look)
+			_comparing = not _comparing or more
+			_other_one = more
+			if _comparing and not more:
 				_world.note("gear", "compare " + _look)
 		"next", "before":
 			var all := in_order()
 			_look = all[posmod(all.find(_look) + (1 if id == "next" else -1), all.size())]
+			_other_one = false
 		"close", "outside":
 			_look = ""
 			_keys_open = false
@@ -357,7 +407,9 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
 		draw_texture_rect(tex, Rect2((at + (room - size) / 2.0).floor(), size), false)
-	var goes := _world.gear.place_of(_held) if _touch.doing == BagTouch.Doing.CARRYING else ""
+	var carrying := _touch.doing == BagTouch.Doing.CARRYING
+	# The one in hand, if SWAP could make it the other.
+	var in_hand := Equipment.WEAPON_PLACES[_world.gear.in_use()] if _world.gear.can_swap() else ""
 	for row: int in places.size():
 		for column: int in places[row].size():
 			var place := str(places[row][column])
@@ -366,9 +418,9 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 			var r := Rect2((at + Vector2(column * PLACE_W + (PLACE_W - TILE) / 2.0, row * PLACE_H) * u).floor(), Vector2.ONE * TILE * u)
 			var id := _world.gear.worn(place)
 			_place_rects[place] = r.grow(u)
-			_tile(id, r, 1.0, place == goes)
+			_tile(id, r, 1.0, carrying and _fits(_held, place))
 			var s := _small_scale()
-			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_muted if id != "" else c_dim)
+			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_gold if place == in_hand else c_muted if id != "" else c_dim)
 
 
 ## The keyring: how many keys hang on it.
@@ -507,7 +559,11 @@ func _draw_look() -> void:
 	# Only the card's own buttons work under it.
 	_rects.clear()
 	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.75))
-	var against := gear.compare(_look)
+	if _choosing:
+		_draw_choice()
+		return
+	var held_to := _place_to_compare(_other_one)
+	var against := gear.compare(_look, held_to)
 	var comparing := _comparing and not against.is_empty()
 	var rows := against if comparing else gear.details(_look)
 	var size := Vector2(CARD_W, 26.0 + (COMPARED + rows.size() * LINE if comparing else maxf(PICTURE, rows.size() * LINE)) + (BUTTON + 5.0) * 2.0 + 9.0) * u
@@ -519,7 +575,7 @@ func _draw_look() -> void:
 	_text("Compare" if comparing else str(def.get("display_name")), at + Vector2(0.0, 3.0) * u, u, c_gold)
 	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
 	if comparing:
-		_draw_comparison(rows, at + Vector2(0.0, 18.0) * u, w)
+		_draw_comparison(rows, held_to, at + Vector2(0.0, 18.0) * u, w)
 	else:
 		_draw_details(rows, at + Vector2(0.0, 18.0) * u, w)
 	var y := card.end.y - (BUTTON + 7.0) * u
@@ -531,9 +587,54 @@ func _draw_look() -> void:
 	var middle := Rect2(at.x + arrow + 6.0 * u, y, w - 2.0 * (arrow + 6.0 * u), BUTTON * u)
 	_button("wear", "UNEQUIP" if on else "EQUIP", middle, true, c_box if on else c_gold)
 	middle.position.y -= (BUTTON + 5.0) * u
-	_button("compare", "DETAILS" if comparing else "COMPARE", middle, not against.is_empty(), c_box)
+	var label := "COMPARE"
+	if comparing:
+		label = "DETAILS"
+		if _needs_room(_look) and not _other_one:
+			label = "VS " + str(gear.item(gear.worn(_place_to_compare(true))).get("display_name")).to_upper()
+	_button("compare", label, middle, not against.is_empty(), c_box)
 	# Pointed at even while there is nothing to compare it with.
 	_compare_area = middle
+	_rects["card"] = card
+	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+
+
+## What the item is held against: what it would replace by itself, or ([param other]) the other of the two weapons.
+func _place_to_compare(other: bool) -> String:
+	var place := _world.gear.place_to_compare(_look)
+	if other and _needs_room(_look):
+		return Equipment.WEAPON_PLACES[1 - Equipment.WEAPON_PLACES.find(place)]
+	return place
+
+
+## Which of the two weapons makes room for this one? A tap on it puts it in the bag.
+func _draw_choice() -> void:
+	var u := _unit
+	var size := Vector2(CARD_W, 26.0 + COMPARED + LINE + (BUTTON + 5.0) + 9.0) * u
+	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
+	draw_rect(card, c_muted)
+	draw_rect(card.grow(-u), c_back)
+	var at := card.position + Vector2(8.0, 8.0) * u
+	var w := card.size.x - 16.0 * u
+	_text("Which makes room?", at + Vector2(0.0, 3.0) * u, u, c_gold)
+	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
+	at.y += 18.0 * u
+	var side := 34.0 * u
+	for i: int in 2:
+		var place := Equipment.WEAPON_PLACES[i]
+		var id := _world.gear.worn(place)
+		var middle := at.x + w * (0.25 + 0.5 * i)
+		var box := Rect2(Vector2(roundf(middle - side / 2.0), at.y), Vector2(side, side))
+		draw_rect(box, c_gold)
+		draw_rect(box.grow(-u), c_box)
+		_picture(id, box.grow(-2.0 * u))
+		_centered(place, at.y + side + 2.0 * u, u, c_muted, middle)
+		_centered(str(_world.gear.item(id).get("display_name")), at.y + side + 12.0 * u, _small_scale(), c_white, middle)
+		# The whole half of the card, names and all.
+		_rects["room:" + place] = Rect2(at.x + w * 0.5 * i, at.y, w * 0.5, (COMPARED - 4.0) * u)
+	_centered("Tap the one for the bag", at.y + COMPARED * u, u, c_muted, at.x + w / 2.0)
+	var wide := 60.0 * u
+	_button("wear", "BACK", Rect2(at.x + (w - wide) / 2.0, card.end.y - (BUTTON + 7.0) * u, wide, BUTTON * u), true, c_box)
 	_rects["card"] = card
 	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
 
@@ -556,10 +657,10 @@ func _draw_details(rows: Array[Array], at: Vector2, w: float) -> void:
 
 
 ## What is worn on the left, the item on the right, line by line; green is better, red is worse.
-func _draw_comparison(rows: Array[Array], at: Vector2, w: float) -> void:
+func _draw_comparison(rows: Array[Array], place: String, at: Vector2, w: float) -> void:
 	var u := _unit
 	var side := 34.0 * u
-	var ids: Array[String] = [_world.gear.worn(_world.gear.place_of(_look)), _look]
+	var ids: Array[String] = [_world.gear.worn(place), _look]
 	for i: int in 2:
 		var middle := at.x + w * (0.25 + 0.5 * i)
 		var box := Rect2(Vector2(roundf(middle - side / 2.0), at.y), Vector2(side, side))

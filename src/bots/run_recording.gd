@@ -55,8 +55,8 @@ func note_controls(step: int, c: HeroControls) -> void:
 
 ## Adds how [param w] is before step [param step]. Enemies that did nothing since the last one take
 ## no room.
-func add_frame(step: int, w: GameWorld, ranged: bool) -> void:
-	add_snapshot(step, WorldSnapshot.take(w, ranged), SavedGame.of(w))
+func add_frame(step: int, w: GameWorld, second: bool) -> void:
+	add_snapshot(step, WorldSnapshot.take(w, second), SavedGame.of(w))
 
 
 ## The same with a [param s] from [method WorldSnapshot.take], which it changes.

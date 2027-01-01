@@ -41,18 +41,20 @@ func test_spell_data() -> void:
 	eq(SpellDef.parse_all('{"spells": [{"id": "x", "kind": "song"}]}').size(), 0, "no such kind")
 
 
-func test_staff_and_wand_take_the_swords_place() -> void:
+func test_staff_and_wand_go_with_any_weapon() -> void:
 	var gear := _gear()
 	gear.take("oak_staff")
-	eq(gear.place_of("oak_staff"), "Weapon", "where a sword goes")
-	check(gear.melee_weapon().magic and not gear.melee_shield_free(), "both hands")
+	check(gear.weapon().magic and not gear.shield_free(), "in hand, both hands")
 	gear.swap_set()
 	eq(gear.weapon().id, "bow", "SWAP goes to the bow")
 	gear.swap_set()
-	eq(gear.weapon().id, "oak_staff", "and back to the staff, no sword in between")
+	eq(gear.weapon().id, "oak_staff", "and back to the staff")
 	gear.take("willow_wand")
-	check(gear.melee_shield_free(), "a wand leaves a hand for the shield")
+	check(gear.shield_free(), "a wand leaves a hand for the shield")
 	eq(gear.weapon().spell_slots, 2, "two slots")
+	gear.carry("short_sword", "willow_wand")
+	eq(gear.magic_weapon().id, "willow_wand", "found behind SWAP too")
+	gear.swap_set()
 	var again := _gear()
 	again.apply_dict(gear.to_dict())
 	eq(again.weapon().id, "willow_wand", "kept")

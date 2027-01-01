@@ -61,7 +61,7 @@ func reset() -> void:
 
 ## Before each step of the rules, with the thumbs already on [param w]. Rounds where they steer to what is
 ## written down, so that it comes out the same when it is played again.
-func before_step(w: GameWorld, ranged: bool) -> void:
+func before_step(w: GameWorld, second: bool) -> void:
 	controls.thumb = Vector2i.ZERO
 	if w.has_move_target:
 		controls.thumb = Vector2i(((w.move_target - Vector2(w.player.x, w.player.y)) * controls.fine).round())
@@ -73,7 +73,7 @@ func before_step(w: GameWorld, ranged: bool) -> void:
 		pause()
 		return
 	if _is_stale or _pieces.is_empty() or step - _pieces[-1].step >= RunRecording.FRAME_EVERY:
-		_start_piece(w, ranged)
+		_start_piece(w, second)
 	if not _pieces.is_empty() and (controls.thumb != _last_thumb or controls.acts != 0):
 		_last_thumb = controls.thumb
 		var now := PackedInt32Array([step, controls.thumb.x, controls.thumb.y, controls.acts, controls.way, controls.stat])
@@ -90,8 +90,8 @@ func after_step(dt: float) -> void:
 	step += maxi(1, roundi(dt * step_rate))
 
 
-func _start_piece(w: GameWorld, ranged: bool) -> void:
-	var p := _piece_of(w, ranged)
+func _start_piece(w: GameWorld, second: bool) -> void:
+	var p := _piece_of(w, second)
 	if p == null:
 		return
 	if not _pieces.is_empty() and _pieces[-1].step == step:
@@ -112,20 +112,20 @@ func _start_piece(w: GameWorld, ranged: bool) -> void:
 	w.play_log.rows = rows.slice(old)
 
 
-func _piece_of(w: GameWorld, ranged: bool) -> Piece:
+func _piece_of(w: GameWorld, second: bool) -> Piece:
 	var p := Piece.new()
 	p.game = SavedGame.of(w)
 	if p.game == null:
 		return null
 	p.step = step
-	p.snapshot = WorldSnapshot.take(w, ranged, _asleep)
+	p.snapshot = WorldSnapshot.take(w, second, _asleep)
 	return p
 
 
 ## The last half minute until now, ending exactly as [param w] is, with the land it happened on from [param folder] (store
 ## the land first, see [method GameWorld.save_land]). Null if there is nothing to show.
-func recording(w: GameWorld, ranged: bool, folder: String) -> RunRecording:
-	var end := _piece_of(w, ranged) if w.land != null and not w.land.loading else null
+func recording(w: GameWorld, second: bool, folder: String) -> RunRecording:
+	var end := _piece_of(w, second) if w.land != null and not w.land.loading else null
 	var pieces := _pieces.duplicate()
 	if end != null:
 		if not pieces.is_empty() and pieces[-1].step == step:

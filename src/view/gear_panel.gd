@@ -1,6 +1,6 @@
 class_name GearPanel
 extends PanelContainer
-## Dev-only gear screen ([DevTools]): the melee and ranged weapon sets, arrows to switch each slot between
+## Dev-only gear screen ([DevTools]): the two weapons, arrows to switch each slot between
 ## the data's variants, up/down arrows to tweak their properties, and the quiver's arrow count
 ## (with a Fill button for testing). Saved on the device.
 
@@ -51,47 +51,37 @@ func rebuild() -> void:
 	spacer.custom_minimum_size = Vector2(0, 56 * _ui_scale)
 	_col.add_child(spacer)
 
-	var melee := eq.melee_weapon()
-	var ranged := eq.ranged_weapon()
 	var carried := _game.world().carried_weight()
 	_col.add_child(_label("Weight carried: %.1f kg (swims for about %.0f s)" % [carried, _game.world().stamina.most / maxf(0.1, Swimming.drain(carried, _game.tuning()))]))
-	_header("Weapon sets")
-	var in_use := "Ranged set" if eq.ranged_active else "Melee set"
+	_header("Weapons")
 	if eq.can_swap():
-		_button_row("In use: " + in_use, "Swap", func() -> void:
+		_button_row("In hand: " + eq.weapon().display_name, "Swap", func() -> void:
 			_game.swap_sets()
 			rebuild.call_deferred()
 		)
 	else:
-		_col.add_child(_label("In use: " + in_use))
+		_col.add_child(_label("In hand: " + eq.weapon().display_name))
+	for at: int in 2:
+		_weapon_rows(eq, at)
 
-	_header("Melee set" + (" (in use)" if not eq.ranged_active else ""))
-	_row("Right hand: " + melee.display_name + (" (both hands)" if melee.two_handed else "") + _kg(melee.weight), "<", ">",
-		func(step: int) -> void: eq.cycle_melee(step), true)
-	if eq.melee_shield_free():
-		_row("Left hand: " + (eq.shield().display_name + _kg(eq.shield().weight) if eq.shield_equipped() else "(empty)"), "<", ">",
-			func(step: int) -> void: eq.cycle_shield(step), true)
-	else:
-		_dim("Left hand: (held by the %s)" % melee.display_name)
-	for prop: String in eq.weapon_props(melee) if not melee.unarmed else Equipment.NO_PROPS:
-		_row(eq.describe_weapon(prop, melee), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, melee), false)
-	if eq.melee_shield_free() and eq.shield_equipped():
+	_header("Shield")
+	_row((eq.shield().display_name + _kg(eq.shield().weight) if eq.shield_equipped() else "(empty)"), "<", ">",
+		func(step: int) -> void: eq.cycle_shield(step), true)
+	if eq.shield_equipped():
+		if eq.shield_goes_with().is_empty():
+			_dim("No hand free with these weapons")
 		for prop: String in Equipment.SHIELD_PROPS:
 			_row(eq.describe_shield(prop), "▼", "▲", func(step: int) -> void: eq.adjust_shield(prop, step), false)
 
-	_header("Ranged set" + (" (in use)" if eq.ranged_active else ""))
-	_row("Both hands: " + (ranged.display_name + _kg(ranged.weight) if ranged != null else "(empty)"), "<", ">",
-		func(step: int) -> void: eq.cycle_ranged(step), true)
-	if ranged != null:
-		_row("Quiver: " + (eq.quiver().display_name + _kg(eq.quiver().weight * _game.world().arrows_left) if eq.arrows_equipped() else "(empty)"), "<", ">",
+	if eq.has_bow():
+		_header("Quiver")
+		_row((eq.quiver().display_name + _kg(eq.quiver().weight * _game.world().arrows_left) if eq.arrows_equipped() else "(empty)"), "<", ">",
 			func(step: int) -> void: eq.cycle_arrows(step), true)
 		var world := _game.world()
 		_button_row("Arrows in the quiver: %d/%d" % [world.arrows_left, world.quiver_size()], "Fill", func() -> void:
 			world.refill_quiver()
 			rebuild.call_deferred()
 		)
-		for prop: String in eq.weapon_props(ranged):
-			_row(eq.describe_weapon(prop, ranged), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, ranged), false)
 		for prop: String in Equipment.ARROW_PROPS if eq.arrows_equipped() else Equipment.NO_PROPS:
 			_row(eq.describe_arrows(prop), "▼", "▲", func(step: int) -> void: eq.adjust_arrows(prop, step), false)
 
@@ -107,6 +97,16 @@ func rebuild() -> void:
 	))
 	buttons.add_child(_wide_button("Close", func() -> void: visible = false))
 	_col.add_child(buttons)
+
+
+## One of the two weapons: which it is, and its properties.
+func _weapon_rows(eq: Equipment, at: int) -> void:
+	var w := eq.weapon_at(at)
+	_header(Equipment.WEAPON_PLACES[at] + (" (in hand)" if at == eq.in_use() else ""))
+	_row((w.display_name + (" (both hands)" if w.two_handed else "") + _kg(w.weight) if w != null else "(empty)"), "<", ">",
+		func(step: int) -> void: eq.cycle_place(at, step), true)
+	for prop: String in eq.weapon_props(w) if w != null else Equipment.NO_PROPS:
+		_row(eq.describe_weapon(prop, w), "▼", "▲", func(step: int) -> void: eq.adjust_weapon(prop, step, w), false)
 
 
 func _kg(weight: float) -> String:
