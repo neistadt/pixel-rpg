@@ -3244,7 +3244,12 @@ func _spawn_swarm(def: EnemyDef, at: Vector2, count: int) -> void:
 ## What the hero has and has room for, as [Loot] sees it.
 func loot_need() -> Loot.Need:
 	var bow := gear == null or gear.ranged_weapon() != null
-	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0)
+	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0, magic.mana, Magic.MOST_MANA if uses_mana() else 0.0)
+
+
+## Whether the hero fights with a staff or a wand, in hand or a swap away, and its spells cost mana.
+func uses_mana() -> bool:
+	return tuning().magic_mana and (weapon.magic or gear != null and gear.melee_weapon() != null and gear.melee_weapon().magic)
 
 
 ## Rolls what a beaten enemy drops and pops it out of the body at [param at] (see [Drops]).

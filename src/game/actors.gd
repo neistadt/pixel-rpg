@@ -521,7 +521,7 @@ class Pickup:
 ## A "+1" floating up where a pickup was collected, for drawing.
 class Gain:
 	extends RefCounted
-	enum Kind { ARROWS, HEAL, XP, CRIT, GOOD }
+	enum Kind { ARROWS, HEAL, XP, CRIT, GOOD, MANA }
 	const DURATION := 0.8
 	var x: float
 	var y: float

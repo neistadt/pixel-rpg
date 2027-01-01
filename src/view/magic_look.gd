@@ -3,18 +3,20 @@ extends RefCounted
 ## How magic looks: what flies through the world, the ward around the hero, and the wheel of spells on the attack
 ## button. Drawn by [GameView] (world y up, screen y down).
 
-## The wheel, in radii of the attack button: how far out its spells are, and how big.
-const OUT := 1.36
-const SPELL := 0.56
-const MIDDLE := 0.72
 ## The colors of a ward, light to dark.
 const WARD: Array[Color] = [Color("#f4f4f4"), Color("#c9b6ff"), Color("#8b76e8"), Color("#5b4bb0")]
 const FIRE: Array[Color] = [Color("#f4f4f4"), Color("#ffcd75"), Color("#ef7d57"), Color("#b13e53")]
 const ZAP: Array[Color] = [Color("#ffffff"), Color("#ffe9a8"), Color("#73eff7")]
 const EDGE := Color("#3b5dc9")
 const BUBBLE := Vector2(13.0, 15.0)
+const MANA := Color("#41a6f6")
+## A spell that can't be cast yet: its slice, and the part of it that has recharged.
+const GREY := Color("#45464d")
+const GREY_LIT := Color("#6d6e76")
 
 var _rng := RandomNumberGenerator.new()
+## Icons without their colors, by their icons.
+var _greys: Dictionary[Texture2D, Texture2D] = {}
 
 
 ## The middle of the hero's ward.
@@ -116,35 +118,96 @@ func _shard(view: GameView, at: Vector2, fade: float) -> void:
 
 # ------------------------------------------------------------------ the wheel
 
-## The spells around the attack button at [param at], [param r] big, the one that lifting the thumb casts
-## ([param picked], -1 = none) bigger and named. [param face]: draws a round button, as [method GameView._draw_face].
-func draw_wheel(hud: CanvasItem, w: GameWorld, at: Vector2, r: float, inward: float, picked: int, u: float, safe: Rect2, font: PixelAssets.PixelFont, icon: Callable, face: Callable) -> void:
+## The spells around the attack button at [param at], [param r] big: each a slice in its own color. The one that lifting
+## the thumb casts ([param picked], -1 = none) comes out of the wheel, bright and named. Grey: can't be cast yet.
+func draw_wheel(hud: CanvasItem, w: GameWorld, at: Vector2, r: float, inward: float, picked: int, u: float, safe: Rect2, font: PixelAssets.PixelFont, icon: Callable) -> void:
 	var m := w.magic
 	var ids := m.usable(w.weapon)
-	var up := clampf((m.held - Magic.WHEEL_AFTER) / 0.08, 0.0, 1.0)
-	hud.draw_circle(at, r * (OUT + SPELL + 0.06), Color(0.1, 0.11, 0.17, 0.55 * up))
+	var up := _open(m)
 	var ways := Gestures.SpellFlick.ways_for(ids.size(), inward)
+	var wide := PI / maxi(1, ids.size())
+	var outer := lerpf(r, r * 1.95, up)
 	for i: int in ids.size():
 		var d := m.find(ids[i])
 		var on := i == picked
-		var size := r * SPELL * (1.16 if on else 1.0) * up
-		var spot := at + ways[i] * r * OUT * up
-		if size < 2.0:
-			continue
+		var color := d.color if d != null else Color("#566c86")
+		var left := m.recharge(ids[i], w.tuning())
 		var ready := m.is_ready(ids[i], w.tuning())
-		face.call(spot, size, Color("#ffcd75") if on and ready else Color("#566c86") if ready else Color("#333c57"), icon.call(ids[i]) if d != null else null)
-		draw_recharge(hud, spot, size - u, m.recharge(ids[i], w.tuning()))
-		if on:
-			hud.draw_arc(spot, size + u, 0.0, TAU, 40, Color("#f4f4f4"), u * 1.5)
+		if not ready:
+			color = GREY
+		elif on:
+			color = color.lightened(0.1)
+		elif picked >= 0:
+			color = color.darkened(0.2)
+		# Apart from each other by the same gap all along.
+		var from := at + ways[i] * (u * 1.5 / sin(wide / 2.0) + (r * 0.07 if on else 0.0))
+		var way := ways[i].angle()
+		hud.draw_colored_polygon(slice(from, outer, way, wide), Color(color, 0.92 * up))
+		if ready:
+			hud.draw_colored_polygon(crust(from, outer, u * 3.0, way, wide), Color(color.lightened(0.3), up))
+		elif left < 1.0:
+			# Fills up again from the tip.
+			hud.draw_colored_polygon(slice(from, outer * (1.0 - left) + 1.0, way, wide), Color(GREY_LIT, 0.92 * up))
+		var rim := slice(from, outer, way, wide)
+		rim.append(rim[0])
+		hud.draw_polyline(rim, Color("#f4f4f4") if on else Color(0.1, 0.11, 0.17, up), u * (1.5 if on else 1.0), true)
+		var tex: Texture2D = icon.call(ids[i]) if d != null else null
+		if tex != null:
+			if not ready:
+				tex = grey(tex)
+			var k := maxf(1.0, roundf(r * 0.95 / tex.get_width()))
+			var size := tex.get_size() * k
+			hud.draw_texture_rect(tex, Rect2((from + ways[i] * outer * 0.68 - size / 2.0).floor(), size), false, Color(1.0, 1.0, 1.0, up * (1.0 if ready else 0.7)))
 	if picked < 0 or m.find(ids[picked]) == null:
 		return
 	var label := m.find(ids[picked]).display_name.to_upper()
 	# Above the wheel, where no thumb is, and never off the screen.
-	var wide := PixelText.width(font, label) * u
-	var x := clampf(at.x - wide / 2.0, safe.position.x + 3.0 * u, maxf(safe.position.x + 3.0 * u, safe.end.x - wide - 3.0 * u))
-	var line := Vector2(x, at.y - r * (OUT + SPELL + 0.2) - font.height * u).round()
-	hud.draw_rect(Rect2(line - Vector2(3.0, 2.0) * u, Vector2(wide + 6.0 * u, (font.height + 4.0) * u)), Color(0.1, 0.11, 0.17, 0.9))
+	var long := PixelText.width(font, label) * u
+	var x := clampf(at.x - long / 2.0, safe.position.x + 3.0 * u, maxf(safe.position.x + 3.0 * u, safe.end.x - long - 3.0 * u))
+	var line := Vector2(x, at.y - r * 2.2 - font.height * u).round()
+	hud.draw_rect(Rect2(line - Vector2(3.0, 2.0) * u, Vector2(long + 6.0 * u, (font.height + 4.0) * u)), Color(0.1, 0.11, 0.17, 0.9))
 	PixelText.draw(hud, font, label, line, u, Color("#ffcd75") if m.is_ready(ids[picked], w.tuning()) else Color("#94b0c2"))
+
+
+## [param tex] without its colors.
+func grey(tex: Texture2D) -> Texture2D:
+	if tex == null or _greys.has(tex):
+		return _greys.get(tex, null)
+	var img := tex.get_image()
+	img.adjust_bcs(1.0, 1.0, 0.0)
+	_greys[tex] = ImageTexture.create_from_image(img)
+	return _greys[tex]
+
+
+## How big the attack button is under the wheel, of its size at rest: it shrinks away under the thumb as the wheel opens.
+static func button_size(m: Magic) -> float:
+	return lerpf(1.0, 0.42, _open(m))
+
+
+## How far the wheel has opened (0 to 1).
+static func _open(m: Magic) -> float:
+	return clampf((m.held - Magic.WHEEL_AFTER) / 0.08, 0.0, 1.0)
+
+
+## A slice of a pizza around [param at], [param wide] radians of it.
+static func slice(at: Vector2, outer: float, way: float, wide: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var steps := maxi(6, int(wide * 16.0))
+	for i: int in steps + 1:
+		out.append(at + Vector2.from_angle(way + wide * (float(i) / steps - 0.5)) * outer)
+	out.append(at)
+	return out
+
+
+## The crust of [method slice], [param thick] of it.
+static func crust(at: Vector2, outer: float, thick: float, way: float, wide: float) -> PackedVector2Array:
+	var out := slice(at, outer, way, wide)
+	out.remove_at(out.size() - 1)
+	var inside := slice(at, outer - thick, way, wide)
+	inside.remove_at(inside.size() - 1)
+	inside.reverse()
+	out.append_array(inside)
+	return out
 
 
 ## A shade over a round button that goes round and off as its spell recharges ([param left]: 1 = just cast).

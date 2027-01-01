@@ -71,11 +71,14 @@ class SpellFlick:
 		threshold = min_distance
 		ways = ways_for(count, inward)
 
-	## Where each slot lies (screen, y down): up, toward the middle of the screen ([param inward]: -1 left, 1 right),
-	## down, outward. A wand has the first two, so they stay where a staff has them.
+	## Where each slot lies (screen, y down): slices of half a circle that no thumb covers (David, Dec 31), from just below
+	## the side toward the middle of the screen ([param inward]: -1 left, 1 right) over the top and partly down the other.
 	static func ways_for(count: int, inward: float) -> Array[Vector2]:
-		var all: Array[Vector2] = [Vector2.UP, Vector2(inward, 0.0), Vector2.DOWN, Vector2(-inward, 0.0)]
-		return all.slice(0, count)
+		var out: Array[Vector2] = []
+		for i: int in count:
+			var turn := (i + 0.5) * PI / count - PI / 6.0
+			out.append(Vector2(inward * cos(turn), -sin(turn)))
+		return out
 
 	## The slot that the thumb at [param to] points at, or [constant NONE].
 	func pick(to: Vector2) -> int:
@@ -83,8 +86,8 @@ class SpellFlick:
 		if off.length() < threshold:
 			return NONE
 		var best := NONE
-		# Away from all of them is nowhere.
-		var nearest := 0.3
+		# Down and outward is nowhere.
+		var nearest := 0.6
 		for i: int in ways.size():
 			var along := off.normalized().dot(ways[i])
 			if along > nearest:

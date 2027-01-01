@@ -135,7 +135,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `dash`, `hop`, `swap` | how, to what (bow, melee, magic) | |
 | `gear` | on, off and the item: equipped or put in the bag in the inventory (bots put on armor with more defense within a second); found, on / found, bag and the item: a find that went on by itself (nothing to replace) or in the bag; compare and the item | |
 | `drowned` | "mud" if in mud | |
-| `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points or arrows gained |
+| `drop`, `pickup` | item (`short_sword`: the one on the first beach) | hit points, arrows or mana gained |
 | `level` | | the new level |
 | `point` | stat | 1, or -1 taken back |
 | `place` | outdoors, fort, home (inside a house), inn, shop (of a town), den (where the pet is), dungeon, dungeon B2 | |

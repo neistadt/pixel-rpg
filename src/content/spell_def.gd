@@ -12,6 +12,8 @@ var kind: String = ""
 ## One of [constant WeaponDef.ELEMENTS].
 var element: String = "none"
 var icon_path: String = ""
+## Its slice of the wheel.
+var color: Color = Color.GRAY
 var damage: int = 1
 var knockback: float = 1.0
 ## A bolt's speed (world px/s), and how far it or a chain reaches.
@@ -40,6 +42,7 @@ static func parse_all(text: String) -> Array[SpellDef]:
 		s.kind = str(item.get("kind", ""))
 		s.element = str(item.get("element", "none"))
 		s.icon_path = str(item.get("icon", ""))
+		s.color = Color(str(item.get("color", "#566c86")))
 		s.damage = int(item.get("damage", 1))
 		s.knockback = float(item.get("knockback", 1.0))
 		s.speed = float(item.get("speed", 0.0))

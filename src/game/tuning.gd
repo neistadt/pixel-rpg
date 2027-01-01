@@ -21,7 +21,7 @@ const FIELDS: Array[String] = [
 	"staminaEnabled", "staminaBlockCost", "staminaChargeDrain", "staminaRegenRate",
 	"staminaRegenDelay", "staminaTiredDelay", "staminaTiredSpeed", "staminaTiredUntil",
 	"staminaReleaseWhenEmpty", "swimming", "swimDrain", "swimDrainPerKg", "mudSlow", "mudLasts", "drunkSway",
-	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "magicMana", "manaRefill", "spellCooldown", "wardHits", "wheelSlowMotion", "dropRateFactor", "dropNeedBoost",
+	"quiverSize", "weaponSwapTime", "emptyQuiverSwaps", "magicMana", "manaRefill", "manaDrops", "spellCooldown", "wardHits", "wheelSlowMotion", "dropRateFactor", "dropNeedBoost",
 	"pickupLifetime", "punchDamage", "armorStrength", "swapTradePlaces",
 	"groundSpeeds", "slopeSpeed", "slopePull", "slopeShading", "slopeShadeStrength",
 	"tallGrassHides", "sunLight", "sunWarmth", "sunShadows", "cliffStyle",
@@ -315,8 +315,10 @@ var weapon_swap_time: float = 0.25
 var empty_quiver_swaps: bool = false
 ## Open question: spells cost mana, of which there is 100 and so much comes back per second, instead of each having a
 ## cooldown (times [member spell_cooldown]).
-var magic_mana: bool = false
-var mana_refill: float = 9.0
+var magic_mana: bool = true
+var mana_refill: float = 1.5
+## How many times as often as its other drops an enemy drops a bottle of mana, for who uses it.
+var mana_drops: float = 3.0
 var spell_cooldown: float = 1.0
 ## Blows a ward takes before it shatters.
 var ward_hits: int = 3

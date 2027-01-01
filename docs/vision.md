@@ -663,13 +663,17 @@ truth; propose changes via PR, don't silently diverge.
 - Magic, a first version to try out (Dec 31, David; to be revamped): a staff or a wand (`type: magic` in `weapons.json`)
   takes the sword's place, so there are still two sets and SWAP still goes to the bow. A staff has four spell slots and
   takes both hands; a wand has two and leaves one for the shield. Hold ATK and a wheel opens with the spells around the
-  button; flick toward one to cast it, slide back to the middle to cast none, and tap to cast the last one again (never
+  button, each a pizza slice in the spell's color, in a fan from the side toward the middle of the screen over the top,
+  where the thumb doesn't cover them, and the button shrinks away under it. A spell is grey until it can be cast again
+  (David). Flick toward one to cast it, slide back to the middle to cast none, and tap to cast the last one again (never
   a ward). No charging: a long press is for the wheel (David). The world runs slower while the wheel is open, for a moment
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
   of hits (TUNE, 3) before it shatters (David). Every hero knows all of them for now; what is in the slots is picked on
   the Spells screen of the character menu, which is there once they have a staff or a wand. Those can't be found yet: TUNE
-  "Magic" hands them out. Open question there: a cooldown per spell (David's pick of Dec 17, the default) or mana.
+  "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
+  staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
+  enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
   Poses `magic...` of `scripts/screenshot.sh`.
 - Quiver: holds TUNE "Quiver size" arrows (20); every shot spends one, an empty bow can't draw
   and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to melee, off).
