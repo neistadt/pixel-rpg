@@ -18,6 +18,9 @@ var _ui_scale: float
 var _style: StyleBoxFlat
 var _col: VBoxContainer
 var _bugs: BugReporter = null
+var _root: VBoxContainer
+var _bare: bool = false
+var _insets: Vector4i = Vector4i.ZERO
 
 
 func _init(settings: Stores.Settings, ui_scale: float) -> void:
@@ -29,6 +32,7 @@ func _init(settings: Stores.Settings, ui_scale: float) -> void:
 	theme = Theme.new()
 	theme.default_font_size = int(16 * ui_scale)
 	var root := VBoxContainer.new()
+	_root = root
 	root.add_theme_constant_override("separation", int(8 * ui_scale))
 	add_child(root)
 	var title := Label.new()
@@ -61,12 +65,33 @@ func _ready() -> void:
 
 ## Keeps the controls clear of the notch and curved corners (screen pixels per side), and the list in the middle of a wide screen.
 func set_insets(left: int, top: int, right: int, bottom: int) -> void:
-	var pad := 8.0 * _ui_scale
+	_insets = Vector4i(left, top, right, bottom)
+	var pad := (20.0 if _bare else 8.0) * _ui_scale
 	var spare := maxf(0.0, get_viewport_rect().size.x - left - right - WIDEST * _ui_scale) / 2.0
 	_style.content_margin_left = left + maxf(pad, spare)
 	_style.content_margin_right = right + maxf(pad, spare)
-	_style.content_margin_top = top + pad
-	_style.content_margin_bottom = bottom + pad
+	# What the list doesn't need of the height is left above and below.
+	var needs := _root.get_combined_minimum_size().y + _col.get_combined_minimum_size().y
+	var over := maxf(0.0, get_viewport_rect().size.y - top - bottom - 2.0 * pad - needs) / 2.0 if _bare else 0.0
+	_style.content_margin_top = top + pad + over
+	_style.content_margin_bottom = bottom + pad + over
+
+
+## Whether somebody else draws what is behind the list ([SettingsView], over the beach): then it only takes the room it needs.
+func stand_on(other: bool) -> void:
+	_bare = other
+	if other:
+		_style.bg_color = Color.TRANSPARENT
+		# A longer list, or lines that break, need more room.
+		_col.minimum_size_changed.connect(func() -> void:
+			if is_inside_tree():
+				set_insets(_insets.x, _insets.y, _insets.z, _insets.w)
+		, CONNECT_DEFERRED)
+
+
+## Where title, list and button are.
+func content_rect() -> Rect2:
+	return _root.get_global_rect()
 
 
 func rebuild() -> void:

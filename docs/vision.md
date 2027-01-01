@@ -211,7 +211,7 @@ truth; propose changes via PR, don't silently diverge.
 - It fades in from black, then the name (`assets/ui/faethorne.json`, its own lettering), then the menu on the sand; a tap brings the menu at
   once. After the first time since the app started everything is there right away (Claude's call). When a game starts, picture and
   sound fade out.
-- Every screen before the game (new game, hero, name, hero cards) stands in the middle over the same living scene (David), on dark
+- Every screen before the game (new game, hero, name, hero cards, settings) stands in the middle over the same living scene (David), on dark
   see-through panels: `PixelScreen.backdrop` and `_draw_panel`. `main.gd` hands the scene from one screen to the next, so waves and
   storm go on. The game's name shows on the title only (David). BOT RUNS keeps its plain background.
 - Flashes are at least 0.5 s apart, for players who can't take flicker.

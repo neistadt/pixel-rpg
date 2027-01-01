@@ -17,6 +17,7 @@ func _ready() -> void:
 	_sound = SoundFx.new(JSON.stringify({"pickup": all["pickup"]}))
 	add_child(_sound)
 	_panel = SettingsPanel.new(_settings, ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
+	_panel.stand_on(backdrop != null)
 	_panel.closed.connect(func() -> void: back_requested.emit())
 	_panel.changed.connect(_lay_out)
 	_panel.volume_tried.connect(func() -> void: _sound.play("pickup"))
@@ -29,11 +30,25 @@ func _ready() -> void:
 
 func _lay_out() -> void:
 	_sound.set_volume(_settings.sound, _settings.sfx_volume)
+	if backdrop != null:
+		backdrop.sound.set_volume(_settings.sound, _settings.sfx_volume)
 	var size := Vector2i(get_viewport_rect().size)
 	var system := DisplayServer.get_display_safe_area() if OS.has_feature("mobile") else Rect2i(Vector2i.ZERO, size)
 	var safe := ControlsLayout.safe_rect(size.x, size.y, system, _settings.edge_margin)
 	_panel.set_insets(safe.position.x, safe.position.y, size.x - safe.end.x, size.y - safe.end.y)
 
 
+func _process(delta: float) -> void:
+	super(delta)
+	# A layer doesn't take it over from here.
+	_panel.modulate.a = self_modulate.a
+
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), c_background)
+	_draw_background()
+	_draw_panel(_panel.content_rect().grow(8.0 * _panel_unit()), _panel_unit())
+
+
+func _panel_unit() -> float:
+	var size := get_viewport_rect().size
+	return maxf(1.0, floorf(minf(size.x, size.y) / 180.0))
