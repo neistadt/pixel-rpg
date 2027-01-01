@@ -4744,6 +4744,7 @@ func _stage_drops(after: float) -> void:
 		p.aim = Vector2(0, -1)
 		p.hp = 2
 		_world.arrows_left = 0 if _weapon.ranged else 3
+		_world.magic.mana = 15.0
 		var slime := Actors.Enemy.new(_world.def_by_id("slime"), p.x + 22.0, p.y - 40.0)
 		slime.stun = 10.0
 		_world.enemies.append(slime)
@@ -4754,7 +4755,7 @@ func _stage_drops(after: float) -> void:
 		brute.drop_chance = 1.0
 		_world.drop_loot(brute, at)
 		brute.drop_chance = chance
-		for spot: Array in [[0, Vector2(-34.0, -30.0)], [1, Vector2(20.0, -22.0)]]:
+		for spot: Array in [[0, Vector2(-34.0, -30.0)], [2 if _world.uses_mana() else 1, Vector2(20.0, -22.0)]]:
 			var k := Actors.Pickup.new(_pickup_defs[int(spot[0])], p.x + (spot[1] as Vector2).x, p.y + (spot[1] as Vector2).y, Vector2.ZERO, 0.0, 0.0)
 			k.landed = true
 			k.age = 1.0
@@ -4912,7 +4913,7 @@ func _draw_boss_door() -> void:
 
 ## The boss's health across the top of the screen while you fight it: grey for the shell,
 ## green for the slime inside.
-## Top left: the health bar with "HP 3/5" inside it and the thinner stamina bar under it.
+## Top left: the health bar with "HP 3/5" inside it, with a staff or wand in hand the blue mana bar, and the stamina bar.
 ## Tired, the stamina bar turns orange and blinks while it waits to refill.
 func _draw_vitals(u: float) -> void:
 	var p := _world.player
@@ -4932,11 +4933,12 @@ func _draw_vitals(u: float) -> void:
 	PixelText.draw(_hud, _font, label, Vector2(tx + u, ty + u), u, c_outline)
 	PixelText.draw(_hud, _font, label, Vector2(tx, ty), u, c_white)
 	var below := y + hp_h + u * 3.0
+	if tuning().magic_mana and _weapon.magic:
+		# Right under the health (David), blue. Its frame lights up when there is too little for a spell.
+		_draw_meter(Rect2(x, below, w, u * 4.0), _world.magic.mana / Magic.MOST_MANA, MagicLook.MANA, u, c_white if _world.magic.refused > 0.0 else c_outline)
+		below += u * 7.0
 	if tuning().stamina_enabled:
 		_draw_stamina(x, below, w, u)
-		below += u * 7.0
-	if tuning().magic_mana and _weapon.magic:
-		_draw_meter(Rect2(x, below, w, u * 4.0), _world.magic.mana / Magic.MOST_MANA, MagicLook.WARD[2], u)
 		below += u * 7.0
 	_draw_level(x, below, w, u)
 	below += u * 10.0
@@ -5167,7 +5169,7 @@ func _draw_gains() -> void:
 		var t := g.age / g.lasts
 		var rise := roundf(10.0 * sqrt(t))
 		var fade := 1.0 - clampf((t - 0.6) / 0.4, 0.0, 1.0)
-		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange, Actors.Gain.Kind.GOOD: c_slime_light}.get(g.kind, c_gold)
+		var color: Color = {Actors.Gain.Kind.HEAL: c_shadow, Actors.Gain.Kind.XP: c_debug, Actors.Gain.Kind.CRIT: c_orange, Actors.Gain.Kind.GOOD: c_slime_light, Actors.Gain.Kind.MANA: MagicLook.MANA}.get(g.kind, c_gold)
 		var pos := Vector2(floorf(g.x - PixelText.width(_font, g.text) / 2.0), -(g.y + rise + _font.height))
 		PixelText.draw(self, _font, g.text, pos + Vector2(1, 1), 1.0, Color(c_outline, fade))
 		PixelText.draw(self, _font, g.text, pos, 1.0, Color(color, fade))
@@ -6889,7 +6891,7 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 	for sh: Actors.Shot in _world.shots:
 		_add_light(lights, Vector2(sh.x, sh.y), 16.0 + sh.size * 2.0, _element_light("slime") * 0.8, origin, s)
 	for k: Actors.Pickup in _world.pickups:
-		var glow := Color(0.5, 0.18, 0.2) if k.def.heal > 0 else Color(0.45, 0.38, 0.22)
+		var glow := Color(0.5, 0.18, 0.2) if k.def.heal > 0 else Color(0.15, 0.32, 0.6) if k.def.mana > 0 else Color(0.45, 0.38, 0.22)
 		_add_light(lights, Vector2(k.x, k.y + k.z + 3.0), 14.0, glow, origin, s)
 	for ar: Actors.Arrow in _world.arrows:
 		if ar.element != "none":

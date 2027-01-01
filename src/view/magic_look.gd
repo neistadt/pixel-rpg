@@ -9,6 +9,7 @@ const FIRE: Array[Color] = [Color("#f4f4f4"), Color("#ffcd75"), Color("#ef7d57")
 const ZAP: Array[Color] = [Color("#ffffff"), Color("#ffe9a8"), Color("#73eff7")]
 const EDGE := Color("#3b5dc9")
 const BUBBLE := Vector2(13.0, 15.0)
+const MANA := Color("#41a6f6")
 ## A spell that can't be cast yet: its slice, and the part of it that has recharged.
 const GREY := Color("#45464d")
 const GREY_LIT := Color("#6d6e76")

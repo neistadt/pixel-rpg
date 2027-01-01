@@ -17,7 +17,9 @@ const DELAY := 0.3
 static func drop(w: GameWorld, def: EnemyDef, at: Vector2) -> void:
 	var t := w.tuning()
 	var rng := w.rng()
-	var got := Loot.roll(def, w.loot_need(), w.pickup_defs, t.drop_rate_factor, t.drop_need_boost, rng)
+	var need := w.loot_need()
+	var got := Loot.roll(def, need, w.pickup_defs, t.drop_rate_factor, t.drop_need_boost, rng)
+	got.append_array(Loot.roll_mana(def, need, w.pickup_defs, t.mana_drops, t.drop_rate_factor, t.drop_need_boost, rng))
 	var start := rng.randf() * TAU
 	for i: int in got.size():
 		var angle := start + TAU * i / got.size() + rng.randf_range(-0.4, 0.4)
@@ -77,7 +79,9 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	var p := w.player
 	var heal := mini(k.def.heal, p.max_hp - p.hp)
 	var more := mini(k.def.arrows, w.quiver_size() - w.arrows_left)
-	if heal <= 0 and more <= 0:
+	var mana := minf(k.def.mana, Magic.MOST_MANA - w.magic.mana) if w.uses_mana() else 0.0
+	# A bottle isn't wasted on the last drop missing.
+	if heal <= 0 and more <= 0 and mana < 1.0:
 		return false
 	p.hp += heal
 	w.arrows_left += more
@@ -90,6 +94,11 @@ static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 		w.log_event("hero picks up %s, arrows %d->%d" % [k.def.id, w.arrows_left - more, w.arrows_left])
 		w.note("pickup", k.def.id, more)
 		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % more, Actors.Gain.Kind.ARROWS))
+	if mana > 0.0:
+		w.magic.mana += mana
+		w.log_event("hero picks up %s, mana %d" % [k.def.id, roundi(w.magic.mana)])
+		w.note("pickup", k.def.id, roundi(mana))
+		w.gains.append(Actors.Gain.new(p.x, p.y + 10.0, "+%d" % roundi(mana), Actors.Gain.Kind.MANA))
 	return true
 
 

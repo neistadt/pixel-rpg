@@ -177,7 +177,8 @@ func _tab_magic() -> void:
 		visible = false))
 	_toggle("Mana instead of cooldowns", "magic_mana")
 	_slider("Cooldowns (x each spell's)", 0.0, 3.0, 0.1, "spell_cooldown")
-	_slider("Mana back per second (of 100)", 1.0, 40.0, 1.0, "mana_refill")
+	_slider("Mana back per second (of 100)", 0.0, 20.0, 0.5, "mana_refill")
+	_slider("Mana bottles (times as often as other drops)", 0.0, 10.0, 0.5, "mana_drops")
 	_slider("Hits a ward takes", 1.0, 10.0, 1.0, "ward_hits")
 	_slider("Game speed while the wheel is open (1 = no slow motion)", 0.1, 1.0, 0.05, "wheel_slow_motion")
 

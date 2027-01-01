@@ -671,7 +671,9 @@ truth; propose changes via PR, don't silently diverge.
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
   of hits (TUNE, 3) before it shatters (David). Every hero knows all of them for now; what is in the slots is picked on
   the Spells screen of the character menu, which is there once they have a staff or a wand. Those can't be found yet: TUNE
-  "Magic" hands them out. Open question there: a cooldown per spell (David's pick of Dec 17, the default) or mana.
+  "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
+  staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
+  enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
   Poses `magic...` of `scripts/screenshot.sh`.
 - Quiver: holds TUNE "Quiver size" arrows (20); every shot spends one, an empty bow can't draw
   and its count under the stamina bar blinks (TUNE toggle: empty quiver swaps to melee, off).

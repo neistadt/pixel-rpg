@@ -90,6 +90,7 @@ func test_fire_bolt_flies_bursts_and_burns() -> void:
 
 func test_cooldown_and_tap() -> void:
 	var w := _world()
+	w.tuning().magic_mana = false
 	_foe(w, 60.0, 0.0)
 	check(w.magic.cast(w, "frost_ring"), "cast")
 	check(w.enemies[0].stun <= 0.3, "not yet there")
@@ -103,10 +104,9 @@ func test_cooldown_and_tap() -> void:
 	check(w.magic.cast(w, "frost_ring"), "TUNE: no cooldowns")
 
 
-func test_mana_instead() -> void:
+func test_mana() -> void:
 	var w := _world()
 	_foe(w, 60.0, 0.0)
-	w.tuning().magic_mana = true
 	w.tuning().mana_refill = 10.0
 	var casts := 0
 	for _i: int in 6:
@@ -114,12 +114,41 @@ func test_mana_instead() -> void:
 		if w.magic.cast(w, "frost_ring"):
 			casts += 1
 	eq(casts, 2, "35 of 100 each")
+	check(not w.magic.is_ready("frost_ring", w.tuning()) and w.magic.is_ready("fire_bolt", w.tuning()), "30 left are enough for a fire bolt only")
 	_run(w, 1.0)
 	near(w.magic.mana, 40.0, 1.0, "comes back")
 
 
+func test_mana_bottles() -> void:
+	var w := _world()
+	w.pickup_defs = PickupDef.parse_all(asset("content/pickups.json"))
+	w.tuning().mana_refill = 0.0
+	w.magic.mana = 10.0
+	var foe := _foe(w, 300.0, 0.0).def
+	var rng := w.rng()
+	var bottles := 0
+	for _i: int in 400:
+		for p: PickupDef in Loot.roll(foe, w.loot_need(), w.pickup_defs, 1.0, 1.0, rng):
+			check(p.mana == 0, "not among the others")
+		bottles += Loot.roll_mana(foe, w.loot_need(), w.pickup_defs, 3.0, 1.0, 1.0, rng).size()
+	check(bottles > 400 * foe.drop_chance * 3.0, "bottles, oftener with little left: %d" % bottles)
+	var bottle: PickupDef = w.pickup_defs.filter(func(p: PickupDef) -> bool: return p.mana > 0)[0]
+	var lies := Actors.Pickup.new(bottle, w.player.x, w.player.y, Vector2.ZERO, 0.0, 0.0)
+	lies.age = 1.0
+	w.pickups.append(lies)
+	_run(w, 0.1)
+	near(w.magic.mana, 35.0, 0.1, "drunk")
+	eq(w.pickups.size(), 0, "gone")
+	w.magic.mana = Magic.MOST_MANA
+	check(w.loot_need().of(bottle) <= 0.0, "none with plenty")
+	var sword := _world("short_sword")
+	sword.magic.mana = 0.0
+	check(sword.loot_need().of(bottle) <= 0.0, "none for who has no staff")
+
+
 func test_lightning_jumps() -> void:
 	var w := _world()
+	w.tuning().magic_mana = false
 	for i: int in 5:
 		_foe(w, 50.0 + i * 40.0, 0.0)
 	check(w.magic.cast(w, "lightning"), "cast")
@@ -135,6 +164,7 @@ func test_lightning_jumps() -> void:
 
 func test_ward_shatters() -> void:
 	var w := _world()
+	w.tuning().magic_mana = false
 	var hp := w.player.hp
 	w.magic.cast(w, "ward")
 	eq(w.magic.ward, 3, "TUNE's hits")
@@ -183,6 +213,7 @@ func test_thumbs_cast_the_same() -> void:
 	var a := _world()
 	var b := _world()
 	for w: GameWorld in [a, b]:
+		w.tuning().magic_mana = false
 		_foe(w, 60.0, 0.0)
 		_foe(w, 90.0, 10.0)
 	a.press_attack()
