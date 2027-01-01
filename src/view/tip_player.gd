@@ -124,6 +124,8 @@ func _start(w: GameWorld) -> void:
 			w.gear.second_active = false
 		else:
 			w.gear.carry("short_sword", "bow")
+		if not w.gear.arrows_equipped():
+			w.gear.arrow_index = 0
 	elif not s.bare:
 		# The moves are a sword's.
 		if not _take_sword(w.gear):
@@ -131,6 +133,7 @@ func _start(w: GameWorld) -> void:
 	if s.shield and not w.gear.shield_equipped():
 		w.gear.take_shield(Mission.SHIELD)
 	w.gear.give_to(w)
+	w.arrows_left = w.quiver_size()
 	w.gear_changed = w.gear_changed or w.weapon.id != had
 	for f: TipDef.Thing in s.foes:
 		var foe := w.def_by_id(f.id)
