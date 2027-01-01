@@ -1108,16 +1108,6 @@ func keep_game() -> void:
 		land.keep(game)
 
 
-## Which seed a new game starts from: a forced one (dev screenshots), else the last world
-## again when the title says REPLAY and there is one, else [param fresh].
-static func start_seed(forced: int, same_world: bool, last: int, fresh: int) -> int:
-	if forced != 0:
-		return forced
-	if same_world and last > 0:
-		return last
-	return fresh
-
-
 ## The seed the outdoors is made from, and its size in cells.
 func outdoor_seed() -> int:
 	return _seed + OUTDOOR_SEED_OFFSET

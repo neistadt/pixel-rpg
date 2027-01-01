@@ -14,7 +14,7 @@ Players sign in, and **without that shaking does nothing** (David, Dec 24 and 25
 [`pixel-rpg-server`](https://github.com/neistadt/pixel-rpg-server) keeps the reports. David approves, names,
 blocks and signs out players on its page, and gets in with his own GitHub login.
 
-1. Settings (top right on the title, or in the menu behind the hero's face), "Sign in": the phone makes up its pass and shows four letters. The browser opens with the pass's fingerprint only.
+1. Settings (on the title, or in the menu behind the hero's face), "Sign in": the phone makes up its pass and shows four letters. The browser opens with the pass's fingerprint only.
 2. The player signs in there with Google or GitHub, or types a code that David made for them on the server's page (one phone, a week), and says that the letters are the same, so that nobody approves somebody else's phone.
 3. Back in the game it asks the server whether the pass counts now. A new player waits for David, unless they had a code; their reports wait
    on the phone.
@@ -31,7 +31,7 @@ published open only for David and Claude's key. If Netlify pauses the server, th
 
 ## Who gets the dev tools
 
-TUNE, GEAR, LOG, the debug map and overlay, BOT RUNS and the app report are only for David and whom he gives them to on the server's page (David,
+TUNE, GEAR, LOG, the debug map and overlay, and "Debug" in the settings (seed, app report, bot runs, a crash on purpose) are only for David and whom he gives them to on the server's page (David,
 Dec 31: others play the game now). `DevTools` remembers on the phone what the server said:
 
 - When somebody signs in, and in the answer to every report. The game never asks just because it is opened (David), so it works offline, and taking the
@@ -43,8 +43,8 @@ Dec 31: others play the game now). `DevTools` remembers on the phone what the se
 
 ## Crashes
 
-When the app is opened after a crash it asks once, with one button to send a report (David, Dec 25); later the title's "CRASHED - SEND REPORT"
-does the same. Only signed in, like shaking. Nobody has to describe or paste anything.
+When the app is opened after a crash it sends a report by itself, as a bug, and says so in a line (David, Jan 1; before that it asked). Only
+signed in, like shaking; the settings say that it does. Nobody has to describe or paste anything.
 
 - While somebody plays, [PlayBackup] writes what [PlayRecorder] keeps to `user://last_play`: a snapshot every 2 s, and the thumbs of every step
   before it is played. Two files take turns (a few hundred KB each). They go away when the game is left; after a crash they count only
@@ -53,7 +53,7 @@ does the same. Only signed in, like shaking. Nobody has to describe or paste any
   can crash the same way. There is no picture of the screen. The issue names the build that crashed, not the one that sent it.
 - The log of every process begins with its build and number, and says which screen came on. A native trace has no names for the calls inside the engine;
   `crash.txt` has their addresses, the libraries' build ids and what every thread did.
-- `scripts/screenshot.sh /tmp/crash.png 1080x2404 --title --crashed` shows the question. On a device: `adb shell kill -SEGV <pid>` crashes it.
+- To try it: Settings, "Debug", "Crash the game" (two taps), from the title or in a game, then open the app again. Or `adb shell kill -SEGV <pid>`.
 
 ## Go through them
 
@@ -87,6 +87,7 @@ does the same. Only signed in, like shaking. Nobody has to describe or paste any
 | `log.txt` | what the engine wrote since the app was opened, errors above all |
 | `crash.txt` | after a crash, instead of the picture: Android's trace of it with every thread, and the app report |
 
+Every report, also an idea and one from outside a game, says build and seed (David, Jan 1).
 Another file is one more line in `BugReporter.write`; the server takes up to 8 (`.webp`, `.run`, `.json`, `.txt`).
 
 `bug.run` is a [RunRecording], the format of the bot runs, with `info.kind` "report", made by [PlayRecorder] (`src/bots/play_recorder.gd`). While
@@ -101,5 +102,5 @@ menu, and at the moment of the report. On the same machine it plays back exactly
 
 ## Code
 
-`ShakeDetector` (how hard: Settings, 0 = never), `BugReport` (writes the issue), `CrashReport`, `BugSender` and `ReportPass`, in `src/report/`; `BugReporter`, `BugReportView` and `CrashReportView` in `src/view/`.
+`ShakeDetector` (how hard: Settings, 0 = never), `BugReport` (writes the issue), `CrashReport`, `BugSender` and `ReportPass`, in `src/report/`; `BugReporter` and `BugReportView` in `src/view/`.
 `scripts/screenshot.sh ... --report-bug=900` shows the popup over a keyboard 900 px high.

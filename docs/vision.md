@@ -31,7 +31,7 @@ truth; propose changes via PR, don't silently diverge.
   template by sex, boots, clothes, hair; later armor, facial hair, makeup, tattoos) and
   fills their letters from swappable color ramps (skin, hair, cloth), so recolors are free.
   Creation (`assets/characters/creation.json`; David, Dec 22: its own step (`HeroView`) after NEW
-  GAME or REPLAY, never on the title; CONTINUE resumes the previous hero; its name is picked there too): the player picks male or female and a race
+  GAME, never on the title; CONTINUE shows the heroes there are; its name is picked there too): the player picks male or female and a race
   (human, elf, orc); the rest is rolled from pools (hair style, brows, eyes, nose, mouth or
   orc tusks, skin, hair and cloth colors), with REROLL. Humans use natural skin tones, elves
   magical palettes and long ears, orcs green/grey/red palettes and tusks. Sex, race and the
@@ -207,13 +207,16 @@ truth; propose changes via PR, don't silently diverge.
   every flash the outline of a small boat with somebody in it, bobbing (`TitleSceneView`; its times are `assets/ui/title_scene.json`).
   Beach, grass and the water close by have natural colors; the purple dark belongs to the distance.
 - The outline stays vague, so it can be any hero, and leads over to the storm a new game opens with. So the title no longer shows
-  the last hero walking (Claude's call); who goes on is written over CONTINUE.
+  the last hero walking (Claude's call).
 - It fades in from black, then the name (`assets/ui/faethorne.json`, its own lettering), then the menu on the sand; a tap brings the menu at
   once. After the first time since the app started everything is there right away (Claude's call). When a game starts, picture and
   sound fade out.
 - Every screen before the game (new game, hero, name, hero cards, settings) stands in the middle over the same living scene (David), on dark
   see-through panels: `PixelScreen.backdrop` and `_draw_panel`. `main.gd` hands the scene from one screen to the next, so waves and
   storm go on. The game's name shows on the title only (David). BOT RUNS keeps its plain background.
+- As little on it as most games have (David, Jan 1): CONTINUE, which shows the heroes, the one played last first; NEW GAME; SETTINGS under
+  them; WHAT'S NEW small at the top; the build in fine print, in the middle and away from the round corners. An update button only when
+  there is an update. Seed, app report and bot runs are under "Debug" in the settings, for [DevTools] only.
 - WHAT'S NEW (David, Jan 1): everything that changed since the player last opened it, to scroll through, however many updates they
   skipped. Claude's calls: older changes stay readable under the new ones, and a new player starts with nothing unread.
 - Flashes are at least 0.5 s apart, for players who can't take flicker.
@@ -261,8 +264,7 @@ truth; propose changes via PR, don't silently diverge.
   `assets/content/world.json`. Built so far: the plan and its preview (TUNE Worldgen, with all
   sizes and amounts as sliders). WALK in the preview goes into that world. A new game starts
   on its beach (David, Dec 22); TUNE Worldgen "Start on the beach" off brings back the old
-  dungeon with its own outdoors, for testing. REPLAY on the title goes back to the beach of the
-  same world, with its land and map as they were left.
+  dungeon with its own outdoors, for testing. There is no starting over in the same world (David, Jan 1: no REPLAY button).
 - Walking in it (David, Dec 22: it must run smoothly, everywhere must be walkable, and land you
   come back to must be the same):
   - `LandMaker` makes 32x32-tile chunks from the plan, the same in any order. Inside a chunk all
@@ -282,16 +284,15 @@ truth; propose changes via PR, don't silently diverge.
   bosses beaten, which stay dead. Saved when the app is hidden, when you leave the game, when a boss
   falls and every 10 seconds; the file before the newest is kept in case that one breaks. Living enemies
   and loot on the floor are new after closing the game; killed ones stay dead. Gear is saved for all games together.
-  REPLAY starts over in the same world, bosses included, and replaces its saved game. The old
-  dungeon start isn't saved.
+  The old dungeon start isn't saved.
 - Heroes and their names (David, Dec 27 and 31): a hero is given a name when made (typed, up to 12 letters, or suggested to fit
   the race); one from before is asked for it when played again. It is saved with the look. People call the hero a stranger until they
   introduce themselves, which is an answer in the talk: the first neighbor's household, and each shopkeeper (`Acquaintances`,
   `docs/quests.md`). Whoever passes by in the street never learns it yet. Bots have no name.
-- HEROES on the title (`HeroesView`; David, Dec 27): a card for each hero with name, level, place, when they were played, and
-  UP TO DATE or OLDER WORLD. A world only counts as older when it lacks something that only new worlds get: **add an entry to
+- CONTINUE on the title shows the heroes (`HeroesView`; David, Dec 27 and Jan 1), the one played last first: a card for each with name, level,
+  place, when they were played, and OUT OF DATE if their world is (nothing if not). A world only counts as older when it lacks something that only new worlds get: **add an entry to
   `assets/content/world_changes.json` with every such change** (`WorldAge`). DELETE on a card asks first. The hero step says
-  whose world a new game or REPLAY costs. Moving a hero to a new world comes later.
+  whose world a new game costs. Moving a hero to a new world comes later.
 - Old worlds (David, Dec 22): the last 5 played are kept; starting a new game deletes the ones
   played longest ago (`LandStore.forget_worlds`). TUNE Worldgen "Saved worlds to keep", 0 = all.
 - Size (David, Dec 24: twice as wide): about 10 minutes to walk across, 4096 tiles, some 70 to 80 zones; TUNE
@@ -302,7 +303,7 @@ truth; propose changes via PR, don't silently diverge.
   - Each land has 4 to 5 towns and one capital, far from the coast where the hero wakes up. A town is a place in the
     plan (`town`, `capital`, with its own name): 72x64 tiles of level, dry, bare ground (`WorldPlan.site_of`).
   - The hero washes ashore at the edge of their own race's land. Every race has its start in every world
-    (`WorldPlan.origins`), so REPLAY with another race begins on another beach of the same world. The land is the same
+    (`WorldPlan.origins`), so each race has its own beach in the same world. The land is the same
     for all; difficulty counts from each start.
   - The first town is 600 to 1100 tiles on foot from the start. A road leads there from the first beach, past the first
     neighbor's (`Homestead.branch` joins the two).
@@ -736,7 +737,7 @@ truth; propose changes via PR, don't silently diverge.
 - Beaten enemies and animals give XP (`xp` in their data, about their hit points plus how dangerous
   they are); enough of it is a new level. All of it is `Leveling`: level, XP toward the next one,
   and all XP ever earned, kept apart so that death can later take back what was earned since a
-  checkpoint without ever costing a level. Saved with the game; a new game or REPLAY starts at 1.
+  checkpoint without ever costing a level. Saved with the game; a new game starts at 1.
 - Pace (David: 15 to 20 hours for a playthrough, quick early levels and slower later ones): level n
   takes 30 x n^1.5 XP, 50 levels at most. A first guess until zones and enemies have levels; TUNE
   "Levels" has it all as sliders.

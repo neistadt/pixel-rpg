@@ -3,6 +3,8 @@ extends PixelScreen
 ## The player's settings ([SettingsPanel]) as a screen of its own, from SETTINGS on the title.
 
 signal back_requested
+## The bots' recorded runs, from the debug settings.
+signal runs_requested
 
 ## Dev screenshots: the size of a phone's controls.
 var ui_scale_override: float = 0.0
@@ -18,6 +20,7 @@ func _ready() -> void:
 	add_child(_sound)
 	_panel = SettingsPanel.new(_settings, ui_scale_override if ui_scale_override > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
 	_panel.stand_on(backdrop != null)
+	_panel.runs_wanted.connect(func() -> void: runs_requested.emit())
 	_panel.closed.connect(func() -> void: back_requested.emit())
 	_panel.changed.connect(_lay_out)
 	_panel.volume_tried.connect(func() -> void: _sound.play("pickup"))

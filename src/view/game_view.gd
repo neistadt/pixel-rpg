@@ -489,7 +489,7 @@ func _ready() -> void:
 		push_error("Bad dungeons: " + PixelAssets.last_error)
 	else:
 		_load_texture("stairs", "res://assets/sprites/stairs/%s.json" % _dungeon_defs[0].stairs_look, {})
-	var seed_value := GameWorld.start_seed(map_seed, _settings.same_world, _settings.world_seed, fresh_seed()) if resume == null else resume.world_seed
+	var seed_value := resume.world_seed if resume != null else map_seed if map_seed != 0 else fresh_seed()
 	if replay != null:
 		seed_value = replay.world_seed
 	_remember_seed(seed_value)
@@ -980,9 +980,6 @@ func _plan_world(seed_value: int) -> void:
 	var options := WorldPlanner.Options.from_tuning(tuning())
 	# A live bot's world is never stored.
 	var folder := resume.folder if resume != null else "" if live_bot != null else LandStore.folder_for(seed_value, options)
-	# REPLAY means that very world, whatever sizes new ones get by now.
-	if resume == null and live_bot == null and _settings.same_world and LandStore.seed_of(_settings.world_folder) == seed_value and FileAccess.file_exists(_settings.world_folder.path_join(LandStore.PLAN_FILE)):
-		folder = _settings.world_folder
 	_plan_folder = folder
 	_progress = null if folder != "" and FileAccess.file_exists(folder.path_join(LandStore.PLAN_FILE)) else WorldPlanner.Progress.new()
 	var progress := _progress
@@ -1819,7 +1816,7 @@ static func fresh_seed() -> int:
 	return randi_range(1, 999_999)
 
 
-## Saves the seed as the last world played, for the title's REPLAY and COPY (not in
+## Saves the seed as the last world played, for the debug settings and reports (not in
 ## dev screenshots or the CI smoke run, which shouldn't touch the saved settings).
 func _remember_seed(seed_value: int) -> void:
 	if smoke or map_seed != 0 or replay != null:

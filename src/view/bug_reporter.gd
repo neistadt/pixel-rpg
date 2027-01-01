@@ -1,7 +1,7 @@
 class_name BugReporter
 extends Node
 ## Waits for the phone to be shaken, lets the player say what is wrong ([BugReportView]) while everything stands still,
-## and has the finished [BugReport] sent ([BugSender]). After a crash it offers to send a [CrashReport]. Without a [ReportPass] shaking does nothing at all (David, Dec 24).
+## and has the finished [BugReport] sent ([BugSender]). After a crash it sends a [CrashReport]. Without a [ReportPass] shaking does nothing at all (David, Dec 24).
 
 const GROUP := "bug_reporter"
 
@@ -18,7 +18,6 @@ var _view: BugReportView
 var _settings := Stores.Settings.new()
 ## What was on the screen when the phone was shaken.
 var _picture: Image = null
-var _crash_view: CrashReportView = null
 var sender := BugSender.new()
 var _has_pass: bool = ReportPass.read() != ""
 var _checking: bool = false
@@ -39,38 +38,16 @@ func _ready() -> void:
 	ReportPass.forget("user://github_key")
 	# What is left from last time.
 	finish_sign_in()
-	sender.send_all()
 	if _has_pass:
 		_look_for_crash(AppCrashReport.from_phone())
+	sender.send_all()
 
 
-## Did the app crash last time? Then its report is written now, before another game writes over what is left, and the player is asked once.
+## Did the app crash last time? Then its report is written now, before another game writes over what is left, and sent without asking (David, Jan 1).
 func _look_for_crash(ended: AppCrashReport) -> void:
 	if ended != null and CrashReport.is_new(ended) and CrashReport.keep(ended, AppCrashReport.phone_trace, build_number()):
-		ask_about_crash()
+		_say("The game crashed last time. Sending a report...")
 	PlayBackup.forget_all()
-
-
-## Is there a report of a crash that wasn't sent?
-func has_crash() -> bool:
-	return _has_pass and not BugReport.waiting(CrashReport.FOLDER).is_empty()
-
-
-func ask_about_crash() -> void:
-	if _crash_view != null:
-		return
-	_crash_view = CrashReportView.new(ui_scale if ui_scale > 0.0 else maxf(1.0, DisplayServer.screen_get_dpi() / 160.0))
-	_crash_view.closed.connect(func() -> void:
-		_crash_view.queue_free()
-		_crash_view = null
-		get_tree().paused = false
-	)
-	_crash_view.agreed.connect(func() -> void:
-		_say("Sending the crash report..." if CrashReport.let_go() else "The crash report could not be sent")
-		sender.send_all()
-	)
-	get_tree().paused = ui_scale <= 0.0
-	add_child(_crash_view)
 
 
 func _notification(what: int) -> void:
@@ -147,7 +124,7 @@ func _force() -> float:
 func open(keyboard: int = 0) -> void:
 	_make_view()
 	_view.keyboard_override = keyboard
-	if _view.visible or _crash_view != null:
+	if _view.visible:
 		return
 	_picture = get_viewport().get_texture().get_image()
 	var game: GameView = screen.call() as GameView
@@ -181,9 +158,6 @@ func _say(line: String) -> void:
 
 ## False if there was nothing to close.
 func close() -> bool:
-	if _crash_view != null:
-		_crash_view.closed.emit()
-		return true
 	if _view == null or not _view.visible:
 		return false
 	_view.close()
@@ -234,6 +208,7 @@ func write_idea(title: String, words: String, with_picture: bool) -> BugReport:
 func _facts(game: GameView) -> Dictionary:
 	return {
 		"Build": build_number(),
+		"World": "seed %d" % game.world_seed() if game != null and game.world() != null else BugReport.last_world(),
 		"Device": device(),
 		"Screen": "%s (%s)" % [str(DisplayServer.window_get_size()), _name_of(game)],
 	}
