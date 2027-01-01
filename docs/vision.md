@@ -477,6 +477,14 @@ truth; propose changes via PR, don't silently diverge.
     is stuck. The wand usually lands in the bag, as sword and bow are carried: the lesson about the inventory is about it, and comes again on
     each visit to the ice until it is carried. What the hero thinks there (words at their feet) says what to do, also without the tutorial, and never where
     the ice comes from. Worlds where the chest was opened before have no ice.
+  - Whoever walks past all that meets bow and magic on the way to the first big town, or there at the latest (David, Jan 1: very
+    difficult to skip accidentally). Beside the town road, some 30 to 80 tiles after the way from the first home joins it, the same hunter
+    camps for a hero without a bow (`HunterCamp`; they move only while nobody sees it, and the ruins stay the goal of whoever took on
+    the quest). Further on a carter's cart is frozen to the ground (`CartStop`): they give a willow wand to whoever has no magic, and fire
+    frees the cart (15 XP). The ice is the den's (`DenIce`), but steel never gets through. Both stand near the road, with open land around
+    them (`Homestead.find_road_stops`), also in worlds from before.
+    In town the hunter, then the carter, walk up to whoever still lacks a bow or magic and give them theirs (`TownCaller`). No is an
+    answer; they ask again on the next visit. Whoever has their own gets no second one. A world without a first neighbor has none of this.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
     hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
     screen's edge if the gate is out of sight.

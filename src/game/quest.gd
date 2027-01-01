@@ -163,9 +163,9 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 		"wears":
 			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.is_armored())
 		"has":
-			return w.gear != null and (w.gear.has_any("Shield") if id == "shield" else w.gear.owns_bow())
+			return w.gear != null and (w.gear.has_any("Shield") if id == "shield" else w.gear.has_magic() if id == "magic" else w.gear.owns_bow())
 		"holds":
-			return w.has_shield() if id == "shield" else w.weapon.ranged
+			return w.has_shield() if id == "shield" else w.weapon.magic if id == "magic" else w.weapon.ranged
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 		"knows":
@@ -320,7 +320,8 @@ func _give(w: GameWorld, id: String) -> void:
 	var kind := w.gear.kind_of(id)
 	if kind == Equipment.WEAPON or kind == "Quiver":
 		# One of each way to fight is enough.
-		if w.gear.owns_bow() if (w.gear.item(id) is WeaponDef and (w.gear.item(id) as WeaponDef).ranged) else w.gear.has_any("Quiver"):
+		var arm := w.gear.item(id) as WeaponDef
+		if w.gear.has_any("Quiver") if arm == null else w.gear.has_magic() if arm.magic else w.gear.owns_bow():
 			w.note("gift", "kept own instead of " + id)
 			return
 		if not w.gear.find(w, id):

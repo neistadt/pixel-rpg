@@ -137,6 +137,11 @@
     ], "patches": [
       {"ground": "short_grass", "at": [6.5, 5], "reach": [6.5, 5]},
       {"ground": "dirt", "at": [5.5, 4.5], "reach": [5, 3]}
+    ]},
+    "frozen_cart": {"size": [9, 6], "hero": [6, 2], "items": [
+      {"prop": "town_cart", "at": [2, 2]}, {"prop": "sack", "at": [1, 4]}, {"prop": "crate", "at": [7, 4]}, {"prop": "basket", "at": [0, 2]}
+    ], "patches": [
+      {"ground": "dirt", "at": [4.5, 3], "reach": [4.5, 2.6]}
     ]}
   },
   "cove": {

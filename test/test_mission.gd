@@ -1185,7 +1185,7 @@ func _shoot_pack(w: GameWorld) -> void:
 func test_the_hunter_gives_the_bow_and_marks_the_ruins() -> void:
 	var w := _at_camp()
 	eq(w.mission.goal(w), "hunter")
-	check(w.mission.near(w) == "hunter" and w.mission.hunter_has_news(w), "has something to say")
+	check(w.mission.near(w) == "hunter" and w.mission.has_news_from(w, "hunter"), "has something to say")
 	_tap(w)
 	_answer(w, "shoot")
 	_read(w)
@@ -1200,7 +1200,7 @@ func test_the_hunter_gives_the_bow_and_marks_the_ruins() -> void:
 	_read(w)
 	eq(w.mission.goal(w), "ruins")
 	eq(w.quests.mark(w).place.tile, w.map.home.arena())
-	check(not w.mission.hunter_has_news(w), "nothing new")
+	check(not w.mission.has_news_from(w, "hunter"), "nothing new")
 	var kinds := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
 	for row: String in ["hunter met search", "gift bow", "hunter asks", "hunter pack down", "mission marked ruins"]:
 		check(kinds.has(row), "logged: " + row)
@@ -1255,7 +1255,7 @@ func test_the_hunter_can_be_met_before_the_neighbor() -> void:
 	check(w.mission.hunter.is_down and not w.mission.quest.marked.has("ruins"), "no errand, no cross")
 	w.mission.quest.stage = "search"
 	w.mission.quest.mark(w, "hunter")
-	check(w.mission.goal(w) == "hunter" and w.mission.hunter_has_news(w), "but now they can tell")
+	check(w.mission.goal(w) == "hunter" and w.mission.has_news_from(w, "hunter"), "but now they can tell")
 	w.player.cooldown = 0.0
 	_tap(w)
 	_read(w)

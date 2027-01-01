@@ -68,11 +68,10 @@ func update(w: GameWorld) -> void:
 	# Not in the middle of a move.
 	if w.time < _quiet_until or w.player.holding or w.is_dashing() or w.swim.active and not w.swim.in_mud or w.ledge_hop >= 0.0 or w.player.hp <= 0:
 		return
-	var ice := w.mission.rescue.ice
-	var wand := ice.bagged(w)
-	if wand != "" and not ice.reminded and _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0:
+	var wand := w.mission.bagged(w)
+	if wand != "" and _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0:
 		# The way on needs it: once more on every visit, until they carry it.
-		ice.reminded = true
+		w.mission.reminded(w)
 		seen[GEAR] = true
 		wanted = GEAR
 		about = wand

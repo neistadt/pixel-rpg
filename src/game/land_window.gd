@@ -101,8 +101,9 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 		if home.has_camp():
 			if area.has_point(home.hunter):
 				map._solid[(home.hunter.y - area.position.y) * CELLS + home.hunter.x - area.position.x] = 1
+		for place: Rect2i in home.places():
 			# The pack is to be seen: no tree in front of the camp.
-			clear.append(home.camp_area().grow_side(SIDE_TOP, 3))
+			clear.append(place.grow_side(SIDE_TOP, 3))
 		clear.append(home.yard_area())
 		clear.append(home.house.behind())
 		clear.append(home.den.behind())

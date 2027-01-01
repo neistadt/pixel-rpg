@@ -38,6 +38,15 @@ const CAMP := Vector2i(13, 10)
 const CAMP_LOOKS: Array[int] = [14, 30]
 const CAMP_ROOM := 1
 const QUIET_CAMP := 16.0
+## Whoever follows the town road instead comes by the hunter and by a carter whose cart is frozen to the ground ([CartStop]):
+## so far past where the way from here joins it, as a share of what is left of the road, and at least and at most (tiles).
+const ROAD_CAMP: Array[float] = [0.3, 30.0, 80.0]
+const ROAD_CART: Array[float] = [0.62, 62.0, 170.0]
+## Not so close to the town, and tried so far on along the road, this far off it, and then further.
+const BEFORE_TOWN := 56.0
+const ROAD_TRIES: Array[float] = [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0, 40.0, 48.0]
+const ROAD_LOOKS: Array[int] = [8, 13]
+const CART := Vector2i(9, 6)
 const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
@@ -62,6 +71,13 @@ var camp: Vector2i = Vector2i.MAX
 var hunter: Vector2i = Vector2i.ZERO
 ## The camp was looked for already.
 var knows_camp: bool = false
+## The same by the road to town: the lower left tiles of both, where the hunter and the carter stand, and the frozen cart (tiles it stands on).
+var road_camp: Vector2i = Vector2i.MAX
+var road_hunter: Vector2i = Vector2i.ZERO
+var road_cart: Vector2i = Vector2i.MAX
+var carter: Vector2i = Vector2i.ZERO
+var cart: Rect2i = Rect2i()
+var knows_road: bool = false
 var house: HomeSite = null
 ## What still stands of the ruins, where the pet is.
 var den: HomeSite = null
@@ -94,11 +110,31 @@ func has_camp() -> bool:
 	return camp != Vector2i.MAX
 
 
+func has_road_camp() -> bool:
+	return road_camp != Vector2i.MAX
+
+
+func has_cart() -> bool:
+	return road_cart != Vector2i.MAX
+
+
+## The camps and the cart: wherever somebody waits for the hero on the way.
+func places() -> Array[Rect2i]:
+	var out: Array[Rect2i] = []
+	if has_camp():
+		out.append(camp_area())
+	if has_road_camp():
+		out.append(Rect2i(road_camp, CAMP))
+	if has_cart():
+		out.append(Rect2i(road_cart, CART))
+	return out
+
+
 ## Nothing else may be built on [param area].
 func reserves(area: Rect2i) -> bool:
 	if area.intersects(yard_area().grow(3)) or area.intersects(ruins_area().grow(3)):
 		return true
-	if has_camp() and area.intersects(camp_area().grow(3)):
+	if places().any(func(p: Rect2i) -> bool: return area.intersects(p.grow(3))):
 		return true
 	var wide := area.grow(3)
 	return (road + branch).any(func(t: Vector2i) -> bool: return wide.has_point(t))
@@ -115,7 +151,7 @@ func is_quiet(tile: Vector2i) -> bool:
 		return true
 	if Vector2(tile).distance_to(ruins_area().get_center()) < QUIET_HOME:
 		return true
-	if has_camp() and Vector2(tile).distance_to(camp_area().get_center()) < QUIET_CAMP:
+	if places().any(func(p: Rect2i) -> bool: return Vector2(tile).distance_to(p.get_center()) < QUIET_CAMP):
 		return true
 	for i: int in range(0, road.size(), 4):
 		if Vector2(tile).distance_to(road[i]) < QUIET_ROAD:
@@ -505,13 +541,38 @@ func find_camp(store: LandStore) -> void:
 	var spots := _spots()
 	var middle := spots[spots.size() / 2] if not spots.is_empty() else (yard_area().get_center() + ruins_area().get_center()) / 2
 	for reach: int in CAMP_LOOKS:
-		camp = _camp_near(store, middle, reach)
+		camp = _room_near(store, middle, reach, CAMP, 4)
 		if has_camp():
 			return
 
 
-func _camp_near(store: LandStore, middle: Vector2i, reach: int) -> Vector2i:
-	var room := CAMP + Vector2i.ONE * CAMP_ROOM * 2
+## Finds room for the hunter and the frozen cart beside [param great], the road to the first big town. Worlds from before
+## they were there get them, too.
+func find_road_stops(store: LandStore, great: PackedVector2Array) -> void:
+	knows_road = true
+	if great.size() < 2:
+		return
+	var from := RoadSigns._nearest(great, Vector2(branch[-1] if not branch.is_empty() else road[-1]))
+	var left := RoadSigns._length(great) - BEFORE_TOWN - from
+	road_camp = _beside(store, great, from, left, ROAD_CAMP, CAMP)
+	road_cart = _beside(store, great, from, left, ROAD_CART, CART)
+
+
+func _beside(store: LandStore, great: PackedVector2Array, from: float, left: float, far: Array[float], size: Vector2i) -> Vector2i:
+	for reach: int in ROAD_LOOKS:
+		for on: float in ROAD_TRIES:
+			var at := clampf(left * far[0], far[1], far[2]) + on
+			if at > left:
+				continue
+			var found := _room_near(store, Vector2i(RoadSigns._along(great, from + at)), reach, size, 1)
+			if found != Vector2i.MAX:
+				return found
+	return Vector2i.MAX
+
+
+## The lower left tile of [param size] free tiles as near to [param middle] as possible, with no road so close to them, or MAX.
+func _room_near(store: LandStore, middle: Vector2i, reach: int, size: Vector2i, off_road: int) -> Vector2i:
+	var room := size + Vector2i.ONE * CAMP_ROOM * 2
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach - room / 2, reach * 2 + room.x)
 	var options: Array[Vector3i] = []
 	for y: int in land.side - room.y:
@@ -523,22 +584,20 @@ func _camp_near(store: LandStore, middle: Vector2i, reach: int) -> Vector2i:
 		if not _is_level(land, Vector2i(o.y, o.z), room):
 			continue
 		var at := land.corner + Vector2i(o.y, o.z) + Vector2i.ONE * CAMP_ROOM
-		var area := Rect2i(at, CAMP).grow(4)
+		var area := Rect2i(at, size).grow(off_road)
 		if reserves(area) or (cove != null and cove.area().intersects(area)):
 			continue
 		if not store.towns_in(area).is_empty() or not store.dungeons_in(area).is_empty() or not store.waypoints_in(area).is_empty() or _has_road(store, area):
 			continue
-		if not way_on_foot(store, middle, at + CAMP / 2, 3.0).is_empty() or middle == at + CAMP / 2:
+		if not way_on_foot(store, middle, at + size / 2, 3.0).is_empty() or middle == at + size / 2:
 			return at
 	return Vector2i.MAX
 
 
 static func _has_road(store: LandStore, area: Rect2i) -> bool:
-	const S := LandChunk.SIZE
-	var trail := store.terrain.ground_index("road")
 	for y: int in range(area.position.y, area.end.y):
 		for x: int in range(area.position.x, area.end.x):
-			if store.chunk(LandChunk.of_tile(Vector2i(x, y))).ground[posmod(y, S) * S + posmod(x, S)] == trail:
+			if store.has_road_by(Vector2i(x, y), 0.0):
 				return true
 	return false
 
@@ -647,6 +706,15 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 		var place: SceneryDef.Scene = scenery.scenes["hunter_camp"]
 		hunter = camp + place.hero
 		_furnish(camp, place)
+	if has_road_camp():
+		var place: SceneryDef.Scene = scenery.scenes["hunter_camp"]
+		road_hunter = road_camp + place.hero
+		_furnish(road_camp, place)
+	if has_cart():
+		var place: SceneryDef.Scene = scenery.scenes["frozen_cart"]
+		carter = road_cart + place.hero
+		cart = Rect2i(road_cart + Vector2i(place.items[0].at), place.items[0].prop.size)
+		_furnish(road_cart, place)
 	var board := Scenery.Prop.new()
 	board.def = scenery.by_id("signpost")
 	board.at = Vector2(post)
@@ -706,7 +774,7 @@ func _path_in_yard() -> Array[Vector2i]:
 func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 	var room := Rect2i(window.origin, Vector2i(window.width, window.height))
 	var def := window.terrain
-	for area: Rect2i in [yard_area(), ruins_area(), camp_area()]:
+	for area: Rect2i in [yard_area(), ruins_area()] + places():
 		if not area.intersects(room):
 			continue
 		for y: int in area.size.y:
@@ -745,7 +813,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops), camp if knows_camp else null])
+	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops), camp if knows_camp else null, [road_camp, road_cart] if knows_road else null])
 
 
 static func _packed(tiles: Array[Vector2i]) -> PackedVector2Array:
@@ -776,4 +844,8 @@ static func from_bytes(bytes: PackedByteArray) -> Homestead:
 	if d.size() > 7 and d[7] is Vector2i:
 		h.camp = d[7]
 		h.knows_camp = true
+	if d.size() > 8 and d[8] is Array:
+		h.road_camp = d[8][0]
+		h.road_cart = d[8][1]
+		h.knows_road = true
 	return h if not h.road.is_empty() else null

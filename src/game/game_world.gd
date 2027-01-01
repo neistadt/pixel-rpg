@@ -568,7 +568,7 @@ func _update_arrows(dt: float) -> void:
 			if pots.smash(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) + map.origin):
 				_end_arrow(a)
 				break
-			if mission.rescue.ice.struck(self, Vector2(nx, ny), a.element):
+			if mission.ice_struck(self, Vector2(nx, ny), a.element):
 				_end_arrow(a)
 				break
 			if map.blocks_flight(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
@@ -1707,7 +1707,7 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 		landed = true
 	if pots.strike(self, dir, arc, reach):
 		landed = true
-	if mission.rescue.ice.swung(self, dir, arc, reach):
+	if mission.ice_swung(self, dir, arc, reach):
 		landed = true
 	return landed
 
@@ -3410,7 +3410,7 @@ func _punch() -> void:
 	woods.strike(self, dir, PUNCH_ARC, reach, 0)
 	if pots.strike(self, dir, PUNCH_ARC, reach):
 		landed = true
-	if mission.rescue.ice.swung(self, dir, PUNCH_ARC, reach):
+	if mission.ice_swung(self, dir, PUNCH_ARC, reach):
 		landed = true
 	if landed:
 		_impact(0.5)

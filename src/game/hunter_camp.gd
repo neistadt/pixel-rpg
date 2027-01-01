@@ -2,7 +2,7 @@ class_name HunterCamp
 extends RefCounted
 ## The hunter on the way to the ruins of the first mission (David, Jan 1: the choice between sword, bow and magic comes
 ## early). Whatever broke their arm is in there, so they can't draw their bow: the hero gets it, and cuts down the pack
-## that hangs in the tree, out of reach of a sword. What is said is in the quest; here is what happens. Part of [Mission].
+## that hangs in the tree, out of reach of a sword. Whoever takes the road to town without a bow finds them there instead. What is said is in the quest; here is what happens. Part of [Mission].
 
 const BOW := "bow"
 const ARROWS := "arrows"
@@ -22,9 +22,13 @@ const PAUSE := 0.7
 ## A reminder comes this often (s), and the hero may walk this far off (px) before it is over.
 const REMINDS := 6.0
 const LEAVES := 260.0
+## Nobody sees them move from so far away (tiles).
+const FAR_OFF := 26.0
 
 ## The hunter asked for it, and waits for the shot.
 var waits: bool = false
+## They camp beside the town road just now.
+var by_road: bool = false
 var is_down: bool = false
 ## Since the rope was cut (s), how many arrows flew, and when the next reminder is due.
 var since: float = INF
@@ -34,6 +38,7 @@ var _reminds_in: float = REMINDS
 
 func reset() -> void:
 	waits = false
+	by_road = false
 	is_down = false
 	since = INF
 	shots = 0
@@ -41,12 +46,36 @@ func reset() -> void:
 
 
 func is_here(w: GameWorld) -> bool:
-	return w.map.home != null and w.map.windowed and w.below == null and w.map.home.has_camp()
+	return w.map.home != null and w.map.windowed and w.below == null and tile(w.map.home) != Vector2i.MAX and not w.mission.caller.is_it("hunter")
+
+
+## Where the hunter's place is now (tile), or MAX.
+func tile(home: Homestead) -> Vector2i:
+	if by_road:
+		return home.road_hunter
+	return home.hunter if home.has_camp() else Vector2i.MAX
 
 
 ## Where the hunter stands (px on the map), or INF.
 func at(w: GameWorld) -> Vector2:
-	return Mission._spot(w, w.map.home.hunter) if is_here(w) else Vector2.INF
+	if w.mission.caller.is_it("hunter"):
+		return w.mission.caller.on_map(w)
+	return Mission._spot(w, tile(w.map.home)) if is_here(w) else Vector2.INF
+
+
+## They move camp while the hero is too far off to see it: to the town road ahead of a hero without a bow, and back.
+func _move_camp(w: GameWorld) -> void:
+	var home := w.map.home
+	if waits or w.gear == null or not home.has_road_camp():
+		return
+	var hero := Vector2(Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin)
+	var far := hero.distance_to(home.road_hunter)
+	if minf(far, hero.distance_to(home.hunter) if home.has_camp() else INF) < FAR_OFF:
+		return
+	var wants := not is_down and not w.gear.owns_bow() and far < minf(hero.distance_to(home.person), hero.distance_to(home.hunter) if home.has_camp() else INF)
+	if wants != by_road:
+		by_road = wants
+		w.note("hunter", "camps by the road" if by_road else "camps by the ruins")
 
 
 ## Where the pack is right now (its middle, px on the map).
@@ -65,8 +94,9 @@ func fallen() -> float:
 
 
 func _hangs_at(w: GameWorld) -> Vector2:
+	var camp := Vector2(tile(w.map.home))
 	for p: Scenery.Prop in w.map.home.props:
-		if p.def.id == TREE:
+		if p.def.id == TREE and p.at.distance_to(camp) < Homestead.CAMP.x:
 			return (p.at - Vector2(w.map.origin)) * GridPhysics.TILE + HANGS
 	return Vector2.INF
 
@@ -109,6 +139,8 @@ func shot(w: GameWorld) -> void:
 
 
 func update(w: GameWorld, dt: float) -> void:
+	if w.map.home != null and w.map.windowed and w.below == null:
+		_move_camp(w)
 	if not is_here(w):
 		return
 	if is_down and since < INF:
@@ -126,7 +158,7 @@ func update(w: GameWorld, dt: float) -> void:
 	if not waits:
 		_reminds_in -= dt
 		var m := w.mission
-		if _reminds_in <= 0.0 and m.bark_left <= 0.0 and m.talk == null and m.hunter_has_news(w) and at(w).distance_to(Vector2(w.player.x, w.player.y)) < Mission.HEAR_REACH:
+		if _reminds_in <= 0.0 and m.bark_left <= 0.0 and m.talk == null and m.has_news_from(w, "hunter") and at(w).distance_to(Vector2(w.player.x, w.player.y)) < Mission.HEAR_REACH:
 			_reminds_in = Mission.BARK_EVERY
 			m.bark_by("hunter", m.quest.next_line(w, "hunter_barks"))
 		return
@@ -150,13 +182,14 @@ func update(w: GameWorld, dt: float) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"down": is_down, "shots": shots}
+	return {"down": is_down, "shots": shots, "road": by_road}
 
 
 func apply_dict(d: Dictionary) -> void:
 	reset()
 	is_down = bool(d.get("down", false))
 	shots = int(d.get("shots", 0))
+	by_road = bool(d.get("road", false))
 
 
 func to_snapshot() -> Array:
