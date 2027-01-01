@@ -4,6 +4,9 @@ extends MenuScreen
 ## attack button has them. Touch a slot, then the spell that goes in it.
 
 const SLOT := 30.0
+## From the button in the middle to the slots around it, and the room they take all together.
+const OUT := 44.0
+const FAN := Vector2(106.0, 80.0)
 const ROW_H := 25.0
 const GAP := 16.0
 
@@ -39,18 +42,19 @@ func _draw() -> void:
 	var m := _world.magic
 	var u := _unit
 	var wide := _screen.x > _screen.y
-	var cross := SLOT * 3.0 * u
+	var fan := FAN * u
 	var list := Vector2(minf(170.0 * u, _safe.size.x - 8.0 * u), ROW_H * m.book.size() * u)
-	var body := Vector2(cross + GAP * u + list.x, maxf(cross, list.y)) if wide else Vector2(maxf(cross, list.x), cross + GAP * u + list.y)
+	var body := Vector2(fan.x + GAP * u + list.x, maxf(fan.y, list.y)) if wide else Vector2(maxf(fan.x, list.x), fan.y + GAP * u + list.y)
 	var total := (34.0 + BUTTON + 6.0) * u + body.y
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Spells", y, u * 2.0, c_gold)
 	_centered("Touch a slot, then a spell", y + 20.0 * u, u, c_muted)
 	y += 34.0 * u
 	var left := roundf(_safe.get_center().x - body.x / 2.0)
-	var middle := Vector2(left + cross / 2.0, y + body.y / 2.0) if wide else Vector2(_safe.get_center().x, y + cross / 2.0)
-	_draw_slots(middle.round())
-	var at := Vector2(left + cross + GAP * u, y + (body.y - list.y) / 2.0) if wide else Vector2(roundf(_safe.get_center().x - list.x / 2.0), y + cross + GAP * u)
+	var corner := Vector2(left, y + (body.y - fan.y) / 2.0) if wide else Vector2(roundf(_safe.get_center().x - fan.x / 2.0), y)
+	# The button is down in the fan, nearer to its outer side.
+	_draw_slots((corner + Vector2(fan.x * 0.5 - _inward * 6.5 * u, fan.y - (SLOT * 0.5 + 6.0) * u)).round())
+	var at := Vector2(left + fan.x + GAP * u, y + (body.y - list.y) / 2.0) if wide else Vector2(roundf(_safe.get_center().x - list.x / 2.0), y + fan.y + GAP * u)
 	for i: int in m.book.size():
 		_draw_spell(m.book[i], Rect2(at + Vector2(0.0, i * ROW_H * u), Vector2(list.x, (ROW_H - 3.0) * u)))
 	var w := 60.0 * u
@@ -61,13 +65,14 @@ func _draw_slots(middle: Vector2) -> void:
 	var u := _unit
 	var ids := _world.magic.equipped()
 	var usable := _world.weapon.spell_slots if _world.weapon.magic else Magic.SLOTS
-	var ways := Gestures.SpellFlick.ways_for(Magic.SLOTS, _inward)
-	for i: int in ids.size():
-		var r := Rect2(middle + ways[i] * SLOT * u - Vector2.ONE * (SLOT / 2.0 - 1.0) * u, Vector2.ONE * (SLOT - 2.0) * u)
+	# Only what the weapon in hand has, where its wheel has them.
+	var ways := Gestures.SpellFlick.ways_for(usable, _inward)
+	for i: int in usable:
+		var r := Rect2(middle + ways[i] * OUT * u - Vector2.ONE * (SLOT / 2.0 - 1.0) * u, Vector2.ONE * (SLOT - 2.0) * u)
 		_rects["slot:%d" % i] = r
 		draw_rect(r, c_gold if i == _picked else c_outline)
 		draw_rect(r.grow(-u * (2.0 if i == _picked else 1.0)), c_box)
-		_draw_icon(ids[i], r.get_center(), 1.0 if i < usable else 0.35)
+		_draw_icon(ids[i], r.get_center(), 1.0)
 		_text(str(i + 1), r.position + Vector2(3.0, 2.0) * u, maxf(1.0, floorf(u * 0.6)), c_muted)
 	var held := "STAFF" if usable == Magic.SLOTS else "WAND"
 	_centered(held, middle.y - _font.height * u * 0.5, maxf(1.0, floorf(u * 0.6)), c_muted, middle.x)

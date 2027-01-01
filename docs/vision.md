@@ -663,7 +663,9 @@ truth; propose changes via PR, don't silently diverge.
 - Magic, a first version to try out (Dec 31, David; to be revamped): a staff or a wand (`type: magic` in `weapons.json`)
   takes the sword's place, so there are still two sets and SWAP still goes to the bow. A staff has four spell slots and
   takes both hands; a wand has two and leaves one for the shield. Hold ATK and a wheel opens with the spells around the
-  button; flick toward one to cast it, slide back to the middle to cast none, and tap to cast the last one again (never
+  button, each a pizza slice in the spell's color, in a fan from the side toward the middle of the screen over the top,
+  where the thumb doesn't cover them, and the button shrinks away under it. A spell is grey until it can be cast again
+  (David). Flick toward one to cast it, slide back to the middle to cast none, and tap to cast the last one again (never
   a ward). No charging: a long press is for the wheel (David). The world runs slower while the wheel is open, for a moment
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number

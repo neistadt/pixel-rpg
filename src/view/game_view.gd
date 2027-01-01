@@ -4160,9 +4160,8 @@ func _draw_ui() -> void:
 	if _weapon.magic and _world.magic.is_wheel_up():
 		# Nothing else near the thumb while the wheel is open.
 		var picked := _flick.pick(_flick_at) if _flick != null else -1
-		_magic_look.draw_wheel(_hud, _world, bpos, r, _inward(), picked, u, Rect2(_safe), _font, spell_icon,
-			func(at: Vector2, size: float, face: Color, tex: Texture2D) -> void: _draw_face(at, size, face, tex, 1.35, 1.0, u, ""))
-		_draw_face(bpos, r * MagicLook.MIDDLE, fill if picked < 0 else c_shadow_dim, _textures.get("atk_icon", null), 1.3, 1.0, u)
+		_magic_look.draw_wheel(_hud, _world, bpos, r, _inward(), picked, u, Rect2(_safe), _font, spell_icon)
+		_draw_face(bpos, r * MagicLook.button_size(_world.magic), fill if picked < 0 else c_shadow_dim, _textures.get("atk_icon", null), 1.3, 1.0, u)
 		_draw_vitals(u)
 		_draw_boss_bar(u)
 		if replay == null:
@@ -4193,7 +4192,9 @@ func _draw_ui() -> void:
 		# What a tap casts, and how long until it can.
 		var next := _world.magic.on_tap(_weapon)
 		var shake := Vector2(sin(_world.magic.refused * 60.0) * u * 1.5, 0.0) if _world.magic.refused > 0.0 else Vector2.ZERO
-		_draw_face(bpos + shake, r, c_gold if _button_index >= 0 else c_shadow, spell_icon(next), 1.25, 1.0, u)
+		var ready := _world.magic.is_ready(next, tuning())
+		var look := spell_icon(next) if ready else _magic_look.grey(spell_icon(next))
+		_draw_face(bpos + shake, r, MagicLook.GREY_LIT if not ready else c_gold if _button_index >= 0 else c_shadow, look, 1.25, 1.0, u)
 		MagicLook.draw_recharge(_hud, bpos + shake, r - u * 2.0, _world.magic.recharge(next, tuning()))
 	else:
 		_draw_face(bpos, r, fill, _textures.get("atk_icon", null), 1.3, 1.0, u)
