@@ -22,6 +22,11 @@ var swiped_at: float = -1.0
 const TAP_TIME := 0.3
 var swapped_at: float = -1.0
 var swipe_way: Vector2 = Vector2.ZERO
+## When it last tapped twice to dash, and the spell it points at on the open wheel ("" = none).
+var tapped_twice_at: float = -1.0
+var pointing_at: String = ""
+## The thumbs change places so long before the other one is needed.
+const CHANGE_TIME := 0.5
 var _gear: Dictionary
 var _next: int = 0
 
@@ -90,6 +95,8 @@ func _start(w: GameWorld) -> void:
 	saying = ""
 	swiped_at = -1.0
 	swapped_at = -1.0
+	tapped_twice_at = -1.0
+	pointing_at = ""
 	pressing = false
 	controls = HeroControls.new()
 	_next = 0
@@ -118,6 +125,11 @@ func _start(w: GameWorld) -> void:
 	w.mud.reset()
 	w.magic.reset()
 	w.mud.coat = 1.0 if s.muddy else 0.0
+	w.skills.learned.clear()
+	w.skills.rest()
+	for id: String in s.learned:
+		w.skills.learned[id] = 1
+	w.skills.apply(w)
 	var had := w.weapon.id
 	w.gear.apply_dict(Equipment.NOTHING if s.bare else _gear)
 	if s.pair:
@@ -129,7 +141,14 @@ func _start(w: GameWorld) -> void:
 		w.gear.take("bow")
 	elif s.magic:
 		var own := w.gear.magic_weapon()
-		w.gear.take(own.id if own != null else Rescue.WAND)
+		w.gear.take("oak_staff" if s.staff else own.id if own != null else Rescue.WAND)
+		w.magic.let_go()
+		w.magic.mana = w.magic.most_mana
+		w.magic.cooling.clear()
+		w.magic.ward = 0
+		w.magic.slots.assign([s.spells[0], "", "", ""])
+		for i: int in range(1, s.spells.size()):
+			w.magic.slots[i] = s.spells[i]
 	elif not s.bare:
 		# The moves are a sword's.
 		if not _take_sword(w.gear):
@@ -172,7 +191,7 @@ func before_step(w: GameWorld, _second_now: bool, swap: Callable) -> void:
 	for e: Actors.Enemy in w.enemies:
 		e.strike_cooldown = 1.0
 	controls.acts = 0
-	while _next < def.scene.acts.size() and def.scene.acts[_next].at <= age:
+	while _next < def.scene.acts.size() and def.scene.acts[_next].at <= age and w.charge_level() >= def.scene.acts[_next].level:
 		_do(w, def.scene.acts[_next], w.tuning().full_speed_distance)
 		_next += 1
 	controls.apply(w, swap)
@@ -188,15 +207,23 @@ func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 		"release":
 			controls.acts |= HeroControls.RELEASE
 			pressing = false
+		"flick":
+			pointing_at = a.spell
+			swiped_at = age
+		"cast":
+			# Lifting the thumb casts what it points at, a tap the last one.
+			var id := pointing_at if pointing_at != "" else w.magic.on_tap(w.weapon)
+			controls.acts |= HeroControls.CAST | HeroControls.RELEASE
+			controls.stat = w.magic.book.find(w.magic.find(id))
+			pointing_at = ""
+			pressing = false
+		"double_tap":
+			controls.acts |= HeroControls.DOUBLE_TAP
+			tapped_twice_at = age
 		"swipe":
 			controls.swipe(a.way)
 			swiped_at = age
 			swipe_way = a.way
-		"cast":
-			# A tap: the thumb comes up, and the first spell flies.
-			controls.acts |= HeroControls.CAST | HeroControls.RELEASE
-			controls.stat = 0
-			pressing = false
 		"swap":
 			controls.acts |= HeroControls.SWAP
 			swapped_at = age
@@ -212,6 +239,20 @@ func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 ## The thumb belongs on SWAP now: it was just tapped, or is tapped next.
 func at_swap() -> bool:
 	return taps_swap() or not pressing and _next < def.scene.acts.size() and def.scene.acts[_next].what == "swap"
+
+
+## Is it the steering thumb that is at work now, or next?
+func steers() -> bool:
+	var acts := def.scene.acts
+	var now: TipDef.Act = null
+	for i: int in acts.size():
+		if acts[i].what == "throw":
+			continue
+		if now == null or i < _next or (acts[i].at - age < CHANGE_TIME and not pressing and controls.thumb == Vector2i.ZERO):
+			now = acts[i]
+		if i >= _next:
+			break
+	return TipDef.STEERING.has(now.what)
 
 
 func taps_swap() -> bool:

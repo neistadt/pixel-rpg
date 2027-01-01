@@ -26,6 +26,8 @@ func _game(bare: bool, mud: Vector2 = Vector2.ZERO) -> GameWorld:
 	t.copy_from(Tuning.from_dict(TipPlayer.TUNING, t))
 	var w := GameWorld.new(TipPlayer.beach(_shared().terrain, mud), t, _shared().enemies, 1)
 	w.pickup_defs = _shared().pickups
+	w.skills.book = SkillDef.parse(asset("content/skills.json"))
+	w.magic.book = SpellDef.parse_all(asset("content/spells.json"))
 	_gear(bare).give_to(w)
 	w.magic.book = SpellDef.parse_all(asset("content/spells.json"))
 	w.tips.book = _shared().tips
@@ -62,6 +64,15 @@ func test_the_tips_are_valid_data() -> void:
 		for f: TipDef.Thing in t.scene.foes:
 			check(_shared().enemy(f.id) != null, "%s: %s" % [t.id, f.id])
 	check(TipDef.parse('{"tips": [{"id": "x", "title": "X", "text": "x"}]}') == null, "one without a scene is rejected")
+	# What can be learned, and what everybody can do, has its video; stats and passives explain themselves.
+	var skills := SkillDef.parse(asset("content/skills.json"))
+	for tree: SkillDef.SkillTree in skills.trees:
+		for d: SkillDef in tree.basics + tree.skills:
+			check(d.later or _shared().tips.showing(d.id) != null, "a video of " + d.id)
+	for t: TipDef in _shared().tips.tips:
+		check(t.when != TipDef.ASKED or t.of != "", t.id + " can be asked for")
+		for id: String in t.scene.learned:
+			check(skills.find(id) != null and not skills.find(id).later, "%s: %s" % [t.id, id])
 
 
 func test_each_scene_shows_the_move_it_teaches() -> void:
@@ -80,7 +91,11 @@ func test_each_scene_shows_the_move_it_teaches() -> void:
 				player.after_step(w)
 			check(w.tips.done.has(t.id), "%s, time %d: the move is made" % [t.id, round_no + 1])
 			if not t.scene.foes.is_empty():
-				var hit := w.enemies.size() < t.scene.foes.size() or w.enemies.any(func(e: Actors.Enemy) -> bool: return e.mood == Actors.Enemy.Mood.FLEE)
+				var hit := w.enemies.size() < t.scene.foes.size() or w.enemies.any(func(e: Actors.Enemy) -> bool: return e.mood == Actors.Enemy.Mood.FLEE or e.hp < e.def.hp or e.stun > 0.0)
+				# Wind hurts nobody, it throws them back.
+				var blown := w.enemies.filter(func(e: Actors.Enemy) -> bool: return Vector2(e.x - w.player.x, e.y - w.player.y).length() > 2.5 * GridPhysics.TILE)
+				if t.id == "gale":
+					hit = blown.size() == t.scene.foes.size()
 				check(hit, "%s, time %d: and it works" % [t.id, round_no + 1])
 			eq(w.player.hp, w.player.max_hp, t.id + ": nobody gets hurt")
 			# Starts over.

@@ -510,9 +510,9 @@ func _ready() -> void:
 		push_error("Bad spells: " + PixelAssets.last_error)
 	for spell: SpellDef in _world.magic.book:
 		_load_texture("spell:" + spell.id, "res://assets/" + spell.icon_path, {})
-	# Runs recorded before there were skills, and the tips, go on without.
-	var trees := _content("content/skills.json") if replay == null else replay.text("content/skills.json")
-	if trees != "" and demo == null:
+	# Runs recorded before there were skills go on without.
+	var trees := _content("content/skills.json") if replay == null or demo != null else replay.text("content/skills.json")
+	if trees != "":
 		_world.skills.book = SkillDef.parse(trees)
 		if _world.skills.book == null:
 			push_error("Bad skills: " + PixelAssets.last_error)
@@ -1323,6 +1323,11 @@ func open_spells() -> void:
 
 func spell_icon(id: String) -> Texture2D:
 	return _textures.get("spell:" + id, null)
+
+
+## The wheel with the spells, for a video of it.
+func draw_spell_wheel(on: CanvasItem, at: Vector2, r: float, inward: float, picked: int, u: float, room: Rect2) -> void:
+	_magic_look.draw_wheel(on, _world, at, r, inward, picked, u, room, _font, spell_icon)
 
 
 ## Which way the middle of the screen is from the attack button: -1 left, 1 right.
@@ -7115,7 +7120,7 @@ func _stage_skills(how: PackedStringArray) -> void:
 		if how.has("dev"):
 			_skills.show_dev()
 		if how.has("video"):
-			_skills._choose("video:" + _world.tips.book.showing(how[0]).id)
+			_skills._choose("video:" + _world.tips.book.showing(_skills._pick()).id)
 	shot_ready = _smoke_frames > 65 and (not _tip.open or _tip.at(1.8))
 
 

@@ -778,7 +778,7 @@ truth; propose changes via PR, don't silently diverge.
 - Stats: level and XP on top, the points below, the settings behind the gear. Quests: those going on and done, TRACK, and SHOW MAP.
 - Every move gets a video behind a play button, to watch before it is learned (David). What everybody can do from the start is in the trees as
   well, as basics under each tree. The videos are the tutorial's tips (`of` in `tips.json`), so there is no menu of videos. Deep mud's is at Stamina.
-  None for passives. Not yet: videos for the skills to learn.
+  None for passives. In a scene the hero knows only the skills it names (`learned`), and has its `spells` in the slots; `asked` tips never come up by themselves.
 - Next: eight stats with Mana, Melee, Ranged and Magic in place of Damage and Blocking, so that magic can be improved too.
 - Poses `hero_menu`, `points`, `skills=...`, `inventory=...`, `home=trip_quests`, `home=trip_show`.
 

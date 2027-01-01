@@ -84,7 +84,7 @@ func update(w: GameWorld) -> void:
 		w.note("tip", GEAR)
 		return
 	for t: TipDef in book.tips:
-		if seen.has(t.id) or done.has(t.id) or t.after.any(func(id: String) -> bool: return not seen.has(id) and not done.has(id)):
+		if t.when == TipDef.ASKED or seen.has(t.id) or done.has(t.id) or t.after.any(func(id: String) -> bool: return not seen.has(id) and not done.has(id)):
 			continue
 		if w.swim.active != (t.when == "in_mud"):
 			continue

@@ -18,6 +18,9 @@ const LOOK := 1.5
 ## How far a swipe goes, and how long it takes.
 const SWIPE := 24.0
 const SWIPE_TIME := 0.18
+## The button under the spell wheel, and how long a double tap is seen (s).
+const WHEEL := 14.0
+const TAPPED := 0.4
 
 var c_red := Color.html("#b13e53")
 var c_stamina := Color.html("#38b764")
@@ -142,7 +145,9 @@ func _draw() -> void:
 	draw_rect(box.grow(-2.0 * u), Color(c_back, 1.0))
 	var middle := box.get_center().x
 	var y := box.position.y + PAD * u
-	_centered(_def.title, y, u * 2.0, c_gold, middle)
+	# A long name is written a little smaller.
+	var scale := minf(u * 2.0, floorf((box.size.x - 12.0 * u) / PixelText.width(_font, _def.title)))
+	_centered(_def.title, y + (u * 2.0 - scale) * 3.5, scale, c_gold, middle)
 	y += 19.0 * u
 	var left := box.position.x + PAD * u
 	var scene := Rect2(Vector2(left if wide else roundf(middle - SCENE.x * u / 2.0), y), SCENE * u)
@@ -177,7 +182,7 @@ func _draw_hand(area: Rect2) -> void:
 	var middle := area.size.x / 2.0 - (10.0 * u if _def.scene.does("swipe") else 0.0)
 	var at := (area.position + Vector2(middle, 30.0 * u)).round()
 	var tip := at
-	if _def.scene.steers():
+	if _player.steers():
 		var push := Vector2(_player.controls.thumb).normalized() * Vector2(1.0, -1.0)
 		draw_circle(at, 22.0 * u, Color(c_dim, 0.45))
 		draw_arc(at, 22.0 * u, 0.0, TAU, 48, c_muted, u)
@@ -185,8 +190,14 @@ func _draw_hand(area: Rect2) -> void:
 		if push != Vector2.ZERO:
 			_draw_arrow(at, push, 15.0, 27.0, c_gold)
 			draw_circle(tip, 7.0 * u, Color(c_gold, 0.8))
+		var tapped := _player.age - _player.tapped_twice_at
+		if _player.tapped_twice_at >= 0.0 and tapped < TAPPED:
+			# Rings go out from where it tapped.
+			draw_arc(at, (10.0 + 50.0 * tapped) * u, 0.0, TAU, 48, Color(c_gold, 1.0 - tapped / TAPPED), 2.0 * u)
 	elif _def.scene.does("swap"):
 		tip = _draw_swap(at)
+	elif _game.world().weapon.magic:
+		tip = _draw_magic(at + Vector2(0.0, 2.0 * u))
 	else:
 		_draw_button_face(at)
 		var since := _player.age - _player.swiped_at
@@ -201,6 +212,27 @@ func _draw_hand(area: Rect2) -> void:
 	var size := Vector2(_thumb.get_size()) * 2.0 * u
 	draw_texture_rect(_thumb, Rect2((tip + Vector2(-size.x * 0.34, (-9.0 if down else 1.0) * u)).round(), size), false, Color(1, 1, 1, 0.95))
 	_centered(_player.saying, area.end.y - 10.0 * u, u, c_gold if down else c_white, area.get_center().x)
+
+
+## The button of a staff or wand, and the wheel around it while it is held. Returns where the thumb goes.
+func _draw_magic(at: Vector2) -> Vector2:
+	var u := _unit
+	var w := _game.world()
+	var far := 0.0
+	var way := Vector2.ZERO
+	if w.magic.is_wheel_up():
+		var spells := w.magic.usable(w.weapon)
+		var picked := spells.find(_player.pointing_at)
+		if picked >= 0:
+			way = Gestures.SpellFlick.ways_for(spells.size(), -1.0)[picked]
+			far = clampf((_player.age - _player.swiped_at) / SWIPE_TIME, 0.0, 1.0)
+		_game.draw_spell_wheel(self, at, WHEEL * u, -1.0, picked if far >= 1.0 else -1, u, _safe)
+		draw_circle(at, WHEEL * 0.42 * u, c_gold)
+		return at + way * WHEEL * u * far
+	draw_circle(at, WHEEL * u, c_dim)
+	draw_circle(at, (WHEEL - 2.0) * u, c_gold if _player.pressing else c_outline)
+	_draw_icon(at, WHEEL * 1.3 * u, _game.spell_icon(w.magic.on_tap(w.weapon)))
+	return at
 
 
 ## SWAP above the attack button, as in the game. Returns where the thumb goes.
