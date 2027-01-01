@@ -209,6 +209,12 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   landscape). PR titles are therefore what David reads on his phone: write them as short,
   plain descriptions of what changes in the game. `scripts/screenshot.sh ... --title
   --manifest=<latest.json> --build=<installed>` stages it.
+- What's new (David, Jan 1, for his nephews): WHAT'S NEW on the title, gold with a number while there are changes the player hasn't
+  read, lists those first and everything older under them (`WhatsNew`, `WhatsNewView`). Before each build CI writes the notes of all
+  builds since 1445 into `whats_new.json` (`scripts/whats_new.py`, from PR titles and the `build-N` tags), so the game knows them without a
+  network and skipped updates don't matter. Titles that start with "Behind the scenes:" are left out, there and in the Play Store's notes;
+  a title that turned out badly can be said better in that script. `scripts/screenshot.sh ... --whats-new=1453` (read up to that build) shows
+  it, after `scripts/whats_new.py 1466 > whats_new.json` (don't commit that).
 - App report (Dec 22): the title screen's top left button copies how the app last ended
   (Android's exit list with native crash traces, a diary of the app being opened, hidden and
   closed, the last Java crash) for David to paste in a thread; it turns gold after a crash.

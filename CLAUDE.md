@@ -3,8 +3,9 @@
 - Read `docs/vision.md` (decisions) and `docs/context.md` (history, workflow, open items)
   before starting work; follow them, and update them when something important changes.
 - Keep changes small: one issue, one PR. Include tests for logic changes.
-- PR titles become the update notes David reads on the title screen: keep them short, plain
-  and about what changes in the game (no file or class names).
+- PR titles become the update notes that every player reads on the "What's new" screen and in the Play Store: keep them short, plain
+  and about what changes in the game (no file or class names, no spoilers of the story). Start the title of a PR that changes nothing
+  for players with "Behind the scenes:", and they don't see it.
 - Engine: Godot 4 (GDScript), driven headlessly. Never rely on the editor:
   - Build nodes in code. `scenes/main.tscn` is the only scene; keep it that way unless asked.
   - Static typing is enforced (`untyped_declaration` is an error): type every variable,

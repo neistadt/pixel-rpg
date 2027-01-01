@@ -9,7 +9,6 @@ one that is there now.
 import base64
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -18,11 +17,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from whats_new import for_players
+
 PACKAGE = "com.indigosquall.faethorne"
 TRACK = "internal"
 GOOGLE = os.environ.get("PLAY_API", "https://androidpublisher.googleapis.com")
 SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 MOST_NOTES = 500
+MORE = "And more: tap WHAT'S NEW on the title screen."
 
 
 class Refused(Exception):
@@ -55,16 +57,14 @@ def sign_in(account):
 
 
 def notes_since(manifest, there, build):
-    """What changed after build [there] up to [build], newest first, as far as Google's limit allows."""
-    text = ""
-    for note in manifest.get("notes", []):
-        if there < note["build"] <= build:
-            for change in note["changes"]:
-                line = "- " + re.sub(r"( \(#\d+\))+$", "", change)
-                if len(text) + len(line) + 1 > MOST_NOTES:
-                    return text.strip()
-                text += line + "\n"
-    return text.strip()
+    """What changed for players after build [there] up to [build], newest first, as far as Google's limit allows."""
+    told = [for_players(change) for note in manifest.get("notes", []) if there < note["build"] <= build for change in note["changes"]]
+    lines = ["- " + text for text in told if text]
+    if len("\n".join(lines)) <= MOST_NOTES:
+        return "\n".join(lines)
+    while len("\n".join([*lines, MORE])) > MOST_NOTES:
+        lines.pop()
+    return "\n".join([*lines, MORE])
 
 
 def send(token, bundle, build, manifest, status):
