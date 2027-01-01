@@ -5675,7 +5675,7 @@ func _stage_inventory() -> void:
 				_inventory._choose(press)
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
-				_equipment.put_in(_world, "longsword", 15)
+				_equipment.put_in(_world, "longsword", 50)
 			_inventory.stage(what)
 	shot_ready = _smoke_frames > 40
 

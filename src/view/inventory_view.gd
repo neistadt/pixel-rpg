@@ -1,7 +1,8 @@
 class_name InventoryView
 extends MenuPage
 ## The tab with the inventory (David, Dec 24): what the hero wears around their
-## picture, and the bag, which scrolls left and right once it is full. A tap on an item opens a closer look at it
+## picture, and the bag, which takes the rest of the page (David, Jan 1). Once it is full it scrolls, up and down if the
+## phone is held upright and left and right if not. A tap on an item opens a closer look at it
 ## with EQUIP or UNEQUIP and arrows to the other items. Items can also be dragged on, off and around the bag.
 
 const TILE := 26.0
@@ -9,10 +10,11 @@ const PITCH := 29.0
 ## Between what is worn and the bag, side by side, and the line over them, upright.
 const GAP := 8.0
 const HEAD := 20.0
-## The bag's pockets fill column by column, so they keep their places when the phone is turned.
-const BAG_ROWS := 2
-const COLUMNS_SIDEWAYS := 5
-const COLUMNS_UPRIGHT := 6
+## The least pockets seen at once, columns and rows, and the room for the line over them and around them.
+const LEAST_SIDEWAYS := Vector2i(5, 3)
+const LEAST_UPRIGHT := Vector2i(6, 5)
+const BAG_HEAD := 12.0
+const BAG_FOOT := 5.0
 ## A worn item's square with its name under it, and the room for the longest name; sideways it is tighter.
 const PLACE_H := 35.0
 const PLACE_W := 34.0
@@ -60,7 +62,7 @@ var _compare_area: Rect2 = Rect2()
 var _touch := BagTouch.new()
 ## The item under the finger, picked up or not yet.
 var _held: String = ""
-## Columns the bag is scrolled by, where that is settling, and where it was when the finger came down.
+## Lines of pockets the bag is scrolled by, where that is settling, and where it was when the finger came down.
 var _scroll: float = 0.0
 var _scroll_to: float = 0.0
 var _scroll_from: float = 0.0
@@ -112,7 +114,8 @@ func look_at_item(id: String) -> void:
 func reveal(id: String) -> void:
 	var pocket := _world.gear.pocketed().find(id)
 	if pocket >= 0:
-		_scroll = clampf(_scroll, pocket / BAG_ROWS - _columns() + 1.0, float(pocket / BAG_ROWS))
+		var line := float(pocket / _across())
+		_scroll = clampf(_scroll, line - _along() + 1.0, line)
 		_scroll_to = _scroll
 
 
@@ -152,29 +155,52 @@ static func _worn_size(wide: bool) -> Vector2:
 ## What is worn and the bag, side by side or one over the other.
 static func room_for(wide: bool) -> Vector2:
 	var worn := _worn_size(wide)
-	var bag := _bag_size(wide)
+	var bag := _bag_size(LEAST_SIDEWAYS if wide else LEAST_UPRIGHT)
 	if wide:
 		# The keyring is under the bag.
-		return Vector2(worn.x + GAP + bag.x, maxf(worn.y, bag.y + 5.0 + PLACE_H))
+		return Vector2(worn.x + GAP + bag.x, maxf(worn.y, bag.y + PLACE_H))
 	return Vector2(maxf(worn.x, bag.x), HEAD + worn.y + bag.y)
 
 
-static func _bag_size(wide: bool) -> Vector2:
-	return Vector2((COLUMNS_SIDEWAYS if wide else COLUMNS_UPRIGHT) * PITCH - (PITCH - TILE), 12.0 + BAG_ROWS * PITCH + 5.0)
+static func _bag_size(pockets: Vector2i) -> Vector2:
+	return Vector2(pockets.x * PITCH - (PITCH - TILE), BAG_HEAD + pockets.y * PITCH + BAG_FOOT)
+
+
+## How many pockets are seen at once on a page of that size, columns and rows: as many as fit.
+static func pockets_in(size: Vector2, wide: bool) -> Vector2i:
+	var least := LEAST_SIDEWAYS if wide else LEAST_UPRIGHT
+	var more := ((size - room_for(wide)) / PITCH).floor()
+	return least + Vector2i(more.max(Vector2.ZERO))
+
+
+func _shown() -> Vector2i:
+	return pockets_in(_size, _is_wide())
+
+
+## The pockets fill line by line: rows if the bag scrolls up and down, columns if it scrolls left and right. How many
+## are in a line, and how many lines are seen at once?
+func _across() -> int:
+	return _shown().y if _is_wide() else _shown().x
+
+
+func _along() -> int:
+	return _shown().x if _is_wide() else _shown().y
 
 
 func tick(dt: float) -> void:
 	_touch.tick(dt)
-	var most := float(columns_of(_world.gear.pocketed(), _columns()) - _columns())
+	var most := float(lines_of(_world.gear.pocketed(), _across(), _along()) - _along())
 	match _touch.doing:
 		BagTouch.Doing.SCROLLING:
-			_scroll = clampf(_scroll_from - (_touch.at.x - _touch.start.x) / (PITCH * _unit), 0.0, most)
+			_scroll = clampf(_scroll_from - _along_bag(_touch.at - _touch.start) / (PITCH * _unit), 0.0, most)
 			_scroll_to = roundf(_scroll)
 		BagTouch.Doing.CARRYING:
 			# At the edge of the bag it moves on.
 			var edge := TILE * 0.6 * _unit
-			if _touch.at.y > _bag_area.position.y and _touch.at.y < _bag_area.end.y:
-				var way := int(_touch.at.x > _bag_area.end.x - edge) - int(_touch.at.x < _bag_area.position.x + edge and _touch.at.x > _bag_area.position.x - edge)
+			var from := _bag_area.position + (Vector2.ZERO if _is_wide() else Vector2(0.0, BAG_HEAD * _unit))
+			if _bag_area.grow_individual(edge, 0.0, edge, edge).has_point(_touch.at):
+				var spot := _along_bag(_touch.at)
+				var way := int(spot > _along_bag(_bag_area.end) - edge) - int(spot < _along_bag(from) + edge)
 				_scroll = clampf(_scroll + way * 4.0 * dt, 0.0, most)
 				_scroll_to = roundf(_scroll)
 		_:
@@ -182,15 +208,17 @@ func tick(dt: float) -> void:
 			_scroll = move_toward(lerpf(_scroll, _scroll_to, minf(1.0, dt * 14.0)), _scroll_to, dt)
 
 
-func _columns() -> int:
-	return COLUMNS_SIDEWAYS if _is_wide() else COLUMNS_UPRIGHT
+## The part of [param v] that goes the way the bag scrolls.
+func _along_bag(v: Vector2) -> float:
+	return v.x if _is_wide() else v.y
 
 
-## How many columns the bag has: those on the screen, and more once it is full. There is always a free pocket.
-static func columns_of(pockets: Array[String], shown: int) -> int:
-	var columns := maxi(shown, ceili(float(pockets.size()) / BAG_ROWS))
-	var is_full := pockets.size() == columns * BAG_ROWS and not pockets.has("")
-	return columns + int(is_full)
+## How many lines of [param across] pockets the bag has: those on the screen, and more once it is full. There is always a
+## free pocket.
+static func lines_of(pockets: Array[String], across: int, shown: int) -> int:
+	var lines := maxi(shown, ceili(float(pockets.size()) / across))
+	var is_full := pockets.size() == lines * across and not pockets.has("")
+	return lines + int(is_full)
 
 
 # ------------------------------------------------------------------ touch
@@ -203,6 +231,7 @@ func handle(event: InputEvent) -> void:
 
 func _handle_items(event: InputEvent) -> void:
 	_touch.slop = 8.0 * _unit
+	_touch.upright = not _is_wide()
 	if event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		_touch.move(drag.index, drag.position)
@@ -215,18 +244,18 @@ func _handle_items(event: InputEvent) -> void:
 			return
 		_held = _item_at(touch.position)
 		_scroll_from = _scroll
-		var scrolls := _bag_area.has_point(touch.position) and columns_of(_world.gear.pocketed(), _columns()) > _columns()
+		var scrolls := _bag_area.has_point(touch.position) and lines_of(_world.gear.pocketed(), _across(), _along()) > _along()
 		_touch.press(touch.index, touch.position, _held != "", scrolls)
 		return
 	# Where the finger got to since the last frame counts too.
-	var start_x := _touch.start.x
+	var start := _touch.start
 	match _touch.release(touch.index, touch.position, touch.canceled):
 		BagTouch.Doing.PRESSING:
 			look_at_item(_held)
 		BagTouch.Doing.CARRYING:
 			_drop(_held, touch.position)
 		BagTouch.Doing.SCROLLING:
-			_scroll_to = roundf(_scroll_from - (touch.position.x - start_x) / (PITCH * _unit))
+			_scroll_to = roundf(_scroll_from - _along_bag(touch.position - start) / (PITCH * _unit))
 
 
 ## The item under a finger, or "".
@@ -345,7 +374,7 @@ func in_order() -> Array[String]:
 ## Screenshots: a finger that drags the tunic, or scrolls the bag.
 func stage(what: String) -> void:
 	var from: Vector2 = (_place_rects["Shirt"] as Rect2).get_center() if what == "drag" else (_pocket_rects[8] as Rect2).get_center()
-	var to: Vector2 = (_pocket_rects[3] as Rect2).get_center() if what == "drag" else from - Vector2(PITCH * 2.0 * _unit, 0.0)
+	var to: Vector2 = (_pocket_rects[3] as Rect2).get_center() if what == "drag" else from - (Vector2.RIGHT if _is_wide() else Vector2.DOWN) * PITCH * _unit
 	var press := InputEventScreenTouch.new()
 	press.position = from
 	press.pressed = true
@@ -367,24 +396,28 @@ func _draw() -> void:
 	var wide := _is_wide()
 	var places := SIDEWAYS if wide else UPRIGHT
 	var worn := _worn_size(wide) * u
-	var bag := _bag_size(wide) * u
+	var bag := _bag_size(_shown()) * u
 	var middle := _safe.get_center().x
-	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - room_for(wide).y * u) / 2.0))
+	var tall := maxf(worn.y, bag.y + PLACE_H * u) if wide else HEAD * u + worn.y + bag.y
+	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - tall) / 2.0))
 	if not wide:
 		_centered("Health %d/%d  Defense %d" % [_world.player.hp, _world.player.max_hp, roundi(_world.defense())], y + 2.0 * u, u, c_muted)
 		y += HEAD * u
 	var gap := GAP * u
 	var worn_at := Vector2(roundf(middle - (worn.x + gap + bag.x if wide else worn.x) / 2.0), y)
-	var bag_at := Vector2(worn_at.x + worn.x + gap, y) if wide else Vector2(roundf(middle - bag.x / 2.0), y + worn.y)
+	# Upright, what shows how far it is scrolled is beside it.
+	var bag_at := Vector2(worn_at.x + worn.x + gap, y) if wide else Vector2(roundf(middle - bag.x / 2.0 - u), y + worn.y)
+	if wide:
+		worn_at.y = roundf(y + (tall - worn.y) / 2.0)
 	_worn_area = Rect2(worn_at, worn)
 	_bag_area = Rect2(bag_at, bag)
 	# The bag first: what scrolls out of it goes under the rest.
-	_draw_bag(bag_at, bag.x)
+	_draw_bag(bag_at, bag)
 	_draw_worn(places, worn_at)
 	# In the gap under the hero, or under the bag, beside what else there is to know.
 	var ring := Vector2(roundf(middle - TILE * u / 2.0), worn_at.y + (UPRIGHT.size() - 1) * PLACE_H * u)
 	if wide:
-		ring = bag_at + Vector2(bag.x - TILE * u, bag.y + 5.0 * u)
+		ring = bag_at + Vector2(bag.x - TILE * u, bag.y)
 		_text("Health %d/%d" % [_world.player.hp, _world.player.max_hp], Vector2(bag_at.x, ring.y + 4.0 * u), u, c_muted)
 		_text("Defense %d" % roundi(_world.defense()), Vector2(bag_at.x, ring.y + 15.0 * u), u, c_muted)
 	_draw_ring(Rect2(ring.floor(), Vector2.ONE * TILE * u))
@@ -511,29 +544,36 @@ func _key_def(id: String) -> KeyDef:
 	return null
 
 
-func _draw_bag(at: Vector2, w: float) -> void:
+func _draw_bag(at: Vector2, size: Vector2) -> void:
 	var u := _unit
-	_text("Bag", at + Vector2(0.0, 1.0) * u, u, c_muted)
-	var kg := "Carrying %.1f kg" % _world.carried_weight()
-	_text(kg, at + Vector2(w - PixelText.width(_font, kg) * u, u), u, c_muted)
+	var wide := _is_wide()
 	var pockets := _world.gear.pocketed()
-	var shown := _columns()
-	var columns := columns_of(pockets, shown)
+	var across := _across()
+	var shown := _along()
+	var lines := lines_of(pockets, across, shown)
 	var over := _pocket_at_finger()
-	for i: int in columns * BAG_ROWS:
-		var column := i / BAG_ROWS - _scroll
-		# Those half out of the bag fade.
-		var seen := 1.0 - 2.0 * maxf(maxf(-column, column - (shown - 1)), 0.0)
+	for i: int in lines * across:
+		var line := i / across - _scroll
+		# Those going out of the bag fade.
+		var seen := 1.0 - 3.0 * maxf(maxf(-line, line - (shown - 1)), 0.0)
 		if seen <= 0.0:
 			continue
-		var r := Rect2((at + Vector2(column * PITCH, 12.0 + i % BAG_ROWS * PITCH) * u).floor(), Vector2.ONE * TILE * u)
+		var spot := Vector2(line, i % across) if wide else Vector2(i % across, line)
+		var r := Rect2((at + (Vector2(0.0, BAG_HEAD) + spot * PITCH) * u).floor(), Vector2.ONE * TILE * u)
 		if seen > 0.5:
 			_pocket_rects[i] = r.grow(u)
 		_tile(pockets[i] if i < pockets.size() else "", r, seen, i == over)
-	if columns > shown:
-		var track := Rect2(at.x, at.y + (12.0 + BAG_ROWS * PITCH) * u, w, 2.0 * u)
+	_text("Bag", at + Vector2(0.0, 1.0) * u, u, c_muted)
+	var kg := "Carrying %.1f kg" % _world.carried_weight()
+	_text(kg, at + Vector2(size.x - PixelText.width(_font, kg) * u, u), u, c_muted)
+	if lines > shown:
+		var track := Rect2(at + Vector2(0.0, size.y - BAG_FOOT * u), Vector2(size.x, 2.0 * u))
+		if not wide:
+			track = Rect2(at + Vector2(size.x + u, BAG_HEAD * u), Vector2(2.0 * u, size.y - (BAG_HEAD + BAG_FOOT + PITCH - TILE) * u))
 		draw_rect(track, Color(c_box, 0.5))
-		draw_rect(Rect2(track.position.x + w * _scroll / columns, track.position.y, w * shown / columns, track.size.y), c_muted)
+		var way := Vector2.RIGHT if wide else Vector2.DOWN
+		var part := track.size * (way * shown / lines + Vector2.ONE - way)
+		draw_rect(Rect2(track.position + track.size * way * _scroll / lines, part), c_muted)
 
 
 ## The pocket an item carried by the finger would go in, or -1. From the squares of the last frame.
@@ -541,9 +581,10 @@ func _pocket_at_finger() -> int:
 	if _touch.doing != BagTouch.Doing.CARRYING or not _bag_area.has_point(_touch.at):
 		return -1
 	var u := _unit
-	var spot := (_touch.at - _bag_area.position) / u - Vector2(0.0, 12.0)
-	var row := floori(spot.y / PITCH)
-	return roundi(floorf(spot.x / PITCH + _scroll)) * BAG_ROWS + row if row >= 0 and row < BAG_ROWS else -1
+	var spot := ((_touch.at - _bag_area.position) / u - Vector2(0.0, BAG_HEAD)) / PITCH
+	var line := floori(_along_bag(spot) + _scroll)
+	var beside := floori(spot.y if _is_wide() else spot.x)
+	return line * _across() + beside if line >= 0 and beside >= 0 and beside < _across() else -1
 
 
 ## The closer look: a card over the rest.

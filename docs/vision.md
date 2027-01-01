@@ -157,8 +157,9 @@ truth; propose changes via PR, don't silently diverge.
   and eight places for armor) and what else they found in the bag. The GEAR screen stays for testing variants.
 - By touch (David, Dec 24): a tap on an item opens a popup with a zoomed picture, what there is to know about it (`Equipment.details`; it
   grows with the lines, richer items will need them), EQUIP or UNEQUIP, and arrows to the other items. Items can be dragged on, off and
-  to any pocket (`Equipment.pockets`, saved); a taken one swaps. A full bag gets more columns and scrolls left and right.
-- Scroll or drag (`BagTouch`, Claude's calls): in a bag that scrolls a sideways swipe scrolls; hold an item 0.25 s, or drag it up or down,
+  to any pocket (`Equipment.pockets`, saved); a taken one swaps. The bag takes all the room that is left on the page; once it is
+  full it scrolls, up and down held upright, left and right held sideways (David, Jan 1).
+- Scroll or drag (`BagTouch`, Claude's calls): in a bag that scrolls a swipe along it scrolls; hold an item 0.25 s, or drag it across,
   to pick it up. Everywhere else dragging picks up at once. The popup closes after equipping. An item that can't go where the other came from
   goes in the first empty pocket.
 - Only what was really found is in it (`Equipment.found`, saved with the game). Things can't be thrown away yet.

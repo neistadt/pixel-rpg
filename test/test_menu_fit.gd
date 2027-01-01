@@ -37,6 +37,47 @@ func test_the_tabs_and_their_pages_fit() -> void:
 				check(needed.x * 4.0 <= page.size.x and needed.y * 4.0 <= page.size.y, "%s fits in %s" % [needed, page.size / 4.0])
 
 
+func test_the_bag_takes_the_room_there_is() -> void:
+	for wide: bool in [false, true]:
+		for more: Vector2 in [Vector2.ZERO, Vector2(28.0, 28.0), Vector2(30.0, 60.0)]:
+			var size := InventoryView.room_for(wide) + more
+			var pockets := InventoryView.pockets_in(size, wide)
+			var least := InventoryView.LEAST_SIDEWAYS if wide else InventoryView.LEAST_UPRIGHT
+			eq(pockets, least + Vector2i(more / InventoryView.PITCH), "%s, %s more" % ["sideways" if wide else "upright", more])
+
+
+## A swipe on a bag with many things, along the way it scrolls.
+func test_the_bag_scrolls_up_and_down_upright_and_left_and_right_sideways() -> void:
+	var w := _world()
+	var armors: Array[ArmorDef] = []
+	for i: int in 60:
+		var def := ArmorDef.new()
+		def.id = "shirt%d" % i
+		armors.append(def)
+	w.gear = Equipment.new([], [], [], armors)
+	for screen: Vector2 in [Vector2(1080, 2250), Vector2(2250, 1080)]:
+		var wide := screen.x > screen.y
+		var book := _book(w)
+		book.show_for(w)
+		book.refresh(screen, Rect2(Vector2.ZERO, screen), 5.0)
+		var bag := book.page() as InventoryView
+		w.gear.found.clear()
+		for i: int in bag._across() * (bag._along() + 3) - 1:
+			w.gear.found.append("shirt%d" % i)
+		var along := Vector2.LEFT if wide else Vector2.UP
+		for way: Vector2 in [Vector2(along.y, along.x), along]:
+			bag._bag_area = Rect2(Vector2.ZERO, screen)
+			var touch := InputEventScreenTouch.new()
+			touch.position = screen / 2.0
+			touch.pressed = true
+			bag.handle(touch)
+			var up := InputEventScreenTouch.new()
+			up.position = screen / 2.0 + way * 2.0 * InventoryView.PITCH * 5.0
+			bag.handle(up)
+			eq(bag._scroll_to, 2.0 if way == along else 0.0, "wide %s, swiped %s" % [wide, way])
+		book.free()
+
+
 func _book(w: GameWorld) -> HeroBook:
 	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
 	var pages: Array[MenuPage] = [InventoryView.new(font), SkillsView.new(font), StatsView.new(font), QuestsView.new(font)]

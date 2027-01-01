@@ -463,18 +463,18 @@ func test_the_first_coat_helps_against_common_enemies_and_not_against_the_strong
 		near(float(by_id[id]), 0.0, 0.001, "no help against " + id)
 
 
-func test_a_full_bag_gets_another_column() -> void:
+func test_a_full_bag_gets_another_line() -> void:
 	var pockets: Array[String] = []
-	eq(InventoryView.columns_of(pockets, 6), 6, "empty")
+	eq(InventoryView.lines_of(pockets, 2, 6), 6, "empty")
 	for i: int in 11:
 		pockets.append("item%d" % i)
-	eq(InventoryView.columns_of(pockets, 6), 6, "one free")
+	eq(InventoryView.lines_of(pockets, 2, 6), 6, "one free")
 	pockets.append("item11")
-	eq(InventoryView.columns_of(pockets, 6), 7, "full: it scrolls")
+	eq(InventoryView.lines_of(pockets, 2, 6), 7, "full: it scrolls")
 	pockets[3] = ""
-	eq(InventoryView.columns_of(pockets, 6), 6, "a gap is room too")
+	eq(InventoryView.lines_of(pockets, 2, 6), 6, "a gap is room too")
 	pockets.append("item12")
-	eq(InventoryView.columns_of(pockets, 6), 7, "one further on")
+	eq(InventoryView.lines_of(pockets, 2, 6), 7, "one further on")
 
 
 ## The staff is the second weapon, so the swords change places with each other.
