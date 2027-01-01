@@ -86,6 +86,8 @@ func take_up(id: String) -> void:
 
 ## Empties the slots of spells that [param skills] don't have (any more), and ends a ward of theirs.
 func forget(skills: Skills) -> void:
+	if book.is_empty():
+		return
 	for i: int in equipped().size():
 		if slots[i] != "" and not skills.knows_spell(slots[i]):
 			slots[i] = ""

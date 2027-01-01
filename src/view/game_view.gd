@@ -2376,7 +2376,7 @@ func _press_attack() -> void:
 ## Casts the spell in a slot, or the last one again ([Gestures.SpellFlick]'s answer).
 func _cast(slot: int) -> void:
 	var m := _world.magic
-	if slot == Gestures.SpellFlick.NONE or not m.open:
+	if slot == Gestures.SpellFlick.NONE or not m.open or slot >= m.usable(_weapon).size():
 		return
 	var id := m.on_tap(_weapon) if slot == Gestures.SpellFlick.LAST else m.usable(_weapon)[slot]
 	var number := m.book.find(m.find(id))
@@ -4439,6 +4439,7 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 485:
 		_equipment.take("oak_staff")
 		apply_equipment(true)
+		_learn_spells()
 	if _smoke_frames > 485 and _smoke_frames < 498 and _smoke_frames % 3 == 0:
 		_world.player.cooldown = 0.0
 		_world.press_attack()
@@ -6999,8 +7000,6 @@ func _add_element_lights(lights: Array[LightOverlay.Light], origin: Vector2, s: 
 		_add_light(lights, Vector2(p.x, p.y + 4.0), 24.0 + 12.0 * amount, color * (0.3 + 0.5 * amount) * flick, origin, s)
 
 
-## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
-## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen), "magic_menu".
 ## Screenshots of the skill trees: the tree, what is picked in it, "dev" for the dev tools; "new" first: a hero of level 2.
 func _stage_skills(how: PackedStringArray) -> void:
 	if _smoke_frames == 60:
@@ -7065,15 +7064,21 @@ func _stage_skill(what: String) -> void:
 		shot_ready = true
 
 
+func _learn_spells() -> void:
+	_world.leveling.jump_to(_world, 8)
+	for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
+		_world.skills.learn(_world, id)
+
+
+## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
+## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen), "magic_menu".
 func _stage_magic(what: String) -> void:
 	var p := _world.player
 	var m := _world.magic
 	tuning().show_debug_overlay = false
 	if _smoke_frames == 60:
 		_world.clear_enemies()
-		_world.leveling.jump_to(_world, 8)
-		for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
-			_world.skills.learn(_world, id)
+		_learn_spells()
 		# No buttons over the picture.
 		_world.leveling.level = 1
 		tuning().enemy_count = 0
