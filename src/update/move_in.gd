@@ -1,7 +1,8 @@
 class_name MoveIn
 extends RefCounted
 ## The game moved to an app with another package name, which starts empty: its first start brings the saved games over from the
-## old app (SavesReader.kt in the updater plugin). Has to run before anything reads or writes user://.
+## old app (SavesReader.kt in the updater plugin). Not in the version from Google Play: Google signs that one with its own key,
+## and the old app only answers apps with the same key as itself. Has to run before anything reads or writes user://.
 
 const PLUGIN := "PixelUpdater"
 
@@ -10,7 +11,7 @@ static var news: Array[String] = []
 
 
 static func run() -> void:
-	if Engine.has_singleton(PLUGIN):
+	if Engine.has_singleton(PLUGIN) and not OS.has_feature("play"):
 		var result := str(Engine.get_singleton(PLUGIN).call("bringSavesOver"))
 		if result != "":
 			print("Moving in: ", result)
