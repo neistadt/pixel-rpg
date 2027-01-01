@@ -61,6 +61,10 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
           sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
 
+      # What changed in each build, for the "What's new" screen: kept in the game, so that it needs no network.
+      - name: Write what's new
+        run: scripts/whats_new.py "$BUILD" > whats_new.json && cat whats_new.json
+
       # A pull request leaves a mark named after the exact files it tested (their git tree). When main
       # gets just those files, the tests don't run a second time. If anything is unclear, they do.
       - name: Has a pull request tested this already?

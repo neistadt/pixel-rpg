@@ -4,7 +4,7 @@ extends Node
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
 ## `-- --player`: as somebody without the dev tools ([DevTools]).
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--title [--manifest=<latest.json> --build=<installed>] [--from-play] [--report=<app report json>]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--whats-new=1453 (read up to that build)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play] [--report=<app report json>]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
 ## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]] [--crashed (what is asked after a crash)]
@@ -75,6 +75,10 @@ func _start_screenshot(args: PackedStringArray) -> void:
 		settings.ui_scale_override = 2.6
 		_swap(settings)
 		return
+	for arg: String in args:
+		if arg.begins_with("--whats-new="):
+			_show_whats_new(arg.trim_prefix("--whats-new=").to_int())
+			return
 	if args.has("--title"):
 		var title := TitleView.new()
 		for arg: String in args:
@@ -182,7 +186,16 @@ func _show_title() -> void:
 	title.new_game_requested.connect(_show_hero_step)
 	title.runs_requested.connect(_show_runs)
 	title.settings_requested.connect(_show_settings)
+	title.whats_new_requested.connect(_show_whats_new)
 	_swap(title)
+
+
+## What changed, apart from what the player has read: that up to build [param seen].
+func _show_whats_new(seen: int) -> void:
+	var news := WhatsNewView.new()
+	news.seen = seen
+	news.back_requested.connect(_show_title)
+	_swap(news)
 
 
 func _show_settings() -> void:
@@ -312,7 +325,7 @@ func _notification(what: int) -> void:
 				_show_title()
 		elif _current is HeroView and (_current as HeroView).stop_typing():
 			return
-		elif _current is HeroView or _current is RunsView or _current is HeroesView or _current is SettingsView:
+		elif _current is HeroView or _current is RunsView or _current is HeroesView or _current is SettingsView or _current is WhatsNewView:
 			_show_title()
 		else:
 			get_tree().quit()

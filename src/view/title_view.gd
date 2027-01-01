@@ -8,7 +8,7 @@ extends PixelScreen
 ## seed on the clipboard for bug reports.
 ## When an update is offered, the notes of every build since the installed one show under
 ## the button (CI writes them from the merged PR titles into latest.json).
-## Top right are the player's settings, and with [DevTools] the bots' recorded runs.
+## Top right are the player's settings, WHAT'S NEW (gold while there is something they haven't read, [WhatsNew]), and with [DevTools] the bots' recorded runs.
 ## On the phone the top left corner copies a report of how the app last ended (see
 ## [AppCrashReport]); players only see it after a crash that wasn't copied yet, in gold, and sends it if the player signed in ([BugReporter]).
 
@@ -20,6 +20,8 @@ signal new_game_requested
 signal runs_requested
 ## The player's settings ([SettingsView]).
 signal settings_requested
+## What changed ([WhatsNewView]), and up to which build the player has read it.
+signal whats_new_requested(seen: int)
 
 ## The version from Google Play is updated by Play: it has no update button and no recorded bot runs.
 static var from_play: bool = OS.has_feature("play")
@@ -63,6 +65,9 @@ var _report: AppCrashReport = null
 var _report_copied_until: int = 0
 ## Nothing was written of its newest crash that could be sent ([CrashReport]).
 var _is_news: bool = false
+## What changed in the builds up to this one, and how much of it the player hasn't read.
+var _whats_new: WhatsNew = null
+var _unread: int = 0
 
 
 func _ready() -> void:
@@ -71,6 +76,7 @@ func _ready() -> void:
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
+	_load_whats_new(WhatsNew.load_own())
 	_load_report()
 	_http = HTTPRequest.new()
 	add_child(_http)
@@ -98,6 +104,14 @@ func _input(event: InputEvent) -> void:
 			backdrop.scene.hurry()
 		return
 	super(event)
+
+
+func _load_whats_new(news: WhatsNew) -> void:
+	_whats_new = news
+	if _settings.whats_new_seen < 0:
+		# To a new player nothing is a change. Kept once they start a game.
+		_settings.whats_new_seen = news.newest() if _games.is_empty() else 0
+	_unread = news.unread(_settings.whats_new_seen)
 
 
 func _load_report() -> void:
@@ -445,20 +459,22 @@ func _draw_report_button(size: Vector2) -> void:
 	_choice_rects["report"] = rect.grow(6.0 * dp)
 
 
-## Top right, as small as the app report: the settings, and under them the bots' recorded runs.
+## Top right, as small as the app report: the settings, and under them what's new and the bots' recorded runs.
 func _draw_right_corner(size: Vector2) -> void:
 	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
 	var safe := DisplayServer.get_display_safe_area() if OS.has_feature("mobile") else Rect2i(Vector2i.ZERO, Vector2i(size))
 	var end := Vector2(minf(size.x - 40.0 * dp, safe.end.x - 8.0 * dp), maxf(40.0 * dp, safe.position.y + 8.0 * dp))
 	var labels := {"settings": "SETTINGS"}
+	if not _whats_new.builds.is_empty():
+		labels["news"] = "WHAT'S NEW" if _unread == 0 else "WHAT'S NEW (%d)" % _unread
 	if DevTools.on() and not from_play:
 		labels["runs"] = "BOT RUNS"
 	for id: String in labels:
 		var label := str(labels[id])
 		var box := Vector2(PixelText.width(_font, label) + 8.0, _font.height + 6.0) * unit
 		var rect := Rect2(Vector2(end.x - box.x, end.y), box)
-		_draw_box(rect, label, unit, false)
+		_draw_box(rect, label, unit, id == "news" and _unread > 0)
 		_choice_rects[id] = rect.grow(6.0 * dp)
 		end.y += box.y + 12.0 * dp
 
@@ -486,6 +502,8 @@ func _choose(key: String) -> void:
 			_copied_until = Time.get_ticks_msec() + 1500
 		"settings":
 			settings_requested.emit()
+		"news":
+			whats_new_requested.emit(_settings.whats_new_seen)
 		"runs":
 			runs_requested.emit()
 		"report":

@@ -97,6 +97,8 @@ class Settings:
 	var shake_force: float = ShakeDetector.USUAL
 	## When the newest crash already copied from the title screen happened (unix msec).
 	var crash_seen: int = 0
+	## The newest build whose changes were read on the "What's new" screen (-1 = it was never open).
+	var whats_new_seen: int = -1
 
 	func _init() -> void:
 		if FileAccess.file_exists(PATH):
@@ -118,11 +120,12 @@ class Settings:
 			tutorial = bool(d.get("tutorial", true))
 			shake_force = float(d.get("shakeForce", ShakeDetector.USUAL))
 			crash_seen = int(d.get("crashSeen", 0))
+			whats_new_seen = int(d.get("whatsNewSeen", -1))
 
 	func save() -> void:
 		var f := FileAccess.open(PATH, FileAccess.WRITE)
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "screenShake": screen_shake, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "screenShake": screen_shake, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen, "whatsNewSeen": whats_new_seen}))
 		f.close()
