@@ -214,6 +214,8 @@ truth; propose changes via PR, don't silently diverge.
 - Every screen before the game (new game, hero, name, hero cards, settings) stands in the middle over the same living scene (David), on dark
   see-through panels: `PixelScreen.backdrop` and `_draw_panel`. `main.gd` hands the scene from one screen to the next, so waves and
   storm go on. The game's name shows on the title only (David). BOT RUNS keeps its plain background.
+- WHAT'S NEW (David, Jan 1): everything that changed since the player last opened it, to scroll through, however many updates they
+  skipped. Claude's calls: older changes stay readable under the new ones, and a new player starts with nothing unread.
 - Flashes are at least 0.5 s apart, for players who can't take flicker.
 - App icon (David): the F of the name in the eye of the storm, `assets/icon/` (round, square, and one color for themed icons).
 
