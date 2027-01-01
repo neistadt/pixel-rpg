@@ -78,8 +78,9 @@ func _draw() -> void:
 func _draw_slots(middle: Vector2) -> void:
 	var u := _unit
 	var ids := _world.magic.equipped()
-	var usable := _world.weapon.spell_slots if _world.weapon.magic else Magic.SLOTS
-	# Only what the weapon in hand has, where its wheel has them.
+	var with := _world.gear.magic_weapon() if _world.gear != null else _world.weapon
+	var usable := with.spell_slots if with != null and with.magic else Magic.SLOTS
+	# Only what the staff or wand they carry has, where its wheel has them.
 	var ways := Gestures.SpellFlick.ways_for(usable, _inward)
 	for i: int in usable:
 		var r := Rect2(middle + ways[i] * OUT * u - Vector2.ONE * (SLOT / 2.0 - 1.0) * u, Vector2.ONE * (SLOT - 2.0) * u)

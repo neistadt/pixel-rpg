@@ -312,11 +312,11 @@ func _give(w: GameWorld, id: String) -> void:
 	if w.gear == null:
 		return
 	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
-	var place := w.gear.place_of(id)
+	var kind := w.gear.kind_of(id)
 	# Worn or in the bag.
-	if w.gear.has_any(place):
-		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.place_of(i) == place)
-		w.note("mission", "kept " + (w.gear.worn(place) if w.gear.worn(place) != "" else str(has[0])))
+	if w.gear.has_any(kind):
+		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.kind_of(i) == kind)
+		w.note("mission", "kept " + (w.gear.worn(w.gear.place_of(id)) if w.gear.worn(w.gear.place_of(id)) != "" else str(has[0])))
 		return
 	if not w.gear.find(w, id):
 		push_error("Quest gives '%s', which isn't there" % id)

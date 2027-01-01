@@ -59,7 +59,7 @@ func done() -> bool:
 	return _won_at >= 0.0 and _time >= _won_at + AFTER_BOSS
 
 
-func before_step(w: GameWorld, _ranged_now: bool, swap: Callable) -> void:
+func before_step(w: GameWorld, _second_now: bool, swap: Callable) -> void:
 	_waited = waiting(w)
 	if _waited:
 		return

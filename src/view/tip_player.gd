@@ -116,8 +116,8 @@ func _start(w: GameWorld) -> void:
 	var had := w.weapon.id
 	w.gear.apply_dict(Equipment.NOTHING if s.bare else _gear)
 	if not s.bare:
-		w.gear.ranged_active = false
-		if w.gear.melee_weapon().unarmed:
+		# The moves are a sword's.
+		if not _take_sword(w.gear):
 			w.gear.take("short_sword")
 	if s.shield and not w.gear.shield_equipped():
 		w.gear.take_shield(Mission.SHIELD)
@@ -136,7 +136,16 @@ func _start(w: GameWorld) -> void:
 				w.pickups.append(there)
 
 
-func before_step(w: GameWorld, _ranged_now: bool, swap: Callable) -> void:
+## Their own sword in hand, if they carry one.
+static func _take_sword(gear: Equipment) -> bool:
+	for at: int in 2:
+		var w := gear.weapon_at(at)
+		if w != null and Equipment.fights_as(w) == "melee":
+			return gear.take(w.id)
+	return false
+
+
+func before_step(w: GameWorld, _second_now: bool, swap: Callable) -> void:
 	if def == null:
 		return
 	if age >= def.scene.length:

@@ -65,7 +65,7 @@ func _watch(player: RunPlayer, w: GameWorld, gear: Equipment, steps: int) -> voi
 	for _i: int in steps:
 		if player.done():
 			return
-		player.before_step(w, gear.ranged_active, swap)
+		player.before_step(w, gear.second_active, swap)
 		w.update(1.0 / player.run.step_rate)
 		player.after_step(w)
 		if player.waiting(w):

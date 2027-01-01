@@ -59,7 +59,7 @@ static func _middle(cove: Cove, id: String) -> Vector2:
 
 ## The sword lies there for whoever has no weapon, in hand or in the bag.
 func _lay_sword(w: GameWorld, area: Rect2i) -> void:
-	if w.gear == null or w.gear.has_any("Weapon") or w.gear.has_any("Bow"):
+	if w.gear == null or w.gear.has_any(Equipment.WEAPON):
 		return
 	var scene := w.land.store.start_scene()
 	if scene.loot == "" or not area.has_point(Vector2i(scene.loot_at.floor())):

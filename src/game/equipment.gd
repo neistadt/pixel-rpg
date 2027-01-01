@@ -3,50 +3,41 @@ extends RefCounted
 ## What the hero has in each slot, picked from the data's variants and tweakable for testing
 ## (the gear screen). Holds its own copies, so tweaks never change the loaded data.
 ##
-## Two weapon sets: a melee set (a sword, plus a shield when it leaves a hand free) and a ranged
-## set (a bow and the quiver's arrows). A staff or a wand takes the sword's place (David, Dec 31). One is in use; the SWAP button above ATK switches.
+## Any two weapons, two of a kind too (David, Jan 1): swords, a bow, a staff or a wand. One is in hand; the SWAP button
+## above ATK switches. The shield goes along and is used with whichever leaves a hand free, the quiver with a bow.
 
 ## Every slot, in the order the gear screen lists them. 
 const SLOTS: Array[String] = ["Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots", "Right hand", "Left hand", "Quiver"]
 ## Where armor is worn, a piece in each (the slot in armors.json; David, Dec 24).
 const ARMOR_SLOTS: Array[String] = ["Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots"]
-## Where the inventory's items go: one of each.
-const PLACES: Array[String] = ["Weapon", "Shield", "Bow", "Quiver", "Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots"]
+## What [method kind_of] calls every weapon, and where the two are.
+const WEAPON := "Weapon"
+const WEAPON_PLACES: Array[String] = ["Weapon 1", "Weapon 2"]
+## Where the inventory's items go: one in each.
+const PLACES: Array[String] = ["Weapon 1", "Weapon 2", "Shield", "Quiver", "Helmet", "Amulet", "Coat", "Shirt", "Gloves", "Belt", "Leggings", "Boots"]
 const NO_PROPS: Array[String] = []
 const SHIELD_PROPS: Array[String] = ["arc_degrees", "bounce"]
 const ARROW_PROPS: Array[String] = ["element", "aoe_radius", "pierce", "damage"]
 
 ## Nothing at all, as a new game starts ([method apply_dict]).
-const NOTHING: Dictionary = {"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false, "shield": "", "arrows": "",
+const NOTHING: Dictionary = {"hands": ["", ""], "second": false, "shield": "", "arrows": "",
 	"clothes": {"Shirt": "ragged_shirt", "Leggings": "ragged_leggings"}, "found": ["ragged_shirt", "ragged_leggings"]}
 ## What it was called in games saved before.
 const RENAMED: Dictionary = {"padded_coat": "padded_tunic"}
+## How empty hands were saved when there was a place for a sword and one for a bow.
+const OLD_BARE := "fists"
 
 var weapons: Array[WeaponDef] = []
 var shields: Array[ShieldDef] = []
 var arrows: Array[ArrowDef] = []
-## Which of [member weapons] each set holds (-1: no ranged weapon in the data), and whether
-## the ranged set is the one in use.
-var melee_index: int = 0
-var ranged_index: int = -1
-var ranged_active: bool = false
+## Which of [member weapons] are in the two places (-1: nothing there), and whether the second one is in hand.
+var carried: Array[int] = [-1, -1]
+var second_active: bool = false
 ## Ids of what the hero found, oldest first. What is equipped may be missing here (games saved before
 ## there was a bag, the gear screen), so ask [method items].
 var found: Array[String] = []
 ## Which item is in which pocket of the bag; ask [method pocketed].
 var pockets: Array[String] = []
-## The weapon in use. Setting it picks that weapon into its own set and makes the set active.
-var weapon_index: int:
-	get:
-		return ranged_index if ranged_active and ranged_index >= 0 else melee_index
-	set(value):
-		if value < 0 or value >= weapons.size():
-			return
-		ranged_active = weapons[value].ranged
-		if ranged_active:
-			ranged_index = value
-		else:
-			melee_index = value
 ## -1: nothing in that slot (no shield, no arrows in the quiver).
 var shield_index: int = 0
 var arrow_index: int = 0
@@ -86,55 +77,154 @@ func reset() -> void:
 		arrows.append(a.duplicate_def())
 	if arrows.is_empty():
 		arrows.append(ArrowDef.basic())
-	melee_index = _first(false)
-	ranged_index = _first(true)
-	ranged_active = false
+	carried = [_first("melee"), _first("ranged")]
+	second_active = false
 	shield_index = 0
 	arrow_index = 0
 
 
+## The one in hand: a weapon, or the bare fists.
 func weapon() -> WeaponDef:
-	return weapons[weapon_index]
+	var w := weapon_at(in_use())
+	return w if w != null else bare_hands()
 
 
-func melee_weapon() -> WeaponDef:
-	return weapons[melee_index]
+## What is in the first (0) or second (1) place, or null.
+func weapon_at(at: int) -> WeaponDef:
+	return weapons[carried[at]] if carried[at] >= 0 else null
 
 
-## Null when the data has no ranged weapon.
-func ranged_weapon() -> WeaponDef:
-	return weapons[ranged_index] if ranged_index >= 0 else null
+## Which place is in hand: 0 or 1.
+func in_use() -> int:
+	return int(second_active)
 
 
-## The weapon of the set not in use (shown on the SWAP button), or null if there is none.
+func bare_hands() -> WeaponDef:
+	for w: WeaponDef in weapons:
+		if w.unarmed:
+			return w
+	return weapons[0]
+
+
+## What SWAP goes to (shown on its button), or null if there is nothing to swap to.
 func other_weapon() -> WeaponDef:
-	if ranged_active:
-		return melee_weapon()
-	return ranged_weapon()
+	if not can_swap():
+		return null
+	var w := weapon_at(1 - in_use())
+	return w if w != null else bare_hands()
 
 
+## With two weapons, or with a single one that can run out of arrows or mana: that one swaps with the fists.
 func can_swap() -> bool:
-	return ranged_index >= 0 and melee_index != ranged_index
+	var a := weapon_at(0)
+	var b := weapon_at(1)
+	if a != null and b != null:
+		return true
+	return _runs_dry(a) or _runs_dry(b)
 
 
-## Switches to the other weapon set. False when there is no other set.
+static func _runs_dry(w: WeaponDef) -> bool:
+	return w != null and (w.ranged or w.magic)
+
+
+## Switches to the other weapon. False when there is none.
 func swap_set() -> bool:
 	if not can_swap():
 		return false
-	ranged_active = not ranged_active
+	second_active = not second_active
 	return true
 
 
-## Puts the weapon [param id] into its set and in hand; the one before goes in the bag. False if
+## Nobody stands there with bare hands and a sword that SWAP doesn't offer.
+func _settle() -> void:
+	if weapon_at(in_use()) == null and weapon_at(1 - in_use()) != null and not can_swap():
+		second_active = not second_active
+
+
+func has_two_weapons() -> bool:
+	return carried[0] >= 0 and carried[1] >= 0
+
+
+## Whether one of the two is a bow.
+func has_bow() -> bool:
+	return WEAPON_PLACES.any(func(place: String) -> bool: return item(worn(place)) != null and (item(worn(place)) as WeaponDef).ranged)
+
+
+## The staff or wand they carry, the one in hand first, or null.
+func magic_weapon() -> WeaponDef:
+	for at: int in [in_use(), 1 - in_use()]:
+		var w := weapon_at(at)
+		if w != null and w.magic:
+			return w
+	return null
+
+
+## "melee", "ranged" or "magic".
+static func fights_as(w: WeaponDef) -> String:
+	return "ranged" if w.ranged else "magic" if w.magic else "melee"
+
+
+## The place for weapon number [param i]: where it is, else the empty hand, the empty place, the one of its kind, the one in hand.
+func _place_for(i: int) -> int:
+	if carried.has(i):
+		return carried.find(i)
+	var order: Array[int] = [in_use(), 1 - in_use()]
+	for at: int in order:
+		if carried[at] < 0:
+			return at
+	for at: int in order:
+		if fights_as(weapon_at(at)) == fights_as(weapons[i]):
+			return at
+	return in_use()
+
+
+func _index_of(id: String) -> int:
+	for i: int in weapons.size():
+		if weapons[i].id == id and not weapons[i].unarmed:
+			return i
+	return -1
+
+
+## Puts the weapon [param id] in its place and in hand; the one before goes in the bag. False if
 ## there is no such weapon.
 func take(id: String) -> bool:
-	for i: int in weapons.size():
-		if weapons[i].id == id:
-			_keep()
-			weapon_index = i
-			_keep()
-			return true
-	return false
+	var i := _index_of(id)
+	if i < 0:
+		return false
+	_keep()
+	var at := _place_for(i)
+	carried[at] = i
+	second_active = at == 1
+	_keep()
+	return true
+
+
+## Exactly these two, the second one in hand or not ("" = nothing in that place).
+func carry(first: String, other: String = "", second: bool = false) -> void:
+	_keep()
+	carried = [_index_of(first), _index_of(other) if other != first else -1]
+	second_active = second
+	_settle()
+	_keep()
+
+
+## The two change places; the one in hand stays there.
+func trade_places(w: GameWorld) -> void:
+	carried.reverse()
+	second_active = not second_active
+	_settle()
+	give_to(w)
+	w.gear_changed = true
+	_note_pair(w)
+	w.save_wanted = true
+
+
+## For the play log: what they fight with from now on.
+func _note_pair(w: GameWorld) -> void:
+	var ids: Array[String] = []
+	for place: String in WEAPON_PLACES:
+		ids.append(worn(place) if worn(place) != "" else "none")
+	w.note("gear", "pair " + " ".join(ids))
 
 
 ## Puts the shield [param id] on the arm, like [method take].
@@ -191,7 +281,12 @@ func find(w: GameWorld, id: String) -> bool:
 		return true
 	var goes_on := worn(place) == "" and not (_armor(id) != null and not _is_rag(id) and w.tips.waits_for_gear())
 	if goes_on:
-		if not take(id) and not take_shield(id):
+		if kind_of(id) == WEAPON:
+			# What is in hand stays there.
+			carried[WEAPON_PLACES.find(place)] = _index_of(id)
+			_settle()
+			_keep()
+		elif not take_shield(id):
 			take_armor(id)
 		give_to(w)
 		w.gear_changed = true
@@ -199,6 +294,8 @@ func find(w: GameWorld, id: String) -> bool:
 		found.append(id)
 		w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, "%s: IN YOUR BAG" % str(item(id).get("display_name")).to_upper(), Actors.Gain.Kind.ARROWS))
 	w.note("gear", ("found, on " if goes_on else "found, bag ") + id)
+	if goes_on and kind_of(id) == WEAPON:
+		_note_pair(w)
 	w.save_wanted = true
 	return true
 
@@ -222,13 +319,12 @@ func bag() -> Array[String]:
 
 ## The item in [param place] (one of [constant PLACES]), or "".
 func worn(place: String) -> String:
+	if WEAPON_PLACES.has(place):
+		var w := weapon_at(WEAPON_PLACES.find(place))
+		return w.id if w != null else ""
 	match place:
-		"Weapon":
-			return melee_weapon().id if not melee_weapon().unarmed else ""
 		"Shield":
 			return shield().id if shield_equipped() else ""
-		"Bow":
-			return ranged_weapon().id if ranged_weapon() != null else ""
 		"Quiver":
 			return quiver().id if arrows_equipped() else ""
 	return (clothes[place] as ArmorDef).id if clothes.has(place) else ""
@@ -255,11 +351,16 @@ func is_worn(id: String) -> bool:
 	return id != "" and worn(place_of(id)) == id
 
 
-## Where the item goes ("" = no such item).
+## Where the item is, or would go by itself ("" = no such item).
 func place_of(id: String) -> String:
-	for w: WeaponDef in weapons:
-		if w.id == id and not w.unarmed:
-			return "Bow" if w.ranged else "Weapon"
+	var kind := kind_of(id)
+	return WEAPON_PLACES[_place_for(_index_of(id))] if kind == WEAPON else kind
+
+
+## What can change places with the item: [constant WEAPON], or the one place for its kind ("" = no such item).
+func kind_of(id: String) -> String:
+	if _index_of(id) >= 0:
+		return WEAPON
 	for s: ShieldDef in shields:
 		if s.id == id:
 			return "Shield"
@@ -272,8 +373,8 @@ func place_of(id: String) -> String:
 
 ## The item's data: a [WeaponDef], [ShieldDef], [ArrowDef] or [ArmorDef] (null = no such item).
 func item(id: String) -> RefCounted:
-	var place := place_of(id)
-	var all: Array = weapons if place in ["Weapon", "Bow"] else shields if place == "Shield" else arrows if place == "Quiver" else _armor_data
+	var place := kind_of(id)
+	var all: Array = weapons if place == WEAPON else shields if place == "Shield" else arrows if place == "Quiver" else _armor_data
 	for def: RefCounted in all:
 		if str(def.get("id")) == id:
 			return def
@@ -283,14 +384,17 @@ func item(id: String) -> RefCounted:
 ## What there is to know about an item: [what, how much, how good (null = no better or worse)] each.
 func details(id: String) -> Array[Array]:
 	var def := item(id)
-	var place := place_of(id)
-	var out: Array[Array] = [["Worn as", place, null]]
+	var out: Array[Array] = [["Worn as", kind_of(id), null]]
 	if def is ArmorDef:
 		out.append(["Defense", "+%d" % (def as ArmorDef).defense, float((def as ArmorDef).defense)])
 	elif def is ShieldDef:
 		out.append(["Arc", "%d degrees" % roundi((def as ShieldDef).arc_degrees), (def as ShieldDef).arc_degrees])
-		if is_worn(id) and not melee_shield_free():
+		var with := shield_goes_with()
+		if is_worn(id) and with.is_empty():
 			out.append(["No hand free", "", null])
+		elif is_worn(id) and with.size() == 1 and has_two_weapons():
+			out.append(["Only with", "", null])
+			out.append([with[0].display_name, "", null])
 	elif def is ArrowDef:
 		var a := def as ArrowDef
 		out.append(["Damage", str(a.damage), float(a.damage)])
@@ -314,15 +418,23 @@ func details(id: String) -> Array[Array]:
 	return out
 
 
-## An item held against what is worn in its place: [what, how much there, how much here, 1 better / -1 worse / 0] each.
-## Empty if nothing is worn there, or it is that item.
-func compare(id: String) -> Array[Array]:
-	var other := worn(place_of(id))
+## The place whose item [param id] is held against: where it would go, or, if that is free, the other weapon's.
+func place_to_compare(id: String) -> String:
+	var place := place_of(id)
+	return WEAPON_PLACES[1 - WEAPON_PLACES.find(place)] if kind_of(id) == WEAPON and worn(place) == "" else place
+
+
+## An item held against what is worn in [param place] ("" = [method place_to_compare]): [what, how much there, how much here,
+## 1 better / -1 worse / 0] each. Empty if nothing is worn there, or it is that item.
+func compare(id: String, place: String = "") -> Array[Array]:
+	var other := worn(place if place != "" else place_to_compare(id))
 	var out: Array[Array] = []
 	if other == "" or other == id:
 		return out
 	var here := details(id).filter(func(row: Array) -> bool: return str(row[0]) != "Worn as")
 	var there := details(other).filter(func(row: Array) -> bool: return str(row[0]) != "Worn as")
+	# A bow's range is no better or worse than a sword's reach.
+	var alike := kind_of(id) != WEAPON or fights_as(item(id) as WeaponDef) == fights_as(item(other) as WeaponDef)
 	var names: Array[String] = []
 	for row: Array in there + here:
 		if not names.has(str(row[0])):
@@ -334,7 +446,7 @@ func compare(id: String) -> Array[Array]:
 		var a: Array = _row(there, what)
 		var b: Array = _row(here, what)
 		var better := 0
-		if a[2] != null or b[2] != null:
+		if (a[2] != null or b[2] != null) and (alike or (a[2] != null and b[2] != null)):
 			better = int(signf(float(b[2] if b[2] != null else 0.0) - float(a[2] if a[2] != null else 0.0)))
 		out.append([what, a[1], b[1], better])
 	return out
@@ -374,8 +486,8 @@ func put_in(w: GameWorld, id: String, pocket: int) -> bool:
 	if there == id:
 		return false
 	if is_worn(id):
-		if there != "" and place_of(there) == place_of(id):
-			return wear(w, there, true)
+		if there != "" and kind_of(there) == kind_of(id):
+			return wear(w, there, true, place_of(id))
 		if not wear(w, id, false):
 			return false
 	var from := pocketed().find(id)
@@ -387,38 +499,40 @@ func put_in(w: GameWorld, id: String, pocket: int) -> bool:
 	return true
 
 
-## Equips [param id] from the bag, or puts it back there, for the hero of [param w]. False if they
-## don't have it or it is that way already.
-func wear(w: GameWorld, id: String, on: bool) -> bool:
+## Equips [param id] from the bag, or puts it back there, for the hero of [param w]. [param place]: which of the two a
+## weapon goes in ("" = see [method place_of]). False if they don't have it or it is that way already.
+func wear(w: GameWorld, id: String, on: bool, place: String = "") -> bool:
 	if not items().has(id) or is_worn(id) == on:
 		return false
 	_keep()
 	var pocket := pocketed().find(id)
-	var before := worn(place_of(id))
-	match place_of(id):
-		"Weapon":
-			var empty := _unarmed()
-			if not on and empty < 0:
-				return false
-			melee_index = weapons.find(item(id)) if on else empty
+	var kind := kind_of(id)
+	var where := place if on and kind == WEAPON and WEAPON_PLACES.has(place) else place_of(id)
+	var before := worn(where)
+	match kind:
+		WEAPON:
+			var at := WEAPON_PLACES.find(where)
+			carried[at] = _index_of(id) if on else -1
+			if not on and at == in_use() and carried[1 - at] >= 0:
+				second_active = not second_active
+			_settle()
 		"Shield":
 			shield_index = shields.find(item(id)) if on else -1
-		"Bow":
-			ranged_index = weapons.find(item(id)) if on else -1
-			ranged_active = ranged_active and on
 		"Quiver":
 			arrow_index = arrows.find(item(id)) if on else -1
-		var place:
+		_:
 			if on:
-				clothes[place] = _armor(id)
+				clothes[kind] = _armor(id)
 			else:
-				clothes.erase(place)
+				clothes.erase(kind)
 	if pocket >= 0:
 		# They change places.
 		pockets[pocket] = before
 	give_to(w)
 	w.gear_changed = true
 	w.note("gear", ("on " if on else "off ") + id)
+	if kind == WEAPON:
+		_note_pair(w)
 	w.log_event("hero %s the %s" % ["equips" if on else "puts away", str(item(id).get("display_name"))])
 	w.save_wanted = true
 	return true
@@ -432,9 +546,9 @@ func defense() -> float:
 	return sum
 
 
-## Whether something for [param place] was found, worn or not.
-func has_any(place: String) -> bool:
-	return items().any(func(id: String) -> bool: return place_of(id) == place and not _is_rag(id))
+## Whether something of a [param kind] ([method kind_of]) was found, worn or not.
+func has_any(kind: String) -> bool:
+	return items().any(func(id: String) -> bool: return kind_of(id) == kind and not _is_rag(id))
 
 
 ## Whether they have a staff or a wand, in hand or in the bag.
@@ -482,14 +596,6 @@ func _keep() -> void:
 	found = items()
 
 
-## Index of the bare hands (-1: not in the data).
-func _unarmed() -> int:
-	for i: int in weapons.size():
-		if weapons[i].unarmed:
-			return i
-	return -1
-
-
 ## Puts what is equipped in the hands of the hero of [param w], which drops any charge.
 func give_to(w: GameWorld) -> void:
 	w.gear = self
@@ -503,12 +609,12 @@ func give_to(w: GameWorld) -> void:
 	w.cancel_charge()
 
 
-## Index of the first melee or ranged weapon (melee falls back to the first weapon).
-func _first(ranged: bool) -> int:
+## Index of the first weapon that fights that way ([method fights_as]), or -1.
+func _first(way: String) -> int:
 	for i: int in weapons.size():
-		if weapons[i].ranged == ranged:
+		if fights_as(weapons[i]) == way and not weapons[i].unarmed:
 			return i
-	return -1 if ranged else 0
+	return -1
 
 
 func shield() -> ShieldDef:
@@ -532,30 +638,28 @@ func shield_free() -> bool:
 	return not weapon().two_handed
 
 
-## The melee set has a hand free for the shield (not with the longsword).
-func melee_shield_free() -> bool:
-	return not melee_weapon().two_handed
+## Which of what they fight with leaves a hand for the shield, the fists too where they are in use or a swap away.
+func shield_goes_with() -> Array[WeaponDef]:
+	var out: Array[WeaponDef] = []
+	for w: WeaponDef in [weapon(), other_weapon()]:
+		if w != null and not w.two_handed:
+			out.append(w)
+	return out
 
 
-## What the hero carries weighs, in kg, without the arrows: both weapon sets, what they wear and
+## What the hero carries weighs, in kg, without the arrows: both weapons, the shield, what they wear and
 ## what is in the bag.
 func weight() -> float:
-	var kg := melee_weapon().weight
-	if melee_shield_free() and shield_equipped():
-		kg += shield().weight
-	if ranged_weapon() != null:
-		kg += ranged_weapon().weight
-	for a: ArmorDef in clothes.values():
-		kg += a.weight
-	for id: String in bag():
-		if place_of(id) != "Quiver":
+	var kg := 0.0
+	for id: String in items():
+		if kind_of(id) != "Quiver":
 			kg += float(item(id).get("weight"))
 	return kg
 
 
 ## What one arrow weighs, in kg (0 when none are carried).
 func arrow_weight() -> float:
-	return quiver().weight if ranged_weapon() != null and arrows_equipped() else 0.0
+	return quiver().weight if has_bow() and arrows_equipped() else 0.0
 
 
 ## What a slot holds, for the gear screen.
@@ -575,38 +679,19 @@ func slot_item(slot: String) -> String:
 	return "(empty)"
 
 
-## Switches the weapon in use to the next one of its kind (swords stay in the melee set).
+## The gear screen: the next weapon (or none) in hand.
 func cycle_weapon(step: int) -> void:
-	if ranged_active and ranged_index >= 0:
-		cycle_ranged(step)
-	else:
-		cycle_melee(step)
+	cycle_place(in_use(), step)
 
 
-func cycle_melee(step: int) -> void:
-	melee_index = _cycle(melee_index, false, step)
-
-
-func cycle_ranged(step: int) -> void:
-	# Includes "none" (-1): an empty ranged set, so there is nothing to swap to.
-	var kind: Array[int] = [-1]
+## The next one in the first (0) or second (1) place, except what the other place has.
+func cycle_place(at: int, step: int) -> void:
+	var all: Array[int] = [-1]
 	for i: int in weapons.size():
-		if weapons[i].ranged:
-			kind.append(i)
-	ranged_index = kind[posmod(kind.find(ranged_index) + step, kind.size())]
-	if ranged_index < 0:
-		ranged_active = false
-
-
-func _cycle(from: int, ranged: bool, step: int) -> int:
-	var kind: Array[int] = []
-	for i: int in weapons.size():
-		if weapons[i].ranged == ranged:
-			kind.append(i)
-	var at := kind.find(from)
-	if kind.is_empty() or at < 0:
-		return from
-	return kind[posmod(at + step, kind.size())]
+		if not weapons[i].unarmed and carried[1 - at] != i:
+			all.append(i)
+	carried[at] = all[posmod(all.find(carried[at]) + step, all.size())]
+	_settle()
 
 
 func cycle_shield(step: int) -> void:
@@ -740,10 +825,33 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"found": items(), "pockets": pocketed().duplicate(), "clothes": clothes_ids(), "weapon": weapon().id, "melee": melee_weapon().id,
-		"ranged": ranged_weapon().id if ranged_weapon() != null else "", "rangedActive": ranged_active,
+	return {"found": items(), "pockets": pocketed().duplicate(), "clothes": clothes_ids(), "hands": WEAPON_PLACES.map(worn), "second": second_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
+
+
+## The ids in the two places ("" = nothing) in [method to_dict]'s output, also from when there was one place for a
+## sword or staff and one for a bow: those are the first and the second now.
+static func hands_of(d: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(d["hands"] if d.has("hands") else [d.get("melee", ""), d.get("ranged", "")])
+	if out[0] == OLD_BARE:
+		out[0] = ""
+	return out
+
+
+func _apply_hands(d: Dictionary) -> void:
+	if d.has("hands") or d.has("melee"):
+		var ids := hands_of(d)
+		carried = [_index_of(ids[0]), _index_of(ids[1]) if ids[1] != ids[0] else -1]
+		second_active = bool(d.get("second", d.get("rangedActive", false)))
+	else:
+		# Saves from before there were two only name the weapon in use.
+		var i := _index_of(str(d.get("weapon", "")))
+		if i >= 0:
+			second_active = weapons[i].ranged
+			carried[in_use()] = i
+	_settle()
 
 
 ## Restores [method to_dict]'s output. Unknown ids are skipped, so old saves keep working.
@@ -765,15 +873,8 @@ func apply_dict(d: Dictionary) -> void:
 		if place_of(_now(str(id))) != "":
 			found.append(_now(str(id)))
 	var tweaks: Dictionary = d.get("weapons", {})
-	for i: int in weapons.size():
-		var w := weapons[i]
-		# Saves from before weapon sets only name the weapon in use.
-		if w.id == str(d.get("weapon", "")):
-			weapon_index = i
-		if w.id == str(d.get("melee", "")) and not w.ranged:
-			melee_index = i
-		if w.id == str(d.get("ranged", "")) and w.ranged:
-			ranged_index = i
+	_apply_hands(d)
+	for w: WeaponDef in weapons:
 		if tweaks.has(w.id):
 			var t: Dictionary = tweaks[w.id]
 			var element := str(t.get("element", w.element))
@@ -787,10 +888,6 @@ func apply_dict(d: Dictionary) -> void:
 			w.momentum = float(t.get("momentum", w.momentum))
 			w.shot_range = float(t.get("range", w.shot_range))
 			w.aim_cone = float(t.get("aimConeDegrees", w.aim_cone))
-	if str(d.get("ranged", "-")) == "":
-		ranged_index = -1
-	if d.has("rangedActive"):
-		ranged_active = bool(d["rangedActive"]) and ranged_index >= 0
 	if str(d.get("shield", "-")) == "":
 		shield_index = -1
 	if str(d.get("arrows", "-")) == "":

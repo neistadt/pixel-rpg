@@ -19,11 +19,12 @@ const SKIP: Array[String] = ["def", "hits", "dash_hits", "splashes"]
 static var _names: Dictionary = {}
 
 
+## [param second]: the second weapon is in hand (stored as "ranged", from when that was always the bow).
 ## [param asleep] (uid -> what was stored) is for taking many while somebody plays: enemies that were too far away to
 ## move then and now aren't looked at again. It is kept up to date here.
-static func take(w: GameWorld, ranged: bool, asleep: Dictionary = {}) -> Dictionary:
+static func take(w: GameWorld, second: bool, asleep: Dictionary = {}) -> Dictionary:
 	var s: Dictionary = {
-		"origin": w.map.origin, "below": w.below != null, "ranged": ranged, "rng": w._rng.state, "uid": Actors.Enemy.next_uid,
+		"origin": w.map.origin, "below": w.below != null, "ranged": second, "rng": w._rng.state, "uid": Actors.Enemy.next_uid,
 		"door": w.map.door_locked, "met": w._boss_introduced.has(w.map),
 		"fort": _storey(w), "food": _pack_food(w.provisions), "keys": w.keyring.to_data(),
 		"player": _pack(w.player, Actors.Player.new(0.0, 0.0)), "dashHits": _uids(w.player.dash_hits),
@@ -61,7 +62,9 @@ static func _storey(w: GameWorld) -> Vector3i:
 
 ## What the hero has or wears isn't the same (tweaks to it don't count: another build has others).
 static func _is_other_gear(a: Dictionary, b: Dictionary) -> bool:
-	return ["found", "melee", "ranged", "shield", "arrows", "clothes"].any(func(key: String) -> bool: return a.has(key) and a[key] != b[key])
+	if (a.has("hands") or a.has("melee")) and Equipment.hands_of(a) != Equipment.hands_of(b):
+		return true
+	return ["found", "shield", "arrows", "clothes"].any(func(key: String) -> bool: return a.has(key) and a[key] != b[key])
 
 
 static func _pack_food(p: Provisions) -> Dictionary:

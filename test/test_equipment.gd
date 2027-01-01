@@ -22,7 +22,7 @@ func test_slots_show_what_is_held() -> void:
 func test_switching_wraps_around() -> void:
 	var eq_ := _equipment()
 	eq_.cycle_weapon(-1)
-	eq(eq_.weapon().id, "fists", "back from the first is the last melee pick, empty hands (the bow is in the other set)")
+	eq(eq_.weapon().id, "fists", "before the first there is none")
 	eq_.cycle_weapon(1)
 	eq(eq_.weapon().id, "storm_sword", "and forward again")
 	eq_.cycle_shield(1)
@@ -96,7 +96,7 @@ func test_world_uses_the_equipped_shield() -> void:
 func test_two_handed_weapons_fill_both_hands() -> void:
 	var eq_ := _equipment()
 	check(eq_.shield_free(), "sword leaves the left hand free")
-	check(eq_.swap_set(), "swaps to the ranged set")
+	check(eq_.swap_set(), "swaps")
 	eq(eq_.weapon().id, "bow", "bow")
 	check(not eq_.shield_free(), "bow takes both hands")
 	check(eq_.slot_item("Right hand").contains("both hands"), "says so: " + eq_.slot_item("Right hand"))
@@ -130,49 +130,80 @@ func test_bow_props_are_the_bows() -> void:
 	eq(eq_.weapon().levels(), 2, "bow tops out at 2")
 
 
-func test_two_weapon_sets_swap() -> void:
+func test_two_weapons_swap() -> void:
 	var eq_ := _equipment()
-	check(not eq_.ranged_active, "starts with the melee set")
+	eq(eq_.in_use(), 0, "starts with the first")
 	eq(eq_.other_weapon().id, "bow", "SWAP shows the bow")
 	check(eq_.swap_set(), "swap")
-	eq(eq_.weapon().id, "bow", "ranged set in use")
+	eq(eq_.weapon().id, "bow", "the bow in hand")
 	eq(eq_.other_weapon().id, "storm_sword", "SWAP shows the sword")
 	eq_.swap_set()
 	eq(eq_.weapon().id, "storm_sword", "back to the same sword")
 
 
-func test_each_set_keeps_its_own_picks() -> void:
-	var eq_ := _equipment()
-	eq_.cycle_melee(1)
-	eq_.swap_set()
-	eq_.cycle_weapon(1)
-	eq(eq_.weapon().id, "flame_sword", "past the bow is an empty ranged set, so the melee set takes over")
-	check(not eq_.can_swap(), "nothing to swap to")
-	eq_.cycle_ranged(1)
-	eq(eq_.ranged_weapon().id, "bow", "the ranged set only cycles ranged weapons (and none)")
-	eq_.swap_set()
-	eq(eq_.melee_weapon().id, "flame_sword", "melee pick kept while ranged is in use")
-	eq_.adjust_weapon("aoe_radius", 1, eq_.melee_weapon())
-	near(eq_.melee_weapon().aoe_radius, 64.0, 0.001, "tweaks the melee set from the ranged one")
-	eq_.weapon_index = 4
-	eq(eq_.weapon().id, "longsword", "picking a sword makes the melee set active")
-	check(not eq_.ranged_active, "melee active")
-	check(not eq_.melee_shield_free(), "longsword takes the shield hand")
+func test_any_two_weapons_go_together() -> void:
+	var ids: Array[String] = ["short_sword", "longsword", "bow", "oak_staff", "willow_wand"]
+	for a: String in ids:
+		for b: String in ids:
+			if a == b:
+				continue
+			var e := _after_mission()
+			e.carry(a, b)
+			var w := _hero_with(e)
+			eq([w.weapon.id, e.other_weapon().id], [a, b], "%s and %s" % [a, b])
+			for id: String in [a, b]:
+				eq(w.weapon.id, id, "in hand")
+				eq(w.has_shield(), id in ["short_sword", "willow_wand"], "the shield with the " + id)
+				check(e.swap_set(), "swap")
+				e.give_to(w)
+			eq(e.shield_goes_with().size(), int(a in ["short_sword", "willow_wand"]) + int(b in ["short_sword", "willow_wand"]), "says so")
+			eq(w.loot_need().max_arrows > 0, "bow" in [a, b], "arrows only for a bow")
+			eq(w.uses_mana(), "oak_staff" in [a, b] or "willow_wand" in [a, b], "mana only for magic")
+			var back := _equipment()
+			e.swap_set()
+			back.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
+			eq([back.weapon().id, back.other_weapon().id, back.worn("Weapon 1")], [b, a, a], "saved, with the one in hand")
 
 
-func test_sets_are_saved() -> void:
-	var a := _equipment()
-	a.cycle_melee(2)
-	a.swap_set()
-	var b := _equipment()
-	b.apply_dict(PixelAssets.parse_json(JSON.stringify(a.to_dict())))
-	eq(b.melee_weapon().id, "frost_sword", "melee pick")
-	check(b.ranged_active, "ranged set still in use")
-	eq(b.weapon().id, "bow", "bow")
+func test_one_weapon_swaps_with_the_fists_only_if_it_can_run_dry() -> void:
+	var e := _empty()
+	for id: String in ["short_sword", "longsword"]:
+		for second: bool in [false, true]:
+			e.carry("" if second else id, id if second else "")
+			check(not e.can_swap() and e.weapon().id == id and e.other_weapon() == null, id + " alone is in hand")
+	for id: String in ["bow", "oak_staff", "willow_wand"]:
+		e.carry("", id, true)
+		eq(e.other_weapon().id, "fists", id + " alone")
+		check(e.swap_set() and e.weapon().unarmed and e.other_weapon().id == id, "and back")
+
+
+func test_the_gear_screen_goes_through_all_weapons_in_both_places() -> void:
+	var e := _equipment()
+	var seen: Array[String] = []
+	for _i: int in 7:
+		seen.append(e.worn("Weapon 2"))
+		check(e.worn("Weapon 2") != "storm_sword", "never the one in the other place")
+		e.cycle_place(1, 1)
+	eq(seen, ["bow", "", "flame_sword", "frost_sword", "short_sword", "longsword", "oak_staff"] as Array[String], "all of them, and none")
+	eq(e.weapon().id, "storm_sword", "in hand all along")
+	e.adjust_weapon("aoe_radius", 1, e.weapon_at(0))
+	near(e.weapon_at(0).aoe_radius, 80.0, 0.001, "tweaks either")
+
+
+func test_games_from_when_there_was_a_sword_and_a_bow() -> void:
+	var e := _equipment()
+	e.apply_dict({"weapon": "bow", "melee": "oak_staff", "ranged": "bow", "rangedActive": true, "found": ["short_sword", "oak_staff", "bow"]})
+	eq([e.worn("Weapon 1"), e.worn("Weapon 2"), e.weapon().id], ["oak_staff", "bow", "bow"], "both, and the one in hand")
+	eq(e.bag(), ["short_sword"] as Array[String], "the sword in the bag")
+	e.apply_dict({"weapon": "fists", "melee": "fists", "ranged": "", "rangedActive": false})
+	check(e.weapon().unarmed and not e.can_swap(), "nothing")
+	e.apply_dict({"weapon": "fists", "melee": "fists", "ranged": "bow", "rangedActive": false})
+	check(e.weapon().unarmed and e.other_weapon().id == "bow", "fists, the bow behind SWAP")
+	e.apply_dict({"weapon": "short_sword", "melee": "short_sword", "ranged": "", "rangedActive": false})
+	eq([e.weapon().id, e.worn("Weapon 2")], ["short_sword", ""], "a sword")
 	var old := _equipment()
 	old.apply_dict({"weapon": "bow"})
-	check(old.ranged_active, "old saves holding the bow come back on the ranged set")
-	eq(old.melee_weapon().id, "storm_sword", "with the first sword in the melee set")
+	eq([old.weapon().id, old.other_weapon().id], ["bow", "storm_sword"], "older still: only the one in use")
 
 
 func test_no_ranged_weapon_means_no_swap() -> void:
@@ -194,18 +225,18 @@ func test_slots_can_be_empty() -> void:
 	eq(eq_.shield().id, "kite_shield", "back to the first shield")
 	eq_.cycle_arrows(-1)
 	check(not eq_.arrows_equipped(), "no arrows")
-	eq_.cycle_ranged(-1)
-	check(eq_.ranged_weapon() == null and not eq_.can_swap(), "no bow: no swap")
+	eq_.cycle_place(1, 1)
+	check(not eq_.has_bow() and not eq_.can_swap(), "no bow: no swap")
 	eq_.cycle_shield(-1)
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(eq_.to_dict())))
-	check(not b.shield_equipped() and not b.arrows_equipped() and b.ranged_weapon() == null, "empty slots are saved")
+	check(not b.shield_equipped() and not b.arrows_equipped() and b.worn("Weapon 2") == "", "empty slots are saved")
 
 
-func test_fists_are_the_empty_melee_hand() -> void:
+func test_fists_are_the_empty_hand() -> void:
 	var eq_ := _equipment()
-	eq_.cycle_melee(-1)
-	var fists := eq_.melee_weapon()
+	eq_.carry("", "bow")
+	var fists := eq_.weapon()
 	check(fists.unarmed, "fists")
 	eq(fists.levels(), 0, "a punch can't charge")
 	check(fists.icon_path != "", "fist icon for the SWAP button")
@@ -216,7 +247,7 @@ func test_fists_are_the_empty_melee_hand() -> void:
 func test_a_new_game_starts_in_ragged_clothes() -> void:
 	var e := _equipment()
 	e.apply_dict(Equipment.NOTHING)
-	eq([e.worn("Shirt"), e.worn("Leggings"), e.worn("Weapon")], ["ragged_shirt", "ragged_leggings", ""], "rags")
+	eq([e.worn("Shirt"), e.worn("Leggings"), e.worn("Weapon 1")], ["ragged_shirt", "ragged_leggings", ""], "rags")
 	eq(e.items().size(), 2, "and nothing else")
 	near(e.defense(), 0.0, 0.001, "only for their looks")
 	eq(e.looks("female"), {"Shirt": "ragged_shirt_female", "Leggings": "ragged_leggings"}, "seen")
@@ -328,18 +359,19 @@ func test_sword_and_shield_can_be_put_away() -> void:
 	var b := _equipment()
 	b.apply_dict(PixelAssets.parse_json(JSON.stringify(e.to_dict())))
 	eq(b.bag(), ["short_sword", "old_shield"] as Array[String], "the bag is saved")
-	check(b.has_any("Shield") and b.has_any("Weapon") and not b.has_any("Bow"), "still theirs")
+	check(b.has_any("Shield") and b.has_any("Weapon") and not b.has_any("Quiver"), "still theirs")
 	check(e.wear(w, "short_sword", true) and w.weapon.id == "short_sword", "in hand again")
 
 
 func test_a_new_find_puts_the_old_one_in_the_bag() -> void:
 	var e := _after_mission()
-	e.take("longsword")
 	e.take("bow")
+	e.take("longsword")
 	eq(e.bag(), ["short_sword"] as Array[String], "the sword before")
 	var w := _hero_with(e)
-	check(e.ranged_active and e.wear(w, "bow", false), "the bow in use is put away")
-	eq(w.weapon.id, "longsword", "the sword is in hand")
+	eq([w.weapon.id, e.other_weapon().id], ["longsword", "bow"], "a sword takes the sword's place")
+	check(e.wear(w, "longsword", false), "the one in hand is put away")
+	eq(w.weapon.id, "bow", "the other one is in hand")
 	e.reset()
 	check(e.items().has("short_sword") and e.items().has("padded_tunic"), "resetting the test gear loses nothing")
 
@@ -445,7 +477,9 @@ func test_a_full_bag_gets_another_column() -> void:
 	eq(InventoryView.columns_of(pockets, 6), 7, "one further on")
 
 
+## The staff is the second weapon, so the swords change places with each other.
 func _swords(e: Equipment) -> void:
+	e.carry("", "oak_staff")
 	for id: String in ["short_sword", "longsword", "flame_sword", "frost_sword"]:
 		e.take(id)
 	e.take_armor("padded_tunic")
@@ -476,13 +510,13 @@ func test_worn_items_can_be_dropped_on_a_pocket() -> void:
 	_swords(e)
 	var w := _hero_with(e)
 	check(e.put_in(w, "frost_sword", 1), "a sword on a sword")
-	eq([e.worn("Weapon"), e.pocketed()[1]], ["longsword", "frost_sword"], "swapped")
+	eq([e.worn("Weapon 1"), e.pocketed()[1]], ["longsword", "frost_sword"], "swapped")
 	check(e.put_in(w, "padded_tunic", 0), "a coat on a sword")
 	eq(e.pocketed(), ["padded_tunic", "frost_sword", "flame_sword", "short_sword"] as Array[String], "the sword moves over")
-	eq([e.worn("Shirt"), e.worn("Weapon")], ["", "longsword"], "and is not put on")
-	check(e.put_in(w, "longsword", 8) and w.weapon.unarmed, "far on in the bag")
+	eq([e.worn("Shirt"), e.worn("Weapon 1")], ["", "longsword"], "and is not put on")
+	check(e.put_in(w, "longsword", 8) and w.weapon.id == "oak_staff", "far on in the bag")
 	eq(e.pocketed()[8], "longsword", "there")
-	eq(e.items().size(), 5, "nothing lost")
+	eq(e.items().size(), 6, "nothing lost")
 
 
 func test_games_from_before_the_pockets() -> void:
@@ -504,6 +538,7 @@ func test_a_find_goes_on_only_if_it_replaces_nothing() -> void:
 	var w := _hero_with(e)
 	check(e.find(w, "short_sword") and w.weapon.id == "short_sword", "into the empty hand")
 	check(e.find(w, "old_shield") and w.has_shield(), "on the empty arm")
+	check(e.find(w, "bow") and w.weapon.id == "short_sword" and e.other_weapon().id == "bow", "in the empty place, the sword stays in hand")
 	check(e.find(w, "longsword") and w.weapon.id == "short_sword" and e.bag() == (["longsword"] as Array[String]), "better or not: in the bag")
 	eq(w.gains.size(), 1, "says so")
 	check(e.find(w, "padded_tunic") and e.worn("Shirt") == "ragged_shirt", "even instead of rags")
@@ -523,7 +558,7 @@ func test_the_first_armor_waits_in_the_bag_for_its_lesson() -> void:
 	w.tips.update(w)
 	eq(w.tips.wanted, "", "a sword needs none")
 	e.find(w, "padded_tunic")
-	eq([e.worn("Weapon"), e.worn("Shirt")], ["short_sword", ""], "waits, though they wear nothing")
+	eq([e.worn("Weapon 1"), e.worn("Shirt")], ["short_sword", ""], "waits, though they wear nothing")
 	w.time += 10.0
 	w.tips.update(w)
 	eq(w.tips.wanted, Tips.GEAR, "the lesson")
@@ -580,8 +615,10 @@ func test_the_lesson_comes_with_the_first_thing_to_swap() -> void:
 	e.wear(w, "short_sword", false)
 	eq(e.to_try(), "", "their own things, and rags, are nothing to swap")
 	e.wear(w, "short_sword", true)
+	e.find(w, "bow")
+	eq(e.to_try(), "", "the second weapon replaces nothing")
 	e.find(w, "longsword")
-	eq(e.to_try(), "longsword", "a second sword, long before any quest")
+	eq(e.to_try(), "longsword", "a third weapon, long before any quest")
 	var def := EnemyDef.parse_all(asset("content/enemies.json"))[0]
 	var foe := Actors.Enemy.new(def, w.player.x + 30.0, w.player.y)
 	w.enemies.append(foe)
@@ -596,3 +633,36 @@ func test_the_lesson_comes_with_the_first_thing_to_swap() -> void:
 	w.time += 10.0
 	w.tips.update(w)
 	eq(w.tips.wanted, Tips.GEAR, "then")
+
+
+func test_the_player_says_which_weapon_makes_room() -> void:
+	var e := _after_mission()
+	e.carry("short_sword", "bow")
+	e.found.append("willow_wand")
+	var w := _hero_with(e)
+	w.play_log.on = true
+	eq(e.place_of("willow_wand"), "Weapon 1", "by itself: the one in hand")
+	check(e.wear(w, "willow_wand", true, "Weapon 2"), "instead of the bow")
+	eq([w.weapon.id, e.other_weapon().id, e.bag()], ["short_sword", "willow_wand", ["bow"] as Array[String]], "the bow in the bag")
+	check(w.play_log.rows.any(func(r: PlayLog.Row) -> bool: return r.kind == "gear" and r.what == "pair short_sword willow_wand"), "noted")
+	e.trade_places(w)
+	eq([e.worn("Weapon 1"), e.worn("Weapon 2"), w.weapon.id], ["willow_wand", "short_sword", "short_sword"], "the same sword in hand")
+	check(e.put_in(w, "willow_wand", e.pocketed().find("bow")), "dropped on the bow")
+	eq([e.worn("Weapon 1"), e.bag()], ["bow", ["willow_wand"] as Array[String]], "they change places")
+
+
+func test_comparing_different_weapons() -> void:
+	var e := _after_mission()
+	e.carry("short_sword", "bow")
+	e.found.append("longsword")
+	var reach := e.compare("longsword").filter(func(row: Array) -> bool: return row[0] == "Reach")
+	eq(int(reach[0][3]), 1, "sword and sword: farther is better")
+	for row: Array in e.compare("longsword", "Weapon 2"):
+		if row[0] in ["Reach", "Range"]:
+			eq(int(row[3]), 0, "a sword's reach and a bow's range are no better or worse")
+
+
+func test_the_lesson_lets_one_of_two_make_room() -> void:
+	var json := asset("content/gear_lesson.json")
+	var rooms := func(two: bool) -> int: return GearLesson.parse(json, "x", "X", false, false, two).steps.filter(func(s: GearLesson.Step) -> bool: return s.at == "room").size()
+	eq([rooms.call(false), rooms.call(true)], [0, 1], "only with two weapons")

@@ -87,7 +87,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]), rules.bots.pace)
 	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows, rules.armors)
 	if not style.melee:
-		gear.ranged_active = true
+		gear.second_active = true
 	if order.kind == JOURNEY and tuning.bare_start:
 		# As everybody starts.
 		gear.apply_dict(Equipment.NOTHING)
@@ -220,7 +220,7 @@ func play() -> void:
 ## One rule step.
 func advance() -> void:
 	if step % RunRecording.FRAME_EVERY == 0 and not (world.land != null and world.land.loading):
-		recording.add_frame(step, world, gear.ranged_active)
+		recording.add_frame(step, world, gear.second_active)
 	_controls = bot.decide(world)
 	recording.note_controls(step, _controls)
 	_controls.apply(world, swap)
@@ -229,7 +229,7 @@ func advance() -> void:
 		tracks.at(BotGuide.cell_of(Vector2(world.player.x, world.player.y)) + world.map.origin, world.time, bot.doing)
 	if world.swap_requested:
 		world.swap_requested = false
-		if gear.ranged_active:
+		if gear.weapon().ranged:
 			swap()
 	step += 1
 	_read_rows()
@@ -239,7 +239,7 @@ func advance() -> void:
 			_ends_at = world.time + (AFTER_BOSS if result == "boss beaten" else AFTER)
 
 
-## The other weapon set, like the SWAP button.
+## The other weapon, like the SWAP button.
 func swap() -> void:
 	if gear.swap_set():
 		gear.give_to(world)
