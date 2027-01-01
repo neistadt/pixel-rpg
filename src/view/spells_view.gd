@@ -9,6 +9,7 @@ const OUT := 44.0
 const FAN := Vector2(106.0, 80.0)
 const ROW_H := 25.0
 const GAP := 16.0
+const LIST_W := 170.0
 
 ## Spell id -> picture: func(id: String) -> Texture2D.
 var icon: Callable = Callable()
@@ -34,6 +35,16 @@ func _choose(id: String) -> void:
 		play.call("pickup")
 
 
+func needs() -> Vector2:
+	return room_for(_screen.x > _screen.y, _world.magic.book.size())
+
+
+static func room_for(wide: bool, spells: int) -> Vector2:
+	var list := Vector2(LIST_W, ROW_H * spells)
+	var body := Vector2(FAN.x + GAP + list.x, maxf(FAN.y, list.y)) if wide else Vector2(maxf(FAN.x, list.x), FAN.y + GAP + list.y)
+	return body + Vector2(4.0, 34.0 + 6.0 + BUTTON)
+
+
 func _draw() -> void:
 	if not open:
 		return
@@ -43,9 +54,9 @@ func _draw() -> void:
 	var u := _unit
 	var wide := _screen.x > _screen.y
 	var fan := FAN * u
-	var list := Vector2(minf(170.0 * u, _safe.size.x - 8.0 * u), ROW_H * m.book.size() * u)
+	var list := Vector2(minf(LIST_W * u, _safe.size.x - 8.0 * u), ROW_H * m.book.size() * u)
 	var body := Vector2(fan.x + GAP * u + list.x, maxf(fan.y, list.y)) if wide else Vector2(maxf(fan.x, list.x), fan.y + GAP * u + list.y)
-	var total := (34.0 + BUTTON + 6.0) * u + body.y
+	var total := room_for(wide, m.book.size()).y * u
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total) / 2.0))
 	_centered("Spells", y, u * 2.0, c_gold)
 	_centered("Touch a slot, then a spell", y + 20.0 * u, u, c_muted)

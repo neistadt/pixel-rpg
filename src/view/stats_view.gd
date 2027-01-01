@@ -6,6 +6,7 @@ extends MenuScreen
 const ROW_H := 25.0
 ## Between the two columns of a wide screen.
 const GAP := 20.0
+const COLUMN_W := 166.0
 
 var _world: GameWorld
 ## Points per stat when the screen was opened: those stay.
@@ -32,6 +33,15 @@ func _can_take(stat: String) -> bool:
 	return _world.stats.points(stat) > int(_kept.get(stat, 0))
 
 
+func needs() -> Vector2:
+	return room_for(_screen.x > _screen.y, _world.stats.defs.size())
+
+
+static func room_for(wide: bool, stats: int) -> Vector2:
+	var columns := 2 if wide else 1
+	return Vector2(COLUMN_W * columns + GAP * (columns - 1) + 4.0, 46.0 + ceili(float(stats) / columns) * ROW_H + 24.0)
+
+
 func _draw() -> void:
 	if not open:
 		return
@@ -42,9 +52,9 @@ func _draw() -> void:
 	var columns := 2 if wide else 1
 	var rows := ceili(float(defs.size()) / columns)
 	var u := _unit
-	var column_w := minf(166.0 * u, _safe.size.x / columns - 4.0 * u)
+	var column_w := minf(COLUMN_W * u, _safe.size.x / columns - 4.0 * u)
 	var total_w := column_w * columns + GAP * u * (columns - 1)
-	var total_h := (46.0 + rows * ROW_H + 24.0) * u
+	var total_h := room_for(wide, defs.size()).y * u
 	var left := roundf(_safe.get_center().x - total_w / 2.0)
 	var y := roundf(_safe.position.y + maxf(0.0, (_safe.size.y - total_h) / 2.0))
 	_centered("Level %d" % _world.leveling.level, y, u * 2.0, c_gold)

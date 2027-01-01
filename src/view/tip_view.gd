@@ -43,6 +43,8 @@ func show_tip(def: TipDef, gear: Dictionary, tuning: Tuning, look: Dictionary) -
 	_drop_scene()
 	_def = def
 	_since = 0.0
+	# Before the scene is made in its size.
+	_unit = fitting(_game_unit, _safe.size, needs())
 	if _thumb == null:
 		_thumb = PixelAssets.make_texture(PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/ui/thumb.json")))
 	_player = TipPlayer.new(gear, tuning, look)
@@ -103,6 +105,24 @@ func _choose(id: String) -> void:
 	_leave(id == "off")
 
 
+func needs() -> Vector2:
+	return _box_size(_safe.size.x > _safe.size.y)
+
+
+func _box_size(wide: bool) -> Vector2:
+	var inner := _inner(wide)
+	var body := SCENE.y if wide else SCENE.y + PAD + HAND.y
+	return Vector2(inner + PAD * 2.0, PAD * 2.0 + 19.0 + body + 6.0 + _lines(inner).size() * 10.0 + 4.0 + BUTTON)
+
+
+static func _inner(wide: bool) -> float:
+	return SCENE.x + PAD + HAND.x if wide else maxf(SCENE.x, 140.0)
+
+
+func _lines(inner: float) -> PackedStringArray:
+	return PixelText.wrap(_def.text, int(inner / (_font.width + 1)))
+
+
 func _draw() -> void:
 	if not open or _port == null:
 		return
@@ -110,10 +130,9 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.55))
 	var u := _unit
 	var wide := _safe.size.x > _safe.size.y
-	var inner := SCENE.x + PAD + HAND.x if wide else maxf(SCENE.x, 140.0)
-	var lines := PixelText.wrap(_def.text, int(inner / (_font.width + 1)))
+	var lines := _lines(_inner(wide))
 	var body := SCENE.y if wide else SCENE.y + PAD + HAND.y
-	var size := Vector2(inner + PAD * 2.0, PAD * 2.0 + 19.0 + body + 6.0 + lines.size() * 10.0 + 4.0 + BUTTON) * u
+	var size := _box_size(wide) * u
 	var box := Rect2((_safe.get_center() - size / 2.0).round(), size)
 	draw_rect(box, c_outline)
 	draw_rect(box.grow(-u), c_gold)

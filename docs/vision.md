@@ -23,6 +23,7 @@ truth; propose changes via PR, don't silently diverge.
 - Sprites are stored as data, not images: palette (≤16 colors) + 4-bit indexed
   pixels + frames + anchors. The client decodes to a texture atlas.
 - Nearest-neighbor filtering and integer scaling only.
+- Menus are drawn in art pixels sized by the screen's short side. One that wouldn't fit, mostly on tablets, is drawn a whole step smaller (`MenuScreen.needs`).
 - Look: 16-bit top-down action RPG (original art), slightly angular and stylized. Tiles are
   16 px; the camera shows about 13 tiles on the screen's short side by default (TUNE
   "View tiles", snapped to a whole-number scale).
