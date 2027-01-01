@@ -194,7 +194,8 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   same key. What the new app has already stays, and it tries again until it worked. **Leave `latest.json` alone**: it is the old app's, and has
   to keep pointing at its last build for phones that haven't got it yet. The pass for bug reports isn't handed over: players sign in again.
 - Two versions of every build: the APK from GitHub updates itself; the `.aab` is for Google Play (export preset "Google Play", feature
-  `play`, plugin flavor `play`), without update button, bot runs and the permission to install apps, which Play forbids (issue #1).
+  `play`, plugin flavor `play`), without bot runs, our own updater and the permission to install apps, which Play forbids (issue #1).
+  Its update button only shows while Google Play has a newer build, and opens Play's in-app update (`src/play/.../Updater.kt`).
   `scripts/check_play_bundle.sh` fails the build if that slips in. Google signs what it hands out with its own key (David, Jan 1: the
   default, no export of ours), and ours is only the upload key. So neither version installs over the other: switching means uninstalling,
   which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title.
@@ -250,7 +251,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 ## Open items
 
 - Google Play, invite only (David, Dec 31): the internal testing track, for his nephews. His Play
-  Console account and the app there exist since Jan 1. Build 1458 went up by hand. Open: the testers. Play's In-App Updates API can replace the update button later.
+  Console account and the app there exist since Jan 1. Build 1458 went up by hand. Open: the testers.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
 - Chunks (Dec 20): outdoor ground is baked in 32x32-cell chunks near the camera

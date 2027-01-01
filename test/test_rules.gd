@@ -384,4 +384,6 @@ func test_update_status_other_states() -> void:
 	eq(UpdateStatus.parse("downloading").label, "DOWNLOADING...", "start")
 	near(UpdateStatus.parse("installing").fraction, 1.0)
 	eq(UpdateStatus.parse("needs_permission").kind, "needs_permission", "permission")
+	eq(UpdateStatus.parse("available:1460").build_number, 1460, "from Google Play")
+	eq(UpdateStatus.parse("none").kind, "none", "nothing newer there")
 	eq(UpdateStatus.parse("error:timeout").label, "UPDATE FAILED - RETRY", "error")

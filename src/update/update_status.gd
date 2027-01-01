@@ -2,12 +2,14 @@ class_name UpdateStatus
 extends RefCounted
 ## Turns the PixelUpdater plugin's update_status strings into what the title button shows.
 ## Statuses: "downloading", "progress:<bytes>:<total or -1>", "installing",
-## "needs_permission", "error:<message>".
+## "needs_permission", "error:<message>". From Google Play also "available:<build>" and "none".
 
 var kind: String = ""
 ## 0..1 while the download size is known, -1 otherwise.
 var fraction: float = -1.0
 var bytes: int = 0
+## The build that waits.
+var build_number: int = 0
 var label: String = ""
 
 
@@ -33,6 +35,13 @@ static func parse(status: String) -> UpdateStatus:
 	elif status == "needs_permission":
 		s.kind = "needs_permission"
 		s.label = "ALLOW INSTALLS THEN TAP"
+	elif status.begins_with("available:"):
+		s.kind = "available"
+		s.build_number = status.get_slice(":", 1).to_int()
+		s.label = "UPDATE TO BUILD %d" % s.build_number
+	elif status == "none":
+		s.kind = "none"
+		s.label = "UP TO DATE"
 	else:
 		s.kind = "error"
 		s.label = "UPDATE FAILED - RETRY"

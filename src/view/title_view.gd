@@ -124,6 +124,8 @@ func _copy_report() -> void:
 
 func _check_for_update() -> void:
 	if from_play:
+		if Engine.has_singleton(UPDATER):
+			_updater().call("findUpdate")
 		return
 	_set_button("CHECKING...", false)
 	_http.cancel_request()
@@ -159,12 +161,22 @@ func _start_update(url: String) -> void:
 		OS.shell_open(url)
 		_set_button("OPENING DOWNLOAD...", false)
 		return
+	# Google Play shows its own screen over the game, and coming back from that has to ask again.
+	_installing = not from_play
+	_updater().call("downloadAndInstall", url)
+
+
+func _updater() -> Object:
 	var updater: Object = Engine.get_singleton(UPDATER)
 	if not _updater_connected:
 		updater.connect("update_status", _on_update_status)
 		_updater_connected = true
-	_installing = true
-	updater.call("downloadAndInstall", url)
+	return updater
+
+
+## The version from Google Play has the update button only while Play has a newer build.
+func _has_update_button() -> bool:
+	return not from_play or _available != null
 
 
 func _on_update_status(status: String) -> void:
@@ -174,6 +186,13 @@ func _on_update_status(status: String) -> void:
 		_button_progress = parsed.fraction
 		return
 	_installing = false
+	if parsed.kind == "available" or parsed.kind == "none":
+		_available = null
+		if parsed.kind == "available":
+			_available = ReleaseParser.AvailableBuild.new()
+			_available.build_number = parsed.build_number
+		_set_button(parsed.label, _available != null)
+		return
 	if parsed.kind == "error":
 		push_warning("Update failed: " + status)
 	_set_button(parsed.label, parsed.kind == "needs_permission" or parsed.kind == "error")
@@ -217,11 +236,11 @@ func _draw() -> void:
 	var gap := 2.0 * small
 	var played := not _games.is_empty()
 	# From the bottom up: the menu stands on the sand, so that the boat and the storm stay free.
-	var rows := 1.0 if from_play and not wide else 2.0
+	var rows := 1.0 if not _has_update_button() and not wide else 2.0
 	if _shown_seed() > 0:
 		rows += 0.0 if wide else 2.0 if played else 1.0
 	var stack := rows * (row_h + gap) + (WHO * small if played else 0.0)
-	if wide and _shown_seed() == 0 and from_play:
+	if wide and _shown_seed() == 0 and not _has_update_button():
 		stack -= row_h + gap
 	var y := floorf(footer_top - stack - gap)
 	if not wide:
@@ -283,7 +302,7 @@ func _draw_tall_rows(size: Vector2, top: float, unit: float, row_h: float) -> vo
 	if _games.is_empty() and _shown_seed() == 0:
 		_draw_prompt(y + 3.0 * unit, unit)
 		y += row_h + 2.0 * unit
-	if not from_play:
+	if _has_update_button():
 		_draw_update_button(size.x / 2.0, y, unit, row_h)
 
 
@@ -301,14 +320,14 @@ func _draw_wide_rows(size: Vector2, top: float, unit: float, row_h: float) -> vo
 	else:
 		y = _draw_button_row(y, unit, labels, "new" if _games.is_empty() else "continue")
 	if _shown_seed() == 0:
-		if not from_play:
+		if _has_update_button():
 			_draw_update_button(size.x / 2.0, y, unit, row_h)
 		return
 	var seed_w := _seed_width(unit)
-	var update_w := 0.0 if from_play else _update_width(unit) + 8.0 * unit
+	var update_w := 0.0 if not _has_update_button() else _update_width(unit) + 8.0 * unit
 	var left := floorf((size.x - seed_w - update_w) / 2.0)
 	_draw_seed(left, y, unit, row_h)
-	if not from_play:
+	if _has_update_button():
 		_draw_update_button(left + seed_w + 8.0 * unit + _update_width(unit) / 2.0, y, unit, row_h)
 
 
@@ -379,6 +398,9 @@ func _note_lines(max_chars: int) -> Array[Array]:
 				lines.append([("- " if i == 0 else "  ") + parts[i], false])
 		return lines
 	if _available == null or _installing:
+		return lines
+	if from_play:
+		lines.append(["A new version is ready.", true])
 		return lines
 	# Whole changes only: stop at the first one that doesn't fit.
 	var full := false
