@@ -1,7 +1,8 @@
 class_name PixelScreen
 extends Node2D
-## What the screens before the game share ([TitleView], [HeroView]): the pixel font and colors,
-## the walking hero, rows of buttons, and taps on them.
+## What the screens before the game share ([TitleView], [HeroView], [HeroesView]): the beach they are drawn over
+## ([TitleSceneView], which lives on from one to the next), the pixel font and colors, the walking hero, rows of buttons,
+## and taps on them.
 
 var c_background := Color.html("#29366f")
 var c_gold := Color.html("#ffcd75")
@@ -10,6 +11,15 @@ var c_white := Color.html("#f4f4f4")
 var c_outline := Color.html("#1a1c2c")
 var c_muted := Color.html("#566c86")
 
+var c_panel := Color(0.055, 0.04, 0.15, 0.70)
+var c_panel_edge := Color.html("#5a46b8")
+
+## Seconds a screen takes to appear over the scene.
+const APPEAR := 0.2
+
+## The scene behind, set before this is added; null: a plain color (tests, and screens that want none).
+var backdrop: TitleSceneView = null
+var _appeared: float = 0.0
 var _font: PixelAssets.PixelFont
 var _settings: Stores.Settings
 var _creation: PaperDoll.Creation
@@ -35,12 +45,44 @@ func _ready() -> void:
 			_settings.race = str(_creation.races.keys()[0])
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_appeared += delta
+	if backdrop != null:
+		backdrop.name_wanted = _wants_name()
+		self_modulate.a = _visible_part() * (1.0 - backdrop.scene.darkness())
 	queue_redraw()
 
 
+## How much of this screen shows, 0-1.
+func _visible_part() -> float:
+	return clampf(_appeared / APPEAR, 0.0, 1.0)
+
+
+## The game's name belongs to the title alone.
+func _wants_name() -> bool:
+	return false
+
+
+## Only without the scene there is something to fill.
+func _draw_background() -> void:
+	if backdrop == null:
+		draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), c_background)
+
+
+## What stands over the scene stands on this: dark glass with a thin edge and clipped corners.
+func _draw_panel(rect: Rect2, unit: float) -> void:
+	if backdrop == null:
+		return
+	var at := Rect2(rect.position.floor(), rect.size.ceil())
+	draw_rect(Rect2(at.position + Vector2(unit, unit), at.size - Vector2(unit, unit) * 2.0), c_panel)
+	draw_rect(Rect2(at.position.x + unit, at.position.y, at.size.x - 2.0 * unit, unit), c_panel_edge)
+	draw_rect(Rect2(at.position.x + unit, at.end.y - unit, at.size.x - 2.0 * unit, unit), c_panel_edge)
+	draw_rect(Rect2(at.position.x, at.position.y + unit, unit, at.size.y - 2.0 * unit), c_panel_edge)
+	draw_rect(Rect2(at.end.x - unit, at.position.y + unit, unit, at.size.y - 2.0 * unit), c_panel_edge)
+
+
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventScreenTouch):
+	if not (event is InputEventScreenTouch) or (backdrop != null and backdrop.scene.leaving()):
 		return
 	var touch := event as InputEventScreenTouch
 	# Android gesture strips are about 24-32 dp; 36 dp keeps swipes from the edge out.

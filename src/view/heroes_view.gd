@@ -90,7 +90,7 @@ static func played(at: int, now: int, bias: int) -> String:
 
 func _draw() -> void:
 	var size := get_viewport_rect().size
-	draw_rect(Rect2(Vector2.ZERO, size), c_background)
+	_draw_background()
 	if _font == null:
 		return
 	_choice_rects.clear()
@@ -108,6 +108,8 @@ func _draw() -> void:
 	var used_rows := ceili(float(shown) / columns)
 	var high := top - 14.0 + used_rows * (HIGH + GAP) + row
 	var y := floorf((size.y - high * u) / 2.0)
+	var across := mini(columns, shown) * (WIDE + GAP) - GAP
+	_draw_panel(Rect2((size.x - across * u) / 2.0, y, across * u, high * u).grow(GAP * u), u)
 	var x := floorf((size.x - PixelText.width(_font, HEADING) * 2.0 * u) / 2.0)
 	PixelText.draw(self, _font, HEADING, Vector2(x, y) + Vector2.ONE * 2.0 * u, 2.0 * u, c_shadow)
 	PixelText.draw(self, _font, HEADING, Vector2(x, y), 2.0 * u, c_gold)

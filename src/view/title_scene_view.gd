@@ -287,7 +287,13 @@ void fragment() {
 }
 """
 
+## Seconds the name takes to go or come back.
+const NAME_FADE := 0.3
+
 var scene: TitleScene
+## Whether the name is there: only on the title.
+var name_wanted: bool = true
+var _name_alpha: float = 1.0
 var _vp: SubViewport
 var sound: SoundFx
 var _picture: ColorRect
@@ -347,11 +353,17 @@ func _init(plays: TitleScene) -> void:
 	_vp.add_child(_near)
 
 
+func _process(delta: float) -> void:
+	advance(delta)
+	refresh(get_viewport_rect().size)
+
+
 ## Moves on by [param dt] seconds, with its sounds.
 func advance(dt: float) -> void:
 	for id: String in scene.advance(dt):
 		sound.play_all([id])
 	sound.fade(1.0 - scene.darkness())
+	_name_alpha = move_toward(_name_alpha, 1.0 if name_wanted else 0.0, dt / NAME_FADE)
 
 
 ## Shows the scene as it is now on a screen of [param screen] pixels.
@@ -398,7 +410,7 @@ func _draw_near(on: Node2D) -> void:
 	_draw_lightning(on)
 	_draw_boat(on)
 	_draw_grass(on)
-	var shown := scene.title_shown()
+	var shown := scene.title_shown() * _name_alpha
 	if _name != null and shown > 0.0:
 		# The storm's light falls on the name too.
 		var tint := Color(0.80, 0.78, 0.92).lerp(Color(1.12, 1.1, 1.15), scene.flash())

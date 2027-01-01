@@ -1,10 +1,11 @@
 {
-  "notes": "The scene behind the title: a beach at night with the storm far out at sea. It repeats after `loop` seconds, which must be a whole number of waves (`waveEvery` seconds each). lightning: when it flashes, and where, from -1 (left edge of the storm) to 1 (right edge). Thunder comes `thunderAfter` seconds later. fadeIn: out of black; fadeOut: to black when a game starts. title: when the name appears, and how long that takes.",
+  "notes": "The scene behind the title: a beach at night with the storm far out at sea. It repeats after `loop` seconds, which must be a whole number of waves (`waveEvery` seconds each). lightning: when it flashes, and where, from -1 (left edge of the storm) to 1 (right edge). Thunder comes `thunderAfter` seconds later. fadeIn: out of black; fadeOut: to black when a game starts. title: when the name appears, and how long that takes; menu: the same for what is drawn over the scene.",
   "loop": 32.5,
   "waveEvery": 6.5,
   "fadeIn": 2.0,
   "fadeOut": 1.4,
   "title": [2.4, 1.6],
+  "menu": [5.0, 0.7],
   "lightning": [[3.6, 0.1], [4.5, 0.45], [9.4, -0.5], [14.8, 0.25], [15.7, -0.1], [20.6, 0.6], [25.3, -0.3], [26.1, 0.15], [30.4, 0.0]],
   "thunderAfter": 1.9
 }
