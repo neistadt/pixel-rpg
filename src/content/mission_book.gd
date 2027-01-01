@@ -4,14 +4,18 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 8
+const LINES := 9
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "reunions", "debts", "changes", "truths", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
+	"chests", "keys", "reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
 ## What the neighbor's child says.
 const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
+## What the hunter on the way to the ruins says: one line for the whole game, or another one each time.
+const HUNTER: Array[String] = ["hello", "arm", "pack", "own", "bow", "ready", "down", "heard", "way"]
+const HUNTER_OFTEN: Array[String] = ["later", "again", "swap", "bag", "aim", "arrows", "after", "barks"]
+const HERO_TO_HUNTER: Array[String] = ["shoot", "shoot_own", "not_yet"]
 ## What the list of quests says.
-const LOG: Array[String] = ["title", "goal_find", "goal_home", "goal_tell", "outcome"]
+const LOG: Array[String] = ["title", "goal_hunter", "goal_find", "goal_home", "goal_tell", "outcome"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
 const HERO: Array[String] = ["storm", "all_right", "what_happened", "offer", "ruins", "not_now", "more", "where", "practice", "bye", "truth"]
 const HERO_TO_CHILD: Array[String] = ["lead", "tell"]
@@ -43,12 +47,15 @@ static func parse(json: String) -> MissionBook:
 	for key: String in SHARED:
 		if _lines(d, key).is_empty():
 			missing.append(key)
-	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD + HERO_NAMED:
+	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD + HERO_NAMED + HERO_TO_HUNTER:
 		if _lines(d.get("hero", {}) as Dictionary, key).is_empty():
 			missing.append("hero." + key)
 	for key: String in CHILD:
 		if _lines(d.get("child", {}) as Dictionary, key).is_empty():
 			missing.append("child." + key)
+	for key: String in HUNTER + HUNTER_OFTEN:
+		if _lines(d.get("hunter", {}) as Dictionary, key).is_empty():
+			missing.append("hunter." + key)
 	for temper: Dictionary in d.get("tempers", []):
 		for key: String in OWN:
 			if _lines(temper, key).is_empty():
@@ -104,6 +111,12 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	says["kid"] = "daughter" if girl else "son"
 	says["parent"] = "mother" if sex == "female" else "father"
 	says["Parent"] = "Mother" if sex == "female" else "Father"
+	# So is the hunter; nobody around here has the neighbor's name.
+	var far := RandomNumberGenerator.new()
+	far.seed = hash([seed_value, "hunter"])
+	var hunter_sex := "male" if far.randf() < 0.5 else "female"
+	var others: Array = ((names.get(race, names["human"]) as Dictionary)[hunter_sex] as Array).filter(func(n: String) -> bool: return n != says["npc"])
+	says["hunter"] = str(_pick(far, others))
 	var tell := func(from: Variant) -> String: return _said(str(from), says)
 	var some := func(from: Dictionary, key: String) -> String: return _said(str(_pick(rng, from[key])), says)
 	var hero: Dictionary = _data["hero"]
@@ -163,6 +176,17 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	story["met"] = some.call(_data, "met")
 	for key: String in HERO_NAMED:
 		story["hero_" + key] = some.call(hero, key)
+	story["hunter"] = says["hunter"]
+	story["hunter_sex"] = hunter_sex
+	story["hunter_look"] = far.randi_range(1, 1 << 30)
+	story["where_hunter"] = _said(str(_pick(far, _data["where_hunter"])), says)
+	var of_hunter: Dictionary = _data["hunter"]
+	for key: String in HUNTER:
+		story["hunter_" + key] = _said(str(_pick(far, of_hunter[key])), says)
+	for key: String in HUNTER_OFTEN:
+		story["hunter_" + key] = _shuffled(far, of_hunter[key]).map(tell)
+	for key: String in HERO_TO_HUNTER:
+		story["hero_" + key] = _said(str(_pick(far, hero[key])), says)
 	for key: String in LOG:
 		story[key] = _said(str(_data["log"][key]), says)
 	return story

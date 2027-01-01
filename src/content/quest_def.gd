@@ -10,7 +10,7 @@ const EFFECTS: Array[String] = ["stage", "fact", "mark", "give", "heal", "xp", "
 ## in. Whoever has a quest to give is to get a yellow "?" (David, Dec 24), once there are more of them.
 const MARKS: Array[String] = ["spot", "turn_in"]
 const WORN: Array[String] = ["shield", "armor"]
-const OWNED: Array[String] = ["shield"]
+const OWNED: Array[String] = ["shield", "bow"]
 
 
 ## A condition or an effect: what kind, and of what.

@@ -1,5 +1,5 @@
 {
-  "comment": "Things standing or lying about, and scenes made of them. breaks: one blow breaks it (it stands on one tile), and drops: what may be in it, as in enemies.json (only what the hero lacks, likelier the more they lack it). blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
+  "comment": "Things standing or lying about, and scenes made of them. breaks: one blow breaks it (it stands on one tile), and drops: what may be in it, as in enemies.json (only what the hero lacks, likelier the more they lack it). blocks: the tiles a prop stands on (# = solid, top row first); without any it lies flat and is walked over. Scenes: size and places in tiles from the lower left; everything solid gets open ground all around it. view: how far one sees from the hero in the opening (opening.json), along the long and the short side of the screen; no trees and no find in there. find: a prop with a pickup at its side (at = from the prop's lower left corner), which lies there until the hero has a weapon; together size tiles large, on dry open sand near the hero. patches: other ground in a scene (at = its middle, reach = how far it goes; square = straight edges). home_farm, home_grove, home_camp: where the first neighbor lives, by race; ruins: what their pet ran to (Homestead). hunter_camp: on the way there (HunterCamp); hero = where the hunter stands, and the pack hangs from the pack_tree. All four are 22 by 16 tiles, with a free tile all around everything solid; hero = where the neighbor stands, with the two tiles below free.",
   "props": [
     {"id": "skeleton", "sprite": "sprites/scenery/skeleton.json"},
     {"id": "rowboat", "sprite": "sprites/scenery/rowboat.json", "blocks": ["##..", "####", ".###"]},
@@ -33,6 +33,7 @@
     {"id": "well", "sprite": "sprites/fort/well.json", "blocks": ["##", "##"]},
     {"id": "crate", "sprite": "sprites/fort/crate.json", "blocks": ["#"]},
     {"id": "sack", "sprite": "sprites/fort/sack.json", "blocks": ["#"]},
+    {"id": "pack_tree", "sprite": "sprites/home/pack_tree.json", "blocks": ["#"]},
     {"id": "camp_fire", "sprite": "sprites/home/camp_fire.json", "blocks": ["#"]},
     {"id": "spears", "sprite": "sprites/fort/rack_spears.json", "blocks": ["##"]},
     {"id": "reef_boulder_a", "sprite": "sprites/scenery/reef_boulder_a.json", "blocks": ["#"]},
@@ -129,6 +130,13 @@
     ], "patches": [
       {"ground": "pebbles", "at": [14, 10], "reach": [12.5, 8.5]},
       {"ground": "dirt", "at": [13, 6], "reach": [7, 3.6]}
+    ]},
+    "hunter_camp": {"size": [13, 10], "hero": [5, 5], "items": [
+      {"prop": "camp_fire", "at": [3, 3]}, {"prop": "log_seat", "at": [3, 1]}, {"prop": "hide_rack", "at": [1, 7]}, {"prop": "crate", "at": [4, 7]},
+      {"prop": "pack_tree", "at": [10, 6]}
+    ], "patches": [
+      {"ground": "short_grass", "at": [6.5, 5], "reach": [6.5, 5]},
+      {"ground": "dirt", "at": [5.5, 4.5], "reach": [5, 3]}
     ]}
   },
   "cove": {

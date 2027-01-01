@@ -50,6 +50,7 @@ var talk: Quest.Talk:
 var rescue: Rescue = Rescue.new()
 var child: MissionChild = MissionChild.new()
 var recovery: Recovery = Recovery.new()
+var hunter: HunterCamp = HunterCamp.new()
 ## The neighbor is throwing things to block.
 var lesson: bool = false
 ## Throws blocked in this lesson, and in how long the next one comes.
@@ -68,7 +69,7 @@ var _spoke: bool = false
 
 
 func _init() -> void:
-	quest.happened = rescue.has_happened
+	quest.happened = _has_happened
 	quest.find = find
 	quest.circle = HOUSEHOLD
 	trip.circle = HOUSEHOLD
@@ -82,6 +83,7 @@ func reset() -> void:
 	rescue.reset()
 	child.reset()
 	recovery.reset()
+	hunter.reset()
 	lesson = false
 	blocked = 0
 	_met = 0
@@ -89,6 +91,17 @@ func reset() -> void:
 	bark_left = 0.0
 	_bark_in = 2.0
 	_spoke = false
+
+
+## What the quest can ask for, but doesn't keep track of.
+func _has_happened(fact: String) -> bool:
+	match fact:
+		"pack_down":
+			return hunter.is_down
+		"ruins_known":
+			# In games from before there was a hunter they are marked already.
+			return quest.marked.has("ruins") or rescue.step > Rescue.Step.GUARDED
+	return rescue.has_happened(fact)
 
 
 ## The hero came to the land of [param w]: the first time somebody lives there and has a story.
@@ -133,7 +146,7 @@ func child_at(w: GameWorld) -> Vector2:
 
 
 ## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest", "folk" (of a town,
-## see [Townsfolk]) or "" for nobody.
+## see [Townsfolk]), "hunter" or "" for nobody.
 func near(w: GameWorld) -> String:
 	if talk != null or lesson or recovery.in_bed or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
 		return ""
@@ -155,6 +168,8 @@ func _near_home(w: GameWorld) -> String:
 		what = "child"
 	if rescue.can_open_chest(w):
 		what = "chest"
+	if what == "" and not hunter.waits and hunter.since == INF and at.distance_to(hunter.at(w)) < TALK_REACH:
+		what = "hunter"
 	return what
 
 
@@ -167,6 +182,12 @@ func has_news(w: GameWorld) -> bool:
 		return true
 	var t := _trip_entry(w)
 	return t != null and t.news
+
+
+## The hunter has.
+func hunter_has_news(w: GameWorld) -> bool:
+	var e := quest.entry(w, "hunter") if not hunter.waits else null
+	return e != null and e.news
 
 
 ## The neighbor has a quest to give ("?").
@@ -195,6 +216,8 @@ func find(w: GameWorld, id: String) -> Quest.Site:
 		return null
 	if id == "home":
 		return Quest.Site.new(_person_tile(home), "%s's %s" % [story["npc"], story["place"]])
+	if id == "hunter":
+		return Quest.Site.new(home.hunter, "%s's camp" % story["hunter"]) if home.has_camp() else null
 	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
 
 
@@ -233,11 +256,13 @@ func start(w: GameWorld) -> bool:
 		face(w, Townsfolk.on_map(w, one.at))
 		quest.talk = w.townsfolk.speak(w, one)
 		return true
-	face(w, child_at(w) if who == "child" else _spot(w, rescue.chest if who == "chest" else w.map.home.post))
+	face(w, child_at(w) if who == "child" else hunter.at(w) if who == "hunter" else _spot(w, rescue.chest if who == "chest" else w.map.home.post))
 	if who == "sign":
 		w.note("sign", str(story["place"]))
 	elif who == "chest":
 		rescue.open_chest(w)
+	elif who == "hunter":
+		w.note("hunter", "met " + quest.stage)
 	elif child.step == MissionChild.Step.WAITING:
 		w.note("child", "met")
 	quest.open(w, who)
@@ -300,6 +325,11 @@ func _do_as_told(w: GameWorld) -> void:
 		_start_lesson(w)
 	elif quest.to_start == "lead":
 		child.lead(w)
+	elif quest.to_start == "shooting":
+		hunter.ask(w)
+	# There is always somewhere to go, also where there was no room for the camp.
+	if quest.marked.has("hunter") and not w.map.home.has_camp():
+		quest.mark(w, "ruins")
 	quest.to_start = ""
 
 
@@ -409,6 +439,8 @@ func bark_by(who: String, line: String) -> void:
 func barker_at(w: GameWorld) -> Vector2:
 	if barker == "pet":
 		return rescue.gate_at(w, w.map.home) if _home(w) != null else Vector2.INF
+	if barker == "hunter":
+		return hunter.at(w)
 	return child_at(w) if barker == "child" else person_at(w)
 
 
@@ -426,6 +458,7 @@ func update(w: GameWorld, dt: float) -> void:
 	if recovery.in_bed:
 		return
 	rescue.update(w, w.map.home, dt)
+	hunter.update(w, dt)
 	var far := from.distance_to(Vector2(w.player.x, w.player.y))
 	if lesson:
 		_update_lesson(w, dt)
@@ -435,6 +468,7 @@ func update(w: GameWorld, dt: float) -> void:
 		return
 	if quest.stage == "search" and not quest.has_fact("reached_ruins") and w.map.home.ruins_area().has_point(Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin):
 		quest.learn(w, "reached_ruins")
+		quest.mark(w, "ruins")
 	if far > HEAR_REACH:
 		_spoke = false
 		return
@@ -460,6 +494,7 @@ func to_dict() -> Dictionary:
 	d["spokeOfTrip"] = _spoke_of_trip
 	d["rescue"] = rescue.to_dict()
 	d["child"] = child.to_dict()
+	d["hunter"] = hunter.to_dict()
 	d["nursing"] = recovery.nursing
 	return d
 
@@ -473,6 +508,7 @@ func apply_dict(d: Dictionary) -> void:
 	_spoke_of_trip = bool(d.get("spokeOfTrip", false))
 	rescue.apply_dict(d.get("rescue", {}))
 	child.apply_dict(d.get("child", {}), quest.stage not in ["", "new"])
+	hunter.apply_dict(d.get("hunter", {}))
 	recovery.nursing = bool(d.get("nursing", false))
 
 
@@ -493,6 +529,7 @@ func to_snapshot() -> Dictionary:
 	s["lesson"] = [blocked, _throw_in, lesson]
 	s["pet"] = rescue.to_snapshot()
 	s["kid"] = child.to_snapshot()
+	s["camp"] = hunter.to_snapshot()
 	s["recovery"] = recovery.to_data()
 	s["barker"] = barker
 	s["bark"] = [bark, bark_left, _bark_in, _spoke]
@@ -512,6 +549,7 @@ func apply_snapshot(s: Dictionary) -> void:
 		rescue.apply_snapshot(s["pet"])
 	if s.has("kid"):
 		child.apply_snapshot(s["kid"])
+	hunter.apply_snapshot(s.get("camp", []))
 	recovery.apply_data(s.get("recovery", []))
 	barker = str(s.get("barker", "person"))
 	var mutters: Array = s["bark"]

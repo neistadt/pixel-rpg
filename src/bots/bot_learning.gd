@@ -63,6 +63,13 @@ func _init(best: BotSkill, style: BotSkill.Style, how: Pace) -> void:
 			_features.append(f)
 
 
+## It was given a bow: there is more to find out now.
+func meet_bow() -> void:
+	for f: String in FOR_BOWS:
+		if not _features.has(f):
+			_features.append(f)
+
+
 ## As if it had played up to the middle of [param level].
 func start_at(level: int, rng: RandomNumberGenerator) -> void:
 	fought = pace.fought[clampi(level - 1, 0, pace.fought.size() - 1)]

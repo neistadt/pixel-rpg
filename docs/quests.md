@@ -94,8 +94,8 @@ classDiagram
 | `{"fact": id}` | that happened |
 | `{"race": id}` | the hero is one |
 | `{"wears": "shield"}`, `"armor"` | has one on |
-| `{"has": "shield"}` | owns one, worn or in the bag |
-| `{"holds": "shield"}` | could block with it right now: on the arm, with a hand free |
+| `{"has": "shield"}`, `"bow"` | owns one, worn or in the bag |
+| `{"holds": "shield"}` | could block with it right now: on the arm, with a hand free; `"bow"`: has it in hand |
 | `{"knows": "name"}` | the people of this quest know the hero's name (also when the hero has none to tell) |
 | `{"left": key}` | not all lines of that list were told yet |
 | `{"not": condition}` | the other way around |
@@ -105,7 +105,7 @@ classDiagram
 | `{"stage": id}` | goes on to that stage |
 | `{"fact": id}` | remembers it |
 | `{"mark": place}` | marks it on the hero's map |
-| `{"give": id}` | a shield or armor; whoever has one, worn or in the bag, keeps theirs |
+| `{"give": id}` | a shield, armor, bow or arrows; whoever has one, worn or in the bag, keeps theirs |
 | `{"heal": true}`, `{"xp": 40}` | |
 | `{"introduce": true}` | the hero told them their name |
 | `{"start": id}` | something in code, like the blocking lesson; when it is over the talk of that name opens |
@@ -130,7 +130,8 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Its fight, its pet, the lesson and the child who leads the hero home are code (`Rescue`, `Mission`, `MissionChild`). `Mission` also says where the neighbor stands.
+Its fight, its pet, the lesson, the hunter's camp and the child who leads the hero home are code (`Rescue`, `Mission`, `HunterCamp`, `MissionChild`).
+In `search` the first goal is the hunter, who marks the ruins; it is over as soon as they are known in any way (`ruins_known`). `Mission` also says where the neighbor stands.
 
 ## The way to the first big town
 

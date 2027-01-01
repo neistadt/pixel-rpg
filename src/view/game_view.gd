@@ -57,6 +57,7 @@ var c_white := Color.html("#f4f4f4")
 var c_debug := Color.html("#73eff7")
 var c_orange := Color.html("#ef7d57")
 var c_xp := Color.html("#41a6f6")
+var c_rope := Color.html("#b9a27c")
 var c_ice := Color.html("#94d4f6")
 var c_stone := Color.html("#566c86")
 var c_stone_light := Color.html("#94b0c2")
@@ -314,6 +315,8 @@ var _child_for: String = ""
 ## How far up the picture has moved to keep both above the box (screen px).
 var _talk_lift: float = 0.0
 var _neighbor_for: String = ""
+var _hunter_look: HeroSprites = null
+var _hunter_for: String = ""
 var _points_rect: Rect2 = Rect2()
 var _skill_rect: Rect2 = Rect2()
 var _points_index: int = -1
@@ -1508,6 +1511,18 @@ func neighbor() -> HeroSprites:
 	return _neighbor
 
 
+## The looks of the hunter on the way to the ruins, or null.
+func hunter() -> HeroSprites:
+	var story := _world.mission.story
+	if not story.has("hunter_look"):
+		return null
+	var who := "%s,%s,%d" % [story["hunter_sex"], story["race"], story["hunter_look"]]
+	if who != _hunter_for:
+		_hunter_for = who
+		_hunter_look = HeroSprites.new(HeroSprites.roll(str(story["hunter_sex"]), str(story["race"]), int(story["hunter_look"])))
+	return _hunter_look
+
+
 ## The looks of their child, or null: after them, and glad once the pet is home.
 func _child() -> ChildSprites:
 	var story := _world.mission.story
@@ -1530,6 +1545,9 @@ func _face_of(who: String) -> Texture2D:
 	if who == "child" and _child() != null:
 		face.atlas = _child().texture("down", 0)
 		face.region = Rect2(4, 5, 16, 16)
+	elif who == "hunter" and hunter() != null:
+		face.atlas = hunter().texture("down", 0)
+		face.region = Rect2(4, 0, 16, 16)
 	elif who == "person" and neighbor() != null:
 		face.atlas = neighbor().texture("down", 0)
 		face.region = Rect2(4, 0, 16, 16)
@@ -2667,6 +2685,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 		cuts.append(person.y)
 		var child := _world.mission.child_at(_world)
 		cuts.append(child.y)
+		var hunter := _world.mission.hunter.at(_world)
+		cuts.append(hunter.y)
 		cuts.sort()
 		cuts.reverse()
 		for y: float in cuts:
@@ -2677,6 +2697,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 				_draw_neighbor(person)
 			if child.y >= y and child.y < top:
 				_draw_child(child)
+			if hunter.y >= y and hunter.y < top:
+				_draw_hunter(hunter)
 			var pet := _world.mission.rescue
 			_pet_look.wet = _wet_rows(pet)
 			_pet_look.draw(self, _world, y, top)
@@ -2684,6 +2706,7 @@ func _draw_neighbors(low: float, high: float) -> void:
 				_cover_pet(pet)
 			top = y
 	_draw_props(low, top, false)
+	_draw_pack(low, high)
 	_waypoint_look.draw_stones(self, _world, _textures, low, high)
 
 
@@ -2723,20 +2746,66 @@ func _draw_neighbor(at: Vector2) -> void:
 	if look == null:
 		return
 	var to := Vector2(_world.player.x, _world.player.y) - at
-	var dir := to if to.length() < Mission.HEAR_REACH else Vector2(0.0, -1.0)
-	var tex := look.texture(PaperDoll.direction_for(dir), 0)
+	_draw_standing_person(look, at, to if to.length() < Mission.HEAR_REACH else Vector2(0.0, -1.0))
 	var feet := -at.y + 7.0
 	var bob := roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))
-	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), feet - tex.get_height(), tex.get_width(), tex.get_height())
-	if PaperDoll.faces_left(dir) and PaperDoll.direction_for(dir) == "side":
-		r.size.x = -r.size.x
-	draw_texture_rect(tex, r, false)
 	var m := _world.mission
 	if m.has_news(_world) and m.talk == null and m.bark_left <= 0.0:
 		_draw_news(Vector2(roundf(at.x), feet - 29.0 - bob), c_turn_in if m.can_turn_in(_world) else c_gold)
 	elif m.offers(_world) and m.talk == null and m.bark_left <= 0.0:
 		var ask := _map.icon("quest_offer")
 		draw_texture(ask, Vector2(roundf(at.x - ask.get_width() / 2.0), feet - 35.0 - bob))
+
+
+func _draw_standing_person(look: HeroSprites, at: Vector2, dir: Vector2) -> void:
+	var tex := look.texture(PaperDoll.direction_for(dir), 0)
+	var r := Rect2(roundf(at.x - tex.get_width() / 2.0), -at.y + 7.0 - tex.get_height(), tex.get_width(), tex.get_height())
+	if PaperDoll.faces_left(dir) and PaperDoll.direction_for(dir) == "side":
+		r.size.x = -r.size.x
+	draw_texture_rect(tex, r, false)
+
+
+## The hunter on the way to the ruins, one arm in a sling. They look at the pack while the hero is to shoot.
+func _draw_hunter(at: Vector2) -> void:
+	var look := hunter()
+	if look == null:
+		return
+	var m := _world.mission
+	var to := (m.hunter.pack_at(_world) if m.hunter.waits else Vector2(_world.player.x, _world.player.y)) - at
+	var dir := to if to.length() < Mission.HEAR_REACH else Vector2(-1.0, -0.2)
+	_draw_standing_person(look, at, dir)
+	var feet := -at.y + 7.0
+	var side := PaperDoll.direction_for(dir)
+	if side != "up":
+		# The cloth from the shoulder, and the arm in it.
+		var flip := -1.0 if side == "side" and PaperDoll.faces_left(dir) else 1.0
+		for k: int in 5:
+			draw_rect(Rect2(roundf(at.x) + (k - 3 if side == "down" else k - 2) * flip, feet - 9.0 + k, 1.0, 1.0), c_white)
+		for k: int in 5:
+			draw_rect(Rect2(roundf(at.x) + (k - 2 if side == "down" else k - 1) * flip, feet - 4.0, 1.0, 1.0), c_white)
+			draw_rect(Rect2(roundf(at.x) + (k - 2 if side == "down" else k - 1) * flip, feet - 3.0, 1.0, 1.0), c_muted)
+	if m.hunter_has_news(_world) and m.talk == null and m.bark_left <= 0.0:
+		_draw_news(Vector2(roundf(at.x), feet - 29.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
+
+
+## Their pack: on its rope in the tree, or on the ground below.
+func _draw_pack(low: float, high: float) -> void:
+	var camp := _world.mission.hunter
+	if not camp.is_here(_world) or _world.mission.story.is_empty():
+		return
+	var at := camp.pack_at(_world)
+	var tree := at.y + camp.fallen() - HunterCamp.HANGS.y
+	if tree < low or tree >= high or not _textures.has("prop:sack"):
+		return
+	var tex: Texture2D = _textures["prop:sack"]
+	var top := Vector2(roundf(at.x - tex.get_width() / 2.0), roundf(-at.y - tex.get_height() / 2.0))
+	# It swings a little in the wind.
+	var sway := roundf(sin(_world.time * 1.3)) if not camp.is_down else 0.0
+	var from := roundf(-tree - HunterCamp.ROPE)
+	var end := top.y + 2.0 if not camp.is_down else from + 4.0
+	draw_rect(Rect2(roundf(at.x) - 1.0, from, 2.0, end - from), c_outline)
+	draw_rect(Rect2(roundf(at.x) - 1.0, from, 1.0, end - from), c_rope)
+	draw_texture(tex, top + Vector2(sway, 0.0))
 
 
 ## The mark over the head of somebody with something to say; green when a quest can be turned in there.
@@ -4242,7 +4311,7 @@ func _draw_ui() -> void:
 			# The first thing to do with it that isn't a fight: rings go out from the button.
 			var wave := fmod(Time.get_ticks_msec() / 900.0, 1.0)
 			_hud.draw_arc(bpos, r + u * (1.0 + 11.0 * wave), 0.0, TAU, 48, Color(c_gold, 1.0 - wave), u * 2.0)
-		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk"] else near), null), 1.3, 1.0, u)
+		_draw_face(bpos, r, c_gold, _textures.get("do:" + ("person" if near in ["child", "folk", "hunter"] else near), null), 1.3, 1.0, u)
 	elif _world.waypoints.near(_world) != null:
 		_draw_face(bpos, r, c_gold, _textures.get("do:waypoint", null), 1.3, 1.0, u)
 	elif _weapon.magic:
@@ -5883,11 +5952,36 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 		shot_ready = true
 
 
+## "camp" (the hunter has something to say), "camp_talk", "camp_shoot" (an arrow flies), "camp_fall", "camp_down".
+func _pose_camp(what: String) -> void:
+	var m := _world.mission
+	var p := _world.player
+	m.bark_left = 0.0
+	if what == "camp_talk":
+		if _smoke_frames == 24:
+			m.quest.stage = "search"
+			_world.mission.start(_world)
+		for _i: int in 2 if _smoke_frames == 30 else 0:
+			m.quest.next(_world)
+		if _talk.open:
+			_talk.hurry()
+		shot_ready = _smoke_frames > 60
+		return
+	if what != "camp" and _smoke_frames == 24:
+		m.hunter.ask(_world)
+		p.aim = Vector2.UP
+		_world.press_attack()
+		_world.release_attack()
+	var done := m.hunter.since
+	shot_ready = (_smoke_frames > 60) if what == "camp" else (not _world.arrows.is_empty() and _world.arrows[0].range_left < 150.0) if what == "camp_shoot" else m.hunter.is_down and (done > 0.2 if what == "camp_fall" else m.talk != null)
+	_frozen = shot_ready and what != "camp_down"
+
+
 ## Screenshots of the first neighbor (with --seed and --hero): "home=sign", "sign_read", "yard", "hello", "storm"
 ## and "loss" (what they say), "offer" (the answers), "lesson", "again", "map", "mini", "ruins", "quests";
 ## "map_back", "mini_back", "quests_back" the same with the pet on the way home, "quests_done" after that,
 ## "yard_news" when it can be turned in, "mini_near" a little way from the ruins;
-## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests" for the way to town; "kid_..." for [method _pose_child].
+## "guardian", "sits", "rise_NN", "pots", "chest", "chest_read", "gate", "charge", "dazed", "sniff", "friend", "follow", "reunion" for [Rescue]; "wake", "wake_talk", "wake_up" for [Recovery]; "trip", "trip_talk", "trip_map", "trip_mini", "trip_quests" for the way to town; "kid_..." for [method _pose_child]; "camp_..." for [method _pose_camp].
 func _stage_home() -> void:
 	tuning().opening_scene = false
 	tuning().show_debug_overlay = false
@@ -5914,14 +6008,20 @@ func _stage_home() -> void:
 	if _smoke_pose_at < 0.0:
 		_smoke_pose_at = 0.0
 		_equipment.take("short_sword")
+		if what in ["camp_shoot", "camp_fall", "camp_down"]:
+			_equipment.carry("bow", "short_sword")
+			_equipment.arrow_index = 0
 		apply_equipment(true)
-		var to := home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
 	_world.tips.on = false
 	if what.begins_with("kid"):
 		_pose_child(what, home)
+		return
+	if what.begins_with("camp"):
+		_pose_camp(what)
 		return
 	if m.child.step == MissionChild.Step.WAITING:
 		# Not what these are about.
@@ -6751,6 +6851,9 @@ func _draw_drop_shadows() -> void:
 			_draw_drop_shadow(person.x, floorf(person.y - 7.0), 12.0)
 		var child := _world.mission.child_at(_world)
 		_draw_drop_shadow(child.x, floorf(child.y - 7.0), 9.0)
+		var hunter_at := _world.mission.hunter.at(_world)
+		if hunter_at != Vector2.INF:
+			_draw_drop_shadow(hunter_at.x, floorf(hunter_at.y - 7.0), 12.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for one: Townsfolk.Person in _near_folk:

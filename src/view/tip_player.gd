@@ -124,12 +124,14 @@ func _start(w: GameWorld) -> void:
 			w.gear.second_active = false
 		else:
 			w.gear.carry("short_sword", "bow")
-		if not w.gear.arrows_equipped():
-			w.gear.arrow_index = 0
+	elif s.bow:
+		w.gear.take("bow")
 	elif not s.bare:
 		# The moves are a sword's.
 		if not _take_sword(w.gear):
 			w.gear.take("short_sword")
+	if (s.pair or s.bow) and not w.gear.arrows_equipped():
+		w.gear.arrow_index = 0
 	if s.shield and not w.gear.shield_equipped():
 		w.gear.take_shield(Mission.SHIELD)
 	w.gear.give_to(w)

@@ -3,7 +3,7 @@ extends RefCounted
 ## A tip of the tutorial, defined as data (assets/content/tips.json, which explains every entry).
 
 ## What can bring one up (see [Tips]).
-const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "has_shield", "two_weapons"]
+const WHENS: Array[String] = ["left_sword", "fists_blocked", "foe_near", "crowd", "in_mud", "muddy", "has_shield", "two_weapons", "bow_in_hand"]
 const ACTS: Array[String] = ["press", "release", "swipe", "walk", "stop", "throw", "swap"]
 
 
@@ -30,6 +30,8 @@ class Scene:
 	var bare: bool = false
 	## They carry two weapons, the first in hand: their own, if they have two.
 	var pair: bool = false
+	## A bow in hand.
+	var bow: bool = false
 	var hero: Vector2 = Vector2.ZERO
 	var foes: Array[Thing] = []
 	var loot: Thing = null
@@ -109,6 +111,7 @@ static func _scene(d: Dictionary) -> Scene:
 	var s := Scene.new()
 	s.bare = str(d.get("gear", "")) == "fists"
 	s.pair = str(d.get("gear", "")) == "pair"
+	s.bow = str(d.get("gear", "")) == "bow"
 	s.hero = _point(d.get("hero", []))
 	s.mud = _point(d.get("mud", []))
 	s.muddy = bool(d.get("muddy", false))

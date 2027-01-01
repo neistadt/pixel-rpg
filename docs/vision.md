@@ -411,7 +411,7 @@ truth; propose changes via PR, don't silently diverge.
   - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
     yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero
     (`TipPlayer` plays it, `TipView` shows it), and a thumb on the button. Take the sword (after wandering off
-    without it), swing, dash, spin, block (with the first shield), swap (with the second weapon, from anywhere), stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
+    without it), swing, dash, spin, block (with the first shield), swap (with the second weapon, from anywhere), shoot (with the first bow in hand), stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
     by itself; a test checks that every scene still shows its move.
   - Deep mud (`Mud`, ground attribute `mire`): walked into without a hop, then swum through slowly, and it eats
     stamina (`Swimming.MUD_DRAIN`). The first time ever it can't pull anyone under. Whoever comes out is covered in
@@ -439,6 +439,11 @@ truth; propose changes via PR, don't silently diverge.
     spot: three soft throws to face. Whoever walks off keeps the shield.
   - Whoever has a shield already, on the arm or in the bag, gets none; the neighbor asks if they want to train instead (David, Dec 24).
     Either answer goes on. In the bag, or with both hands full, they are told to put it on first and come back.
+  - The neighbor doesn't mark the ruins but the camp of a hunter about halfway there (David, Jan 1: sword, bow and magic are
+    to be met early, and hard to miss). The hunter's arm was broken in the ruins, so the hero gets their bow and arrows (whoever
+    has a bow keeps theirs), and cuts down the pack that hangs in the tree, which no sword reaches (`HunterCamp`). Without an enemy
+    near, the shot finds the pack by itself. Then the hunter marks the ruins. Whoever walks off keeps the bow, and whoever finds the ruins
+    alone can go on without the hunter. Worlds from before get the camp too; where the ruins are marked already they stay the goal.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
     maps show where that one goes on, if the hero knows: a red X on a place to go to, a green "!" where it can be turned in (also over that

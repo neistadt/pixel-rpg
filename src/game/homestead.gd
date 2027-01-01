@@ -32,6 +32,12 @@ const QUIET_HOME := 26.0
 ## On the way to the ruins a slow animal waits every so many tiles, from this far off the home on.
 const WAY_FROM := 26
 const WAY_STEP := 24
+## The hunter's camp ([HunterCamp]) lies about in the middle of that way: it is looked for so far around there (tiles),
+## then further, and has this much open land all around it. Animals keep so far away from it.
+const CAMP := Vector2i(13, 10)
+const CAMP_LOOKS: Array[int] = [14, 30]
+const CAMP_ROOM := 1
+const QUIET_CAMP := 16.0
 const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
@@ -51,6 +57,11 @@ var branch: Array[Vector2i] = []
 ## See [method arrange].
 var kind: String = ""
 var props: Array[Scenery.Prop] = []
+## The lower left tile of the hunter's camp (MAX: no room for one), and where they stand.
+var camp: Vector2i = Vector2i.MAX
+var hunter: Vector2i = Vector2i.ZERO
+## The camp was looked for already.
+var knows_camp: bool = false
 var house: HomeSite = null
 ## What still stands of the ruins, where the pet is.
 var den: HomeSite = null
@@ -75,9 +86,19 @@ func ruins_area() -> Rect2i:
 	return Rect2i(ruins, YARD)
 
 
+func camp_area() -> Rect2i:
+	return Rect2i(camp, CAMP) if has_camp() else Rect2i()
+
+
+func has_camp() -> bool:
+	return camp != Vector2i.MAX
+
+
 ## Nothing else may be built on [param area].
 func reserves(area: Rect2i) -> bool:
 	if area.intersects(yard_area().grow(3)) or area.intersects(ruins_area().grow(3)):
+		return true
+	if has_camp() and area.intersects(camp_area().grow(3)):
 		return true
 	var wide := area.grow(3)
 	return (road + branch).any(func(t: Vector2i) -> bool: return wide.has_point(t))
@@ -94,6 +115,8 @@ func is_quiet(tile: Vector2i) -> bool:
 		return true
 	if Vector2(tile).distance_to(ruins_area().get_center()) < QUIET_HOME:
 		return true
+	if has_camp() and Vector2(tile).distance_to(camp_area().get_center()) < QUIET_CAMP:
+		return true
 	for i: int in range(0, road.size(), 4):
 		if Vector2(tile).distance_to(road[i]) < QUIET_ROAD:
 			return true
@@ -103,6 +126,10 @@ func is_quiet(tile: Vector2i) -> bool:
 ## Spots on the way from the home to the ruins. In worlds from before they were kept, and with the ruins
 ## close by, they are along the straight line.
 func along_the_way() -> Array[Vector2i]:
+	return _spots().filter(func(t: Vector2i) -> bool: return not has_camp() or Vector2(t).distance_to(camp_area().get_center()) >= QUIET_CAMP)
+
+
+func _spots() -> Array[Vector2i]:
 	if not stops.is_empty():
 		return stops
 	var from := Vector2(yard_area().get_center())
@@ -471,6 +498,61 @@ static func _is_open_line(store: LandStore, from: Vector2i, to: Vector2i) -> boo
 	return true
 
 
+## Finds room for the hunter's camp near the middle of the way to the ruins, clear of everything else there is. Worlds
+## from before it was built get one, too.
+func find_camp(store: LandStore) -> void:
+	knows_camp = true
+	var spots := _spots()
+	var middle := spots[spots.size() / 2] if not spots.is_empty() else (yard_area().get_center() + ruins_area().get_center()) / 2
+	for reach: int in CAMP_LOOKS:
+		camp = _camp_near(store, middle, reach)
+		if has_camp():
+			return
+
+
+func _camp_near(store: LandStore, middle: Vector2i, reach: int) -> Vector2i:
+	var room := CAMP + Vector2i.ONE * CAMP_ROOM * 2
+	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach - room / 2, reach * 2 + room.x)
+	var options: Array[Vector3i] = []
+	for y: int in land.side - room.y:
+		for x: int in land.side - room.x:
+			options.append(Vector3i(Vector2i(x, y).distance_squared_to(Vector2i.ONE * reach), x, y))
+	options.sort()
+	var cove := store.start_cove()
+	for o: Vector3i in options:
+		if not _is_level(land, Vector2i(o.y, o.z), room):
+			continue
+		var at := land.corner + Vector2i(o.y, o.z) + Vector2i.ONE * CAMP_ROOM
+		var area := Rect2i(at, CAMP).grow(4)
+		if reserves(area) or (cove != null and cove.area().intersects(area)):
+			continue
+		if not store.towns_in(area).is_empty() or not store.dungeons_in(area).is_empty() or not store.waypoints_in(area).is_empty() or _has_road(store, area):
+			continue
+		if not way_on_foot(store, middle, at + CAMP / 2, 3.0).is_empty() or middle == at + CAMP / 2:
+			return at
+	return Vector2i.MAX
+
+
+static func _has_road(store: LandStore, area: Rect2i) -> bool:
+	const S := LandChunk.SIZE
+	var trail := store.terrain.ground_index("road")
+	for y: int in range(area.position.y, area.end.y):
+		for x: int in range(area.position.x, area.end.x):
+			if store.chunk(LandChunk.of_tile(Vector2i(x, y))).ground[posmod(y, S) * S + posmod(x, S)] == trail:
+				return true
+	return false
+
+
+static func _is_level(land: DungeonSite.Around, at: Vector2i, room: Vector2i) -> bool:
+	var tier := land.tier[at.y * land.side + at.x]
+	for y: int in room.y:
+		for x: int in room.x:
+			var i := (at.y + y) * land.side + at.x + x
+			if land.open[i] == 0 or land.water[i] == 1 or land.hard[i] == 1 or land.tier[i] != tier:
+				return false
+	return true
+
+
 func _lay_road(walk: Walk) -> void:
 	var land := walk.land
 	var end := _nearest_edge(walk, yard - land.corner)
@@ -561,6 +643,10 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 	_arena = ruins + (scenery.scenes["ruins"] as SceneryDef.Scene).hero
 	_furnish(yard, scene)
 	_furnish(ruins, scenery.scenes["ruins"])
+	if has_camp():
+		var place: SceneryDef.Scene = scenery.scenes["hunter_camp"]
+		hunter = camp + place.hero
+		_furnish(camp, place)
 	var board := Scenery.Prop.new()
 	board.def = scenery.by_id("signpost")
 	board.at = Vector2(post)
@@ -580,8 +666,8 @@ func _furnish(at: Vector2i, scene: SceneryDef.Scene) -> void:
 		p.at = Vector2(at) + item.at
 		props.append(p)
 	for patch: SceneryDef.Patch in scene.patches:
-		for y: int in YARD.y:
-			for x: int in YARD.x:
+		for y: int in scene.size.y:
+			for x: int in scene.size.x:
 				var off := (Vector2(x + 0.5, y + 0.5) - patch.at) / patch.reach
 				var ragged := absi(hash([at, x / 2, y / 2])) % 4 * 0.06
 				if (maxf(absf(off.x), absf(off.y)) < 1.0) if patch.square else (off.length() < 1.0 - ragged):
@@ -620,7 +706,7 @@ func _path_in_yard() -> Array[Vector2i]:
 func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 	var room := Rect2i(window.origin, Vector2i(window.width, window.height))
 	var def := window.terrain
-	for area: Rect2i in [yard_area(), ruins_area()]:
+	for area: Rect2i in [yard_area(), ruins_area(), camp_area()]:
 		if not area.intersects(room):
 			continue
 		for y: int in area.size.y:
@@ -659,7 +745,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops)])
+	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops), camp if knows_camp else null])
 
 
 static func _packed(tiles: Array[Vector2i]) -> PackedVector2Array:
@@ -686,4 +772,8 @@ static func from_bytes(bytes: PackedByteArray) -> Homestead:
 	if d.size() > 6:
 		for t: Vector2 in d[6] as PackedVector2Array:
 			h.stops.append(Vector2i(t))
+	# Nor do those from before there was a hunter know where the camp is.
+	if d.size() > 7 and d[7] is Vector2i:
+		h.camp = d[7]
+		h.knows_camp = true
 	return h if not h.road.is_empty() else null

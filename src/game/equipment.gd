@@ -286,6 +286,9 @@ func find(w: GameWorld, id: String) -> bool:
 			carried[WEAPON_PLACES.find(place)] = _index_of(id)
 			_settle()
 			_keep()
+		elif place == "Quiver":
+			arrow_index = arrows.find(item(id))
+			_keep()
 		elif not take_shield(id):
 			take_armor(id)
 		give_to(w)
@@ -549,6 +552,11 @@ func defense() -> float:
 ## Whether something of a [param kind] ([method kind_of]) was found, worn or not.
 func has_any(kind: String) -> bool:
 	return items().any(func(id: String) -> bool: return kind_of(id) == kind and not _is_rag(id))
+
+
+## Whether they have a bow, in hand or in the bag.
+func owns_bow() -> bool:
+	return items().any(func(id: String) -> bool: return item(id) is WeaponDef and (item(id) as WeaponDef).ranged)
 
 
 ## Whether they have a staff or a wand, in hand or in the bag.

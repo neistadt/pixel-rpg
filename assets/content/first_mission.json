@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In brackets: a line for those who know the hero's name, {hero}, and after the | one for those who don't yet. met: said when the hero tells it (hero.name). In braces: npc, place (their home), child (their child's name), kid (son or daughter), parent, Parent (mother or father, as the child says it), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). shields: given to a hero who has none; own_shields: the offer to train to one who has, on the arm or in the bag; put_on: it has to be on the arm for that; trusts: they would rather not. races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. calls: what is heard from the den until somebody opens it. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. child: what their child says: hails when the hero is near or walks off, asks while it waits to be spoken to, hello, plea and tells at the signpost, follow, waits, calls, fetches and careful on the way, arrives and then led (the neighbor, to the child, before hello) at the home; barks and hopes while the pet is gone, plays and together once it is home. log: what the list of quests says: its title, what to do next, and how it ended. NOBODY LIVES ALONE: every neighbor has that child with them (David), so no line may sound childless. THE STORM IS NEW (David): it began some years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that. NEVER SAY HOW MANY YEARS (David): some years ago, a few years back, these past years. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
+  "notes": "The first mission: what the hero's first neighbor says (MissionBook). Every new game picks its own pieces and keeps them. Lines are picked at random from each list, so every line has to go with every other one it can meet. In brackets: a line for those who know the hero's name, {hero}, and after the | one for those who don't yet. met: said when the hero tells it (hero.name). In braces: npc, place (their home), child (their child's name), kid (son or daughter), parent, Parent (mother or father, as the child says it), pet, name, he, him, his, himself, He, His (the pet's), ruins, toss (what they throw to teach blocking). shields: given to a hero who has none; own_shields: the offer to train to one who has, on the arm or in the bag; put_on: it has to be on the arm for that; trusts: they would rather not. races: only for heroes of these. A line is one page of the talk: keep it under 150 letters, and only use letters the pixel font has. beliefs: what they think the storm around the land is: say (told first, then they break off), more (told once the hero is helping). bare: no source before it. pets: palette and sounds go over the animal whose sprite it is. calls: what is heard from the den until somebody opens it. chests, keys: read when the chest in the ruins is opened. reunions, debts: the pet is home; then beliefs.more, changes and truths; afters, glads and farewells from then on: nobody is missing anymore. child: what their child says: hails when the hero is near or walks off, asks while it waits to be spoken to, hello, plea and tells at the signpost, follow, waits, calls, fetches and careful on the way, arrives and then led (the neighbor, to the child, before hello) at the home; barks and hopes while the pet is gone, plays and together once it is home. hunter: on the way to the ruins, arm broken there (HunterCamp): hello, arm, pack (or own, to somebody with a bow), bow (they give theirs; ready: to somebody with their own), later, again; swap, bag, aim and arrows are called while they wait for the shot; down, heard (about the pet, once the hero looks for it) and way, which marks the ruins; then after. {hunter} is their name. marks and where_hunter: the neighbor sends the hero there; where: once the ruins are marked. log: what the list of quests says: its title, what to do next, and how it ended. NOBODY LIVES ALONE: every neighbor has that child with them (David), so no line may sound childless. THE STORM IS NEW (David): it began some years ago, in one night, so nobody has old legends, songs or family stories about it; everybody remembers the time before. sources, and the say lines of bare beliefs, tell that. NEVER SAY HOW MANY YEARS (David): some years ago, a few years back, these past years. NOBODY KNOWS what the storm really is: beliefs contradict each other and may be plain wrong, and no line may settle it. TONE (David): grounded and serious. This is the first person the hero meets, and it sets the tone of the world: a land shut in by a storm nobody can explain, that has taken people from everyone. No jokes, no quips; warmth and grief are fine. Funny characters come elsewhere.",
   "names": {
     "human": {"male": ["Odo", "Wilkin", "Tam", "Bram", "Corwin", "Piers", "Joss"], "female": ["Marta", "Hesper", "Greta", "Nell", "Ada", "Joan", "Tilda"]},
     "elf": {"male": ["Ilven", "Sorrel", "Lioren", "Fenn", "Yaril", "Silvan", "Caith"], "female": ["Thessa", "Aerin", "Maelis", "Oriel", "Wren", "Ysolde", "Nimue"]},
@@ -356,13 +356,102 @@
     "Do this, and I'll show you what I've written down about the storm. Nobody has seen it yet.",
     "You want to know what took your ship. So do I. Bring {him} back, and I'll share everything I have."
   ],
+  "hunter": {
+    "hello": [
+      "You walk loudly. Everything between here and the coast has heard you. ...Sit by the fire. You're safe here.",
+      "I saw you a long way off. I'd have come to meet you, but I don't walk far at the moment.",
+      "Nobody comes out here without a reason. Put your hands by the fire, and tell me yours.",
+      "Easy. I'm no danger to you. I'm no danger to anything, these days.",
+      "You have the look of somebody on an errand. Few people still go out this far for anyone but themselves."
+    ],
+    "arm": [
+      "I was in {ruins}. Something made of stone stood up in front of me. It broke my arm with one blow. I ran.",
+      "You see the arm. That was {ruins}. I thought I was alone in there. I was wrong.",
+      "{ruins} did this to my arm. What stands in there looks like rubble, until you're close. I was lucky.",
+      "My arm is broken. I went into {ruins}, and something in there closed its hand. I don't remember the way back."
+    ],
+    "pack": [
+      "My pack hangs in that tree, where the bears can't get it. Food, bandages, all I have. And now I can't get it, either. I can't draw a bow.",
+      "Two days ago I could climb. Now my food hangs up there on a rope, and I sit under it. One arrow would bring it down.",
+      "I hang my pack in that tree at night. I can't climb up to it with one arm, and I can't shoot the rope. You could."
+    ],
+    "own": [
+      "My pack hangs in that tree, out of reach of the bears. You carry a bow. One arrow through the rope, and I eat tonight.",
+      "I can't climb to my pack, and I can't draw. But you have a bow. Would you cut that rope for me?"
+    ],
+    "bow": [
+      "Take my bow. Keep it. It's no use to me until this heals, and that won't be soon. Let go, and it finds its mark.",
+      "Here. My bow, and all my arrows. They're yours now. I'd rather it was carried than left to warp beside me. Shoot the rope.",
+      "My bow. No, keep it. Where you're going you'll need it more than I will. Now look at the rope, draw, and let go."
+    ],
+    "ready": [
+      "Good. Whenever you're ready. Look at the rope, draw, and let go.",
+      "Take your time. Here are some of my arrows as well. Look at the rope, and let go."
+    ],
+    "later": [
+      "As you wish. It will still hang there when you come back.",
+      "Then rest. But don't go to {ruins} without having talked to me."
+    ],
+    "again": [
+      "Still up there. The rope, when you're ready.",
+      "You came back. Good. The pack is where it was. Try again."
+    ],
+    "swap": [
+      "Not with the blade. Take the bow in your hand.",
+      "The bow. You'll not reach it with the other."
+    ],
+    "bag": [
+      "Your bow is in your bag. Take it out.",
+      "You'll need the bow in your hand, not in your bag."
+    ],
+    "aim": [
+      "Look at the pack. Draw, and let go.",
+      "Breathe out. Then let go.",
+      "A little closer. Then shoot.",
+      "Swipe as you draw, if you want to choose the way it flies."
+    ],
+    "arrows": [
+      "Here, more arrows. I have enough.",
+      "Empty? Take these."
+    ],
+    "down": [
+      "Clean through. I've eaten nothing since yesterday. Thank you.",
+      "There. You have a steady hand. Thank you. I mean it.",
+      "Down. I'd stopped looking up at it. I won't forget this."
+    ],
+    "heard": [
+      "{npc}'s {pet}? I heard {him} in there. Behind a gate, calling. I couldn't get to {him}. I've thought about it every night.",
+      "{name}? So that's who it was. I heard {him} behind a gate in there. Alive. I had to leave {him}.",
+      "You're looking for {npc}'s {pet}. {He}'s alive. I heard {him} before the stone got up. I'm sorry I couldn't do more."
+    ],
+    "way": [
+      "Give me your map. {ruins}, here. What guards it is slow. Hit it from far off, and move before it gets to you.",
+      "Your map. This is {ruins}. Use the bow in there. Don't let that thing come close, and don't stand still.",
+      "I'll mark {ruins} for you. It's strong, but it's slow, and it can't throw. Keep your distance, and keep moving."
+    ],
+    "after": [
+      "Let it come toward you, shoot, and step away. Then again. That's all there is to it.",
+      "The arm will heal. I've seen worse breaks mend, with time.",
+      "I sleep better with something in my stomach. Go on. I'll keep the fire going."
+    ],
+    "barks": [
+      "Over here. By the fire.",
+      "Come closer. You've nothing to fear from me.",
+      "You there. Do you have a moment?"
+    ]
+  },
+  "where_hunter": [
+    "Look at your map. The cross is {hunter}'s camp. Ask there for the way to {ruins}.",
+    "{hunter} first. The camp is marked on your map, halfway to {ruins}.",
+    "To {hunter}, the hunter. The cross on your map. {ruins} lies beyond it."
+  ],
   "marks": [
-    "Give me your map. Here. This is {ruins}.",
-    "Let me mark it for you. There, that's {ruins}. And this is where we are now.",
-    "Hold out your map. A cross for {ruins}, and a mark for my home, so you'll find your way back.",
-    "I'll put {ruins} on your map. My hand isn't steady, but the cross is in the right place.",
-    "Your map. Here: {ruins}. Follow the open ground and don't sleep on the way.",
-    "There. I've marked {ruins}. It's a long way on foot. Longer, when you walk back alone."
+    "{hunter} hunts between here and {ruins}, and knows the way better than I do. Your map. This is the camp. Go there first.",
+    "Don't go straight there. See {hunter} first, a hunter. The camp is halfway. Here, I'll mark it for you.",
+    "Give me your map. This is where {hunter} camps, on the way to {ruins}. Nobody else has come back from there.",
+    "I can't tell you the way. {hunter} can. A hunter, halfway to {ruins}. Hold out your map. There.",
+    "Find {hunter} first. There's a camp on the way, and nobody knows {ruins} better. I've put a cross where the fire is.",
+    "I've marked a hunter's camp for you. {hunter} went into {ruins} and came out again. Ask how."
   ],
   "shields": [
     "Take my old shield. My mother carried it all her life. It never failed her.",
@@ -538,6 +627,7 @@
   ],
   "log": {
     "title": "The lost {pet}",
+    "goal_hunter": "Ask {hunter} about the way to {ruins}.",
     "goal_find": "Find {name} in {ruins}.",
     "goal_home": "Bring {name} home to {npc}.",
     "goal_tell": "Talk to {npc}.",
@@ -554,6 +644,21 @@
     "not_now": ["Not now.", "I can't, right now.", "Maybe later."],
     "more": ["Tell me more about the storm.", "What else do you know about the storm?", "You had more to say about the storm."],
     "where": ["Where do I go again?", "Show me the way again.", "Where was that?"],
+    "shoot": [
+      "Give me the bow. I'll get it down.",
+      "I'll try it.",
+      "I'll shoot it down for you."
+    ],
+    "shoot_own": [
+      "I'll get it down.",
+      "Stand back. I'll try it.",
+      "One arrow. All right."
+    ],
+    "not_yet": [
+      "Not now.",
+      "I can't stay.",
+      "Later, maybe."
+    ],
     "practice": ["Let me practice blocking.", "I want to train with my shield.", "Help me practice with the shield."],
     "train": ["Yes. Show me.", "I could use the practice.", "Let's train."],
     "name": ["I'm {hero}.", "My name is {hero}.", "They call me {hero}.", "You can call me {hero}."],

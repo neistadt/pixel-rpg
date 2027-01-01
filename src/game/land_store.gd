@@ -291,6 +291,10 @@ func start_home() -> Homestead:
 		_home = _new_home if _new_home != null else Homestead.around(self, cove.exit if cove != null else start_scene().hero, cove)
 		if _home != null and _folder != "":
 			_write(_own(HOME_FILE), _home.to_bytes())
+	if _home != null and not _home.knows_camp and scenery.scenes.has("hunter_camp"):
+		_home.find_camp(self)
+		if _folder != "":
+			_write(_own(HOME_FILE), _home.to_bytes())
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home

@@ -125,6 +125,8 @@ func _is_time(w: GameWorld, t: TipDef) -> bool:
 			return w.has_shield() and _foes(w, reach, false) == 0
 		"two_weapons":
 			return w.gear != null and w.gear.has_two_weapons() and _foes(w, reach, false) == 0
+		"bow_in_hand":
+			return w.weapon.ranged and w.arrows_left > 0 and w.arrows_equipped and _foes(w, reach, false) == 0
 		"muddy":
 			# Once they have the breath for it.
 			return w.mud.coat > 0.3 and not w.weapon.unarmed and w.charge_levels() > 0 and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7
