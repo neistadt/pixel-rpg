@@ -411,10 +411,8 @@ func _note_lines(max_chars: int) -> Array[Array]:
 			for i: int in parts.size():
 				lines.append([("- " if i == 0 else "  ") + parts[i], false])
 		return lines
-	if _available == null or _installing:
-		return lines
-	if from_play:
-		lines.append(["A new version is ready.", true])
+	# From Google Play the button alone says it.
+	if _available == null or _installing or from_play:
 		return lines
 	# Whole changes only: stop at the first one that doesn't fit.
 	var full := false
