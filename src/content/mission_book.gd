@@ -4,16 +4,18 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 9
+const LINES := 10
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
+	"chests", "keys", "wands", "reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
 ## What the neighbor's child says.
 const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
 ## What the hunter on the way to the ruins says: one line for the whole game, or another one each time.
 const HUNTER: Array[String] = ["hello", "arm", "pack", "own", "bow", "ready", "down", "heard", "way"]
 const HUNTER_OFTEN: Array[String] = ["later", "again", "swap", "bag", "aim", "arrows", "after", "barks"]
 const HERO_TO_HUNTER: Array[String] = ["shoot", "shoot_own", "not_yet"]
+## What the hero thinks before the ice on the den, another one each time.
+const ICE: Array[String] = ["met", "chips", "bag", "swap", "cast"]
 ## What the list of quests says.
 const LOG: Array[String] = ["title", "goal_hunter", "goal_find", "goal_home", "goal_tell", "outcome"]
 const OWN: Array[String] = ["hello", "fine", "broken", "loss_lead", "thanks", "praise", "again", "no", "bye", "barks"]
@@ -56,6 +58,9 @@ static func parse(json: String) -> MissionBook:
 	for key: String in HUNTER + HUNTER_OFTEN:
 		if _lines(d.get("hunter", {}) as Dictionary, key).is_empty():
 			missing.append("hunter." + key)
+	for key: String in ICE:
+		if _lines(d.get("ice", {}) as Dictionary, key).is_empty():
+			missing.append("ice." + key)
 	for temper: Dictionary in d.get("tempers", []):
 		for key: String in OWN:
 			if _lines(temper, key).is_empty():
@@ -187,6 +192,9 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 		story["hunter_" + key] = _shuffled(far, of_hunter[key]).map(tell)
 	for key: String in HERO_TO_HUNTER:
 		story["hero_" + key] = _said(str(_pick(far, hero[key])), says)
+	story["wand"] = _said(str(_pick(far, _data["wands"])), says)
+	for key: String in ICE:
+		story["ice_" + key] = _shuffled(far, _data["ice"][key]).map(tell)
 	for key: String in LOG:
 		story[key] = _said(str(_data["log"][key]), says)
 	return story

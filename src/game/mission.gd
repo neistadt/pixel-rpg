@@ -439,6 +439,8 @@ func bark_by(who: String, line: String) -> void:
 func barker_at(w: GameWorld) -> Vector2:
 	if barker == "pet":
 		return rescue.gate_at(w, w.map.home) if _home(w) != null else Vector2.INF
+	if barker == "hero":
+		return Vector2(w.player.x, w.player.y)
 	if barker == "hunter":
 		return hunter.at(w)
 	return child_at(w) if barker == "child" else person_at(w)

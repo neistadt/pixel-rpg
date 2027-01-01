@@ -27,6 +27,7 @@ func _game(bare: bool, mud: Vector2 = Vector2.ZERO) -> GameWorld:
 	var w := GameWorld.new(TipPlayer.beach(_shared().terrain, mud), t, _shared().enemies, 1)
 	w.pickup_defs = _shared().pickups
 	_gear(bare).give_to(w)
+	w.magic.book = SpellDef.parse_all(asset("content/spells.json"))
 	w.tips.book = _shared().tips
 	w.tips.restart(true)
 	w.play_log.on = true

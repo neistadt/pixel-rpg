@@ -159,6 +159,16 @@ func magic_weapon() -> WeaponDef:
 	return null
 
 
+## The newest staff or wand in the bag, or "".
+func magic_in_bag() -> String:
+	var inside := bag()
+	inside.reverse()
+	for id: String in inside:
+		if item(id) is WeaponDef and (item(id) as WeaponDef).magic:
+			return id
+	return ""
+
+
 ## "melee", "ranged" or "magic".
 static func fights_as(w: WeaponDef) -> String:
 	return "ranged" if w.ranged else "magic" if w.magic else "melee"

@@ -469,6 +469,13 @@ truth; propose changes via PR, don't silently diverge.
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
   - The guardian sits there like a statue (David, Dec 24), its eyes dark, and gets up once the hero is within 6 tiles and can see it; only then
     does its name come up. Until it is up nobody can hurt it or be hurt; a blow or an arrow wakes it. Left alone it sits down again (`sits` in enemies.json works for any enemy).
+  - The chest also holds a willow wand, and ice keeps the den's gate shut (David, Jan 1: everybody meets magic before the first town; a wand is the
+    first magic weapon, and Fire Bolt the spell everybody has). Three Fire Bolts melt it, and they find it by themselves; then the key opens the
+    gate. Anything else only chips it, and it grows back (`DenIce`). The ice is there from the start, so the hero sees what the wand is for
+    before they have it. Whoever owns a staff or wand keeps theirs and finds none; without any magic steel gets through in the end, so nobody
+    is stuck. The wand usually lands in the bag, as sword and bow are carried: the lesson about the inventory is about it, and comes again on
+    each visit to the ice until it is carried. What the hero thinks there (words at their feet) says what to do, also without the tutorial, and never where
+    the ice comes from. Worlds where the chest was opened before have no ice.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
     hero walks away, until the gate is open (David, Dec 24: his daughter nearly left without opening it). The words stay at the
     screen's edge if the gate is out of sight.

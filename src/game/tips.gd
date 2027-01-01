@@ -25,6 +25,8 @@ var done: Dictionary = {}
 var _before: Dictionary = {}
 ## The tip to show now, "" = none.
 var wanted: String = ""
+## What the lesson about the inventory is to be about, "" = the newest thing worth a look.
+var about: String = ""
 ## World time from which there may be another one, and of the next look around.
 var _quiet_until: float = 0.0
 var _look_at: float = 0.0
@@ -39,6 +41,7 @@ func restart(play: bool) -> void:
 	done.clear()
 	_before.clear()
 	wanted = ""
+	about = ""
 	_quiet_until = 0.0
 	_look_at = 0.0
 	_nearest = INF
@@ -62,6 +65,7 @@ func knows(id: String) -> bool:
 ## The one that was wanted is up (or was read).
 func read(w: GameWorld) -> void:
 	wanted = ""
+	about = ""
 	_quiet_until = w.time + (book.gap if book != null else 0.0)
 
 
@@ -81,6 +85,16 @@ func update(w: GameWorld) -> void:
 	_look_at = w.time + LOOK_EVERY
 	# Not in the middle of a move.
 	if w.time < _quiet_until or w.player.holding or w.is_dashing() or w.swim.active and not w.swim.in_mud or w.ledge_hop >= 0.0 or w.player.hp <= 0:
+		return
+	var ice := w.mission.rescue.ice
+	var wand := ice.bagged(w)
+	if wand != "" and not ice.reminded and _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0:
+		# The way on needs it: once more on every visit, until they carry it.
+		ice.reminded = true
+		seen[GEAR] = true
+		wanted = GEAR
+		about = wand
+		w.note("tip", GEAR)
 		return
 	if waits_for_gear() and w.gear != null and w.gear.to_try() != "" and not w.swim.active and _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0:
 		seen[GEAR] = true
@@ -127,6 +141,8 @@ func _is_time(w: GameWorld, t: TipDef) -> bool:
 			return w.gear != null and w.gear.has_two_weapons() and _foes(w, reach, false) == 0
 		"bow_in_hand":
 			return w.weapon.ranged and w.arrows_left > 0 and w.arrows_equipped and _foes(w, reach, false) == 0
+		"magic_in_hand":
+			return w.weapon.magic and not w.magic.book.is_empty() and _foes(w, reach, false) == 0
 		"muddy":
 			# Once they have the breath for it.
 			return w.mud.coat > 0.3 and not w.weapon.unarmed and w.charge_levels() > 0 and not w.weapon.ranged and w.stamina.value > w.stamina.most * 0.7

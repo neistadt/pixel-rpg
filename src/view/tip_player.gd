@@ -116,6 +116,7 @@ func _start(w: GameWorld) -> void:
 	w.camera = at
 	w.swim.reset()
 	w.mud.reset()
+	w.magic.reset()
 	w.mud.coat = 1.0 if s.muddy else 0.0
 	var had := w.weapon.id
 	w.gear.apply_dict(Equipment.NOTHING if s.bare else _gear)
@@ -126,6 +127,9 @@ func _start(w: GameWorld) -> void:
 			w.gear.carry("short_sword", "bow")
 	elif s.bow:
 		w.gear.take("bow")
+	elif s.magic:
+		var own := w.gear.magic_weapon()
+		w.gear.take(own.id if own != null else Rescue.WAND)
 	elif not s.bare:
 		# The moves are a sword's.
 		if not _take_sword(w.gear):
@@ -188,6 +192,11 @@ func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 			controls.swipe(a.way)
 			swiped_at = age
 			swipe_way = a.way
+		"cast":
+			# A tap: the thumb comes up, and the first spell flies.
+			controls.acts |= HeroControls.CAST | HeroControls.RELEASE
+			controls.stat = 0
+			pressing = false
 		"swap":
 			controls.acts |= HeroControls.SWAP
 			swapped_at = age
