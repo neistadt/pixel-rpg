@@ -1,0 +1,35 @@
+{
+  "formatVersion": 1,
+  "name": "pinning_shot",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#8A5A3C",
+    "d": "#FFCD75",
+    "e": "#F4F4F4",
+    "f": "#566C86",
+    "g": "#3B4562"
+  },
+  "pixels": [
+    ".......aaaaa......",
+    "......abbcbba.....",
+    ".......abcba......",
+    "........aca.......",
+    "........aca.......",
+    "........aca.......",
+    "........aca.......",
+    "........aca.......",
+    "........aca.......",
+    ".....a..aca..a....",
+    "....adaaeeeaada...",
+    "....aaaaaeaaaaa...",
+    "...adafffefffada..",
+    "...afffggeggfffa..",
+    "..affggggeggggffa.",
+    "...afffgggggfffa..",
+    "....aafffffffaa...",
+    "......aaaaaaa....."
+  ]
+}

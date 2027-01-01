@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "living_flame",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#FFCD75",
+    "c": "#B13E53",
+    "d": "#EF7D57",
+    "e": "#F4F4F4"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    ".............a....",
+    ".........a..aba...",
+    "...a....aca..a....",
+    "..aba...acca..a...",
+    "...a...accca.aba..",
+    "......aacdcca.a...",
+    ".....acaddccca....",
+    ".....accdddcca....",
+    "....accddddccca...",
+    "....accedbedcca...",
+    "...accdadbadcca...",
+    "....accdbbbdcca...",
+    "....accdbbbdca....",
+    ".....acccccca.....",
+    "......aaaaaa......",
+    ".................."
+  ]
+}

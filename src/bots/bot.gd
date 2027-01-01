@@ -554,11 +554,37 @@ func _pickup(w: GameWorld, calm: bool) -> Vector2:
 
 ## Spends the points of new levels, once nobody is near.
 func _place_points(w: GameWorld) -> void:
+	if _learn(w):
+		return
 	if style.points.is_empty() or w.stats.left(w.leveling.level, w.tuning()) <= 0 or not _looks.is_empty() and not _looks[-1].seen.is_empty():
 		return
 	_controls.acts |= HeroControls.POINT
 	_controls.stat = HeroStats.IDS.find(style.points[_placed % style.points.size()])
 	_placed += 1
+
+
+## Learns the next skill of its list, once it has the points for it. True if it did.
+func _learn(w: GameWorld) -> bool:
+	if w.skills.book == null or not _looks.is_empty() and not _looks[-1].seen.is_empty():
+		return false
+	var next := next_skill(w, style)
+	if next == "":
+		return false
+	_controls.acts |= HeroControls.LEARN
+	_controls.stat = w.skills.book.ids().find(next)
+	return true
+
+
+## What a bot of [param style_of] learns next, or "" if it hasn't the points or is through.
+static func next_skill(w: GameWorld, style_of: BotSkill.Style) -> String:
+	var times: Dictionary = {}
+	for id: String in style_of.learns:
+		times[id] = int(times.get(id, 0)) + 1
+		if w.skills.rank(id) >= int(times[id]):
+			continue
+		var d := w.skills.book.find(id)
+		return id if d != null and w.skills.can_learn(d, w.leveling.level, w.tuning()) else ""
+	return ""
 
 
 # ------------------------------------------------------------------ fighting
@@ -602,8 +628,8 @@ func _fight(w: GameWorld, s: Seen, foes: Array[Seen], moved: Vector2) -> void:
 		_charging(w, at, far, reach)
 		return
 	var tough := e.hp + e.shell_hp >= 4 or foes.size() >= 3
-	if tough and far > reach + 14.0 and far < 90.0 and not w.stamina.tired and w.stamina.value > 60.0 and w.weapon.levels() > 0 and _step >= _tap_at and _rng.randf() < skill.charges * 0.4:
-		_charge_to = _rng.randi_range(1, w.weapon.levels())
+	if tough and far > reach + 14.0 and far < 90.0 and not w.stamina.tired and w.stamina.value > 60.0 and w.charge_levels() > 0 and _step >= _tap_at and _rng.randf() < skill.charges * 0.4:
+		_charge_to = _rng.randi_range(1, w.charge_levels())
 		_charge_from = _step
 		_controls.acts |= HeroControls.PRESS
 		return
@@ -638,7 +664,7 @@ func _charging(w: GameWorld, at: Vector2, far: float, reach: float) -> void:
 	if not w.player.holding and held > 0.2:
 		_charge_to = 0
 		return
-	if (level >= _charge_to and far <= reach * 1.2) or held > w.weapon.charge_time * _charge_to + 1.5:
+	if (level >= _charge_to and far <= reach * 1.2) or held > w.charge_step() * _charge_to + 1.5:
 		_controls.acts |= HeroControls.RELEASE
 		_charge_to = 0
 		_tap_at = _step + _steps(skill.tap)
@@ -651,7 +677,7 @@ func _charging(w: GameWorld, at: Vector2, far: float, reach: float) -> void:
 
 ## Keeps its distance and shoots: steers (or, with a steady hand, swipes) toward it to aim.
 func _shoot(w: GameWorld, at: Vector2, far: float) -> void:
-	var range_px := w.weapon.shot_range
+	var range_px := w.shot_range()
 	if far < 45.0:
 		_steer(_free_way(w, -at.normalized().rotated(_side * 0.4)))
 	elif far > range_px * 0.75:
@@ -662,9 +688,9 @@ func _shoot(w: GameWorld, at: Vector2, far: float) -> void:
 		return
 	var draw := 0.09
 	if far > 60.0 and _rng.randf() < skill.charges and not w.stamina.tired:
-		draw = w.weapon.charge_time + 0.08
+		draw = w.charge_step() + 0.08
 	elif _slips(BotLearning.CHARGE):
-		draw = w.weapon.charge_time + 0.15
+		draw = w.charge_step() + 0.15
 	var aim := at.normalized().rotated(deg_to_rad(_rng.randfn(0.0, skill.aim_error)))
 	_controls.acts |= HeroControls.PRESS
 	var loose := _step + _steps(draw)
@@ -706,7 +732,7 @@ func _tap_attack(w: GameWorld) -> void:
 	_controls.acts |= HeroControls.PRESS
 	var hold := 0.07
 	if _slips(BotLearning.CHARGE):
-		hold = w.weapon.charge_time + 0.15
+		hold = w.charge_step() + 0.15
 	_later.append([_step + _steps(hold), HeroControls.RELEASE, Vector2.ZERO])
 	_tap_at = _step + _steps(skill.tap * _rng.randf_range(0.85, 1.35))
 

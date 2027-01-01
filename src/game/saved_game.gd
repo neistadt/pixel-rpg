@@ -43,6 +43,8 @@ var xp: int = 0
 var xp_total: int = 0
 ## See [member HeroStats.placed].
 var points: Dictionary = {}
+## What they learned ([method Skills.to_dict]; empty: nothing, or saved before there were skills).
+var skills: Dictionary = {}
 ## What the hero has ([method Equipment.to_dict]; empty: saved before games had their own), and
 ## who is beaten on the first beach ([member WashedAshore.beaten]).
 var gear: Dictionary = {}
@@ -104,6 +106,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.xp = w.leveling.xp
 	g.xp_total = w.leveling.total
 	g.points = w.stats.placed.duplicate()
+	g.skills = w.skills.to_dict()
 	g.gear = w.gear.to_dict() if w.gear != null else {}
 	g.ashore = w.ashore.beaten.duplicate()
 	g.tips = w.tips.to_dict()
@@ -152,6 +155,8 @@ func put(w: GameWorld) -> void:
 	w.leveling.restore(level, xp, xp_total)
 	w.stats.placed = points.duplicate()
 	w.stats.apply(w)
+	w.skills.apply_dict(skills)
+	w.skills.apply(w)
 	p.hp = clampi(hp, 1, p.max_hp)
 	p.aim = aim
 	p.facing_left = facing_left
@@ -208,7 +213,7 @@ func to_bytes() -> PackedByteArray:
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
 		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
-		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys, "food": food,
+		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "skills": skills, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys, "food": food,
 		"fallen": fallen, "waypoints": waypoints, "found": found, "knownTo": known_to, "magic": magic, "place": place,
 	})
 
@@ -242,6 +247,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.xp = int(d.get("xp", 0))
 	g.xp_total = int(d.get("xpTotal", 0))
 	g.points = d.get("points", {})
+	g.skills = d.get("skills", {})
 	g.gear = d.get("gear", {})
 	g.ashore = d.get("ashore", {})
 	g.tips = d.get("tips", {})

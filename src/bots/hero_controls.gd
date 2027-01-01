@@ -20,6 +20,8 @@ const TALK := 64
 const EAT := 128
 ## Casts spell number [member stat] of [member Magic.book], while the attack button is down.
 const CAST := 256
+## Learns skill number [member stat] of [method SkillDef.Book.ids].
+const LEARN := 512
 ## [member way] counts in this many steps around the circle.
 const WAYS := 256
 ## The same for a player's thumbs, and the parts of a px that [member thumb] is in then: too fine to feel.
@@ -60,6 +62,9 @@ func apply(w: GameWorld, swap: Callable) -> void:
 	w.move_target = Vector2(w.player.x, w.player.y) + offset()
 	if acts & POINT:
 		w.stats.place(w, HeroStats.IDS[clampi(stat, 0, HeroStats.IDS.size() - 1)])
+	if acts & LEARN and w.skills.book != null:
+		var ids := w.skills.book.ids()
+		w.skills.learn(w, ids[clampi(stat, 0, ids.size() - 1)])
 	if acts & SWAP:
 		swap.call()
 	if acts & DOUBLE_TAP:

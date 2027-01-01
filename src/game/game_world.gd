@@ -61,6 +61,12 @@ const LEDGE_PUSH_TIME := 0.12
 const LEDGE_MAX_SPAN := 2
 ## How wide a punch reaches, degrees.
 const PUNCH_ARC := 90.0
+## A third strike or a riposte pushes this much harder.
+const STRONG_PUSH := 1.5
+## An arrow that goes through everybody.
+const PIERCES_ALL := 99
+## An enemy that got loose can't be pinned again for so long (s).
+const PIN_REST := 3.0
 ## The outdoors is made from the world seed plus this, so one seed reproduces both areas.
 ## Floor (cells) up in a fort that holds TUNE's "Enemy count".
 const STOREY_CELLS := 1100.0
@@ -168,6 +174,8 @@ var stamina: Stamina = Stamina.new()
 var leveling: Leveling = Leveling.new()
 ## What the points from levels went into (see [HeroStats]).
 var stats: HeroStats = HeroStats.new()
+## The skill trees.
+var skills: Skills = Skills.new()
 var shake: float = 0.0
 var hitstop: float = 0.0
 var camera: Vector2 = Vector2.ZERO
@@ -356,7 +364,7 @@ func press_attack() -> void:
 		return
 	queue_attack()
 	# Too tired to charge: the swing still comes out.
-	player.holding = weapon.levels() > 0 and not stamina.tired
+	player.holding = charge_levels() > 0 and not stamina.tired
 
 
 ## The attack button came up: release the charged move for the level reached, if any, or
@@ -373,7 +381,7 @@ func release_attack() -> void:
 			_shoot(level)
 		return
 	if level > 0:
-		_charged_attack(weapon.charged[level - 1], level == weapon.levels())
+		_charged_attack(weapon.charged[level - 1], level == charge_levels())
 
 
 ## Casts spell number [param spell] of [member Magic.book], picked while the attack button is down.
@@ -402,7 +410,7 @@ func shot_target() -> Actors.Enemy:
 			continue
 		var to := Vector2(e.x - player.x, e.y - player.y)
 		var d := to.length()
-		if d > weapon.shot_range or not _better_target(e, d, best, best_d) or d < 0.01:
+		if d > shot_range() or not _better_target(e, d, best, best_d) or d < 0.01:
 			continue
 		if not Movement.in_arc(base, to, weapon.aim_cone):
 			continue
@@ -431,10 +439,17 @@ func _shoot(level: int) -> void:
 		_out_of_arrows()
 		return
 	arrows_left -= 1
+	if skills.rolling > 0.0:
+		# Right out of a dash: fully drawn.
+		skills.rolling = 0.0
+		if level < charge_levels():
+			level = charge_levels()
+			note("skill", "rolling_shot")
 	note("attack", "shot %d" % level)
 	sound("shoot")
 	var dir := shot_dir()
-	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed, weapon.shot_range)
+	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed * skills.more("long_eye"), shot_range())
+	a.counts = true
 	a.damage = quiver.damage
 	a.knockback = weapon.momentum
 	a.pierce = quiver.pierce
@@ -452,17 +467,68 @@ func _shoot(level: int) -> void:
 		else:
 			a.damage += 1
 			a.knockback *= POWER_SHOT_KNOCKBACK
+		if skills.knows("piercing_shot"):
+			a.pierce = maxi(a.pierce, PIERCES_ALL)
+			a.bleeds = true
+			note("skill", "piercing_shot")
+	if _shot_aim != Vector2.ZERO and skills.knows("pinning_shot"):
+		a.pins = true
 	arrows.append(a)
+	if level == 1 and skills.knows("split_shot"):
+		note("skill", "split_shot")
+		for side: float in [-1.0, 1.0]:
+			arrows.append(_side_arrow(a, deg_to_rad(_tuning.split_degrees) * side))
 	p.cooldown = _tuning.attack_cooldown
 	_shot_aim = Vector2.ZERO
 	if absf(dir.x) > 0.1:
 		p.facing_left = dir.x < 0.0
 
 
-## Moves arrows in small steps so fast ones can't skip past an enemy or through a wall.
+## One of the two arrows that Split Shot adds to [param a]: as fast, but only as strong as a quick shot.
+func _side_arrow(a: Actors.Arrow, turn: float) -> Actors.Arrow:
+	var s := Actors.Arrow.new(a.x, a.y, a.dir.rotated(turn), a.speed, a.range_left)
+	s.damage = quiver.damage
+	s.knockback = weapon.momentum
+	s.pierce = a.pierce
+	s.element = a.element
+	s.aoe_radius = a.aoe_radius
+	s.bleeds = a.bleeds
+	s.pins = a.pins
+	s.level = a.level
+	return s
+
+
 ## How many arrows the quiver holds.
 func quiver_size() -> int:
-	return maxi(0, _tuning.quiver_size)
+	return maxi(0, _tuning.quiver_size + int(skills.worth("deep_quiver")))
+
+
+## How far the bow in hand shoots (world px).
+func shot_range() -> float:
+	return weapon.shot_range * skills.more("long_eye")
+
+
+## How many of its charged moves the weapon in hand reaches. A sword's third, the Shockwave, has to be learned, and then
+## every sword has it.
+func charge_levels() -> int:
+	if skills.book == null or weapon.ranged or weapon.charged.size() < WeaponDef.MAX_LEVELS or weapon.unarmed:
+		return weapon.levels()
+	return WeaponDef.MAX_LEVELS if skills.knows("shockwave") else mini(weapon.levels(), WeaponDef.MAX_LEVELS - 1)
+
+
+## Seconds of holding the attack button per charge level.
+func charge_step() -> float:
+	return weapon.charge_time * (1.0 - skills.worth("steady_hand" if weapon.ranged else "quick_charge") / 100.0)
+
+
+## How wide the shield covers (degrees).
+func shield_arc() -> float:
+	return minf(360.0, shield.arc_degrees + skills.worth("wide_guard"))
+
+
+## How hard the melee weapon in hand pushes, times its data's.
+func _melee_push() -> float:
+	return skills.more("heavy_hands")
 
 
 func _out_of_arrows() -> void:
@@ -485,6 +551,7 @@ func start_swap() -> void:
 	swap_requested = false
 
 
+## Moves arrows in small steps so fast ones can't skip past an enemy or through a wall.
 func _update_arrows(dt: float) -> void:
 	var live: Array[Actors.Arrow] = []
 	var landed := false
@@ -520,6 +587,14 @@ func _update_arrows(dt: float) -> void:
 				_hit(e, a.dir, a.damage, a.knockback, a.element, a.spell if a.spell != "" else "arrow")
 				if a.bleeds:
 					apply_bleed(e)
+				if a.pins:
+					pin(e)
+				if a.counts:
+					a.counts = false
+					_maybe_get_back(a)
+				if a.burst and a.pierce >= PIERCES_ALL:
+					# It goes on, so its element bursts at the first one.
+					_burst_arrow(a)
 				landed = true
 				if a.pierce <= 0:
 					_end_arrow(a)
@@ -536,7 +611,12 @@ func _update_arrows(dt: float) -> void:
 
 func _end_arrow(a: Actors.Arrow) -> void:
 	a.done = true
+	_burst_arrow(a)
+
+
+func _burst_arrow(a: Actors.Arrow) -> void:
 	if a.burst:
+		a.burst = false
 		var burst := Actors.Wave.new(a.x, a.y, a.aoe_radius, ELEMENT_WAVE_DAMAGE, ELEMENT_WAVE_KNOCKBACK, a.element)
 		if a.spell != "":
 			# Whom it hit had the whole of it already.
@@ -544,6 +624,25 @@ func _end_arrow(a: Actors.Arrow) -> void:
 			sound("burst")
 		waves.append(burst)
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
+
+
+## Scavenger: an arrow that hit may come back.
+func _maybe_get_back(a: Actors.Arrow) -> void:
+	var chance := skills.worth("scavenger") / 100.0
+	if chance <= 0.0 or arrows_left >= quiver_size() or _rng.randf() >= chance:
+		return
+	arrows_left += 1
+	note("skill", "scavenger")
+	gains.append(Actors.Gain.new(a.x, a.y + 6.0, "+1", Actors.Gain.Kind.ARROWS))
+
+
+## Nails an enemy to the ground: it can't walk or jump for a while (TUNE), nor be pinned again right after.
+func pin(e: Actors.Enemy) -> void:
+	if e.pinned > -PIN_REST or e.hp <= 0 or e.sitting() or e.aloft():
+		return
+	e.pinned = _tuning.pin_time
+	log_event("%s is pinned" % e.tag())
+	note("skill", "pinning_shot")
 
 
 func cancel_charge() -> void:
@@ -556,15 +655,15 @@ func cancel_charge() -> void:
 func charge_level() -> int:
 	if not player.holding or weapon.charge_time <= 0.0:
 		return 0
-	return mini(weapon.levels(), int(player.charge_time / weapon.charge_time))
+	return mini(charge_levels(), int(player.charge_time / charge_step()))
 
 
 ## How far the charge is toward the next level (1 at the top level).
 func charge_progress() -> float:
 	var level := charge_level()
-	if not player.holding or level >= weapon.levels() or weapon.charge_time <= 0.0:
+	if not player.holding or level >= charge_levels() or weapon.charge_time <= 0.0:
 		return 1.0 if player.holding else 0.0
-	return player.charge_time / weapon.charge_time - level
+	return player.charge_time / charge_step() - level
 
 
 func is_dashing() -> bool:
@@ -590,6 +689,7 @@ func dash(dir: Vector2, strike: bool) -> bool:
 	p.dash_strike = strike
 	note("attack" if strike else "dash", "dash strike" if strike else "")
 	p.stagger = 0.0
+	skills.dashed(self)
 	sound("dash")
 	if absf(d.x) > 0.1:
 		p.facing_left = d.x < 0.0
@@ -758,6 +858,7 @@ func regenerate(start_map: DungeonMap, seed_value: int) -> void:
 	leveling.reset()
 	stats.reset()
 	stats.apply(self)
+	skills.reset()
 	_reset_area(start_map)
 	# Not wherever the last world ended: respawning looks at the floor you are on.
 	player.x = _cell_center(map.start_x)
@@ -840,7 +941,9 @@ func enter_land(stream: LandStream, seed_value: int, tile: Vector2i) -> void:
 	quests.reset()
 	keyring.keys.clear()
 	provisions.reset()
+	skills.reset()
 	magic.reset()
+	skills.apply(self)
 	waypoints.reset()
 	discoveries.reset()
 	acquaintances.reset()
@@ -1270,7 +1373,7 @@ func _floor_of(z: int) -> DungeonMap.Floor:
 
 ## True if an attack from direction [param from] (relative to the player) hits the shield.
 func shield_blocks(from: Vector2) -> bool:
-	return has_shield() and not shield_lowered() and Movement.in_arc(player.aim, from, shield.arc_degrees)
+	return has_shield() and not shield_lowered() and Movement.in_arc(player.aim, from, shield_arc())
 
 
 ## A two-handed weapon leaves no hand for the shield.
@@ -1306,6 +1409,7 @@ func shield_hit(what: String) -> void:
 	if fresh:
 		sound("block")
 		note("block", _kind_of(what))
+		skills.blocked(self)
 		spend_stamina(_tuning.stamina_block_cost * stats.block_cost(_tuning), "block")
 
 
@@ -1375,6 +1479,7 @@ func update(dt: float) -> void:
 	_update_player(dt)
 	Stairwell.update(self)
 	FortSite.update(self)
+	skills.update(dt)
 	magic.update(self, dt)
 	_update_arrows(dt)
 	_update_shots(dt)
@@ -1517,11 +1622,14 @@ func _attack() -> void:
 	note("attack", "swing")
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
-	slashes.append(Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px))
-	sound("swing")
+	var times := skills.swing(self)
+	var slash := Actors.Slash.new(p.x, p.y, dir, _tuning.attack_arc_degrees, range_px)
+	slash.strong = times > 1
+	slashes.append(slash)
+	sound("swingBig" if times > 1 else "swing")
 	var move := weapon.swing
-	if _strike(dir, _tuning.attack_arc_degrees, range_px * move.reach, move.damage, move.knockback):
-		_impact(1.0)
+	if _strike(dir, _tuning.attack_arc_degrees, range_px * move.reach, move.damage * times, move.knockback * (STRONG_PUSH if times > 1 else 1.0)):
+		_impact(1.0 if times == 1 else 1.5)
 
 
 ## [param top]: released at the weapon's highest level, so an elemental weapon also sends
@@ -1540,7 +1648,7 @@ func _charged_attack(move: WeaponDef.Move, top: bool) -> void:
 	if move.kind == WeaponDef.Kind.SHOCKWAVE or (top and weapon.element != "none"):
 		var damage := move.damage if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_DAMAGE
 		var push := move.knockback if move.kind == WeaponDef.Kind.SHOCKWAVE else ELEMENT_WAVE_KNOCKBACK
-		waves.append(Actors.Wave.new(p.x, p.y, weapon.aoe_radius, damage, push, weapon.element))
+		waves.append(Actors.Wave.new(p.x, p.y, weapon.aoe_radius, damage, push * _melee_push(), weapon.element))
 		sound("wave")
 		shake = maxf(shake, _tuning.screen_shake * 2.0)
 		if move.kind == WeaponDef.Kind.SHOCKWAVE:
@@ -1583,7 +1691,7 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 			continue
 		if arc < 360.0 and d > 4.0 and not Movement.in_arc(dir, to, arc):
 			continue
-		_hit(e, to / d if d > 0.01 else dir, damage, knock, "none", "swing")
+		_hit(e, to / d if d > 0.01 else dir, damage, knock * _melee_push(), "none", "swing")
 		landed = true
 	if Clingers.hit(self, floori(damage * stats.power(_tuning) + 0.0001), every_clinger):
 		landed = true
@@ -1660,21 +1768,22 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 ## Puts an element's status on an enemy: electric stuns, ice freezes (and puts out fire),
 ## fire burns.
 func apply_element(e: Actors.Enemy, element: String) -> void:
+	var lasts := skills.more("lingering_magic")
 	match element:
 		"electric":
-			e.stun = maxf(e.stun, _tuning.shock_time)
-			e.element_timer = _tuning.shock_time
+			e.stun = maxf(e.stun, _tuning.shock_time * lasts)
+			e.element_timer = _tuning.shock_time * lasts
 		"ice":
 			# Ice puts out a fire.
 			e.burn = 0.0
-			e.stun = maxf(e.stun, _tuning.freeze_time)
-			e.element_timer = _tuning.freeze_time
+			e.stun = maxf(e.stun, _tuning.freeze_time * lasts)
+			e.element_timer = _tuning.freeze_time * lasts
 		"fire":
 			_tick_damage(e, FIRE_DAMAGE, "fire")
 			if e.burn <= 0.0:
 				e.burn_tick = BURN_TICK
-			e.burn = _tuning.burn_time
-			e.element_timer = _tuning.burn_time
+			e.burn = _tuning.burn_time * lasts
+			e.element_timer = _tuning.burn_time * lasts
 		_:
 			return
 	e.element = element
@@ -1746,9 +1855,16 @@ func _dash_hits() -> void:
 		var away := (to / d if d > 0.01 else p.dash_dir) + p.dash_dir
 		var dir := away.normalized() if away.length() > 0.01 else p.dash_dir
 		if weapon.unarmed:
-			_punch_hit(e, dir, move.knockback, "dash punch")
+			_punch_hit(e, dir, move.knockback * _melee_push(), "dash punch")
 		else:
-			_hit(e, dir, move.damage, move.knockback, "none", "dash")
+			var stood := e.hp > 0
+			_hit(e, dir, move.damage, move.knockback * _melee_push(), "none", "dash")
+			if stood and e.hp <= 0 and p.dash_cooldown > 0.0 and skills.knows("blade_rush"):
+				# On to the next one.
+				p.dash_cooldown = 0.0
+				note("skill", "blade_rush")
+				sound("charge")
+				gains.append(Actors.Gain.new(p.x, p.y + 14.0, "RUSH!", Actors.Gain.Kind.CRIT))
 		landed = true
 	if woods.dash(self, move.damage) and not weapon.unarmed:
 		landed = true
@@ -1774,10 +1890,15 @@ func _update_waves(dt: float) -> void:
 			if d - e.radius > r:
 				continue
 			w.hits.append(e)
+			if w.element == Magic.WIND:
+				Magic.blow(self, e, to / d if d > 0.01 else Vector2.RIGHT, w.knockback)
+				continue
 			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave")
 			if not w.impacted:
 				w.impacted = true
 				landed = true
+		if w.element == Magic.WIND:
+			Magic.blow_shots(self, w)
 		if w.age < Actors.Wave.DURATION:
 			live.append(w)
 	waves = live
@@ -1849,9 +1970,9 @@ func _update_enemies(dt: float) -> void:
 			e.vy *= friction
 		elif e.def.wild != null:
 			Wildlife.update(self, e, dt)
-		elif e.def.leap != null and _leap_ground(e, dt):
+		elif e.def.leap != null and e.pinned <= 0.0 and _leap_ground(e, dt):
 			pass
-		elif e.def.cling != null and Clingers.ground(self, e, dt):
+		elif e.def.cling != null and e.pinned <= 0.0 and Clingers.ground(self, e, dt):
 			pass
 		elif e.def.sits != null and _sit(e, dt):
 			pass
@@ -1869,6 +1990,11 @@ func _update_enemies(dt: float) -> void:
 			_update_shooter(e, dt)
 		if e.def.armor != null and e.stun <= 0.0 and not e.fusing():
 			_turn_toward_player(e, dt)
+		if e.pinned > -PIN_REST:
+			e.pinned -= dt
+		if e.pinned > 0.0 and not e.airborne():
+			e.vx = 0.0
+			e.vy = 0.0
 		# Ground and hills change how far it walks, not its velocity (so knockback doesn't
 		# shrink frame after frame); in the air nothing does.
 		var step := Vector2(e.vx, e.vy) * dt
@@ -3234,7 +3360,7 @@ func _spawn_swarm(def: EnemyDef, at: Vector2, count: int) -> void:
 ## What the hero has and has room for, as [Loot] sees it.
 func loot_need() -> Loot.Need:
 	var bow := gear == null or gear.has_bow()
-	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0, magic.mana, Magic.MOST_MANA if uses_mana() else 0.0)
+	return Loot.Need.new(player.hp, player.max_hp, arrows_left, quiver_size() if bow else 0, magic.mana, magic.most_mana if uses_mana() else 0.0)
 
 
 ## Whether the hero fights with a staff or a wand, in hand or a swap away, and its spells cost mana.
@@ -3269,7 +3395,7 @@ func _punch() -> void:
 		if not e.attached():
 			if d > reach + e.radius or (d > 4.0 and not Movement.in_arc(dir, to, PUNCH_ARC)):
 				continue
-		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback, "punch")
+		_punch_hit(e, to / d if d > 0.01 else dir, weapon.swing.knockback * _melee_push(), "punch")
 		landed = true
 	woods.strike(self, dir, PUNCH_ARC, reach, 0)
 	if pots.strike(self, dir, PUNCH_ARC, reach):

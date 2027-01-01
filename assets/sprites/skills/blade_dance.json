@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "blade_dance",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#73EFF7",
+    "c": "#94B0C2",
+    "d": "#F4F4F4",
+    "e": "#FFCD75"
+  },
+  "pixels": [
+    "........aa........",
+    "...a...abba...a...",
+    "..aca...aa...ada..",
+    "..adca......adca..",
+    "...adca....adca...",
+    "....adca..adca....",
+    ".....adcaadca.....",
+    ".a....adcdca....a.",
+    "aba....adca....aba",
+    ".a....adcdca....a.",
+    "..a..adcaadca..a..",
+    ".aeaadca..adcaaea.",
+    "..aedca....adcea..",
+    "..adea......aeca..",
+    "..acaea....aeada..",
+    "...a.aea..aea.a...",
+    "......a....a......",
+    ".................."
+  ]
+}

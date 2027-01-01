@@ -5,7 +5,7 @@ extends PanelContainer
 ## controls the scrolling list shows; the last tab opened is remembered.
 
 ## Tab titles, in order. Each one's controls are built by `_tab_<lowercase title>()`.
-const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Magic", "Stamina", "Dash", "Levels",
+const TABS: Array[String] = ["Steering", "Movement", "Combat", "Weapons", "Magic", "Skills", "Stamina", "Dash", "Levels",
 		"Elements", "Shield", "Juice", "Lighting", "Outdoors", "World", "Worldgen", "Enemies"]
 
 var _game: GameView
@@ -228,6 +228,19 @@ func _tab_levels() -> void:
 		_game.world().leveling.skip_ahead(_game.world())
 		visible = false
 	))
+
+
+func _tab_skills() -> void:
+	_col.add_child(_button("Skill trees (DEV there sets the level and clears them)", func() -> void:
+		visible = false
+		_game.open_skills()
+	))
+	_slider("Skill points for each level", 0.0, 10.0, 1.0, "skill_points_per_level")
+	_slider("Third Strike: seconds between swings in a row", 0.4, 3.0, 0.1, "combo_time")
+	_slider("Riposte: seconds to strike back", 0.2, 3.0, 0.1, "riposte_time")
+	_slider("Rolling Shot: seconds to shoot after a dash", 0.2, 3.0, 0.1, "rolling_time")
+	_slider("Pinning Shot: seconds it holds", 0.5, 6.0, 0.25, "pin_time")
+	_slider("Split Shot: degrees between the arrows", 4.0, 40.0, 1.0, "split_degrees")
 
 
 func _tab_elements() -> void:

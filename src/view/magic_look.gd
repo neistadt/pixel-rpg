@@ -53,6 +53,21 @@ func draw_bolts(view: GameView, m: Magic, time: float) -> void:
 				view._pixel(b.way[i + 1] + Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-8.0, 8.0)), Color(ZAP[0], fade))
 
 
+## Gusts going round and outward.
+func draw_wind(view: GameView, w: Actors.Wave, r: float, fade: float) -> void:
+	_rng.seed = int(w.x * 7.0) + int(w.y)
+	for i: int in 22:
+		var a := TAU * i / 22.0 + _rng.randf_range(-0.1, 0.1) + w.age * 2.5
+		var out := r * _rng.randf_range(0.55, 1.0)
+		var long := _rng.randi_range(14, 26)
+		var c: Color = [Color("#f4f4f4"), Color("#bfeee0"), Color("#73c9b4")][i % 3]
+		for k: int in long:
+			# Each streak curls in behind itself.
+			var at := Vector2(w.x, w.y) + Vector2.from_angle(a - k * 1.3 / maxf(out, 8.0)) * (out - k * k * 0.03)
+			var thick := 2.0 if k < long * 0.6 else 1.0
+			view.draw_rect(Rect2(floorf(at.x), -(floorf(at.y) + thick), thick, thick), Color(c, minf(1.0, fade * 1.8) * (1.0 - float(k) / long)))
+
+
 func _zap(view: GameView, from: Vector2, to: Vector2, wild: float, color: Color, thick: bool) -> void:
 	var n := maxi(2, int(from.distance_to(to) / 8.0))
 	var side := (to - from).normalized().orthogonal()

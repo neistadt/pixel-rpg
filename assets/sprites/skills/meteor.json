@@ -1,0 +1,34 @@
+{
+  "formatVersion": 1,
+  "name": "meteor",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#B13E53",
+    "c": "#EF7D57",
+    "d": "#FFCD75",
+    "e": "#8A5A3C",
+    "f": "#B8794F"
+  },
+  "pixels": [
+    "................a.",
+    "..............aaba",
+    "............aabca.",
+    ".........aaabcdba.",
+    ".......aabbbcdca..",
+    ".....aabbbccddba..",
+    "....abbbbccddca...",
+    "...aaeeeccdddba...",
+    "..aefffeeeddca....",
+    "..afffffeeddba....",
+    ".aeffffceeeca.....",
+    ".aefffffeeeba.....",
+    ".aeefffeeeea......",
+    "..aeceeecea.......",
+    "..aeeeeeeea.......",
+    "...aaeeeaa........",
+    ".....aaa..........",
+    ".................."
+  ]
+}

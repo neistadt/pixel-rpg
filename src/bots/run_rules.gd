@@ -11,6 +11,7 @@ var arrows: Array[ArrowDef] = []
 var pickups: Array[PickupDef] = []
 var stats: Array[StatDef] = []
 var spells: Array[SpellDef] = []
+var skills: SkillDef.Book
 var bots: BotSkill.Book
 var tips: TipDef.Book
 var mission: MissionBook
@@ -43,6 +44,7 @@ func _init(tweaks: Dictionary = {}) -> void:
 	pickups = PickupDef.parse_all(texts["content/pickups.json"])
 	stats = StatDef.parse_all(texts["content/stats.json"])
 	spells = SpellDef.parse_all(texts["content/spells.json"])
+	skills = SkillDef.parse(texts["content/skills.json"])
 	bots = BotSkill.parse(PixelAssets.read_text("res://assets/content/bots.json"))
 	tips = TipDef.parse(PixelAssets.read_text("res://assets/content/tips.json"))
 	mission = MissionBook.read()

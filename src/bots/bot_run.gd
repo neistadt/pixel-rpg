@@ -79,6 +79,8 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	world.pickup_defs = rules.pickups
 	world.stats.defs = rules.stats
 	world.magic.book = rules.spells
+	world.skills.book = rules.skills
+	world.skills.apply(world)
 	world.look = look_for(order.seed_value)
 	world.play_log.on = true
 	var style := rules.bots.style(order.style)
@@ -144,6 +146,8 @@ func _give_level(style: BotSkill.Style) -> void:
 		world.stats.place(world, style.points[tries % style.points.size()])
 		tries += 1
 	world.stats.apply(world)
+	while world.skills.book != null and Bot.next_skill(world, style) != "":
+		world.skills.learn(world, Bot.next_skill(world, style))
 	world.player.hp = world.player.max_hp
 	world.stamina.refill()
 	world.play_log.rows.clear()
@@ -297,7 +301,7 @@ func info() -> Dictionary:
 	return {
 		"run": order.id(), "kind": order.kind, "skill": order.skill, "style": order.style, "foes": " ".join(order.foes),
 		"start_level": order.level, "seed": order.seed_value, "result": result, "seconds": snappedf(world.time, 0.1), "deaths": deaths,
-		"level": world.leveling.level, "xp": world.leveling.total, "hp": maxi(0, world.player.hp), "hp_max": world.player.max_hp,
+		"level": world.leveling.level, "trees": world.skills.summary(), "xp": world.leveling.total, "hp": maxi(0, world.player.hp), "hp_max": world.player.max_hp,
 		"dungeon_at": snappedf(dungeon_at, 0.1), "killers": " ".join(killers),
 		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
 		"learned": bot.learning.found_text(), "fought_s": roundi(bot.learning.fought),

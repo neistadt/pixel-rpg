@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "ram",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#EF7D57",
+    "c": "#F4F4F4",
+    "d": "#94B0C2",
+    "e": "#FFCD75"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "........a......aa.",
+    ".......aba....acda",
+    ".......abba...acda",
+    "..aaaaaabbba..acda",
+    ".abbbbbbbbba..acda",
+    ".aeeeeeeebbba.acda",
+    ".abbbbbbbbbbbaacda",
+    ".abbbbbbbbbbbbacda",
+    ".abbbbbbbbbbbaacda",
+    ".abbbbbbbbbba.acda",
+    ".abbbbbbbbba..acda",
+    "..aaaaaabbba..acda",
+    ".......abba...acda",
+    ".......aba....acda",
+    "........a......aa.",
+    ".................."
+  ]
+}

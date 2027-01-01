@@ -676,7 +676,7 @@ truth; propose changes via PR, don't silently diverge.
   a ward). No charging: a long press is for the wheel (David). The world runs slower while the wheel is open, for a moment
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
-  of hits (TUNE, 3) before it shatters (David). Every hero knows all of them for now; what is in the slots is picked on
+  of hits (TUNE, 3) before it shatters (David). Everybody has Fire Bolt, the others are learned in the magic tree ("Skill trees"); what is in the slots is picked on
   the Spells screen of the character menu, which is there once they have a staff or a wand. Those can't be found yet: TUNE
   "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
   staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
@@ -756,6 +756,30 @@ truth; propose changes via PR, don't silently diverge.
 - They are spent on their own screen (`StatsView`): the gold button under the bars while there are any,
   or MENU, HERO. Points placed can be taken back until the screen is closed. Later: undone for gold
   (TUNE has a button that takes all back for now).
+
+## Skill trees (Jan 1, David)
+
+- Melee, ranged and magic each have a tree of skills, moved through as the hero levels (`Skills`, data in
+  `assets/content/skills.json`). Attacks needn't work alike in every path: no wheel or charge for all. Nobody can fill all the trees:
+  specialists get the spectacular skills, mixers more answers.
+- Two kinds of points: each level gives 2 for stats, as before, and 1 for skills (TUNE "Skills"). Heroes from before have one
+  waiting for each level they reached.
+- A tree: ten skills in five tiers, costing 1 to 5, and four passives with three upgrades, costing 1, 2 and 3. The tiers open at 0, 3,
+  8, 15 and 24 points spent in that tree, passives included. A few skills also need one further down.
+- Built: tiers 1 and 2, and all passives (tier 2 asks for 3 points and tier 1 has only 2 skills). The rest is shown and can't be learned
+  yet (`later` follows from the tier). On top is a master's signature move (David: no practice, a quest; no respec after it).
+- Melee: every third quick swing in a row and a swing right after a block hit twice as hard (gold; both at once: three times); a dash
+  that kills readies the next; the Shockwave, which then every sword has as its third charge.
+- Ranged: a power shot is three arrows for the price of one, a shot right out of a dash is fully drawn, a flicked shot nails enemies to the
+  ground, a full draw goes through everybody and makes them bleed.
+- Magic: Lightning, Ward, Frost Ring and Gale (blows enemies and shots away, unharmed, and carries fire on). Fire Bolt is free for
+  everybody (David). A new spell goes into the first empty slot; the wheel only has what is known.
+- The screen (`SkillsView`; David picked it from mock-ups): one tree a page, no scrolling, a bar in the middle that fills and opens the tiers, lines only
+  where a skill needs another. Touching a locked one lights its path and says what is missing. What was learned last can be undone until the screen
+  is closed. Points kept for something dearer don't nag: the gold button comes back with the next one.
+- Dev tools only: DEV on that screen sets the level (its stat and skill points come with it; what was spent stays unless the level
+  gives fewer, then that kind comes back whole) and clears the trees (David).
+- Later: respec for gold in town, tiers 3 to 5, the masters. Poses `skills=...`, `skill_...` of `scripts/screenshot.sh`.
 
 ## Balance (Dec 23, David)
 

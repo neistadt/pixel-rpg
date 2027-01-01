@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "name": "third_strike",
+  "width": 18,
+  "height": 18,
+  "palette": {
+    "a": "#1A1C2C",
+    "b": "#566C86",
+    "c": "#94B0C2",
+    "d": "#FFCD75",
+    "e": "#F4F4F4"
+  },
+  "pixels": [
+    "..................",
+    "..................",
+    "..................",
+    "......aa...aa...aa",
+    ".....abba.acca.ade",
+    ".....abba.acca.ade",
+    "....abba.acca.adea",
+    "....abba.acca.adea",
+    "...abba.acca.adea.",
+    "...abba.acca.adea.",
+    "..abba.acca.adea..",
+    "..abba.acca.adea..",
+    ".abba.acca.adea...",
+    ".abba.acca.adea...",
+    "..aa...aa...aa....",
+    "..................",
+    "..................",
+    ".................."
+  ]
+}
