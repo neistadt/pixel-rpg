@@ -14,10 +14,13 @@ const TUNING: Dictionary = {
 }
 
 var def: TipDef
-## Seconds into the scene, what is said beside the thumb, and when (and where) it last swiped.
+## Seconds into the scene, what is said beside the thumb, when (and where) it last swiped, and when it last tapped SWAP.
 var age: float = 0.0
 var saying: String = ""
 var swiped_at: float = -1.0
+## How long a tap on SWAP is seen.
+const TAP_TIME := 0.3
+var swapped_at: float = -1.0
 var swipe_way: Vector2 = Vector2.ZERO
 var _gear: Dictionary
 var _next: int = 0
@@ -86,6 +89,7 @@ func _start(w: GameWorld) -> void:
 	age = 0.0
 	saying = ""
 	swiped_at = -1.0
+	swapped_at = -1.0
 	pressing = false
 	controls = HeroControls.new()
 	_next = 0
@@ -115,13 +119,21 @@ func _start(w: GameWorld) -> void:
 	w.mud.coat = 1.0 if s.muddy else 0.0
 	var had := w.weapon.id
 	w.gear.apply_dict(Equipment.NOTHING if s.bare else _gear)
-	if not s.bare:
+	if s.pair:
+		if w.gear.has_two_weapons():
+			w.gear.second_active = false
+		else:
+			w.gear.carry("short_sword", "bow")
+		if not w.gear.arrows_equipped():
+			w.gear.arrow_index = 0
+	elif not s.bare:
 		# The moves are a sword's.
 		if not _take_sword(w.gear):
 			w.gear.take("short_sword")
 	if s.shield and not w.gear.shield_equipped():
 		w.gear.take_shield(Mission.SHIELD)
 	w.gear.give_to(w)
+	w.arrows_left = w.quiver_size()
 	w.gear_changed = w.gear_changed or w.weapon.id != had
 	for f: TipDef.Thing in s.foes:
 		var foe := w.def_by_id(f.id)
@@ -174,6 +186,9 @@ func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 			controls.swipe(a.way)
 			swiped_at = age
 			swipe_way = a.way
+		"swap":
+			controls.acts |= HeroControls.SWAP
+			swapped_at = age
 		"walk":
 			controls.thumb = Vector2i((a.way * full).round())
 		"stop":
@@ -181,6 +196,15 @@ func _do(w: GameWorld, a: TipDef.Act, full: float) -> void:
 		"throw":
 			var at := Vector2(w.player.x, w.player.y)
 			w.shots.append(Mission.thrown(at + a.way * GridPhysics.TILE, -a.way * GridPhysics.TILE))
+
+
+## The thumb belongs on SWAP now: it was just tapped, or is tapped next.
+func at_swap() -> bool:
+	return taps_swap() or not pressing and _next < def.scene.acts.size() and def.scene.acts[_next].what == "swap"
+
+
+func taps_swap() -> bool:
+	return swapped_at >= 0.0 and age - swapped_at < TAP_TIME
 
 
 func after_step(w: GameWorld) -> void:

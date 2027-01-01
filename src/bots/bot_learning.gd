@@ -23,7 +23,7 @@ const SAY_FOR := 5.0
 ## Chance that an average bot understands what it just saw happen, each time.
 const NOTICED: Dictionary = {AUTO_AIM: 0.08, SHIELD: 0.15, DASH: 0.6, CHARGE: 0.5, SWAP: 1.0, SWIPE: 0.5}
 ## What a tip of the tutorial shows (tip id -> feature).
-const TIPS: Dictionary = {"dash": DASH, "spin": CHARGE}
+const TIPS: Dictionary = {"dash": DASH, "spin": CHARGE, "swap": SWAP}
 ## A feature it just found is used this much, and it takes about so many uses to get used to it.
 const AT_FIRST := 0.35
 const USES := 8.0

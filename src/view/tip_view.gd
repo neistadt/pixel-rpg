@@ -168,7 +168,7 @@ func _draw() -> void:
 func _draw_hand(area: Rect2) -> void:
 	var u := _unit
 	# Room for a swipe to the right.
-	var middle := area.size.x / 2.0 - (10.0 * u if _def.scene.acts.any(func(a: TipDef.Act) -> bool: return a.what == "swipe") else 0.0)
+	var middle := area.size.x / 2.0 - (10.0 * u if _def.scene.does("swipe") else 0.0)
 	var at := (area.position + Vector2(middle, 30.0 * u)).round()
 	var tip := at
 	if _def.scene.steers():
@@ -179,6 +179,8 @@ func _draw_hand(area: Rect2) -> void:
 		if push != Vector2.ZERO:
 			_draw_arrow(at, push, 15.0, 27.0, c_gold)
 			draw_circle(tip, 7.0 * u, Color(c_gold, 0.8))
+	elif _def.scene.does("swap"):
+		tip = _draw_swap(at)
 	else:
 		_draw_button_face(at)
 		var since := _player.age - _player.swiped_at
@@ -189,24 +191,43 @@ func _draw_hand(area: Rect2) -> void:
 			if _player.pressing:
 				tip += way * SWIPE * u * far
 	# Lifted, it waits a little off the button.
-	var down := _player.pressing or _player.controls.thumb != Vector2i.ZERO
+	var down := _player.pressing or _player.taps_swap() or _player.controls.thumb != Vector2i.ZERO
 	var size := Vector2(_thumb.get_size()) * 2.0 * u
 	draw_texture_rect(_thumb, Rect2((tip + Vector2(-size.x * 0.34, (-9.0 if down else 1.0) * u)).round(), size), false, Color(1, 1, 1, 0.95))
 	_centered(_player.saying, area.end.y - 10.0 * u, u, c_gold if down else c_white, area.get_center().x)
 
 
-## The attack button as in the game, with the ring that fills while it is held.
-func _draw_button_face(at: Vector2) -> void:
+## SWAP above the attack button, as in the game. Returns where the thumb goes.
+func _draw_swap(at: Vector2) -> Vector2:
 	var u := _unit
-	var r := 18.0 * u
+	var attack := at + Vector2(0.0, 12.0 * u)
+	_draw_button_face(attack, 15.0)
+	var swap := at + Vector2(5.0, -20.0) * u
+	var r := 9.0 * u
+	draw_circle(swap, r, c_dim)
+	draw_circle(swap, r - u, c_gold if _player.taps_swap() else c_muted)
+	_draw_icon(swap, r * 1.6, _game.swap_icon())
+	_game.draw_swap_arrows(self, swap, r, 0.0, u)
+	# A little off the middle, so that the thumb doesn't hide the small button.
+	return swap + Vector2(5.0, 6.0) * u if _player.at_swap() else attack
+
+
+func _draw_icon(at: Vector2, room: float, icon: Texture2D) -> void:
+	if icon == null:
+		return
+	var k := maxf(1.0, floorf(room / maxf(icon.get_width(), icon.get_height())))
+	var size := Vector2(icon.get_size()) * k
+	draw_texture_rect(icon, Rect2((at - size / 2.0).round(), size), false)
+
+
+## The attack button as in the game, with the ring that fills while it is held.
+func _draw_button_face(at: Vector2, radius: float = 18.0) -> void:
+	var u := _unit
+	var r := radius * u
 	var w := _game.world()
 	draw_circle(at, r, c_dim)
 	draw_circle(at, r - u * 2.0, c_gold if _player.pressing else c_red)
-	var icon := _game.attack_icon()
-	if icon != null:
-		var k := maxf(1.0, floorf(r * 1.3 / maxf(icon.get_width(), icon.get_height())))
-		var size := Vector2(icon.get_size()) * k
-		draw_texture_rect(icon, Rect2((at - size / 2.0).round(), size), false)
+	_draw_icon(at, r * 1.3, _game.attack_icon())
 	if w.player.holding and w.player.charge_time > GameWorld.CHARGE_SLOW_DELAY:
 		var level := w.charge_level()
 		var full := level >= w.charge_levels()

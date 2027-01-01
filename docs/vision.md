@@ -411,7 +411,7 @@ truth; propose changes via PR, don't silently diverge.
   - Tips (`Tips`, data in `assets/content/tips.json`): when a move would help that the player hasn't made
     yet, the game pauses, once, and shows it: a little scene in the real engine with the player's own hero
     (`TipPlayer` plays it, `TipView` shows it), and a thumb on the button. Take the sword (after wandering off
-    without it), swing, dash, spin, block (with the first shield), stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
+    without it), swing, dash, spin, block (with the first shield), swap (with the second weapon, from anywhere), stamina (in deep mud), spinning mud off. They work anywhere, not only on the beach. A change of a move changes its scene
     by itself; a test checks that every scene still shows its move.
   - Deep mud (`Mud`, ground attribute `mire`): walked into without a hop, then swum through slowly, and it eats
     stamina (`Swimming.MUD_DRAIN`). The first time ever it can't pull anyone under. Whoever comes out is covered in

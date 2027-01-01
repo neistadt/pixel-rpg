@@ -1323,6 +1323,10 @@ func attack_icon() -> Texture2D:
 	return _textures.get("atk_icon", null)
 
 
+func swap_icon() -> Texture2D:
+	return _textures.get("swap_icon", null)
+
+
 ## The player's own menu.
 func open_hero_menu() -> void:
 	_release_controls()
@@ -5095,7 +5099,7 @@ func _draw_swap_button(u: float) -> void:
 	var r := float(_layout.swap_radius)
 	var fill := c_shadow_dim if _world.player.cooldown > 0.0 else c_muted
 	_draw_face(at, r, fill, _textures["swap_icon"], 1.6, 1.0, u)
-	_draw_swap_arrows(at, r, 0.0, u)
+	draw_swap_arrows(_hud, at, r, 0.0, u)
 
 
 ## A round button: dark rim, [param fill], and an icon [param share] of its radius wide.
@@ -5140,25 +5144,25 @@ func _draw_swap_anim(bpos: Vector2, r: float, fill: Color, spos: Vector2, sr: fl
 	_draw_face(bpos, r, fill, atk_tex, 1.3, squash, u)
 	if _equipment.can_swap():
 		_draw_face(spos, sr, swap_fill, swap_tex, 1.6, squash, u)
-		_draw_swap_arrows(spos, sr, PI * ease, u)
+		draw_swap_arrows(_hud, spos, sr, PI * ease, u)
 
 
 ## Two bold arrows chasing each other round the SWAP button's rim, turned by [param spin].
-func _draw_swap_arrows(at: Vector2, r: float, spin: float, u: float) -> void:
+func draw_swap_arrows(on: CanvasItem, at: Vector2, r: float, spin: float, u: float) -> void:
 	var ring := r + u * 3.5
 	for start0: float in [PI * 0.95, -PI * 0.05]:
 		var start := start0 + spin
 		var end := start + PI * 0.62
-		_hud.draw_arc(at, ring, start, end, 16, c_outline, u * 4.5)
-		_hud.draw_arc(at, ring, start, end, 16, c_white, u * 2.5)
+		on.draw_arc(at, ring, start, end, 16, c_outline, u * 4.5)
+		on.draw_arc(at, ring, start, end, 16, c_white, u * 2.5)
 		# Arrowhead at the end, pointing along the circle (clockwise on screen).
 		var tip_dir := Vector2.from_angle(end + PI / 2.0)
 		var side := Vector2.from_angle(end)
 		var base := at + side * ring
 		var head := PackedVector2Array([base + tip_dir * u * 5.0, base + side * u * 4.5, base - side * u * 4.5])
 		var outline := PackedVector2Array([base + tip_dir * u * 6.5, base + side * u * 6.0 - tip_dir * u, base - side * u * 6.0 - tip_dir * u])
-		_hud.draw_colored_polygon(outline, c_outline)
-		_hud.draw_colored_polygon(head, c_white)
+		on.draw_colored_polygon(outline, c_outline)
+		on.draw_colored_polygon(head, c_white)
 
 
 ## Hearts and arrow bundles on the floor (world space): a shadow under each, the pickup above
