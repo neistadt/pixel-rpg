@@ -810,6 +810,11 @@ truth; propose changes via PR, don't silently diverge.
 - The screen (`SkillsView`; David picked it from mock-ups): one tree a page, no scrolling, a bar in the middle that fills and opens the tiers, lines only
   where a skill needs another. Touching a locked one lights its path and says what is missing. What was learned last can be undone until the screen
   is closed. Points kept for something dearer don't nag: the gold button comes back with the next one.
+- First opening (David, Jan 1: the choice comes early, but after trying all three): with a point to spend, once the hero has used a sword, a bow
+  and magic (`Skills.used`) and it is quiet, a lesson on the real screens leads to the trees and leaves the player there to choose
+  (`Tips.SKILL`, `skill_lesson.json`). In the first mission that is the walk home with the pet. At level 4 it comes anyway and says which weapon is
+  still missing. Until then the gold button doesn't point there; the screen itself is never locked.
+- Until the hero leaves the first town they come to after learning something, every skill that no other stands on can be undone for free (UNDO).
 - Dev tools only: DEV on that screen sets the level (its stat and skill points come with it; what was spent stays unless the level
   gives fewer, then that kind comes back whole) and clears the trees (David).
 - Later: respec for gold in town, tiers 3 to 5, the masters. Poses `skills=...`, `skill_...` of `scripts/screenshot.sh`.

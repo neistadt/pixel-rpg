@@ -120,9 +120,10 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `attack` | swing, charged N, shot N, punch, dash strike, spell and its id (`spells.json`) | |
 | `chain` | the spell that jumped from enemy to enemy | how many it struck |
 | `ward` | what the hero's ward took for them; shattered, with the last one it could | |
-| `skill` | id of the skill from the trees ([Skills]) that just did its work (third_strike, riposte, blade_rush, split_shot, rolling_shot, pinning_shot: pinned somebody, piercing_shot, scavenger, gale: blew somebody away) | |
+| `skill` | id of the skill from the trees ([Skills]) that just did its work (third_strike, riposte, blade_rush, split_shot, rolling_shot, pinning_shot: pinned somebody, piercing_shot, scavenger, gale: blew somebody away); settled: left the first town, so what was learned stays | |
+| `weapon` | met sword, met bow or met magic: the first time the hero fights with one (wanted: all three before entering the first town in 95 of 100 journeys) | hero level |
 | `learn` | id of the skill or passive learned | points in its tree now |
-| `unlearn` | id: undone right after learning it; or all: the trees were cleared | |
+| `unlearn` | id: undone right after learning it, or later while that is free; or all: the trees were cleared | |
 | `spread` | fire: a gale carried it on | to how many |
 | `debug` | level: the dev tools set the hero's level | the level |
 | `spell` | slot N and the spell the player put there (bots don't use magic yet: nobody can find a staff) | |
@@ -150,7 +151,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `cove` | the piece of the first beach's way out reached for the first time: beach, gate (the stubborn crab), valley, the places in it (hollow with the crabs, shore, shallows, pond, thicket, copse, grove, high_grass, flats, puddle and others, see `scenery.json`), mud, deep_mud, bank, exit, out; `kind lake,rocky` first: which kind of valley and beach it is; or `current`: so far out that the sea carried them back | |
 | `mud` | in, out: swimming through deep mud; spun, dried, washed: how it came off the hero | out: stamina left |
 | `key` | found, used and which key (`keys.json`); looked: the keyring was opened | |
-| `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; on, off = the player switched it | |
+| `tip` | tip of the tutorial that came up (`tips.json`), or gear, the lesson about the inventory: gear learned, gear skipped at and the step; skill, skill learned, skill skipped at: the same for the one about the skill trees; on, off = the player switched it | |
 | `tip_skipped` | tip that was tapped away without looking at it (a bot's choice; a player's within 1.5 s) | |
 | `video` | skill or stat whose video the player watched from the character screen | |
 | `owner` | whose land it is (human, elf, orc, nobody), with each `zone` | |

@@ -1409,6 +1409,8 @@ func _update_tips() -> void:
 		return
 	if _world.tips.wanted == Tips.GEAR:
 		start_gear_lesson()
+	elif _world.tips.wanted == Tips.SKILL:
+		start_skill_lesson()
 	else:
 		show_tip(_world.tips.wanted)
 
@@ -1429,8 +1431,25 @@ func start_gear_lesson() -> void:
 	_lesson.start(lesson)
 
 
+## Shows the player the skill trees, and leaves them there to choose.
+func start_skill_lesson() -> void:
+	var lesson := GearLesson.about_skills(PixelAssets.read_text(GearLesson.SKILLS_PATH), _world.skills.missing())
+	if lesson == null:
+		push_error("Bad lesson: " + PixelAssets.last_error)
+		_world.tips.read(_world)
+		return
+	_release_controls()
+	_lesson.start(lesson)
+
+
 ## Where on the screen a thing of the lesson is.
 func _area_of_thing(at: String) -> Rect2:
+	if _lesson.lesson.about == Tips.SKILL and at != "hero_button":
+		if at.begins_with("tab:"):
+			return _book.area_of(at) if _book.open else Rect2()
+		if not _skills.open:
+			return Rect2()
+		return _skills.area_of("tree:0").merge(_skills.area_of("tree:2")) if at == "trees" else _skills.area_of(at)
 	match at:
 		"hero_button":
 			return _hero_button.get_global_rect() if _hero_button.visible else Rect2()
@@ -1445,6 +1464,8 @@ func _on_lesson_tapped(at: String) -> void:
 	match at:
 		"hero_button":
 			open_book()
+		"tab:skills":
+			_book.turn_to("skills")
 		"inventory":
 			_book.turn_to("inventory")
 			_inventory.reveal(_lesson.lesson.item)
@@ -1456,7 +1477,7 @@ func _on_lesson_tapped(at: String) -> void:
 
 func _on_lesson_closed(finished: bool) -> void:
 	_world.tips.read(_world)
-	_world.note("tip", "gear learned" if finished else "gear skipped at " + _lesson.lesson.step().id)
+	_world.note("tip", _lesson.lesson.about + (" learned" if finished else " skipped at " + _lesson.lesson.step().id))
 
 
 ## Shows what is being said. The hero's thumbs let go of the controls for it.
@@ -4664,6 +4685,9 @@ func _drive_pose() -> void:
 	if pose.begins_with("inventory"):
 		_stage_inventory()
 		return
+	if pose.begins_with("skill_lesson"):
+		_stage_skill_lesson()
+		return
 	if pose.begins_with("lesson"):
 		_stage_lesson()
 		return
@@ -5100,7 +5124,7 @@ func _draw_points_button(x: float, y: float, u: float) -> void:
 		y += u * 18.0
 	# Saving up for a dear one is fine, so it only comes back with new points.
 	var level := _world.leveling.level
-	if _world.skills.left(level, tuning()) > _world.skills.seen and _world.skills.any_to_learn(level, tuning()):
+	if not _world.tips.waits_for_skills(_world) and _world.skills.left(level, tuning()) > _world.skills.seen and _world.skills.any_to_learn(level, tuning()):
 		_skill_rect = _gold_button("LEARN A SKILL!", x, y, u)
 
 
@@ -5719,6 +5743,22 @@ func _stage_inventory() -> void:
 				_equipment.put_in(_world, "longsword", 50)
 			_inventory.stage(what)
 	shot_ready = _smoke_frames > 40
+
+
+## Screenshots of the lesson about the skills: "skill_lesson=2" at its third step; "skill_lesson_late=3" without having used magic.
+func _stage_skill_lesson() -> void:
+	tuning().show_debug_overlay = false
+	if _smoke_frames == 3:
+		_world.leveling.jump_to(_world, 2)
+		for way: String in ["sword", "bow"] if pose.begins_with("skill_lesson_late") else Skills.WAYS.keys():
+			_world.skills.use(_world, way)
+		_equipment.carry("short_sword", "willow_wand")
+		apply_equipment(true)
+		start_skill_lesson()
+	var past := _smoke_frames - 30
+	if past >= 0 and past % 30 == 0 and past / 30 < int(pose.get_slice("=", 1)):
+		_lesson._choose("thing" if _lesson.lesson.step().tap else "next")
+	shot_ready = past / 30 > int(pose.get_slice("=", 1))
 
 
 ## Screenshots of the lesson about the inventory: "lesson=3" at its fourth step, "lesson_bare=4" with no shirt on, "lesson_sword=5" about a third weapon.

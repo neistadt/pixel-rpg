@@ -15,6 +15,10 @@ const SKIPPED := "tip_skipped"
 ## it is from (David, Dec 24), with no enemy within so many tiles.
 const GEAR := "gear"
 const GEAR_PEACE := 7.0
+## The lesson about the skill trees ([method GearLesson.about_skills]): with a point to spend, once the hero has used all three
+## kinds of weapons (David, Jan 1: the choice comes early), and it is quiet. At this level it comes anyway.
+const SKILL := "skill"
+const SKILL_LATEST := 4
 
 var book: TipDef.Book = null
 var on: bool = false
@@ -82,6 +86,11 @@ func update(w: GameWorld) -> void:
 		wanted = GEAR
 		w.note("tip", GEAR)
 		return
+	if _is_time_for_skills(w):
+		seen[SKILL] = true
+		wanted = SKILL
+		w.note("tip", SKILL)
+		return
 	for t: TipDef in book.tips:
 		if t.when == TipDef.ASKED or seen.has(t.id) or done.has(t.id) or t.after.any(func(id: String) -> bool: return not seen.has(id) and not done.has(id)):
 			continue
@@ -97,6 +106,25 @@ func update(w: GameWorld) -> void:
 ## The lesson about the inventory is still to come.
 func waits_for_gear() -> bool:
 	return on and not seen.has(GEAR)
+
+
+## The lesson about the skill trees is still to come: until then nothing else points at them.
+func waits_for_skills(w: GameWorld) -> bool:
+	return on and book != null and w.skills.book != null and not seen.has(SKILL) and w.skills.learned.is_empty()
+
+
+func _is_time_for_skills(w: GameWorld) -> bool:
+	if not waits_for_skills(w) or not w.skills.any_to_learn(w.leveling.level, w.tuning()) or w.swim.active:
+		return false
+	var m := w.mission
+	if w.leveling.level < SKILL_LATEST and w.skills.missing() != "":
+		return false
+	# Not while the pet is being tamed: on the way home with it.
+	if m.talk != null or m.recovery.in_bed or m.cart.ice.since_gone < CartStop.PAUSE or m.rescue.step == Rescue.Step.UNLOCKED:
+		return false
+	if w.map.home != null and w.map.windowed and w._in_fort == w.map.home.den:
+		return false
+	return _foes(w, GEAR_PEACE * GridPhysics.TILE, false) == 0
 
 
 func _is_time(w: GameWorld, t: TipDef) -> bool:

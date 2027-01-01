@@ -8,6 +8,8 @@ extends RefCounted
 ## Without trees (recordings from before there were any, tips, tests) the hero can do what everybody could then.
 const ALWAYS: Array[String] = ["shockwave", "lightning", "frost_ring", "ward"]
 const LONG_AGO := 99.0
+## Ways to fight, one for each tree, and what to call the weapon.
+const WAYS: Dictionary[String, String] = {"sword": "a sword", "bow": "a bow", "magic": "a wand"}
 
 ## Null: none.
 var book: SkillDef.Book = null
@@ -15,6 +17,12 @@ var book: SkillDef.Book = null
 var learned: Dictionary = {}
 ## The points left when the player last looked at the trees: the button for it is there for newer ones.
 var seen: int = 0
+## The ways to fight the hero has used, in that order, of [constant WAYS].
+var used: Array[String] = []
+## What was learned can be undone for free until the hero leaves the first town they come to (David, Jan 1): they were there,
+## and it is over.
+var _was_in_town: bool = false
+var is_settled: bool = false
 
 # What the skills are in the middle of.
 ## Quick swings in a row, and seconds since the last one.
@@ -28,6 +36,9 @@ var rolling: float = 0.0
 func reset() -> void:
 	learned.clear()
 	seen = 0
+	used.clear()
+	_was_in_town = false
+	is_settled = false
 	rest()
 
 
@@ -42,6 +53,35 @@ func update(dt: float) -> void:
 	since_swing = minf(since_swing + dt, LONG_AGO)
 	riposte = maxf(0.0, riposte - dt)
 	rolling = maxf(0.0, rolling - dt)
+
+
+## The hero fights with a [param way] of [constant WAYS].
+func use(w: GameWorld, way: String) -> void:
+	if not used.has(way):
+		used.append(way)
+		w.note("weapon", "met " + way, w.leveling.level)
+
+
+## The name of a weapon they have never used, "" = none.
+func missing() -> String:
+	for way: String in WAYS:
+		if not used.has(way):
+			return WAYS[way]
+	return ""
+
+
+## Watches whether the hero has come to a town, and left it. What they learned stays from then on.
+func watch(w: GameWorld) -> void:
+	if is_settled:
+		return
+	if w.townsfolk.town() != null:
+		_was_in_town = true
+	elif _was_in_town and w.below == null:
+		# Whoever had learned nothing yet still has the next one.
+		_was_in_town = false
+		is_settled = not learned.is_empty()
+		if is_settled:
+			w.note("skill", "settled")
 
 
 # ------------------------------------------------------------------ what was learned
@@ -157,7 +197,35 @@ func learn(w: GameWorld, id: String) -> bool:
 	return true
 
 
-## Undoes learning [param id]. Only for the one learned last: others may stand on it.
+## Can learning [param id] be undone? As long as it is free, and nothing else that was learned stands on it.
+func can_unlearn(id: String) -> bool:
+	if is_settled or rank(id) <= 0:
+		return false
+	var d := book.find(id)
+	var gone := _price(d, rank(id))
+	for other: String in learned:
+		var o := book.find(other)
+		if other == id or o == null or o.is_passive():
+			continue
+		if o.needs == id:
+			return false
+		if o.tree == d.tree and (d.is_passive() or d.tier < o.tier) and _under(o) - gone < book.opens[o.tier - 1]:
+			return false
+	return true
+
+
+## The points spent in the tree of [param d] that opened its tier: on passives and on what is further down.
+func _under(d: SkillDef) -> int:
+	var sum := 0
+	for id: String in learned:
+		var o := book.find(id)
+		if o != null and o.tree == d.tree and (o.is_passive() or o.tier < d.tier):
+			for n: int in range(1, rank(id) + 1):
+				sum += _price(o, n)
+	return sum
+
+
+## Undoes learning [param id] once. See [method can_unlearn]; the one learned last can always be.
 func unlearn(w: GameWorld, id: String) -> void:
 	if rank(id) <= 0:
 		return
@@ -239,13 +307,16 @@ func beaten(w: GameWorld) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_dict() -> Dictionary:
-	return {"learned": learned.duplicate(), "seen": seen}
+	return {"learned": learned.duplicate(), "seen": seen, "used": used.duplicate(), "town": _was_in_town, "settled": is_settled}
 
 
 ## What isn't there any more, or not yet, is left out: its points are free again.
 func apply_dict(d: Dictionary) -> void:
 	reset()
 	seen = int(d.get("seen", 0))
+	used.assign(d.get("used", []))
+	_was_in_town = bool(d.get("town", false))
+	is_settled = bool(d.get("settled", false))
 	var stored: Dictionary = d.get("learned", {})
 	for id: String in stored:
 		var def := book.find(id) if book != null else null

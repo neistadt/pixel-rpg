@@ -138,6 +138,37 @@ func test_undo_and_clear() -> void:
 	check(w.magic.equipped().has("fire_bolt"), "Fire Bolt is everybody's")
 
 
+func test_anything_can_be_taken_back_that_nothing_stands_on() -> void:
+	var w := _world("sword", 20)
+	_learn(w, ["quick_charge", "quick_charge", "third_strike", "riposte", "blade_rush"])
+	check(w.skills.can_unlearn("blade_rush") and w.skills.can_unlearn("riposte"), "a skill of tier 2, and a spare point below it")
+	w.skills.unlearn(w, "riposte")
+	check(w.skills.can_unlearn("third_strike"), "the passive's three points still hold tier 2")
+	w.skills.unlearn(w, "third_strike")
+	check(not w.skills.can_unlearn("quick_charge"), "now it does not")
+	w.skills.unlearn(w, "blade_rush")
+	check(w.skills.can_unlearn("quick_charge") and not w.skills.can_unlearn("riposte"), "what isn't learned can't be")
+	w.skills.is_settled = true
+	check(not w.skills.can_unlearn("quick_charge"), "not after the first town")
+	var again := _world("sword", 20)
+	again.skills.apply_dict(w.skills.to_dict())
+	check(again.skills.is_settled, "kept")
+
+
+func test_the_weapons_that_were_used_are_known() -> void:
+	var w := _world("sword")
+	eq(w.skills.missing(), "a sword")
+	w.queue_attack()
+	_run(w, 0.5)
+	check(w.skills.used == (["sword"] as Array[String]) and w.skills.missing() == "a bow", "swung it")
+	w.skills.use(w, "bow")
+	w.skills.use(w, "magic")
+	eq(w.skills.missing(), "", "all of them")
+	var again := _world("sword")
+	again.skills.apply_dict(w.skills.to_dict())
+	eq(again.skills.used, w.skills.used, "kept")
+
+
 func test_setting_the_level() -> void:
 	var w := _world("sword", 1)
 	w.leveling.jump_to(w, 11)

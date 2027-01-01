@@ -2,8 +2,10 @@ class_name GearLesson
 extends RefCounted
 ## The tutorial's lesson about the inventory (David, Dec 24): opening it, choosing armor, reading what it does, comparing
 ## and equipping it, on the real screens. Its steps are data (assets/content/gear_lesson.json, which explains them).
+## The one about the skill trees works the same way ([method about_skills]).
 
 const PATH := "res://assets/content/gear_lesson.json"
+const SKILLS_PATH := "res://assets/content/skill_lesson.json"
 
 
 class Step:
@@ -16,6 +18,8 @@ class Step:
 	var tap: bool = false
 
 
+## Which lesson it is ([constant Tips.GEAR] or [constant Tips.SKILL]).
+var about: String = Tips.GEAR
 ## The item it is about.
 var item: String = ""
 var steps: Array[Step] = []
@@ -25,16 +29,30 @@ var _now: int = 0
 ## [param bare]: nothing is worn where the item goes. [param armor]: it is armor.
 ## [param two]: it is a weapon and the hero carries two already. Null if the data is invalid.
 static func parse(json: String, item_id: String, item_name: String, bare: bool, armor: bool, two: bool = false) -> GearLesson:
+	var out := _read(json, {"item": item_name.to_lower()}, ["bare" if bare else "worn", "armor" if armor else "other", "two" if two else ""])
+	if out != null:
+		out.item = item_id
+	return out
+
+
+## The one about the skill trees. [param missing]: a weapon the hero has never used, "" = they have used all kinds.
+static func about_skills(json: String, missing: String) -> GearLesson:
+	var out := _read(json, {"missing": missing}, ["late" if missing != "" else ""])
+	if out != null:
+		out.about = Tips.SKILL
+	return out
+
+
+static func _read(json: String, words: Dictionary, holds: Array[String]) -> GearLesson:
 	var out := GearLesson.new()
-	out.item = item_id
 	for entry: Dictionary in PixelAssets.parse_json(json).get("steps", []):
 		var only := str(entry.get("only", ""))
-		if only != "" and not only in ["bare" if bare else "worn", "armor" if armor else "other", "two" if two else ""]:
+		if only != "" and not holds.has(only):
 			continue
 		var s := Step.new()
 		s.id = str(entry.get("id", ""))
 		s.at = str(entry.get("at", ""))
-		s.say = str(entry.get("say", "")).format({"item": item_name.to_lower()})
+		s.say = str(entry.get("say", "")).format(words)
 		s.tap = bool(entry.get("tap", false))
 		if s.id == "" or s.at == "" or s.say == "":
 			PixelAssets.last_error = "Lesson step '%s' is invalid" % s.id
