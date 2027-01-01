@@ -9,6 +9,8 @@ class SkillTree:
 	var id: String = ""
 	var display_name: String = ""
 	var icon_path: String = ""
+	## What everybody can do from the start: shown with the others, nothing to learn.
+	var basics: Array[SkillDef] = []
 	var skills: Array[SkillDef] = []
 	var passives: Array[SkillDef] = []
 
@@ -27,6 +29,14 @@ class Book:
 		for t: SkillTree in trees:
 			for d: SkillDef in t.all():
 				if d.id == skill_id:
+					return d
+		return null
+
+	## One of what everybody can do from the start, or null.
+	func basic(basic_id: String) -> SkillDef:
+		for t: SkillTree in trees:
+			for d: SkillDef in t.basics:
+				if d.id == basic_id:
 					return d
 		return null
 
@@ -93,6 +103,8 @@ static func parse(text_of: String) -> Book:
 		t.id = str(entry.get("id", ""))
 		t.display_name = str(entry.get("name", t.id))
 		t.icon_path = str(entry.get("icon", ""))
+		for item: Dictionary in entry.get("basics", []):
+			t.basics.append(_read(item, t.id))
 		for item: Dictionary in entry.get("skills", []):
 			t.skills.append(_read(item, t.id))
 		for item: Dictionary in entry.get("passives", []):
@@ -100,10 +112,10 @@ static func parse(text_of: String) -> Book:
 		book.trees.append(t)
 	var seen: Dictionary = {}
 	for t: SkillTree in book.trees:
-		for s: SkillDef in t.all():
+		for s: SkillDef in t.basics + t.all():
 			var passive := t.passives.has(s)
 			var bad := s.id == "" or seen.has(s.id) or s.icon_path == ""
-			bad = bad or (passive and (s.steps.is_empty() or s.tier != 0)) or (not passive and (s.tier < 1 or s.tier > book.costs.size() or s.side not in [0, 1]))
+			bad = bad or t.basics.has(s) and (s.does == "" or s.how == "") or (passive and (s.steps.is_empty() or s.tier != 0)) or (t.skills.has(s) and (s.tier < 1 or s.tier > book.costs.size() or s.side not in [0, 1]))
 			# The line between the two runs along their side.
 			var first := book.find(s.needs) if s.needs != "" else null
 			bad = bad or (s.needs != "" and (first == null or first.tree != t.id or first.side != s.side or first.tier >= s.tier))

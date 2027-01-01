@@ -28,6 +28,12 @@ func _target(w: GameWorld) -> Actors.Enemy:
 func test_every_stat_is_data() -> void:
 	var defs := StatDef.parse_all(asset("content/stats.json"))
 	eq(defs.size(), HeroStats.IDS.size(), "all of them")
+	for d: StatDef in defs:
+		check(d.group != "" and d.does != "" and FileAccess.file_exists("res://assets/" + d.icon_path), d.id + " can be shown")
+	eq(StatsView.groups_of(defs).size(), 2, "under two headings")
+	var w := _world()
+	eq([w.stats.text("health", w.tuning()), w.stats.text_after("health", w.tuning())], ["5 HP", "6 HP"], "now and with one more")
+	eq(w.stats.points("health"), 0, "without placing it")
 	eq(StatDef.parse_all('{"stats": [{"id": "luck", "each": 1, "most": 5}]}').size(), 0, "nothing the rules don't know")
 
 

@@ -61,6 +61,13 @@ class Book:
 	var gap: float = 0.0
 	var tips: Array[TipDef] = []
 
+	## The one that shows the skill or stat [param what], or null.
+	func showing(what: String) -> TipDef:
+		for t: TipDef in tips:
+			if t.of == what:
+				return t
+		return null
+
 	func by_id(id: String) -> TipDef:
 		for t: TipDef in tips:
 			if t.id == id:
@@ -71,7 +78,8 @@ class Book:
 var id: String = ""
 var title: String = ""
 var text: String = ""
-var menu: String = ""
+## The skill or stat whose play button shows it ("" = none).
+var of: String = ""
 var when: String = ""
 var distance: float = 0.0
 var foes: int = 1
@@ -91,7 +99,7 @@ static func parse(json: String) -> Book:
 		t.id = str(item.get("id", ""))
 		t.title = str(item.get("title", ""))
 		t.text = str(item.get("text", ""))
-		t.menu = str(item.get("menu", ""))
+		t.of = str(item.get("of", ""))
 		var by: Dictionary = item.get("when", {})
 		t.when = str(by.get("what", ""))
 		t.distance = float(by.get("distance", 0.0))

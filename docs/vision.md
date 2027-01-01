@@ -153,12 +153,13 @@ truth; propose changes via PR, don't silently diverge.
 
 ## Inventory (Dec 24, David)
 
-- `InventoryView`, from the player's menu: what the hero wears around their picture (weapons, shield, quiver
+- `InventoryView`, a tab of the character screen: what the hero wears around their picture (weapons, shield, quiver
   and eight places for armor) and what else they found in the bag. The GEAR screen stays for testing variants.
 - By touch (David, Dec 24): a tap on an item opens a popup with a zoomed picture, what there is to know about it (`Equipment.details`; it
   grows with the lines, richer items will need them), EQUIP or UNEQUIP, and arrows to the other items. Items can be dragged on, off and
-  to any pocket (`Equipment.pockets`, saved); a taken one swaps. A full bag gets more columns and scrolls left and right.
-- Scroll or drag (`BagTouch`, Claude's calls): in a bag that scrolls a sideways swipe scrolls; hold an item 0.25 s, or drag it up or down,
+  to any pocket (`Equipment.pockets`, saved); a taken one swaps. The bag takes all the room that is left on the page; once it is
+  full it scrolls, up and down held upright, left and right held sideways (David, Jan 1).
+- Scroll or drag (`BagTouch`, Claude's calls): in a bag that scrolls a swipe along it scrolls; hold an item 0.25 s, or drag it across,
   to pick it up. Everywhere else dragging picks up at once. The popup closes after equipping. An item that can't go where the other came from
   goes in the first empty pocket.
 - Only what was really found is in it (`Equipment.found`, saved with the game). Things can't be thrown away yet.
@@ -169,7 +170,7 @@ truth; propose changes via PR, don't silently diverge.
   found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be
   swapped with what is worn, whatever it is and whether or not the first quest was played (David, Dec 24: tutorials are tied to actions, not to
-  story beats), with the tutorial on and no enemy near, the real screens are darkened but for the thing to tap: the menu, the inventory, the item, what it does, comparing, equipping. Without a shirt on, the
+  story beats), with the tutorial on and no enemy near, the real screens are darkened but for the thing to tap: the character screen, its inventory tab, the item, what it does, comparing, equipping. Without a shirt on, the
   compare button is only explained; the tunic then waits in the bag all the same, so there is something to equip (Claude's call). SKIP ends it.
 - Defense (David, Dec 24): armor never adds health, it adds to the hero's defense, and every enemy's `attack` strength
   (`enemies.json`, `animals.json`) is held against it, so that strong enemies overpower armor to nothing and better armor has to be found.
@@ -420,8 +421,8 @@ truth; propose changes via PR, don't silently diverge.
     spots of the generated land (`deep_mud` in `world.json`); animals just wade in it.
   - The step that makes the hero offers to go without the tutorial: the opening and the beach
     stay, only the tips along the way don't come up (David, Dec 25).
-  - The player's menu (`HeroMenu`) is behind the button with their face by the minimap: points, tutorial on or off
-    (on = it starts over), moves to watch again (all ever seen in this game, whatever the switch does). The inventory and the list of quests open from here. MENU keeps the testing tools.
+  - The character screen ("Character screen" below) is behind the button with the hero's face by the minimap. The tutorial is switched on or
+    off in the settings (on = it starts over). MENU keeps the testing tools.
 - The first mission (David, Dec 23): the road, the neighbor, the shield, the ruins with a simple boss and a chest, the den
   behind it, and the pet that comes home with the hero.
   - Where the beach's way out opens into the land a road begins (`Homestead`, laid over the land like the cove), with a
@@ -689,7 +690,7 @@ truth; propose changes via PR, don't silently diverge.
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
   of hits (TUNE, 3) before it shatters (David). Everybody has Fire Bolt, the others are learned in the magic tree ("Skill trees"); what is in the slots is picked on
-  the Spells screen of the character menu, which is there once they have a staff or a wand. Those can't be found yet: TUNE
+  the Spells screen, behind Spell Wheel in the magic tree, once they have a staff or a wand. Those can't be found yet: TUNE
   "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
   staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
   enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
@@ -765,9 +766,21 @@ truth; propose changes via PR, don't silently diverge.
   point each), stamina (+10), speed (+2%), damage (+10%), critical hits (+3% chance of double damage)
   and blocking (blocks cost less stamina); 20 in one at most. Damage adds up in fractions on each
   enemy, so every point counts. TUNE Levels: points per level, how much one does, critical damage.
-- They are spent on their own screen (`StatsView`): the gold button under the bars while there are any,
-  or MENU, HERO. Points placed can be taken back until the screen is closed. Later: undone for gold
+- They are spent on the stats tab of the character screen (`StatsView`), also behind the gold button under the bars. Points placed can be taken back until the screen is closed. Later: undone for gold
   (TUNE has a button that takes all back for now).
+
+## Character screen (Jan 1, David)
+
+- One screen (`HeroBook`) with four tabs: inventory, skills, stats, quests. The tabs are at the bottom held upright and on the left
+  sideways. It opens where it was left; the gold buttons under the bars open their tab. Each tab works alike: tap something, read about it in
+  the box, press the one gold button. All tabs have the same size, so nothing jumps.
+- A number on a tab says how many points wait to be spent, until the player has looked (Claude's call); it comes back with new ones.
+- Stats: level and XP on top, the points below, the settings behind the gear. Quests: those going on and done, TRACK, and SHOW MAP.
+- Every move gets a video behind a play button, to watch before it is learned (David). What everybody can do from the start is in the trees as
+  well, as basics under each tree. The videos are the tutorial's tips (`of` in `tips.json`), so there is no menu of videos. Deep mud's is at Stamina.
+  None for passives. Not yet: videos for the skills to learn.
+- Next: eight stats with Mana, Melee, Ranged and Magic in place of Damage and Blocking, so that magic can be improved too.
+- Poses `hero_menu`, `points`, `skills=...`, `inventory=...`, `home=trip_quests`, `home=trip_show`.
 
 ## Skill trees (Jan 1, David)
 

@@ -89,7 +89,12 @@ func test_every_skill_is_data() -> void:
 			check(d.spell == "" or spells.has(d.spell), d.id + "'s spell")
 			check(d.needs == "" or book.find(d.needs).tree == t.id and book.find(d.needs).tier < d.tier, d.id + " needs one further down")
 			whole += 6 if d.is_passive() else book.costs[d.tier - 1]
+		check(t.basics.size() in [2, 3, 4], "and a few things everybody can do")
+		for d: SkillDef in t.basics:
+			check(FileAccess.file_exists("res://assets/" + d.icon_path), d.icon_path)
+			check(book.find(d.id) == null and book.basic(d.id) == d, d.id + " is nothing to learn")
 		check(whole > Leveling.MAX_LEVEL - 1, "nobody fills even the whole of one tree: %d" % whole)
+	check(book.basic(SkillsView.WHEEL) != null, "the way to the spell slots")
 	eq(SkillDef.parse("{}"), null, "no trees at all")
 
 

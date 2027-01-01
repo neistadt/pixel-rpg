@@ -96,6 +96,11 @@ func title() -> String:
 	return line(def.title)
 
 
+## Who it is from ("" = games from before that was known).
+func from() -> String:
+	return line(def.from)
+
+
 ## How it ended.
 func outcome() -> String:
 	return line(def.stages[stage].text)

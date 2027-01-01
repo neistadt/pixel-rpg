@@ -1,35 +1,33 @@
 class_name SkillsView
-extends MenuScreen
-## The skill trees ([Skills]); the game pauses under them. One tree a page and all of it in view (David, Jan 1): it grows
+extends MenuPage
+## The tab with the skill trees ([Skills]). One tree a page and all of it in view (David, Jan 1): it grows
 ## upward, or to the right held sideways. The bar in the middle fills with the points spent in the tree and opens its tiers;
 ## a line along the side joins two skills only where one needs the other. Touching a locked skill lights its path and says
-## what is missing.
+## what is missing. Under the tree are the basics, which everybody can do.
+
+## The spell slots are to be filled ([SpellsView]).
+signal spells_wanted
 
 enum State { KNOWN, CAN, NEXT, FAR }
 
-const TALL := Vector2(172.0, 358.0)
-const WIDE := Vector2(376.0, 168.0)
-const PANEL_H := 70.0
+const PANEL_H := 64.0
 const PANEL_W := 108.0
 const NODE := 24.0
 const SMALL_NODE := 20.0
 ## The signature move on top of a tree.
 const LEGEND := "legend"
+## The basic whose button fills the spell slots.
+const WHEEL := "spell_wheel"
 const LEVEL_STEPS: Array[int] = [-10, -1, 1, 10]
 
-const DARK := Color("#232840")
 const FAR_FILL := Color("#1f2336")
 const FAR_EDGE := Color("#3b4562")
-const LINE := Color("#4a5675")
 const KNOWN_FILL := Color("#7a3044")
 const PATH := Color("#6b5a3c")
 const CHECK := Color("#38b764")
 
-## Picture by its path in the assets: func(path: String) -> Texture2D.
-var icon: Callable = Callable()
 ## The dev tools are on: the button to set the level and clear the trees.
 var dev: bool = false
-var _world: GameWorld
 var _tree: int = 0
 ## Tree id -> what is picked in it.
 var _picked: Dictionary = {}
@@ -39,25 +37,39 @@ var _dev_open: bool = false
 ## Dim and dark versions of the icons.
 var _dims: Dictionary[Texture2D, Texture2D] = {}
 var _shapes: Dictionary[Texture2D, Texture2D] = {}
-# As drawn: where the screen begins, art pixels per half-size letter pixel, where each skill is.
-var _corner: Vector2 = Vector2.ZERO
+## Screen pixels per letter pixel of the smallest notes.
 var _small: float = 1.0
-## Art pixels for what is there to be read: between small and full size.
-var _read: float = 1.0
 
 
-func show_for(world: GameWorld) -> void:
-	_world = world
+func begin(world: GameWorld) -> void:
+	super.begin(world)
 	_fresh.clear()
 	_dev_open = false
-	_open()
 
 
 func close() -> void:
 	super.close()
 	if _world != null and _world.skills.book != null:
-		_world.skills.seen = _world.skills.left(_world.leveling.level, _world.tuning())
+		_world.skills.seen = points()
 		_world.save_wanted = true
+
+
+func points() -> int:
+	return _world.skills.left(_world.leveling.level, _world.tuning()) if _book() != null else 0
+
+
+func points_seen() -> int:
+	return _world.skills.seen
+
+
+func is_covered() -> bool:
+	return _dev_open
+
+
+func back() -> bool:
+	var was_open := _dev_open
+	_dev_open = false
+	return was_open
 
 
 ## Shows the tree [param tree_id] with [param skill_id] picked ("" = what comes first).
@@ -94,8 +106,9 @@ func _pick() -> String:
 
 func _choose(id: String) -> void:
 	var s := _world.skills
-	if id == "done":
-		close()
+	super._choose(id)
+	if id == "spells":
+		spells_wanted.emit()
 	elif id == "dev":
 		_dev_open = not _dev_open
 	elif id == "clear":
@@ -119,17 +132,10 @@ func _choose(id: String) -> void:
 		_sound("empty")
 
 
-func _sound(id: String) -> void:
-	if play.is_valid():
-		play.call(id)
-
-
-func needs() -> Vector2:
-	return room_for(_screen.x > _screen.y)
-
-
-static func room_for(wide: bool) -> Vector2:
-	return WIDE if wide else TALL
+## The skill or the basic that is picked; null = the signature move.
+func _shown() -> SkillDef:
+	var d := _book().find(_pick())
+	return d if d != null else _book().basic(_pick())
 
 
 func state_of(d: SkillDef) -> State:
@@ -149,44 +155,23 @@ func _draw() -> void:
 	if not open:
 		return
 	_rects.clear()
-	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_back, 0.98))
 	if _book() == null:
 		return
-	var u := _unit
-	_small = maxf(1.0, floorf(u * 0.5))
-	_read = maxf(1.0, floorf(u * 0.7))
-	var wide := _screen.x > _screen.y
-	var room := _safe.size / u
-	# A little looser where there is room.
-	var size := Vector2(clampf(room.x - 4.0, WIDE.x - 4.0, 430.0), clampf(room.y - 2.0, WIDE.y, 212.0)) if wide else Vector2(minf(room.x - 4.0, 190.0), clampf(room.y - 4.0, TALL.y, 400.0))
-	_corner = (_safe.position + (_safe.size - size * u) / 2.0).round()
-	if wide:
-		_draw_wide(size)
+	_small = maxf(1.0, floorf(_unit * 0.5))
+	if _is_wide():
+		_draw_wide(_size)
 	else:
-		_draw_tall(size)
+		_draw_tall(_size)
 	if _dev_open:
-		_draw_dev(size)
+		_draw_dev(_size)
 
 
-## From art pixels on this screen to where that is.
-func _at(x: float, y: float) -> Vector2:
-	return (_corner + Vector2(x, y) * _unit).round()
-
-
-func _box(x: float, y: float, w: float, h: float, c: Color) -> void:
-	var from := _at(x, y)
-	draw_rect(Rect2(from, _at(x + w, y + h) - from), c)
-
-
-func _head(x: float, y: float) -> void:
-	var left := _world.skills.left(_world.leveling.level, _world.tuning())
-	var line := "%d %s to spend" % [left, "point" if left == 1 else "points"] if left > 0 else "No points to spend"
-	_centered(line, _at(0.0, y).y, _unit, c_white if left > 0 else c_muted, _at(x, 0.0).x)
-
-
-func _dev_button(x: float, y: float) -> void:
-	if dev:
-		_button("dev", "DEV", Rect2(_at(x, y), Vector2(23.0, 13.0) * _unit), true, c_box)
+## Only with the dev tools. Returns the room it takes.
+func _dev_button(x: float, y: float) -> float:
+	if not dev:
+		return 0.0
+	_push("dev", "DEV", Rect2(x, y, 23.0, 15.0), true, c_box)
+	return 25.0
 
 
 func _draw_tall(size: Vector2) -> void:
@@ -194,15 +179,15 @@ func _draw_tall(size: Vector2) -> void:
 	var gap := 2.0
 	var tab := (w - gap * 2.0) / 3.0
 	for i: int in _book().trees.size():
-		_tab(i, Rect2(i * (tab + gap), 0.0, tab, 22.0), false)
-	_head(w / 2.0, 28.0)
-	_dev_button(w - 23.0, 25.0)
+		_tab(i, Rect2(i * (tab + gap), 0.0, tab, 22.0))
 	var panel := size.y - PANEL_H
 	var passives := panel - 21.0
-	var bottom := passives - 13.0
-	_draw_up(w, 39.0, bottom)
+	var basics := passives - 32.0
+	_draw_up(w, 28.0, basics - 12.0)
+	_draw_basics(w / 2.0 - (_here().basics.size() - 1) * 22.5, basics, 45.0, true)
 	_text("Passives", _at(0.0, passives - 2.5), _read, c_muted)
 	_draw_passives(w / 2.0 + 12.0 - 37.5, passives)
+	_dev_button(w - 23.0, passives - 7.0)
 	_draw_panel(0.0, panel, w, PANEL_H, false)
 
 
@@ -229,7 +214,7 @@ func _draw_up(w: float, top: float, bottom: float) -> void:
 			var from := columns[d.side] + (-12.0 if d.side == 0 else 12.0)
 			var low := rows[_book().find(d.needs).tier - 1]
 			var high := rows[d.tier - 1]
-			var c := c_gold if _path().has(d.id) else LINE
+			var c := c_gold if _path().has(d.id) else EDGE
 			for y: float in [low, high]:
 				_box(minf(from, edge), y - 1.0, absf(edge - from) + 1.0, 2.0, c)
 			_box(edge - 1.0, high - 1.0, 2.0, low - high + 2.0, c)
@@ -241,24 +226,23 @@ func _draw_up(w: float, top: float, bottom: float) -> void:
 
 func _draw_wide(size: Vector2) -> void:
 	var middle := size.y / 2.0
+	var w := size.x - PANEL_W - 10.0
+	var spare := _dev_button(w - 23.0, 0.0)
+	var each := (w - spare - 4.0) / 3.0
 	for i: int in _book().trees.size():
-		_tab(i, Rect2(0.0, middle - 61.0 + i * 42.0, 30.0, 38.0), true)
-	var x := 36.0
-	var w := size.x - x - PANEL_W - 10.0
-	_head(x + w / 2.0, middle - 83.0)
-	_dev_button(0.0, middle - 83.0)
+		_flat_tab(i, Rect2(i * (each + 2.0), 0.0, each, 15.0))
 	var line := middle - 12.0
 	var part := (w - 24.0) / 5.0
 	var columns: Array[float] = []
-	var marks: Array[float] = [x]
+	var marks: Array[float] = [0.0]
 	for i: int in 5:
-		columns.append(x + part * (i + 0.5))
+		columns.append(part * (i + 0.5))
 		if i > 0:
-			marks.append(x + part * i)
-	var legend := x + w - 12.0
-	_box(x, line - 3.0, legend - 11.0 - x, 6.0, c_outline)
-	_box(x + 1.0, line - 2.0, legend - 12.0 - x, 4.0, FAR_EDGE)
-	_box(x + 1.0, line - 2.0, maxf(0.0, _filled(marks, legend - 12.0) - x - 1.0), 4.0, c_gold)
+			marks.append(part * i)
+	var legend := w - 12.0
+	_box(0.0, line - 3.0, legend - 11.0, 6.0, c_outline)
+	_box(1.0, line - 2.0, legend - 12.0, 4.0, FAR_EDGE)
+	_box(1.0, line - 2.0, maxf(0.0, _filled(marks, legend - 12.0) - 1.0), 4.0, c_gold)
 	var rows: Array[float] = [line - 38.0, line + 37.0]
 	for d: SkillDef in _here().skills:
 		if d.needs != "":
@@ -267,7 +251,7 @@ func _draw_wide(size: Vector2) -> void:
 			var out := rows[d.side] + (-19.0 if d.side == 0 else 24.0)
 			var from := columns[_book().find(d.needs).tier - 1]
 			var to := columns[d.tier - 1]
-			var c := c_gold if _path().has(d.id) else LINE
+			var c := c_gold if _path().has(d.id) else EDGE
 			for at: float in [from, to]:
 				_box(at - 1.0, minf(near, out), 2.0, absf(out - near) + 1.0, c)
 			_box(from - 1.0, out - 1.0, to - from + 2.0, 2.0, c)
@@ -275,8 +259,10 @@ func _draw_wide(size: Vector2) -> void:
 	for d: SkillDef in _here().skills:
 		_draw_skill(d, columns[d.tier - 1], rows[d.side], 15.0)
 	_draw_legend(legend, line)
-	_text("Passives", _at(x, middle + 68.0), _small, c_muted)
-	_draw_passives(x + 46.0, middle + 70.0)
+	_text("Basics", _at(0.0, middle + 54.0), _small, c_muted)
+	_draw_basics(11.0, middle + 71.0, 25.0, false)
+	_text("Passives", _at(w - 97.0, middle + 54.0), _small, c_muted)
+	_draw_passives(w - 86.0, middle + 71.0)
 	_draw_panel(size.x - PANEL_W, 0.0, PANEL_W, size.y, true)
 
 
@@ -313,7 +299,7 @@ func _draw_gates(mark: Callable, note_at: Callable) -> void:
 		return
 	var at: Vector2 = note_at.call(shown)
 	var missing := opens[shown] - spent
-	var wide := _screen.x > _screen.y
+	var wide := _is_wide()
 	var half := 23.0 if wide else 10.5
 	_box(at.x - half, at.y - 4.0, half * 2.0, 8.0, c_gold if wanted >= 0 else c_outline)
 	_ink(("%d more" % missing) + ("" if not wide else " point" if missing == 1 else " points"), at.x, at.y - 1.7, 0.5, c_outline if wanted >= 0 else c_muted)
@@ -326,27 +312,45 @@ func _ink(line: String, x: float, y: float, scale: float, c: Color) -> void:
 	PixelText.draw(self, _font, line, Vector2(roundf(at.x - PixelText.width(_font, line) * k / 2.0), at.y), k, c)
 
 
-func _tab(i: int, r: Rect2, wide: bool) -> void:
+func _tab_frame(i: int, r: Rect2) -> void:
+	_framed(r, c_gold if i == _tree else c_outline, c_box if i == _tree else DARK)
+	_rects["tree:%d" % i] = Rect2(_at(r.position.x, r.position.y), r.size * _unit)
+
+
+func _tab(i: int, r: Rect2) -> void:
+	_tab_frame(i, r)
 	var t := _book().trees[i]
 	var on := i == _tree
-	_box(r.position.x, r.position.y, r.size.x, r.size.y, c_gold if on else c_outline)
-	_box(r.position.x + 1.0, r.position.y + 1.0, r.size.x - 2.0, r.size.y - 2.0, c_box if on else DARK)
-	_rects["tree:%d" % i] = Rect2(_at(r.position.x, r.position.y), r.size * _unit)
 	var spent := _world.skills.spent(t.id)
-	var mode := State.KNOWN if on else State.NEXT
-	if wide:
-		_icon(t.icon_path, r.position.x + 15.0, r.position.y + 13.0, mode)
-		_ink(t.display_name, r.position.x + 15.0, r.position.y + 24.5, 0.5, c_white if on else c_muted)
-		_ink(str(spent), r.position.x + 15.0, r.position.y + 30.5, 0.5, c_gold if on else c_dim)
-		return
-	_icon(t.icon_path, r.position.x + 9.0, r.position.y + 11.0, mode)
+	_icon(t.icon_path, r.position.x + 9.0, r.position.y + 11.0, State.KNOWN if on else State.NEXT)
 	_text(t.display_name, _at(r.position.x + 18.0, r.position.y + 4.0), _unit, c_white if on else c_muted)
 	_text("%d %s" % [spent, "point" if spent == 1 else "points"], _at(r.position.x + 18.0, r.position.y + 13.5), _read, c_gold if on else c_dim)
 
 
+## Held sideways: its name, and the points in it.
+func _flat_tab(i: int, r: Rect2) -> void:
+	_tab_frame(i, r)
+	var t := _book().trees[i]
+	var on := i == _tree
+	_text(t.display_name, _at(r.position.x + 6.0, r.position.y + 4.0), _unit, c_white if on else c_muted)
+	var spent := str(_world.skills.spent(t.id))
+	_text(spent, _at(r.end.x - 6.0, r.position.y + 4.0) - Vector2(PixelText.width(_font, spent) * _unit, 0.0), _unit, c_gold if on else c_dim)
+
+
+## What everybody can do from the start, [param pitch] apart.
+func _draw_basics(x: float, y: float, pitch: float, named: bool) -> void:
+	for d: SkillDef in _here().basics:
+		_frame(x, y, SMALL_NODE, State.KNOWN, _pick() == d.id, false)
+		_pic(d.icon_path, x, y)
+		if named:
+			_centered(d.display_name, _at(0.0, y + 13.0).y, _read, c_gold, _at(x, 0.0).x)
+		_rects["skill:" + d.id] = Rect2(_at(x - pitch / 2.0, y - 12.0), Vector2(pitch, 31.0 if named else 24.0) * _unit)
+		x += pitch
+
+
 func _draw_legend(x: float, y: float) -> void:
 	_frame(x, y, 22.0, State.FAR, _pick() == LEGEND, false)
-	_ink("?", x, y - 3.5, 1.0, LINE)
+	_ink("?", x, y - 3.5, 1.0, EDGE)
 	_rects["skill:" + LEGEND] = Rect2(_at(x - 13.0, y - 13.0), Vector2(26.0, 26.0) * _unit)
 
 
@@ -367,7 +371,7 @@ func _draw_skill(d: SkillDef, x: float, y: float, name_below: float) -> void:
 		_ink(str(_world.skills.cost(d)), left + 3.5, above + 2.0, 1.0, c_outline)
 	if state != State.FAR:
 		var c := c_gold if state == State.KNOWN else c_white if state == State.CAN else c_muted if on_path else c_dim
-		_centered(d.display_name, _at(0.0, y + name_below).y, _small if _screen.x > _screen.y else _read, c, _at(x, 0.0).x)
+		_centered(d.display_name, _at(0.0, y + name_below).y, _small if _is_wide() else _read, c, _at(x, 0.0).x)
 
 
 func _draw_passives(x: float, y: float) -> void:
@@ -458,9 +462,8 @@ func _path() -> Array[String]:
 # ------------------------------------------------------------------ what is picked
 
 func _draw_panel(x: float, y: float, w: float, h: float, tall: bool) -> void:
-	_box(x, y, w, h, c_box)
-	_box(x + 1.0, y + 1.0, w - 2.0, h - 2.0, c_outline)
-	var d := _book().find(_pick())
+	_framed(Rect2(x, y, w, h), c_box, c_outline)
+	var d := _shown()
 	var in_x := x + 6.0
 	var title := d.display_name if d != null else "Signature move"
 	_text(title, _at(in_x, y + 5.0), _unit, c_gold)
@@ -470,9 +473,9 @@ func _draw_panel(x: float, y: float, w: float, h: float, tall: bool) -> void:
 	if d != null:
 		if d.how != "":
 			line = _lines(d.how, in_x, line + 1.0, w - 12.0, c_gold)
-		if d.is_passive():
+		if not d.steps.is_empty():
 			line = _lines(_upgrades(d), in_x, line + 1.0, w - 12.0, c_gold)
-		needed = _missing(d)
+		needed = _missing(d) if not _here().basics.has(d) else needed
 	if not needed.is_empty() and not tall:
 		var along := in_x
 		for what: String in needed:
@@ -485,32 +488,25 @@ func _draw_panel(x: float, y: float, w: float, h: float, tall: bool) -> void:
 			_box(in_x, line + 2.0, 7.0, 7.0, c_box)
 			_text(what, _at(in_x + 11.0, line + 2.0), _unit, c_white)
 			line += 10.0
+	_draw_buttons(d, Rect2(x + 5.0, y + h - 24.0, w - 10.0, BUTTON), tall)
+
+
+## Along the bottom of the panel: to take back what was just learned, what to do with it, and its video.
+func _draw_buttons(d: SkillDef, r: Rect2, tall: bool) -> void:
+	var from := r.position.x
+	var to := r.end.x
+	if not _fresh.is_empty() and d != null and _fresh[-1] == d.id:
+		if tall:
+			_push("undo", "UNDO", Rect2(from, r.position.y - 23.0, r.size.x, BUTTON), true, c_box)
+		else:
+			_push("undo", "UNDO", Rect2(from, r.position.y, 36.0, BUTTON), true, c_box)
+			from += 39.0
+	var video := _video_of(d.id) if d != null else null
+	if video != null:
+		_push_icon("video:" + video.id, PLAY, Rect2(to - 22.0, r.position.y, 22.0, BUTTON))
+		to -= 25.0
 	var main := _main_button(d)
-	var undo := not _fresh.is_empty() and d != null and _fresh[-1] == d.id
-	var u := _unit
-	if tall:
-		var full := Vector2(w - 10.0, BUTTON) * u
-		_button(str(main[0]), str(main[1]), Rect2(_at(x + 5.0, y + h - 47.0), full), main[0] != "", c_gold)
-		var half := Vector2((w - 13.0) / 2.0, BUTTON) * u
-		if undo:
-			_button("undo", "UNDO", Rect2(_at(x + 5.0, y + h - 24.0), half), true, c_box)
-		_button("done", "DONE", Rect2(_at(x + w - 5.0 - half.x / u, y + h - 24.0), half) if undo else Rect2(_at(x + 5.0, y + h - 24.0), full), true, c_box)
-		return
-	var side := 33.0
-	_button("done", "DONE", Rect2(_at(x + 4.0, y + h - 23.0), Vector2(side, BUTTON) * u), true, c_box)
-	var from := x + 4.0 + side + 3.0
-	if undo:
-		_button("undo", "UNDO", Rect2(_at(from, y + h - 23.0), Vector2(side, BUTTON) * u), true, c_box)
-		from += side + 3.0
-	_button(str(main[0]), str(main[1]), Rect2(_at(from, y + h - 23.0), Vector2(x + w - 4.0 - from, BUTTON) * u), main[0] != "", c_gold)
-
-
-## Small lines; returns where the next one goes.
-func _lines(text: String, x: float, y: float, w: float, c: Color) -> float:
-	for line: String in PixelText.wrap(text, int((w * _unit / _read + 1.0) / 6.0)):
-		_text(line, _at(x, y), _read, c)
-		y += (_font.height + 3.0) * _read / _unit
-	return y
+	_push(main[0], main[1], Rect2(from, r.position.y, to - from, BUTTON), main[0] != "", c_gold)
 
 
 func _upgrades(d: SkillDef) -> String:
@@ -539,10 +535,14 @@ func _main_button(d: SkillDef) -> Array[String]:
 	var s := _world.skills
 	if d == null:
 		return ["", "Not yet"]
+	if d.id == WHEEL:
+		return ["spells" if _world.gear != null and _world.gear.has_magic() else "", "SPELL SLOTS"]
+	if _here().basics.has(d):
+		return ["", "Learned"]
 	if s.is_full(d):
 		return ["", "Learned"]
 	if d.needs != "" and not s.knows(d.needs):
-		return ["skill:" + d.needs, _book().find(d.needs).display_name if _screen.x > _screen.y else "Go to " + _book().find(d.needs).display_name]
+		return ["skill:" + d.needs, _book().find(d.needs).display_name if _is_wide() else "Go to " + _book().find(d.needs).display_name]
 	if d.later:
 		return ["", "Coming later"]
 	if s.can_learn(d, _world.leveling.level, _world.tuning()):

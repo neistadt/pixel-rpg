@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends PanelContainer
-## The player's settings, for everybody: from the title ([SettingsView]) and from the menu behind the hero's face ([HeroMenu]).
+## The player's settings, for everybody: from the title ([SettingsView]) and from the stats of the character screen ([HeroBook]).
 ## Saved on the device at once. TUNE is something else: it changes the game itself, and only [DevTools] bring it.
 
 signal closed
@@ -10,12 +10,16 @@ signal changed
 signal volume_tried
 ## The bots' recorded runs: only where somebody listens, which is on the title.
 signal runs_wanted
+## The tips of the tutorial are to come, or not.
+signal tips_switched(on: bool)
 
 const TITLE := "Settings"
 const SURE := "Tap again to crash the game"
 ## Wider than this (dp) the list doesn't get.
 const WIDEST := 560.0
 
+## The tutorial of the game that is played (null on the title).
+var tips: Tips = null
 var _settings: Stores.Settings
 var _ui_scale: float
 var _style: StyleBoxFlat
@@ -110,6 +114,9 @@ func rebuild() -> void:
 	_toggle("Screen shakes with big hits", _settings.screen_shake, func(on: bool) -> void: _settings.screen_shake = on)
 	_toggle("Attack button on the left (left-handed)", _settings.attack_side == ControlsLayout.Side.LEFT,
 		func(on: bool) -> void: _settings.attack_side = ControlsLayout.Side.LEFT if on else ControlsLayout.Side.RIGHT)
+	if tips != null:
+		# Switched on again it starts over.
+		_toggle("Tutorial tips while playing", tips.on, func(on: bool) -> void: tips_switched.emit(on))
 	_slider("Screen edge margin (curved corners)", 0.0, 0.1, 0.01, _settings.edge_margin, func(v: float) -> void: _settings.edge_margin = v)
 	if _bugs != null:
 		_add_reports()

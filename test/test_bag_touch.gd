@@ -44,6 +44,17 @@ func test_a_bag_that_scrolls() -> void:
 	eq(none.doing, BagTouch.Doing.SCROLLING, "nothing to pick up")
 
 
+func test_a_bag_that_scrolls_up_and_down() -> void:
+	var t := _pressed(true, true)
+	t.upright = true
+	t.move(0, Vector2(105, 60))
+	eq(t.doing, BagTouch.Doing.SCROLLING, "up scrolls")
+	var aside := _pressed(true, true)
+	aside.upright = true
+	aside.move(0, Vector2(120, 105))
+	eq(aside.doing, BagTouch.Doing.CARRYING, "sideways picks up")
+
+
 func test_only_one_finger_counts() -> void:
 	var t := _pressed(true, false)
 	t.press(1, Vector2(300, 300), true, false)

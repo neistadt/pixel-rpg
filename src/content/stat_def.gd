@@ -5,6 +5,9 @@ extends RefCounted
 var id: String = ""
 var display_name: String = ""
 var does: String = ""
+## The heading it is under, and its picture.
+var group: String = ""
+var icon_path: String = ""
 var shows: String = "{n}"
 ## What one point adds, and how many points it takes at most.
 var each: float = 1.0
@@ -21,6 +24,8 @@ static func parse_all(text: String) -> Array[StatDef]:
 		s.id = str(item.get("id", ""))
 		s.display_name = str(item.get("name", s.id))
 		s.does = str(item.get("does", ""))
+		s.group = str(item.get("group", ""))
+		s.icon_path = str(item.get("icon", ""))
 		s.shows = str(item.get("shows", "{n}"))
 		s.each = float(item.get("each", 0.0))
 		s.most = int(item.get("most", 0))

@@ -3,6 +3,7 @@
   "notes": "The first mission as a graph (QuestDef; docs/quests.md explains every field). The words are in first_mission.json: MissionBook picks them for each game, and lines and answers here name them.",
   "id": "first_mission",
   "title": "title",
+  "from": "npc",
   "start": "new",
   "places": ["home", "hunter", "ruins"],
   "facts": ["hunter_asked", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "wand_found", "den_open", "pet_friend", "pet_home", "child_home"],

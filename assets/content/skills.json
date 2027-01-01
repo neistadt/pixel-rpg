@@ -1,9 +1,15 @@
 {
   "formatVersion": 1,
-  "notes": "The skill trees (Skills, SkillBook). tiers: opens = points spent in the tree until its skills can be learned, cost = what each of them takes. skills: does, how (the gesture) and icon for the screen; side 0 is left (or up), 1 right; needs: a skill of the same side to learn first; spell: goes on the wheel (spells.json); later: shown, but not built yet, so nobody can learn it; forms: the two to pick from, once built. What a skill does is in GameWorld and Magic, by its id. passives: steps = what each upgrade makes it, shows = how that reads, upgrade number n costs n points.",
+  "notes": "The skill trees (Skills, SkillBook). tiers: opens = points spent in the tree until its skills can be learned, cost = what each of them takes. skills: does, how (the gesture) and icon for the screen; side 0 is left (or up), 1 right; needs: a skill of the same side to learn first; spell: goes on the wheel (spells.json); later: shown, but not built yet, so nobody can learn it; forms: the two to pick from, once built. What a skill does is in GameWorld and Magic, by its id. basics: what every hero can do from the start, shown under the tree (David, Jan 1). passives: steps = what each upgrade makes it, shows = how that reads, upgrade number n costs n points.",
   "tiers": [{"opens": 0, "cost": 1}, {"opens": 3, "cost": 2}, {"opens": 8, "cost": 3}, {"opens": 15, "cost": 4}, {"opens": 24, "cost": 5}],
   "trees": [
     {"id": "melee", "name": "Melee", "icon": "sprites/sword_diag.json",
+      "basics": [
+        {"id": "swing", "name": "Swing", "does": "Hits whoever is in front of you.", "how": "Tap", "icon": "sprites/sword_diag.json"},
+        {"id": "dash", "name": "Dash", "does": "Strike right through them, out of their reach.", "how": "Swipe off the button", "icon": "sprites/menu/dash.json"},
+        {"id": "spin", "name": "Spin", "does": "Hits everyone around you, and shakes mud off.", "how": "Hold, then let go", "icon": "sprites/menu/spin.json"},
+        {"id": "block", "name": "Block", "does": "Your shield stops what you face.", "how": "Steer toward it, don't swing", "icon": "sprites/shield.json"}
+      ],
       "skills": [
         {"id": "third_strike", "name": "Third Strike", "does": "Every third quick swing hits twice as hard.", "how": "Tap, tap, tap", "tier": 1, "side": 0, "icon": "sprites/skills/third_strike.json"},
         {"id": "riposte", "name": "Riposte", "does": "Strike back right after a block for double damage.", "how": "Tap after a block", "tier": 1, "side": 1, "icon": "sprites/skills/riposte.json"},
@@ -23,6 +29,11 @@
         {"id": "battle_hunger", "name": "Battle Hunger", "does": "Each enemy you beat gives stamina.", "steps": [5, 10, 15], "shows": "+{n}", "icon": "sprites/skills/battle_hunger.json"}
       ]},
     {"id": "ranged", "name": "Ranged", "icon": "sprites/bow_icon.json",
+      "basics": [
+        {"id": "shot", "name": "Shot", "does": "Flies at the nearest enemy ahead.", "how": "Tap", "icon": "sprites/arrow_diag.json"},
+        {"id": "aimed_shot", "name": "Aimed Shot", "does": "Flies exactly where you point.", "how": "Swipe to aim", "icon": "sprites/menu/aim.json"},
+        {"id": "power_shot", "name": "Power Shot", "does": "Hits harder the longer you draw.", "how": "Hold, then let go", "icon": "sprites/bow_icon.json"}
+      ],
       "skills": [
         {"id": "split_shot", "name": "Split Shot", "does": "A power shot becomes three arrows in a fan.", "how": "Hold to the first draw", "tier": 1, "side": 0, "icon": "sprites/skills/split_shot.json"},
         {"id": "rolling_shot", "name": "Rolling Shot", "does": "The first shot after a dash is fully drawn.", "how": "Dash, then tap", "tier": 1, "side": 1, "icon": "sprites/skills/rolling_shot.json"},
@@ -42,6 +53,10 @@
         {"id": "long_eye", "name": "Long Eye", "does": "Arrows fly farther and faster.", "steps": [10, 20, 30], "shows": "+{n}%", "icon": "sprites/skills/long_eye.json"}
       ]},
     {"id": "magic", "name": "Magic", "icon": "sprites/staff_diag.json",
+      "basics": [
+        {"id": "fire_bolt", "name": "Fire Bolt", "does": "Bursts where it hits and burns.", "how": "Tap", "icon": "sprites/spells/fire_bolt.json"},
+        {"id": "spell_wheel", "name": "Spell Wheel", "does": "Pick another spell in the middle of a fight.", "how": "Hold, then flick", "icon": "sprites/menu/spell_wheel.json"}
+      ],
       "skills": [
         {"id": "lightning", "name": "Lightning", "does": "Jumps from enemy to enemy.", "how": "Spell on the wheel", "tier": 1, "side": 0, "spell": "lightning", "icon": "sprites/spells/lightning.json"},
         {"id": "ward", "name": "Ward", "does": "Takes three hits for you, then shatters.", "how": "Spell on the wheel", "tier": 1, "side": 1, "spell": "ward", "icon": "sprites/spells/ward.json"},

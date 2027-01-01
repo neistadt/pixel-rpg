@@ -5,6 +5,9 @@
     "title": [
       "Find {town}"
     ],
+    "from": [
+      "{npc}"
+    ],
     "goal_go": [
       "Find {town}, {way} of {npc}'s {place}. A road leads there."
     ],

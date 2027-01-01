@@ -25,6 +25,8 @@ var c_rings: Array[Color] = [Color.html("#ffcd75"), Color.html("#ef7d57"), Color
 
 ## The game under it, whose pictures the scene shares.
 var _under: GameView
+## The player asked for it: there is nothing to switch off.
+var again: bool = false
 var _def: TipDef = null
 var _port: SubViewport = null
 var _game: GameView = null
@@ -39,8 +41,9 @@ func _init(font: PixelAssets.PixelFont, under: GameView) -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
-func show_tip(def: TipDef, gear: Dictionary, tuning: Tuning, look: Dictionary) -> void:
+func show_tip(def: TipDef, gear: Dictionary, tuning: Tuning, look: Dictionary, asked_for: bool = false) -> void:
 	_drop_scene()
+	again = asked_for
 	_def = def
 	_since = 0.0
 	# Before the scene is made in its size.
@@ -160,6 +163,9 @@ func _draw() -> void:
 	y += 4.0 * u
 	var ok := 60.0 * u
 	var off := 58.0 * u
+	if again:
+		_button("ok", "GOT IT", Rect2(roundf(middle - ok / 2.0), y, ok, BUTTON * u), true, c_gold)
+		return
 	_button("ok", "GOT IT", Rect2(box.end.x - PAD * u - ok, y, ok, BUTTON * u), true, c_gold)
 	_button("off", "NO TIPS", Rect2(left, y, off, BUTTON * u), true, c_box)
 

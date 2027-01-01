@@ -267,6 +267,13 @@ func show_full() -> void:
 	show_level(level)
 
 
+## Turns the full map to a tile of the larger world.
+func look_at_tile(tile: Vector2i) -> void:
+	show_level(SURFACE)
+	if land.visible:
+		land.center = Vector2(tile)
+
+
 ## The dungeon, fort or house the hero is in, or null.
 func _here() -> DungeonSite:
 	var here := _world.dungeon_here()

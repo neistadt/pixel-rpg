@@ -3,6 +3,7 @@
   "notes": "The neighbor of the first mission sends the hero to the first big town (QuestDef; docs/quests.md explains every field). It is done as soon as the town is found. The words are in quest_words/first_town.json.",
   "id": "first_town",
   "title": "title",
+  "from": "from",
   "after": "first_mission",
   "start": "new",
   "places": ["town"],

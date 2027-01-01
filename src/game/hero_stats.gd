@@ -10,10 +10,13 @@ const IDS: Array[String] = ["health", "stamina", "speed", "damage", "crit", "blo
 var defs: Array[StatDef] = []
 ## Stat id -> points in it.
 var placed: Dictionary = {}
+## The points left when the player last looked at them: only newer ones are announced on the character screen.
+var seen: int = 0
 
 
 func reset() -> void:
 	placed.clear()
+	seen = 0
 
 
 func points(id: String) -> int:
@@ -84,6 +87,14 @@ func text(id: String, t: Tuning) -> String:
 	var shown := find(id).shows.replace("{n}", str(roundi(n)))
 	# No sign in front of nothing.
 	return shown.trim_prefix("+").trim_prefix("-") if roundi(n) == 0 else shown
+
+
+## The same with one point more.
+func text_after(id: String, t: Tuning) -> String:
+	var then := HeroStats.new()
+	then.defs = defs
+	then.placed = {id: points(id) + 1}
+	return then.text(id, t)
 
 
 # ------------------------------------------------------------------ placing them

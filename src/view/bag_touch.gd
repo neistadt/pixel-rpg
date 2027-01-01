@@ -1,8 +1,8 @@
 class_name BagTouch
 extends RefCounted
 ## One finger on the inventory: is it a tap, does it scroll the bag, or does it carry an item (David,
-## Dec 24)? An item is picked up by dragging it. In a bag that scrolls a sideways swipe scrolls, so there an
-## item is picked up by holding it a moment, or by dragging it up or down.
+## Dec 24)? An item is picked up by dragging it. In a bag that scrolls a swipe along it scrolls, so there an
+## item is picked up by holding it a moment, or by dragging it across.
 
 enum Doing { NOTHING, PRESSING, SCROLLING, CARRYING }
 
@@ -12,6 +12,8 @@ const HOLD := 0.25
 var doing: Doing = Doing.NOTHING
 ## Pixels a finger may drift and still be a tap.
 var slop: float = 16.0
+## The bag scrolls up and down, not left and right.
+var upright: bool = false
 var start: Vector2 = Vector2.ZERO
 var at: Vector2 = Vector2.ZERO
 var _finger: int = -1
@@ -40,7 +42,8 @@ func move(finger: int, pos: Vector2) -> void:
 	var way := pos - start
 	if doing != Doing.PRESSING or way.length() <= slop:
 		return
-	if _scrolls and (absf(way.x) >= absf(way.y) or not _on_item):
+	var along := absf(way.y) >= absf(way.x) if upright else absf(way.x) >= absf(way.y)
+	if _scrolls and (along or not _on_item):
 		doing = Doing.SCROLLING
 	else:
 		doing = Doing.CARRYING if _on_item else Doing.NOTHING
