@@ -58,19 +58,9 @@ func _visible_part() -> float:
 	return clampf(_appeared / APPEAR, 0.0, 1.0)
 
 
-## Upright there is room for the game's name over a screen.
+## The game's name belongs to the title alone.
 func _wants_name() -> bool:
-	var size := get_viewport_rect().size
-	return size.y > size.x
-
-
-## Where this screen may draw: all of it but the game's name.
-func _area() -> Rect2:
-	var size := get_viewport_rect().size
-	if backdrop == null or not _wants_name():
-		return Rect2(Vector2.ZERO, size)
-	var top := size.y * TitleSceneView.name_end(true)
-	return Rect2(0.0, top, size.x, size.y - top)
+	return false
 
 
 ## Only without the scene there is something to fill.

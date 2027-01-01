@@ -94,12 +94,11 @@ func _draw() -> void:
 	if _font == null:
 		return
 	_choice_rects.clear()
-	var area := _area()
 	var u := maxf(1.0, floorf(minf(minf(size.x, size.y) / 180.0, size.x * 0.96 / WIDE)))
 	var row := float(_font.height) + 6.0
 	var top := 14.0 + _font.height * 2.0 + GAP
 	var columns := clampi(floori((size.x / u - GAP) / (WIDE + GAP)), 1, 2)
-	var rows := maxi(1, floori((area.size.y / u - top - row - 14.0) / (HIGH + GAP)))
+	var rows := maxi(1, floori((size.y / u - top - row - 14.0) / (HIGH + GAP)))
 	_per_page = columns * rows
 	var pages := maxi(1, ceili(float(_cards.size()) / _per_page))
 	_page = _page % pages
@@ -108,7 +107,7 @@ func _draw() -> void:
 	# Heading, cards and buttons together in the middle.
 	var used_rows := ceili(float(shown) / columns)
 	var high := top - 14.0 + used_rows * (HIGH + GAP) + row
-	var y := floorf(area.position.y + (area.size.y - high * u) / 2.0)
+	var y := floorf((size.y - high * u) / 2.0)
 	var across := mini(columns, shown) * (WIDE + GAP) - GAP
 	_draw_panel(Rect2((size.x - across * u) / 2.0, y, across * u, high * u).grow(GAP * u), u)
 	var x := floorf((size.x - PixelText.width(_font, HEADING) * 2.0 * u) / 2.0)

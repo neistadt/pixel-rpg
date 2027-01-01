@@ -291,7 +291,7 @@ void fragment() {
 const NAME_FADE := 0.3
 
 var scene: TitleScene
-## Whether the name is there; a screen that needs its room hides it.
+## Whether the name is there: only on the title.
 var name_wanted: bool = true
 var _name_alpha: float = 1.0
 var _vp: SubViewport
@@ -400,11 +400,6 @@ func _draw() -> void:
 	var dark := scene.darkness()
 	if dark > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, _size * _scale), Color(0.0, 0.0, 0.0, dark))
-
-
-## Where the name ends (share of the height).
-static func name_end(tall: bool) -> float:
-	return 0.205 if tall else 0.29
 
 
 func _name_top() -> float:

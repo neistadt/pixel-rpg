@@ -213,7 +213,7 @@ truth; propose changes via PR, don't silently diverge.
   sound fade out.
 - Every screen before the game (new game, hero, name, hero cards) stands in the middle over the same living scene (David), on dark
   see-through panels: `PixelScreen.backdrop` and `_draw_panel`. `main.gd` hands the scene from one screen to the next, so waves and
-  storm go on. Upright the name stays above; sideways it makes room (Claude's call). BOT RUNS keeps its plain background.
+  storm go on. The game's name shows on the title only (David). BOT RUNS keeps its plain background.
 - Flashes are at least 0.5 s apart, for players who can't take flicker.
 - App icon (David): the F of the name in the eye of the storm, `assets/icon/` (round, square, and one color for themed icons).
 
