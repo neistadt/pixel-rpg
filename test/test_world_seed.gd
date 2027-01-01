@@ -1,13 +1,6 @@
 extends TestCase
 ## One world seed makes the whole world (dungeon and outdoors), so a seed copied from the
-## title or TUNE reproduces what the player saw.
-
-
-func test_start_seed_picks_forced_then_same_world_then_fresh() -> void:
-	eq(GameWorld.start_seed(42, true, 7, 99), 42, "forced (dev screenshots) wins")
-	eq(GameWorld.start_seed(0, true, 7, 99), 7, "REPLAY replays the last seed")
-	eq(GameWorld.start_seed(0, false, 7, 99), 99, "NEW WORLD takes a fresh seed")
-	eq(GameWorld.start_seed(0, true, 0, 99), 99, "no last world yet: fresh")
+## settings or TUNE reproduces what the player saw.
 
 
 func test_fresh_seeds_are_short() -> void:

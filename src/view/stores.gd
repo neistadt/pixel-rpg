@@ -85,18 +85,12 @@ class Settings:
 	var edge_margin: float = 0.03
 	## The TUNE panel tab last opened (its title).
 	var tune_tab: String = ""
-	## The seed of the last world played (0 = none yet), and whether a new game starts in
-	## that world again (REPLAY) instead of a new one.
+	## The seed of the last world played (0 = none yet).
 	var world_seed: int = 0
-	var same_world: bool = false
-	## The folder ([LandStore]) of the world REPLAY goes back to.
-	var world_folder: String = ""
 	## New games show the tutorial's tips along the way.
 	var tutorial: bool = true
 	## How hard the phone has to be shaken to report a bug (in g, on top of gravity; 0 = never).
 	var shake_force: float = ShakeDetector.USUAL
-	## When the newest crash already copied from the title screen happened (unix msec).
-	var crash_seen: int = 0
 	## The newest build whose changes were read on the "What's new" screen (-1 = it was never open).
 	var whats_new_seen: int = -1
 
@@ -115,11 +109,8 @@ class Settings:
 			edge_margin = float(d.get("edgeMargin", 0.03))
 			tune_tab = str(d.get("tuneTab", ""))
 			world_seed = int(d.get("worldSeed", 0))
-			same_world = bool(d.get("sameWorld", false))
-			world_folder = str(d.get("worldFolder", ""))
 			tutorial = bool(d.get("tutorial", true))
 			shake_force = float(d.get("shakeForce", ShakeDetector.USUAL))
-			crash_seen = int(d.get("crashSeen", 0))
 			whats_new_seen = int(d.get("whatsNewSeen", -1))
 
 	func save() -> void:
@@ -127,5 +118,5 @@ class Settings:
 		if f == null:
 			return
 		var side := "LEFT" if attack_side == ControlsLayout.Side.LEFT else "RIGHT"
-		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "screenShake": screen_shake, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "sameWorld": same_world, "worldFolder": world_folder, "tutorial": tutorial, "shakeForce": shake_force, "crashSeen": crash_seen, "whatsNewSeen": whats_new_seen}))
+		f.store_string(JSON.stringify({"attackSide": side, "haptics": haptics, "sound": sound, "sfxVolume": sfx_volume, "screenShake": screen_shake, "sex": sex, "race": race, "lookSeed": look_seed, "heroName": hero_name, "edgeMargin": edge_margin, "tuneTab": tune_tab, "worldSeed": world_seed, "tutorial": tutorial, "shakeForce": shake_force, "whatsNewSeen": whats_new_seen}))
 		f.close()

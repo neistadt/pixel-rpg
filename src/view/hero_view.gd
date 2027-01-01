@@ -1,6 +1,6 @@
 class_name HeroView
 extends PixelScreen
-## The step between NEW GAME (or REPLAY) on the title and the game: make the hero. Pick
+## The step between NEW GAME on the title and the game: make the hero. Pick
 ## MALE/FEMALE and a race, REROLL the rolled features, type a name or take one that is suggested, with or without the tutorial, then START, or BACK to the title. The
 ## picks are saved as they are made, so the last hero made is the one offered next time. Says so if starting costs an older
 ## hero their world. With [member naming] it only asks a hero from before there were names what they are called.
@@ -51,7 +51,7 @@ func _ready() -> void:
 	_typed.text_submitted.connect(func(_t: String) -> void: stop_typing())
 	add_child(_typed)
 	_name = _settings.hero_name
-	if naming != null or _name == "" or (not _settings.same_world and _is_suggested(_name)):
+	if naming != null or _name == "" or _is_suggested(_name):
 		_suggest()
 	if naming == null:
 		_notice = notice()
@@ -137,22 +137,15 @@ func _process(delta: float) -> void:
 		stop_typing()
 
 
-## What starting this game costs an older hero: only so many worlds are kept, and REPLAY takes over the world it is in.
+## What starting this game costs an older hero: only so many worlds are kept.
 func notice(root: String = LandStore.FOLDER) -> String:
-	var lines: Array[String] = []
-	var current := _settings.world_folder if _settings.same_world else ""
-	var there := SavedGame.read(current) if current != "" else null
-	if there != null:
-		lines.append("%s lives in this world and will be replaced." % _called(there))
 	var keep := Stores.TuningStore.new(PixelAssets.read_text("res://assets/tuning/defaults.json")).current.worlds_kept
 	var gone: Array[String] = []
-	for folder: String in LandStore.too_many(keep, current, root):
+	for folder: String in LandStore.too_many(keep, "", root):
 		var game := SavedGame.read(folder)
 		if game != null:
 			gone.append(_called(game))
-	if not gone.is_empty():
-		lines.append("Only %d heroes are kept. Starting deletes %s." % [keep, " and ".join(gone)])
-	return " ".join(lines)
+	return "Only %d heroes are kept. Starting deletes %s." % [keep, " and ".join(gone)] if not gone.is_empty() else ""
 
 
 static func _called(game: SavedGame) -> String:

@@ -1,23 +1,15 @@
 class_name TitleView
 extends PixelScreen
 ## Title screen: the beach with the storm far out at sea ([TitleSceneView]) and, a little later or at once
-## with a tap, the menu on its sand: blinking prompt, a dev update button and the build number/time.
-## NEW GAME and REPLAY (the shown seed again from the start) go on
-## to [HeroView] to make the hero. Once a game was played: CONTINUE, or a tap anywhere else,
-## goes straight back to where the last hero left off; HEROES shows all of them ([HeroesView]); COPY puts the
-## seed on the clipboard for bug reports.
-## When an update is offered, the notes of every build since the installed one show under
-## the button (CI writes them from the merged PR titles into latest.json).
-## Top right are the player's settings, WHAT'S NEW (gold while there is something they haven't read, [WhatsNew]), and with [DevTools] the bots' recorded runs.
-## On the phone the top left corner copies a report of how the app last ended (see
-## [AppCrashReport]); players only see it after a crash that wasn't copied yet, in gold, and sends it if the player signed in ([BugReporter]).
+## with a tap, the menu on its sand. As little as most games have (David, Jan 1): CONTINUE, to all heroes ([HeroesView]), once there
+## is one; NEW GAME, to make a hero ([HeroView]); and under them SETTINGS ([SettingsView]), where the dev tools are too.
+## When there is an update a button offers it, in the version from GitHub with the notes of every build since the installed one
+## (CI writes them from the merged PR titles into new-app.json).
+## Top right is WHAT'S NEW (gold while there is something they haven't read, [WhatsNew]).
 
-signal continue_requested(game: SavedGame)
 signal heroes_requested
-## The hero step comes next. Whether it is a REPLAY is in [member Stores.Settings.same_world].
+## The hero step comes next.
 signal new_game_requested
-## The recorded bot runs ([RunsView]).
-signal runs_requested
 ## The player's settings ([SettingsView]).
 signal settings_requested
 ## What changed ([WhatsNewView]), and up to which build the player has read it.
@@ -33,8 +25,7 @@ const MANIFEST_URL := "https://github.com/neistadt/pixel-rpg/releases/download/l
 const UPDATER := "PixelUpdater"
 ## Most note lines shown under the update button (older builds are cut first).
 const MAX_NOTE_LINES := 9
-## Font pixels for the line that says who goes on.
-const WHO := 11.0
+const MAIN: Dictionary[String, String] = {"continue": "CONTINUE", "new": "NEW GAME", "settings": "SETTINGS"}
 ## Down from here an upright picture is dry sand (share of its height).
 const SAND := 0.76
 
@@ -42,8 +33,6 @@ const SAND := 0.76
 ## this build (-1 keeps build_info.json's number).
 var manifest_override: String = ""
 var build_override: int = -1
-## Dev screenshots: read the app report from this JSON file (see AppReport.kt).
-var report_override: String = ""
 
 var _build_number: int = 0
 var _footer: String = ""
@@ -56,15 +45,8 @@ var _available: ReleaseParser.AvailableBuild = null
 var _http: HTTPRequest
 var _updater_connected: bool = false
 var _installing: bool = false
-## Until when (msec) COPY shows it copied.
-var _copied_until: int = 0
-## Games that can be continued, last played first: that one is shown.
+## Games that can be continued: without any there is no CONTINUE.
 var _games: Array[SavedGame] = []
-## How the app last ended (null off the phone), and until when (msec) it shows as copied.
-var _report: AppCrashReport = null
-var _report_copied_until: int = 0
-## Nothing was written of its newest crash that could be sent ([CrashReport]).
-var _is_news: bool = false
 ## What changed in the builds up to this one, and how much of it the player hasn't read.
 var _whats_new: WhatsNew = null
 var _unread: int = 0
@@ -77,7 +59,6 @@ func _ready() -> void:
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
 	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
 	_load_whats_new(WhatsNew.load_own())
-	_load_report()
 	_http = HTTPRequest.new()
 	add_child(_http)
 	_http.request_completed.connect(_on_releases)
@@ -112,28 +93,6 @@ func _load_whats_new(news: WhatsNew) -> void:
 		# To a new player nothing is a change. Kept once they start a game.
 		_settings.whats_new_seen = news.newest() if _games.is_empty() else 0
 	_unread = news.unread(_settings.whats_new_seen)
-
-
-func _load_report() -> void:
-	if report_override != "":
-		_report = AppCrashReport.parse(PixelAssets.read_text(report_override))
-	else:
-		_report = AppCrashReport.from_phone()
-	_is_news = _report != null and CrashReport.is_new(_report)
-
-
-## Is there a crash that can be sent from here ([BugReporter])?
-func _has_crash() -> bool:
-	var bugs := get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter
-	return bugs != null and bugs.has_crash()
-
-
-## Puts the report on the clipboard, to paste in a chat.
-func _copy_report() -> void:
-	DisplayServer.clipboard_set(_report.text(_build_number, AppCrashReport.phone_trace))
-	_settings.crash_seen = maxi(_settings.crash_seen, _report.latest_crash())
-	_settings.save()
-	_report_copied_until = Time.get_ticks_msec() + 1500
 
 
 func _check_for_update() -> void:
@@ -188,9 +147,9 @@ func _updater() -> Object:
 	return updater
 
 
-## The version from Google Play has the update button only while Play has a newer build.
+## Only while there is something to do or to wait for: a newer build, a download, or a check that failed.
 func _has_update_button() -> bool:
-	return not from_play or _available != null
+	return _available != null or (not from_play and (_button_enabled or _installing))
 
 
 func _on_update_status(status: String) -> void:
@@ -225,15 +184,12 @@ func _set_button(label: String, enabled: bool) -> void:
 
 
 func _tapped(at: Vector2) -> void:
-	if _button_rect.has_point(at):
-		if not _button_enabled:
-			return
-		if _available != null:
-			_start_update(_available.apk_url)
-		else:
-			_check_for_update()
+	if not _button_rect.has_point(at) or not _button_enabled:
+		return
+	if _available != null:
+		_start_update(_available.apk_url)
 	else:
-		_choose("new" if _games.is_empty() else "continue")
+		_check_for_update()
 
 
 func _draw() -> void:
@@ -243,20 +199,16 @@ func _draw() -> void:
 	_draw_background()
 	var tiny := float(maxi(1, int(minf(size.x, size.y)) / 180))
 	var glyph_h := float(_font.height)
-	var footer_top := size.y - (glyph_h + 3.0) * tiny
+	# Small, in the middle and up from the edge: the screen's corners are round.
+	var fine := maxf(1.0, floorf(tiny / 2.0))
+	var footer_top := floorf(size.y * 0.975 - glyph_h * fine)
 	var wide := size.x > size.y
 	var small := tiny if wide else maxf(1.0, floorf(size.x / 150.0))
 	var row_h := (glyph_h + 6.0) * small
-	var gap := 2.0 * small
-	var played := not _games.is_empty()
+	var gap := (2.0 if wide else 3.0) * small
 	# From the bottom up: the menu stands on the sand, so that the boat and the storm stay free.
-	var rows := 1.0 if not _has_update_button() and not wide else 2.0
-	if _shown_seed() > 0:
-		rows += 0.0 if wide else 2.0 if played else 1.0
-	var stack := rows * (row_h + gap) + (WHO * small if played else 0.0)
-	if wide and _shown_seed() == 0 and not _has_update_button():
-		stack -= row_h + gap
-	var y := floorf(footer_top - stack - gap)
+	var rows := (1.0 if wide else _main_buttons().size() + 1.0) + (1.0 if _has_update_button() else 0.0)
+	var y := floorf(footer_top - rows * (row_h + gap) - gap)
 	if not wide:
 		# Short menus stand halfway up the sand.
 		y = floorf(minf(y, (y + size.y * SAND) / 2.0))
@@ -270,9 +222,6 @@ func _draw() -> void:
 	_choice_rects.clear()
 	_button_rect = Rect2()
 	var notes_y := y - notes_h - 6.0 * note
-	if played:
-		_draw_who(y, small)
-		y += WHO * small
 	if wide:
 		_draw_wide_rows(size, y, small, row_h)
 	else:
@@ -288,83 +237,36 @@ func _draw() -> void:
 		PixelText.draw(self, _font, str(line[0]), Vector2(notes_x, notes_y), note, c_gold if bool(line[1]) else c_white)
 		notes_y += note_line_h
 
-	if _report != null:
-		_draw_report_button(size)
 	_draw_right_corner(size)
-
-	var footer_x := floorf((size.x - PixelText.width(_font, _footer) * tiny) / 2.0)
-	_draw_text(_footer, Vector2(footer_x, footer_top), tiny, c_white)
+	_draw_text(_footer, Vector2(_centered(_footer, fine), footer_top), fine, c_white)
 
 
-## Who goes on when the player does.
-func _draw_who(top: float, unit: float) -> void:
-	var who := HeroesView.about(_games[0])
-	if _games[0].hero_name() != "":
-		who = "%s, %s" % [_games[0].hero_name(), who]
-	_draw_text(who, Vector2(_centered(who, unit), top), unit, c_white)
-
-
-## One thing under the other: go on, new game, seed, and the update button in the place of the prompt when there is one.
+## One under the other, all as wide as each other.
 func _draw_tall_rows(size: Vector2, top: float, unit: float, row_h: float) -> void:
 	var y := top
-	if not _games.is_empty():
-		y = _draw_button_row(y, unit, {"continue": "CONTINUE", "heroes": "HEROES"}, "continue")
-	if _shown_seed() > 0:
-		y = _draw_button_row(y, unit, {"new": "NEW GAME", "replay": "REPLAY"}, "new" if _games.is_empty() else "")
-		_draw_seed(floorf((size.x - _seed_width(unit)) / 2.0), y, unit, row_h)
-		y += row_h + 2.0 * unit
-	if _games.is_empty() and _shown_seed() == 0:
-		_draw_prompt(y + 3.0 * unit, unit)
-		y += row_h + 2.0 * unit
-	if _has_update_button():
-		_draw_update_button(size.x / 2.0, y, unit, row_h)
+	var w := (PixelText.width(_font, "CONTINUE") + 24.0) * unit
+	for id: String in _main_buttons() + (["settings"] as Array[String]):
+		if id == "settings" and _has_update_button():
+			_draw_update_button(size.x / 2.0, y, unit, row_h)
+			y += row_h + 3.0 * unit
+		var rect := Rect2(floorf((size.x - w) / 2.0), y, w, row_h)
+		_draw_box(rect, MAIN[id], unit, id == _main_buttons()[0])
+		_choice_rects[id] = rect
+		y += row_h + 3.0 * unit
 
 
 ## Side by side: there is little sand under a wide picture.
 func _draw_wide_rows(size: Vector2, top: float, unit: float, row_h: float) -> void:
 	var labels: Dictionary = {}
-	if not _games.is_empty():
-		labels = {"continue": "CONTINUE", "heroes": "HEROES"}
-	if _shown_seed() > 0:
-		labels.merge({"new": "NEW GAME", "replay": "REPLAY"})
-	var y := top
-	if labels.is_empty():
-		_draw_prompt(y + 3.0 * unit, unit)
-		y += row_h + 2.0 * unit
-	else:
-		y = _draw_button_row(y, unit, labels, "new" if _games.is_empty() else "continue")
-	if _shown_seed() == 0:
-		if _has_update_button():
-			_draw_update_button(size.x / 2.0, y, unit, row_h)
-		return
-	var seed_w := _seed_width(unit)
-	var update_w := 0.0 if not _has_update_button() else _update_width(unit) + 8.0 * unit
-	var left := floorf((size.x - seed_w - update_w) / 2.0)
-	_draw_seed(left, y, unit, row_h)
+	for id: String in _main_buttons() + (["settings"] as Array[String]):
+		labels[id] = MAIN[id]
+	var y := _draw_button_row(top, unit, labels, _main_buttons()[0])
 	if _has_update_button():
-		_draw_update_button(left + seed_w + 8.0 * unit + _update_width(unit) / 2.0, y, unit, row_h)
+		_draw_update_button(size.x / 2.0, y, unit, row_h)
 
 
-func _draw_prompt(y: float, unit: float) -> void:
-	if int(Time.get_ticks_msec() / 600) % 2 == 0:
-		_draw_text("TAP TO START", Vector2(_centered("TAP TO START", unit), y), unit, c_white)
-
-
-func _seed_label() -> String:
-	return "SEED %d" % _shown_seed()
-
-
-func _seed_width(unit: float) -> float:
-	return (PixelText.width(_font, _seed_label()) + 4.0 + PixelText.width(_font, "COPIED") + 8.0) * unit
-
-
-## The seed and its COPY button, from [param x] on.
-func _draw_seed(x: float, y: float, unit: float, row_h: float) -> void:
-	_draw_text(_seed_label(), Vector2(x, y + 3.0 * unit), unit, c_white)
-	var at := x + (PixelText.width(_font, _seed_label()) + 4.0) * unit
-	var copy := Rect2(at, y, x + _seed_width(unit) - at, row_h)
-	_draw_box(copy, "COPIED" if Time.get_ticks_msec() < _copied_until else "COPY", unit, false)
-	_choice_rects["copy"] = copy
+func _main_buttons() -> Array[String]:
+	return ["new"] if _games.is_empty() else ["continue", "new"]
 
 
 func _centered(text: String, unit: float) -> float:
@@ -437,78 +339,31 @@ func _note_lines(max_chars: int) -> Array[Array]:
 	return lines
 
 
-## Top left, clear of the notch and of the edge strips where taps don't count.
-func _draw_report_button(size: Vector2) -> void:
-	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
-	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
-	var crashed := _is_news and _report.latest_crash() > _settings.crash_seen
-	if not crashed and not _has_crash() and not DevTools.on():
-		return
-	var label := "CRASHED - COPY REPORT" if crashed else "APP REPORT"
-	if _has_crash():
-		crashed = true
-		label = "CRASHED - SEND REPORT"
-	if Time.get_ticks_msec() < _report_copied_until:
-		label = "COPIED"
-	var safe := DisplayServer.get_display_safe_area().position if OS.has_feature("mobile") else Vector2i.ZERO
-	var at := Vector2(maxf(40.0 * dp, safe.x + 8.0 * dp), maxf(40.0 * dp, safe.y + 8.0 * dp))
-	var rect := Rect2(at, Vector2(PixelText.width(_font, label) + 8.0, float(_font.height) + 6.0) * unit)
-	_draw_box(rect, label, unit, crashed)
-	_choice_rects["report"] = rect.grow(6.0 * dp)
-
-
-## Top right, as small as the app report: the settings, and under them what's new and the bots' recorded runs.
+## Top right and small: what's new. Clear of the notch and of the edge strips where taps don't count.
 func _draw_right_corner(size: Vector2) -> void:
+	if _whats_new.builds.is_empty():
+		return
 	var dp := maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var unit := float(maxi(1, int(minf(size.x, size.y)) / 270))
 	var safe := DisplayServer.get_display_safe_area() if OS.has_feature("mobile") else Rect2i(Vector2i.ZERO, Vector2i(size))
 	var end := Vector2(minf(size.x - 40.0 * dp, safe.end.x - 8.0 * dp), maxf(40.0 * dp, safe.position.y + 8.0 * dp))
-	var labels := {"settings": "SETTINGS"}
-	if not _whats_new.builds.is_empty():
-		labels["news"] = "WHAT'S NEW" if _unread == 0 else "WHAT'S NEW (%d)" % _unread
-	if DevTools.on() and not from_play:
-		labels["runs"] = "BOT RUNS"
-	for id: String in labels:
-		var label := str(labels[id])
-		var box := Vector2(PixelText.width(_font, label) + 8.0, _font.height + 6.0) * unit
-		var rect := Rect2(Vector2(end.x - box.x, end.y), box)
-		_draw_box(rect, label, unit, id == "news" and _unread > 0)
-		_choice_rects[id] = rect.grow(6.0 * dp)
-		end.y += box.y + 12.0 * dp
-
-
-## The seed of the game shown, or of the last world played (0 = none yet).
-func _shown_seed() -> int:
-	return _settings.world_seed if _games.is_empty() else _games[0].world_seed
+	var label := "WHAT'S NEW" if _unread == 0 else "WHAT'S NEW (%d)" % _unread
+	var box := Vector2(PixelText.width(_font, label) + 8.0, _font.height + 6.0) * unit
+	var rect := Rect2(Vector2(end.x - box.x, end.y), box)
+	_draw_box(rect, label, unit, _unread > 0)
+	_choice_rects["news"] = rect.grow(6.0 * dp)
 
 
 func _choose(key: String) -> void:
 	match key:
 		"continue":
-			continue_requested.emit(_games[0])
-		"heroes":
 			heroes_requested.emit()
-		"new", "replay":
-			_settings.same_world = key == "replay"
-			if _settings.same_world:
-				_settings.world_seed = _shown_seed()
-				_settings.world_folder = "" if _games.is_empty() else _games[0].folder
-			_settings.save()
+		"new":
 			new_game_requested.emit()
-		"copy":
-			DisplayServer.clipboard_set(str(_shown_seed()))
-			_copied_until = Time.get_ticks_msec() + 1500
 		"settings":
 			settings_requested.emit()
 		"news":
 			whats_new_requested.emit(_settings.whats_new_seen)
-		"runs":
-			runs_requested.emit()
-		"report":
-			if _has_crash():
-				(get_tree().get_first_node_in_group(BugReporter.GROUP) as BugReporter).ask_about_crash()
-			else:
-				_copy_report()
 
 
 ## Unix seconds to local "YYYY-MM-DD HH:MM".

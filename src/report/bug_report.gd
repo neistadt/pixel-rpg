@@ -59,6 +59,12 @@ static func history(rows: Array[PlayLog.Row]) -> Array[String]:
 	return out
 
 
+## For a report from outside a game.
+static func last_world() -> String:
+	var last := Stores.Settings.new().world_seed
+	return "seed %d, the last one played" % last if last > 0 else "none yet"
+
+
 static func _cell(text: String) -> String:
 	return text.replace("|", "\\|").replace("\n", " ")
 

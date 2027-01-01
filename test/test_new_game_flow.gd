@@ -1,5 +1,5 @@
 extends TestCase
-## NEW GAME and REPLAY on the title go to the hero step; CONTINUE goes straight to its game, HEROES to all of them.
+## CONTINUE on the title goes to the heroes, NEW GAME to the hero step, and that is all there is to it.
 
 
 func _game(world_seed: int) -> SavedGame:
@@ -14,42 +14,37 @@ func _title(games: Array[SavedGame], heard: Array[String]) -> TitleView:
 	title._settings = Stores.Settings.new()
 	title._settings.world_seed = 11
 	title._games = games
-	title.continue_requested.connect(func(g: SavedGame) -> void: heard.append("continue %d" % g.world_seed))
 	title.heroes_requested.connect(func() -> void: heard.append("heroes"))
 	title.new_game_requested.connect(func() -> void: heard.append("hero"))
 	return title
 
 
 func test_title_buttons() -> void:
-	# The buttons save the settings: put the device's own back afterwards.
-	var path := Stores.Settings.PATH
-	var kept := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 	var heard: Array[String] = []
-	var games: Array[SavedGame] = [_game(42), _game(43)]
-	var title := _title(games, heard)
-	title._tapped(Vector2(5.0, 5.0))
-	title._choose("heroes")
+	var title := _title([_game(42), _game(43)] as Array[SavedGame], heard)
+	eq(title._main_buttons(), ["continue", "new"] as Array[String], "two, and CONTINUE first")
 	title._choose("continue")
-	check(heard == ["continue 42", "heroes", "continue 42"], "CONTINUE should go straight to the last game, got %s" % [heard])
-	heard.clear()
-	title._choose("replay")
-	check(heard == ["hero"] and title._settings.same_world and title._settings.world_seed == 42, "REPLAY should make a hero for the world shown")
 	title._choose("new")
-	check(heard == ["hero", "hero"] and not title._settings.same_world, "NEW GAME should make a hero for a new world")
-	title.free()
-
+	eq(heard, ["heroes", "hero"] as Array[String], "CONTINUE shows the heroes, NEW GAME makes one")
 	heard.clear()
-	var none: Array[SavedGame] = []
-	var first := _title(none, heard)
-	first._tapped(Vector2(5.0, 5.0))
-	check(heard == ["hero"], "The very first tap should make a hero")
+	title._tapped(Vector2(5.0, 5.0))
+	eq(heard, [] as Array[String], "a tap beside them does nothing")
+	title.free()
+	var first := _title([] as Array[SavedGame], heard)
+	eq(first._main_buttons(), ["new"] as Array[String], "nobody to go on with yet")
 	first.free()
-	if kept.is_empty():
-		DirAccess.remove_absolute(path)
-	else:
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		f.store_string(kept)
-		f.close()
+
+
+func test_the_update_button_is_there_only_when_it_is_of_use() -> void:
+	var title := _title([] as Array[SavedGame], [] as Array[String])
+	title._set_button("CHECKING...", false)
+	check(not title._has_update_button(), "not while it looks")
+	title._set_button("UP TO DATE", false)
+	title._available = null
+	check(not title._has_update_button(), "not when there is nothing")
+	title._set_button("CHECK FAILED (R2) - RETRY", true)
+	check(title._has_update_button(), "to try again")
+	title.free()
 
 
 func test_the_version_from_google_play_updates_through_it() -> void:

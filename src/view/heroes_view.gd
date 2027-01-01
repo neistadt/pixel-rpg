@@ -1,8 +1,8 @@
 class_name HeroesView
 extends PixelScreen
 ## All heroes, one card each (David, Dec 27): what they are called, their level, where they are and when they were played last,
-## and whether their world is UP TO DATE or an OLDER WORLD that lacks something ([WorldAge]). A tap on a card goes on
-## with that hero; DELETE asks first. Comes from HEROES on the title.
+## and that it is OUT OF DATE if their world lacks something ([WorldAge]; David, Jan 1: nothing is said of the others). The one played
+## last comes first. A tap on a card goes on with that hero; DELETE asks first. Comes from CONTINUE on the title.
 
 signal continue_requested(game: SavedGame)
 signal back_requested
@@ -20,7 +20,6 @@ const HERO := 48.0
 ## Where the worlds are (tests).
 var root: String = LandStore.FOLDER
 var c_card := Color.html("#1a1c2c")
-var c_fresh := Color.html("#a7f070")
 
 
 class Card:
@@ -150,7 +149,8 @@ func _draw_card(number: int, area: Rect2, u: float) -> void:
 		for part: String in PixelText.wrap(g.place, chars).slice(0, 2):
 			lines.append([part, c_white])
 	lines.append([played(g.saved_at, int(Time.get_unix_time_from_system()), int(Time.get_time_zone_from_system().get("bias", 0))), c_muted.lightened(0.3)])
-	lines.append(["UP TO DATE" if c.lacks == "" else "OLDER WORLD", c_fresh if c.lacks == "" else c_gold])
+	if c.lacks != "":
+		lines.append(["OUT OF DATE", c_gold])
 	for line: Array in lines:
 		PixelText.draw(self, _font, str(line[0]), at, u, line[1])
 		at.y += LINE * u

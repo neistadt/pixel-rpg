@@ -99,7 +99,7 @@ func test_goes_on_where_the_hero_was() -> void:
 	check(back.enemies.size() > 0, "enemies about")
 	# Starting over in the same world is a new game.
 	var over := _new_game()
-	eq(over.player.hp, Actors.Player.MAX_HP, "REPLAY starts afresh")
+	eq(over.player.hp, Actors.Player.MAX_HP, "a new game starts afresh")
 	_clear(ROOT)
 
 
@@ -176,7 +176,7 @@ func test_goes_on_in_a_dungeon_with_its_boss_beaten() -> void:
 	check(back.map.origin.x < hero.x and back.map.origin.y < hero.y, "inside its window")
 	# In another game in this world the boss is back.
 	var over := _new_game()
-	check(over.beaten.is_empty(), "REPLAY brings bosses back")
+	check(over.beaten.is_empty(), "a new game has them again")
 	_clear(ROOT)
 
 

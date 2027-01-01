@@ -107,9 +107,9 @@ Keep it current when something important changes.
   `scripts/screenshot.sh ... --outdoors [--pose=hills|door|ledge]` stages it. Height cues and
   ledge hops followed in a second PR after David's playtest. Connected cliff pieces and layered ground
   edges followed (Dec 20). Then half-step hill pieces with banks (Dec 20).
-- World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The title shows
-  the last world's seed with COPY and NEW GAME / REPLAY; TUNE World shows it (tap to copy).
-  David pastes it in a thread to report a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
+- World seed (Dec 20): one seed makes the whole world (outdoors = seed + 7919). The settings'
+  "Debug" part copies the last world's, TUNE World shows it (tap to copy), and every report says it.
+  David pastes it in a thread to talk about a map; `scripts/screenshot.sh ... --seed=N` reproduces it.
 - Field of view (Dec 20, first step of the big-world plan): `Sight` (shadowcasting plus a
   straight-line check) decides cells in sight and remembered; `SightLayer` traces shadows on
   the GPU from the hero's exact position into a small offscreen image (one pixel per art
@@ -215,13 +215,12 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   network and skipped updates don't matter. Titles that start with "Behind the scenes:" are left out, there and in the Play Store's notes;
   a title that turned out badly can be said better in that script. `scripts/screenshot.sh ... --whats-new=1453` (read up to that build) shows
   it, after `scripts/whats_new.py 1466 > whats_new.json` (don't commit that).
-- App report (Dec 22): the title screen's top left button copies how the app last ended
+- App report (Dec 22): a button under "Debug" in the settings copies how the app last ended
   (Android's exit list with native crash traces, a diary of the app being opened, hidden and
-  closed, the last Java crash) for David to paste in a thread; it turns gold after a crash.
-  Signed in, it sends a whole crash report instead (Dec 25, `docs/bug-reports.md`).
+  closed, the last Java crash) for David to paste in a thread.
+  After a crash the game sends a whole report by itself (`docs/bug-reports.md`).
   `AppReport.kt` in the updater plugin collects, `AppCrashReport` and `Tombstone` format.
-  Built to find a crash when reopening after standby. `scripts/screenshot.sh ... --title
-  --report=<json>` stages it.
+  Built to find a crash when reopening after standby.
 - Reopening after standby (Dec 25): Android can replace the idle screen with a new one in the same
   process. Godot can't start twice in a process, so it killed the app as it opened. `Reopener.kt`
   in the updater plugin restarts the app instead. Play builds (issue #1) must keep this part.

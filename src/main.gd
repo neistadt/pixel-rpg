@@ -4,10 +4,10 @@ extends Node
 ## Run with `-- --smoke` to skip the title and let the game play itself (CI), in the old
 ## dungeon; with `--beach` too it starts where a real game does.
 ## `-- --player`: as somebody without the dev tools ([DevTools]).
-## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--whats-new=1453 (read up to that build)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play] [--report=<app report json>]] [--hero=<sex,race,seed>]`
+## Dev screenshots (scripts/screenshot.sh): `-- --screenshot=<png> [--make-hero (the hero step) --typing=900 (its name, over a keyboard 900 px high)] [--heroes (their cards)] [--settings] [--whats-new=1453 (read up to that build)] [--title [--manifest=<latest.json> --build=<installed>] [--from-play]] [--hero=<sex,race,seed>]`
 ## [--tune] [--tune-tab=Outdoors] [--gear] [--safe=x,y,w,h (pretend notch)] [--ui-scale=2.6 (phone-sized UI)]
 ## [--pose=swing|charge|full|spin|wave|dash (stage an attack)|status (burning, frozen, shocked enemies)|enemies (enemy traits)|boss|boss_bare|swarm] [--weapon=<id>] [--shield=<id>] [--face=down|up|left|right] [--seed=<map seed>] [--outdoors (start outside)] [--set=<tuning key>=<number>] [--runs --list=<runs.json> --live=<file> --tab=boss (the bot runs)] [--replay=<file.run> --from=<second> (watch one)] [--live-bot=<skill> --from=<second> (a bot plays)] saves the screen after a couple of
-## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]] [--crashed (what is asked after a crash)]
+## [--report-bug=900 (the popup to report a bug, over a keyboard 900 px high) [--idea (for an idea)]]
 ## seconds (or once the pose is staged) and quits.
 
 var _current: Node = null
@@ -57,9 +57,6 @@ func _start_screenshot(args: PackedStringArray) -> void:
 			_bugs.ui_scale = 2.6
 			_report_keyboard = arg.trim_prefix("--report-bug").trim_prefix("=").to_int()
 	_reports_idea = args.has("--idea")
-	if args.has("--crashed"):
-		_bugs.ui_scale = 2.6
-		_bugs.ask_about_crash()
 	if args.has("--make-hero"):
 		var step := HeroView.new()
 		for arg: String in args:
@@ -86,8 +83,6 @@ func _start_screenshot(args: PackedStringArray) -> void:
 				title.manifest_override = arg.trim_prefix("--manifest=")
 			elif arg.begins_with("--build="):
 				title.build_override = arg.trim_prefix("--build=").to_int()
-			elif arg.begins_with("--report="):
-				title.report_override = arg.trim_prefix("--report=")
 			elif arg == "--from-play":
 				TitleView.from_play = true
 		_swap(title)
@@ -181,10 +176,8 @@ func _show_title() -> void:
 	if _current is GameView:
 		(_current as GameView).save_land()
 	var title := TitleView.new()
-	title.continue_requested.connect(_go_on)
 	title.heroes_requested.connect(_show_heroes)
 	title.new_game_requested.connect(_show_hero_step)
-	title.runs_requested.connect(_show_runs)
 	title.settings_requested.connect(_show_settings)
 	title.whats_new_requested.connect(_show_whats_new)
 	_swap(title)
@@ -201,6 +194,7 @@ func _show_whats_new(seen: int) -> void:
 func _show_settings() -> void:
 	var settings := SettingsView.new()
 	settings.back_requested.connect(_show_title)
+	settings.runs_requested.connect(_show_runs)
 	_swap(settings)
 
 

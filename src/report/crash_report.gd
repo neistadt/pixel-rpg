@@ -1,9 +1,10 @@
 class_name CrashReport
 extends RefCounted
 ## The [BugReport] of a crash, written when the app is opened again: Android's trace of it ([AppCrashReport]), the last half minute to
-## play again and the last ten minutes ([PlayBackup]), and what the engine wrote. It waits in a folder of its own until the player lets
-## it go. David, Dec 25: one button, with all that is needed to see and understand it.
+## play again and the last ten minutes ([PlayBackup]), and what the engine wrote. David, Dec 25: all that is needed to see and understand
+## it; Jan 1: it is sent without asking.
 
+## What it remembers about them.
 const FOLDER := "user://crash_reports"
 ## When the newest crash happened that a report was written of (unix msec).
 const SEEN := "seen"
@@ -25,27 +26,19 @@ static func is_new(ended: AppCrashReport, root: String = FOLDER) -> bool:
 	return ended.latest_crash() > int(FileAccess.get_file_as_string(root.path_join(SEEN)) if FileAccess.file_exists(root.path_join(SEEN)) else "0")
 
 
-## Writes the report of the newest crash in [param ended], instead of one that is still here. [param trace_of] as in
-## [method AppCrashReport.text]. True if it can be sent.
-static func keep(ended: AppCrashReport, trace_of: Callable, build_now: int, root: String = FOLDER, play: String = PlayBackup.FOLDER, logs: String = LOGS) -> bool:
+## Writes the report of the newest crash in [param ended] to [param to], where it waits to be sent like the others. [param trace_of] as in
+## [method AppCrashReport.text]. True if it is there.
+static func keep(ended: AppCrashReport, trace_of: Callable, build_now: int, root: String = FOLDER, play: String = PlayBackup.FOLDER, logs: String = LOGS, to: String = BugReport.FOLDER) -> bool:
 	DirAccess.make_dir_recursive_absolute(root)
 	# First of all: should this crash too, it isn't tried again.
 	var f := FileAccess.open(root.path_join(SEEN), FileAccess.WRITE)
 	if f == null or not f.store_string(str(ended.latest_crash())):
 		return false
 	f.close()
+	# Those the player was asked about, until Jan 1, and didn't send.
 	for old: String in BugReport.waiting(root):
 		DirAccess.remove_absolute(old)
-	return write(ended, trace_of, build_now, play, logs).save(root) != ""
-
-
-## The player lets it be sent: from now on it waits with the others.
-static func let_go(root: String = FOLDER, to: String = BugReport.FOLDER) -> bool:
-	DirAccess.make_dir_recursive_absolute(to)
-	var all_moved := true
-	for path: String in BugReport.waiting(root):
-		all_moved = DirAccess.rename_absolute(path, to.path_join(path.get_file())) == OK and all_moved
-	return all_moved
+	return write(ended, trace_of, build_now, play, logs).save(to) != ""
 
 
 static func write(ended: AppCrashReport, trace_of: Callable, build_now: int, play: String = PlayBackup.FOLDER, logs: String = LOGS) -> BugReport:
@@ -75,6 +68,8 @@ static func write(ended: AppCrashReport, trace_of: Callable, build_now: int, pla
 			along["bug.run"] = run.to_bytes()
 		along["state.json"] = JSON.stringify({"saved": bytes_to_var(kept.pieces[-1].game.to_bytes()), "now": kept.pieces[-1].snapshot, "tuning": kept.tuning}, "\t").to_utf8_buffer()
 		along["history.txt"] = "\n".join(BugReport.history(rows)).to_utf8_buffer()
+	if not facts.has("World"):
+		facts["World"] = BugReport.last_world()
 	for name: String in along.keys():
 		if along[name].is_empty():
 			along.erase(name)

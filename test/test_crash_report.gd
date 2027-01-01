@@ -76,20 +76,22 @@ func test_a_crash_outside_a_game_is_reported_too() -> void:
 	eq(report.files.keys(), ["crash.txt"], "files")
 
 
-func test_every_crash_is_asked_about_once_and_sent_only_if_the_player_says_so() -> void:
+func test_every_crash_is_reported_once_without_asking() -> void:
 	_clear()
 	var reports := ROOT.path_join("reports")
 	var sent := ROOT.path_join("sent")
-	var keep := func(ended: AppCrashReport) -> bool: return CrashReport.keep(ended, _trace, 1400, reports, ROOT.path_join("play"), ROOT.path_join("logs"))
+	var keep := func(ended: AppCrashReport) -> bool: return CrashReport.keep(ended, _trace, 1400, reports, ROOT.path_join("play"), ROOT.path_join("logs"), sent)
+	DirAccess.make_dir_recursive_absolute(reports)
+	FileAccess.open(reports.path_join("1-1.json"), FileAccess.WRITE).store_string("{}")
 	check(not CrashReport.is_new(AppCrashReport.parse("{}"), reports), "no crash")
 	check(CrashReport.is_new(_ended(77), reports) and bool(keep.call(_ended(77))), "a new one")
 	check(not CrashReport.is_new(_ended(77), reports), "not again")
-	eq([BugReport.waiting(reports).size(), BugReport.waiting(sent).size()], [1, 0], "waits for the player")
+	eq([BugReport.waiting(reports).size(), BugReport.waiting(sent).size()], [0, 1], "waits to be sent like the others, and one that was never sent is gone")
+	var report := BugReport.read(BugReport.waiting(sent)[0])
+	check(report.title.begins_with(BugReport.TITLE_PREFIX) and report.body.contains("The game crashed"), "as a bug")
+	check(report.body.contains("| World |") and report.body.contains("| Build |"), "with seed and build")
 	check(CrashReport.is_new(_ended(78, 1766300009000), reports) and bool(keep.call(_ended(78, 1766300009000))), "the next one")
-	eq(BugReport.waiting(reports).size(), 1, "takes the first one's place")
-	check(CrashReport.let_go(reports, sent), "sent")
-	eq([BugReport.waiting(reports).size(), BugReport.waiting(sent).size()], [0, 1], "waits to be sent like the others")
-	check(BugReport.read(BugReport.waiting(sent)[0]).body.contains("The game crashed"), "whole")
+	eq(BugReport.waiting(sent).size(), 2, "beside the first")
 	_clear()
 
 

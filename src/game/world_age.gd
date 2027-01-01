@@ -1,7 +1,7 @@
 class_name WorldAge
 extends RefCounted
-## What newer worlds have that a stored one can never get, for the label on a hero's card (David, Dec 27: UP TO DATE or OLDER
-## WORLD). assets/content/world_changes.json lists those changes; a new world stores which of them it was made with.
+## What newer worlds have that a stored one can never get, for the label on a hero's card (David, Jan 1: only
+## OUT OF DATE is said). assets/content/world_changes.json lists those changes; a new world stores which of them it was made with.
 ## Changes that reach every game, or land nobody has seen yet, don't belong there: a world isn't older for those.
 
 const FILE := "made.bin"

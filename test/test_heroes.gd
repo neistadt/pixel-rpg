@@ -90,13 +90,8 @@ func test_a_new_game_says_whose_world_goes() -> void:
 		_put("%d-a" % k, "Hero %s" % "ABCDE"[k], 100 + k)
 	var view := HeroView.new()
 	view._settings = Stores.Settings.new()
-	view._settings.same_world = false
 	check(view.notice(ROOT).begins_with("Only 5 heroes are kept. Starting deletes Hero "), view.notice(ROOT))
-	view._settings.same_world = true
-	view._settings.world_folder = ROOT + "/3-a"
-	eq(view.notice(ROOT), "Hero D lives in this world and will be replaced.")
 	LandStore.remove_world(ROOT + "/0-a")
-	view._settings.same_world = false
 	eq(view.notice(ROOT), "", "room for one more")
 	view.free()
 	_clear()

@@ -151,7 +151,7 @@ func test_an_idea_brings_the_picture_and_nothing_else() -> void:
 		bugs._picture = Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
 		var r := bugs.write_idea("A dragon", "To ride", with_picture)
 		eq([r.title, r.files.keys()], ["[Idea] A dragon", ["screen.webp"] if with_picture else []], "with the picture: %s" % with_picture)
-		check(r.body.begins_with("To ride") and r.body.contains("| Build |") and r.body.contains(BugReport.FILES) == with_picture, "what the server reads")
+		check(r.body.begins_with("To ride") and r.body.contains("| Build |") and r.body.contains("| World |") and r.body.contains(BugReport.FILES) == with_picture, "what the server reads")
 	bugs.free()
 
 

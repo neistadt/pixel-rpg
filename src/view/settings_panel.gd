@@ -8,8 +8,11 @@ signal closed
 signal changed
 ## The volume moved: time for a sound to hear it by.
 signal volume_tried
+## The bots' recorded runs: only where somebody listens, which is on the title.
+signal runs_wanted
 
 const TITLE := "Settings"
+const SURE := "Tap again to crash the game"
 ## Wider than this (dp) the list doesn't get.
 const WIDEST := 560.0
 
@@ -110,16 +113,43 @@ func rebuild() -> void:
 	_slider("Screen edge margin (curved corners)", 0.0, 0.1, 0.01, _settings.edge_margin, func(v: float) -> void: _settings.edge_margin = v)
 	if _bugs != null:
 		_add_reports()
+	if DevTools.on():
+		_add_debug()
+
+
+## For David and his testers: what used to be on the title (David, Jan 1).
+func _add_debug() -> void:
+	_say("Debug").add_theme_color_override("font_color", Color.html("#ffcd75"))
+	if _settings.world_seed > 0:
+		_button("Copy the seed of the last world played: %d" % _settings.world_seed, func(b: Button) -> void:
+			DisplayServer.clipboard_set(str(_settings.world_seed))
+			b.text = "Seed %d copied" % _settings.world_seed
+		)
+	_button("Copy the app report (how the app last ended)", func(b: Button) -> void:
+		var ended := AppCrashReport.from_phone()
+		DisplayServer.clipboard_set((ended if ended != null else AppCrashReport.new()).text(BugReporter.build_number(), AppCrashReport.phone_trace))
+		b.text = "App report copied"
+	)
+	if not TitleView.from_play and not runs_wanted.get_connections().is_empty():
+		_button("Bot runs", func(_b: Button) -> void: runs_wanted.emit())
+	_button("Crash the game", func(b: Button) -> void:
+		if b.text != SURE:
+			b.text = SURE
+			return
+		OS.crash("On purpose, from the debug settings")
+	)
+	if _bugs != null and not _bugs.has_pass():
+		_say("Not signed in: a crash isn't reported")
 
 
 ## Signing in to send bug reports ([ReportPass]), and how hard to shake for one. Without having signed in there is no shaking.
 func _add_reports() -> void:
 	if _bugs.has_pass():
-		_say("Bug reports and ideas: on. Shake the phone to send one")
+		_say("Bug reports and ideas: on. Shake the phone to send one. If the game crashes it sends a report by itself")
 		_slider("Shake the phone this hard to report something (0 = never)", 0.0, 4.0, 0.25, _settings.shake_force, func(v: float) -> void: _settings.shake_force = v, "g")
 		if DevTools.on():
 			_say("You have the dev tools: MENU in the game, from the next time you open one")
-		_button("Sign out on this phone", func() -> void:
+		_button("Sign out on this phone", func(_b: Button) -> void:
 			_bugs.sign_out()
 			rebuild()
 		)
@@ -127,13 +157,13 @@ func _add_reports() -> void:
 	var unfinished := ReportPass.unfinished()
 	if unfinished == "":
 		_say("Bug reports and ideas: off. Sign in to send them by shaking the phone")
-		_button("Sign in", func() -> void:
+		_button("Sign in", func(_b: Button) -> void:
 			_bugs.begin_sign_in()
 			rebuild()
 		)
 		return
 	_say("Your letters are %s. The page in the browser asks whether they are the same. Come back here when you are done." % ReportPass.code(unfinished))
-	_button("Open the sign-in page", func() -> void:
+	_button("Open the sign-in page", func(_b: Button) -> void:
 		# From now on there is time again. If that had run out there are new letters to look at first.
 		if _bugs.begin_sign_in() == ReportPass.code(unfinished):
 			_bugs.open_sign_in_page()
@@ -142,18 +172,20 @@ func _add_reports() -> void:
 	)
 
 
-func _say(text: String) -> void:
+func _say(text: String) -> Label:
 	var line := Label.new()
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.text = text
 	_col.add_child(line)
+	return line
 
 
+## [param action]: func(button: Button).
 func _button(title: String, action: Callable) -> void:
 	var b := BugReportView.button(title, Color.html("#333c57"), Color.html("#f4f4f4"), _ui_scale, func() -> void: pass)
 	b.custom_minimum_size = Vector2(0, 56 * _ui_scale)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_col.add_child(TouchControls.TapArea.new(b, _ui_scale, action))
+	_col.add_child(TouchControls.TapArea.new(b, _ui_scale, action.bind(b)))
 
 
 func _toggle(title: String, start: bool, set_to: Callable) -> void:
