@@ -148,7 +148,7 @@ func _draw() -> void:
 	var is_chest := _talk.who == "chest"
 	var w := minf(WIDE * u, _safe.size.x - 8.0 * u)
 	var chars := int((w / u - PAD * 3.0 - FACE) / (_font.width + 1))
-	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story["child" if _talk.who == "child" else "npc"])
+	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story[_talk.who if _talk.who in ["child", "hunter"] else "npc"])
 	var title := title_lines(called, chars)
 	var above := 4.0 + title.size() * LINE
 	_parts = parts_of(PixelText.wrap(_talk.text(), chars), maxi(LEAST_LINES, floori((_safe.size.y * SHARE / u - PAD * 2.0 - 8.0 - above) / LINE)))

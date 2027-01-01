@@ -424,7 +424,8 @@ func shot_dir() -> Vector2:
 	var target := shot_target()
 	if target != null:
 		return Vector2(target.x - player.x, target.y - player.y).normalized()
-	return _shot_base()
+	var pack := mission.hunter.target(self) if _shot_aim == Vector2.ZERO and _tuning.auto_aim else Vector2.INF
+	return (pack - Vector2(player.x, player.y + 4.0)).normalized() if pack != Vector2.INF else _shot_base()
 
 
 func _shot_base() -> Vector2:
@@ -446,6 +447,7 @@ func _shoot(level: int) -> void:
 			level = charge_levels()
 			note("skill", "rolling_shot")
 	note("attack", "shot %d" % level)
+	mission.hunter.shot(self)
 	sound("shoot")
 	var dir := shot_dir()
 	var a := Actors.Arrow.new(p.x, p.y + 4.0, dir, weapon.arrow_speed * skills.more("long_eye"), shot_range())
@@ -580,6 +582,9 @@ func _update_arrows(dt: float) -> void:
 				break
 			a.x = nx
 			a.y = ny
+			if mission.hunter.struck(self, Vector2(nx, ny)):
+				_end_arrow(a)
+				break
 			for e: Actors.Enemy in enemies:
 				if e.aloft() or a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
 					continue

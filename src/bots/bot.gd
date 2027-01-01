@@ -55,6 +55,8 @@ class Look:
 var skill: BotSkill
 var learning: BotLearning
 var style: BotSkill.Style
+## It fights with a bow as well: by its style, or since the hunter gave it one.
+var _has_bow: bool = false
 ## What it is doing, for the log: "fight", "heal", or what [member BotGuide.aim] says.
 var doing: String = ""
 var _view: Vector2
@@ -99,6 +101,7 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 	learning = BotLearning.new(how, armed, pace)
 	skill = learning.skill()
 	style = armed
+	_has_bow = armed.bow
 	_view = view_tiles * T
 	_rate = rate
 	_rng.seed = seed_value
@@ -176,6 +179,12 @@ func learn(w: GameWorld, r: PlayLog.Row) -> bool:
 				return false
 			var shown := str(BotLearning.TIPS.get(r.what, ""))
 			return shown != "" and learning.told(shown, r.t)
+		"gift":
+			if r.what == "bow":
+				# The hunter says to take it in hand.
+				_has_bow = true
+				learning.meet_bow()
+				return learning.told(BotLearning.SWAP, r.t)
 		"swap":
 			return learning.saw(BotLearning.SWAP, r.t, _rng)
 		"attack":
@@ -277,11 +286,11 @@ func _think(w: GameWorld) -> void:
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
 		return
-	if _is_with_neighbor(w) or _is_with_pet(w):
+	if _is_with_neighbor(w) or _is_shooting_pack(w) or _is_with_pet(w):
 		return
 	doing = _guide.aim
 	_let_go(w)
-	if style.bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
+	if _has_bow and style.melee and not learning.knows(BotLearning.SWAP) and _rng.randf() < skill.think * skill.learns / CURIOUS:
 		# Nothing going on: what does that button do?
 		_controls.acts |= HeroControls.SWAP
 	var way := _around_warnings(w, _guide.way(w), l, moved)
@@ -311,7 +320,7 @@ func _talk(w: GameWorld) -> void:
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)
-	if n > 0 and _is_searching(w):
+	if n > 0 and _is_searching(w) and w.mission.talk.who != "hunter":
 		# Heard it all.
 		_controls.stat = n - 1
 
@@ -330,11 +339,35 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "sign" and _knows_sign:
+	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.hunter_has_news(w) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
 	_controls.acts |= HeroControls.PRESS
+	return true
+
+
+## The hunter waits for a shot at the pack: takes the bow in hand and shoots.
+func _is_shooting_pack(w: GameWorld) -> bool:
+	var camp := w.mission.hunter
+	if not camp.waits or camp.is_down or not camp.is_here(w):
+		return false
+	doing = "lesson"
+	_let_go(w)
+	_want = Vector2.ZERO
+	if w.player.cooldown > 0.0 or not _later.is_empty() or _step < _tap_at:
+		return true
+	if not w.weapon.ranged:
+		if not w.gear.has_bow():
+			return false
+		_controls.acts |= HeroControls.SWAP
+		_tap_at = _step + _steps(0.6)
+		return true
+	var to := camp.pack_at(w) - Vector2(w.player.x, w.player.y)
+	if camp.target(w) == Vector2.INF:
+		_steer(to.normalized())
+	elif w.arrows_left > 0:
+		_shoot(w, to, to.length())
 	return true
 
 
@@ -541,7 +574,7 @@ func _pickup(w: GameWorld, calm: bool) -> Vector2:
 	var best := Vector2.ZERO
 	var best_d := INF
 	for k: Actors.Pickup in w.pickups:
-		var wanted := (k.def.heal > 0 and hurt and (calm or low)) or (k.def.arrows > 0 and calm and style.bow and w.arrows_left < w.quiver_size()) or (k.def.weapon != "" and w.weapon.unarmed)
+		var wanted := (k.def.heal > 0 and hurt and (calm or low)) or (k.def.arrows > 0 and calm and _has_bow and w.arrows_left < w.quiver_size()) or (k.def.weapon != "" and w.weapon.unarmed)
 		var to := Vector2(k.x - w.player.x, k.y - w.player.y)
 		if not wanted or absf(to.x) > _view.x or absf(to.y) > _view.y or to.length() >= best_d:
 			continue
@@ -711,7 +744,7 @@ func _slips(feature: String) -> bool:
 func _choose_weapon(w: GameWorld, far: float, armored: bool) -> void:
 	var bow := w.weapon.ranged
 	var want := bow
-	if not style.bow or w.arrows_left <= 0 or (armored and style.melee):
+	if not _has_bow or w.arrows_left <= 0 or (armored and style.melee):
 		want = false
 	elif not style.melee or style.id == "bow":
 		want = true

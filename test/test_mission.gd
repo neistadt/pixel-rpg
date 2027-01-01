@@ -352,7 +352,7 @@ func test_the_shield_comes_with_a_lesson() -> void:
 	check(w.mission.lesson, "the lesson")
 	w.update(DT)
 	var to := w.quests.mark(w)
-	check(to != null and to.kind == "spot" and to.place.tile == w.map.home.arena(), "a cross on the map")
+	check(to != null and to.kind == "spot" and to.place.tile == w.map.home.hunter, "a cross on the map, at the hunter's camp")
 	# Looking away: they are told off, and nothing is hurt.
 	w.player.aim = Vector2.UP
 	_run(w, 3.0)
@@ -367,9 +367,9 @@ func test_the_shield_comes_with_a_lesson() -> void:
 	_read(w)
 	eq(w.mission.quest.stage, "search")
 	check(not w.mission.lesson, "the lesson is over")
-	eq(w.mission.goal(w), "ruins")
+	eq(w.mission.goal(w), "hunter")
 	var kinds := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
-	for row: String in ["talk offer", "mission shield old_shield", "mission marked ruins", "lesson blocked", "lesson missed"]:
+	for row: String in ["talk offer", "mission shield old_shield", "mission marked hunter", "lesson blocked", "lesson missed"]:
 		check(kinds.has(row), "logged: " + row)
 	# And another one if they like.
 	_tap(w)
@@ -397,7 +397,7 @@ func _accept_armed(on_arm: bool) -> GameWorld:
 	_accept(w)
 	eq(w.mission.talk.ids, ["train", "no_training"] as Array[String], "asks if they want to train")
 	check(not w.gear.items().has(Mission.SHIELD), "no shield as a gift")
-	eq([w.mission.quest.stage, w.mission.goal(w)], ["search", "ruins"], "the quest goes on whatever they say")
+	eq([w.mission.quest.stage, w.mission.goal(w)], ["search", "hunter"], "the quest goes on whatever they say")
 	return w
 
 
@@ -410,7 +410,7 @@ func test_whoever_has_a_shield_is_asked_to_train() -> void:
 	_answer(w, "no_training")
 	_read(w)
 	check(w.mission.talk == null and not w.mission.lesson, "no lesson")
-	eq(w.mission.goal(w), "ruins")
+	eq(w.mission.goal(w), "hunter")
 
 
 func test_a_shield_in_the_bag_has_to_be_put_on_to_train() -> void:
@@ -1132,3 +1132,140 @@ func test_without_a_town_nobody_speaks_of_one() -> void:
 func test_ways_have_names() -> void:
 	eq([Mission.way_to(Vector2i.ZERO, Vector2i(9, 1)), Mission.way_to(Vector2i.ZERO, Vector2i(-5, 5)), Mission.way_to(Vector2i.ZERO, Vector2i(0, -5)), Mission.way_to(Vector2i.ZERO, Vector2i(6, -5))],
 		["east", "north-west", "south", "south-east"])
+
+
+# ------------------------------------------------------------------ the hunter
+
+func test_there_is_room_for_the_hunter_on_the_way() -> void:
+	for s: int in [911, 3, 21, 50]:
+		var store := _store(s)
+		var home := store.start_home()
+		check(home.has_camp(), "world %d: a camp" % s)
+		if not home.has_camp():
+			continue
+		var whole := Vector2(home.person).distance_to(home.arena())
+		var far := maxf(Vector2(home.person).distance_to(home.hunter), Vector2(home.arena()).distance_to(home.hunter))
+		check(far < whole * 0.85, "world %d: about halfway (%d of %d)" % [s, far, whole])
+		check(not Homestead.way_on_foot(store, home.road[-1], home.hunter + Vector2i(0, -2), 3.0).is_empty(), "world %d: one can walk there" % s)
+		check(not home.camp_area().grow(2).intersects(home.yard_area()) and not home.camp_area().grow(2).intersects(home.ruins_area()), "apart")
+		check(home.is_quiet(home.hunter) and home.reserves(home.camp_area()), "nothing else settles there")
+		var bytes := Homestead.from_bytes(home.to_bytes())
+		eq(bytes.camp, home.camp, "kept with the world")
+		# One from before there was a hunter gets the same.
+		var old: Array = bytes_to_var(home.to_bytes())
+		var before := Homestead.from_bytes(var_to_bytes(old.slice(0, 7)))
+		check(not before.knows_camp, "not looked for yet")
+
+
+## With the hero beside the hunter, sent there by the neighbor.
+func _at_camp(stage: String = "search", bow: bool = false) -> GameWorld:
+	var store := _store(911)
+	var home := store.start_home()
+	var w := _game(store, "human", home.hunter + Vector2i(0, -2) - home.person)
+	if bow:
+		w.gear.find(w, "bow")
+	w.mission.quest.stage = stage
+	if stage == "search":
+		w.mission.quest.marked.append("hunter")
+	w.update(DT)
+	return w
+
+
+func _shoot_pack(w: GameWorld) -> void:
+	if not w.weapon.ranged:
+		w.gear.swap_set()
+		w.gear.give_to(w)
+	w.player.cooldown = 0.0
+	_tap(w)
+	_run(w, 2.0)
+
+
+func test_the_hunter_gives_the_bow_and_marks_the_ruins() -> void:
+	var w := _at_camp()
+	eq(w.mission.goal(w), "hunter")
+	check(w.mission.near(w) == "hunter" and w.mission.hunter_has_news(w), "has something to say")
+	_tap(w)
+	_answer(w, "shoot")
+	_read(w)
+	check(w.mission.talk == null and w.mission.hunter.waits, "waits for the shot")
+	check(w.weapon.id == "short_sword" and w.gear.has_bow() and w.arrows_equipped, "the sword stays in hand, the bow is carried, with arrows")
+	_run(w, HunterCamp.REMINDS + 0.5)
+	check((w.mission.story["hunter_swap"] as Array).has(w.mission.bark), "says to take the bow")
+	# Looking elsewhere: the shot finds it all the same.
+	w.player.aim = Vector2.DOWN
+	_shoot_pack(w)
+	check(w.mission.hunter.is_down and w.mission.talk != null and w.mission.talk.who == "hunter", "down it comes")
+	_read(w)
+	eq(w.mission.goal(w), "ruins")
+	eq(w.quests.mark(w).place.tile, w.map.home.arena())
+	check(not w.mission.hunter_has_news(w), "nothing new")
+	var kinds := w.play_log.rows.map(func(r: PlayLog.Row) -> String: return r.kind + " " + r.what)
+	for row: String in ["hunter met search", "gift bow", "hunter asks", "hunter pack down", "mission marked ruins"]:
+		check(kinds.has(row), "logged: " + row)
+	var again := _at_camp()
+	again.mission.apply_dict(w.mission.to_dict())
+	check(again.mission.hunter.is_down and again.mission.goal(again) == "ruins", "saved")
+
+
+func test_whoever_has_a_bow_gets_none_from_the_hunter() -> void:
+	var w := _at_camp("search", true)
+	_tap(w)
+	_answer(w, "shoot_own")
+	_read(w)
+	eq(w.gear.items().count("bow"), 1)
+	check(w.arrows_equipped and w.mission.hunter.waits, "arrows, to shoot with")
+
+
+func test_a_sword_does_not_reach_the_pack() -> void:
+	var w := _at_camp()
+	var pack := w.mission.hunter.pack_at(w)
+	w.player.x = pack.x
+	w.player.y = pack.y - 26.0
+	_tap(w)
+	_run(w, 0.5)
+	check(not w.mission.hunter.is_down, "too high")
+
+
+func test_whoever_leaves_the_hunter_keeps_the_bow() -> void:
+	var w := _at_camp()
+	_tap(w)
+	_answer(w, "shoot")
+	_read(w)
+	w.player.y -= HunterCamp.LEAVES
+	_run(w, 0.1)
+	check(not w.mission.hunter.waits and w.gear.has_bow(), "gone, with the bow")
+	eq(w.mission.goal(w), "hunter", "still to do")
+	w.player.y += HunterCamp.LEAVES
+	_run(w, 0.1)
+	_tap(w)
+	check((w.mission.story["hunter_again"] as Array).has(w.mission.talk.text()), "asks again")
+	_read(w)
+	check(w.mission.hunter.waits, "waits again")
+
+
+func test_the_hunter_can_be_met_before_the_neighbor() -> void:
+	var w := _at_camp("new")
+	_tap(w)
+	_answer(w, "shoot")
+	_read(w)
+	_shoot_pack(w)
+	_read(w)
+	check(w.mission.hunter.is_down and not w.mission.quest.marked.has("ruins"), "no errand, no cross")
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "hunter")
+	check(w.mission.goal(w) == "hunter" and w.mission.hunter_has_news(w), "but now they can tell")
+	w.player.cooldown = 0.0
+	_tap(w)
+	_read(w)
+	eq(w.mission.goal(w), "ruins")
+
+
+func test_games_from_before_the_hunter_go_on_to_the_ruins() -> void:
+	var w := _at_camp()
+	w.mission.quest.marked.assign(["home", "ruins"])
+	eq(w.mission.goal(w), "ruins")
+	w.mission.quest.marked.assign(["home", "hunter"])
+	w.player.x += (w.map.home.arena().x - w.map.home.hunter.x) * GridPhysics.TILE
+	w.player.y += (w.map.home.arena().y - w.map.home.hunter.y) * GridPhysics.TILE
+	_run(w, 1.0)
+	eq(w.mission.goal(w), "ruins", "also for those who find them alone")

@@ -4,12 +4,13 @@
   "id": "first_mission",
   "title": "title",
   "start": "new",
-  "places": ["home", "ruins"],
-  "facts": ["reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
+  "places": ["home", "hunter", "ruins"],
+  "facts": ["hunter_asked", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
     "search": {"goals": [
+      {"at": "hunter", "text": "goal_hunter", "until": [{"fact": ["ruins_known", "pet_friend"]}]},
       {"at": "ruins", "text": "goal_find", "until": [{"fact": "pet_friend"}]},
       {"at": "home", "text": "goal_home", "mark": "turn_in", "until": [{"fact": "pet_home"}]},
       {"at": "home", "text": "goal_tell", "mark": "turn_in"}
@@ -33,13 +34,13 @@
         "hello_led": {"lines": ["led", "hello"], "choices": "hello"},
         "fine": {"lines": ["fine"], "choices": [{"say": "storm", "goto": "storm"}]},
         "storm": {"lines": ["storm"], "choices": [{"say": "what_happened", "do": [{"stage": "asked"}], "goto": "loss"}]},
-        "loss": {"lines": ["loss"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "ruins"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
-        "lore": {"lines": ["lore"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "ruins"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "not_now", "goto": "no"}]},
+        "loss": {"lines": ["loss"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
+        "lore": {"lines": ["lore"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "not_now", "goto": "no"}]},
         "no": {"lines": ["no"]},
         "asked_again": {"lines": [{"next": "again"}], "choices": "loss"},
         "accepted": {
           "lines": ["thanks", "shield", "mark", "jumpy", "teach"],
-          "do": [{"give": "old_shield"}, {"mark": "ruins"}, {"stage": "search"}, {"start": "lesson"}]
+          "do": [{"give": "old_shield"}, {"mark": "hunter"}, {"stage": "search"}, {"start": "lesson"}]
         },
         "armed": {
           "lines": ["thanks", "mark", "jumpy", "own_shield"],
@@ -49,10 +50,11 @@
         "trusts": {"lines": ["trusts", "promise", "bye"]},
         "searching": {
           "lines": [{"next": "again"}],
-          "choices": [{"say": "where", "goto": "where"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met_searching"}, {"say": "bye", "goto": "bye"}]
+          "choices": [{"say": "where", "when": [{"fact": "ruins_known"}], "goto": "where"}, {"say": "where", "goto": "where_hunter"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met_searching"}, {"say": "bye", "goto": "bye"}]
         },
         "met_searching": {"lines": ["met"], "choices": "searching"},
         "where": {"lines": ["where"], "choices": "searching"},
+        "where_hunter": {"lines": ["where_hunter"], "choices": "searching"},
         "more": {"lines": [{"next": "more"}], "choices": "searching"},
         "practice": {"lines": ["teach"], "do": [{"start": "lesson"}]},
         "bye": {"lines": ["bye"]},
@@ -80,6 +82,34 @@
         "follow": {"lines": ["child_follow"], "do": [{"start": "lead"}]},
         "hopes": {"lines": [{"next": "child_hopes"}]},
         "together": {"lines": [{"next": "child_together"}]}
+      }
+    },
+    "hunter": {
+      "speaker": "hunter",
+      "entries": [
+        {"when": [{"fact": "pack_down"}, {"stage": "search"}, {"not": {"fact": ["ruins_known", "pet_friend"]}}], "goto": "way", "news": true},
+        {"when": [{"fact": "pack_down"}], "goto": "after"},
+        {"when": [{"fact": "hunter_asked"}], "goto": "again", "news": true},
+        {"when": [{"has": "bow"}], "goto": "hello_own", "news": true},
+        {"goto": "hello", "news": true}
+      ],
+      "nodes": {
+        "hello": {"lines": ["hunter_hello", "hunter_arm", "hunter_pack"], "choices": [{"say": "shoot", "do": [{"give": "bow"}, {"give": "arrows"}, {"fact": "hunter_asked"}], "goto": "bow"}, {"say": "not_yet", "goto": "later"}]},
+        "hello_own": {"lines": ["hunter_hello", "hunter_arm", "hunter_own"], "choices": [{"say": "shoot_own", "do": [{"give": "arrows"}, {"fact": "hunter_asked"}], "goto": "ready"}, {"say": "not_yet", "goto": "later"}]},
+        "bow": {"lines": ["hunter_bow"], "do": [{"start": "shooting"}]},
+        "ready": {"lines": ["hunter_ready"], "do": [{"start": "shooting"}]},
+        "again": {"lines": [{"next": "hunter_again"}], "do": [{"start": "shooting"}]},
+        "later": {"lines": [{"next": "hunter_later"}]},
+        "way": {"lines": ["hunter_heard", "hunter_way"], "do": [{"mark": "ruins"}]},
+        "after": {"lines": [{"next": "hunter_after"}]}
+      }
+    },
+    "shooting": {
+      "speaker": "hunter",
+      "entries": [{"when": [{"stage": "search"}, {"not": {"fact": ["ruins_known", "pet_friend"]}}], "goto": "down_way"}, {"goto": "down"}],
+      "nodes": {
+        "down_way": {"lines": ["hunter_down", "hunter_heard", "hunter_way"], "do": [{"mark": "ruins"}]},
+        "down": {"lines": ["hunter_down"]}
       }
     },
     "woken": {

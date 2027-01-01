@@ -158,9 +158,9 @@ func _is_so(w: GameWorld, kind: String, id: String) -> bool:
 		"wears":
 			return w.gear != null and (w.gear.shield_equipped() if id == "shield" else w.gear.is_armored())
 		"has":
-			return w.gear != null and w.gear.has_any("Shield")
+			return w.gear != null and (w.gear.has_any("Shield") if id == "shield" else w.gear.owns_bow())
 		"holds":
-			return w.has_shield()
+			return w.has_shield() if id == "shield" else w.weapon.ranged
 		"left":
 			return int(told.get(id, 0)) < _list(id).size()
 		"knows":
@@ -307,12 +307,23 @@ func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
 				w.acquaintances.meet(w, _circle(), _circle())
 
 
-## A shield or armor. Whoever found something on the way keeps that.
+## A shield, armor, a weapon or arrows. Whoever found something on the way keeps that.
 func _give(w: GameWorld, id: String) -> void:
 	if w.gear == null:
 		return
 	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
 	var kind := w.gear.kind_of(id)
+	if kind == Equipment.WEAPON or kind == "Quiver":
+		# One of each way to fight is enough.
+		if w.gear.owns_bow() if (w.gear.item(id) is WeaponDef and (w.gear.item(id) as WeaponDef).ranged) else w.gear.has_any("Quiver"):
+			w.note("gift", "kept own instead of " + id)
+			return
+		if not w.gear.find(w, id):
+			push_error("Quest gives '%s', which isn't there" % id)
+			return
+		w.sound("pickup")
+		w.note("gift", id)
+		return
 	# Worn or in the bag.
 	if w.gear.has_any(kind):
 		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.kind_of(i) == kind)
