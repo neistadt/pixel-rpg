@@ -195,8 +195,9 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   to keep pointing at its last build for phones that haven't got it yet. The pass for bug reports isn't handed over: players sign in again.
 - Two versions of every build: the APK from GitHub updates itself; the `.aab` is for Google Play (export preset "Google Play", feature
   `play`, plugin flavor `play`), without update button, bot runs and the permission to install apps, which Play forbids (issue #1).
-  `scripts/check_play_bundle.sh` fails the build if that slips in. Same package, key and build number, so either installs over the other as
-  long as the number goes up. `scripts/screenshot.sh ... --title --from-play` shows its title. Uploading is by hand, in the Play Console.
+  `scripts/check_play_bundle.sh` fails the build if that slips in. Google signs what it hands out with its own key (David, Jan 1: the
+  default, no export of ours), and ours is only the upload key. So neither version installs over the other: switching means uninstalling,
+  which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title. Uploading is by hand, in the Play Console.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
   the previous build to `new-app.json` (`notes`, last 20 builds), and the title screen lists
   every build newer than the installed one under the update button (a right-hand column in
@@ -238,15 +239,14 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 - Android package `com.indigosquall.faethorne` (until Dec 31, 2026 `com.neistadt.pixelrpg`), signed with a permanent dev key (alias
   `pixelrpg`). GitHub Secrets: `SIGNING_KEYSTORE_BASE64`, `SIGNING_PASSWORD`. A backup of the
   keystore and its password is in David's Google Drive folder "Pixel RPG". Never commit
-  keys. Make a fresh upload key on a real computer before the first Play release.
+  keys. It is the upload key for Google Play too, so every `.aab` has to be signed with it.
 - Old side-by-side test app "Pixel RPG (Godot)" (`com.neistadt.pixelrpg.godot`, releases
   `godot-3`/`godot-4`) is obsolete and can be uninstalled.
 
 ## Open items
 
-- Google Play, invite only (David, Dec 31): the internal testing track, for his nephews. Open: his Play Console account, handing Google
-  today's signing key when the app is created there (a new one would cut the way between both versions and the saved games), the first
-  upload by hand, then one button to send a build. Play's In-App Updates API can replace the update button later.
+- Google Play, invite only (David, Dec 31): the internal testing track, for his nephews. His Play
+  Console account and the app there exist since Jan 1. Open: the first upload by hand, the testers, then one button to send a build. Play's In-App Updates API can replace the update button later.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
 - Chunks (Dec 20): outdoor ground is baked in 32x32-cell chunks near the camera
