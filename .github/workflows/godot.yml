@@ -19,8 +19,6 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      number: ${{ steps.number.outputs.number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,11 +54,9 @@ jobs:
       # Builds are numbered from 1000 so they sort after the old libGDX builds (build-1..9),
       # which lets the libGDX app's updater install the Godot version in place.
       - name: Stamp build number and time
-        id: number
         run: |
           BUILD=$((1000 + ${{ github.run_number }}))
           echo "BUILD=$BUILD" >> "$GITHUB_ENV"
-          echo "number=$BUILD" >> "$GITHUB_OUTPUT"
           echo "{\"build\": $BUILD, \"time\": $(date +%s)}" > build_info.json
           sed -i "s/^version\/code=.*/version\/code=$BUILD/" export_presets.cfg
           sed -i "s/^version\/name=.*/version\/name=\"0.2.$BUILD\"/" export_presets.cfg
@@ -179,8 +175,8 @@ jobs:
           body: |
             ${{ github.event.head_commit.message }}
 
-            Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. Install the APK below, or tap Update in the app.
-            The .aab is the same game for Google Play, to upload in the Play Console.
+            Signed Godot build ${{ env.BUILD }} from ${{ github.sha }}. The APK below is Faethorne Test, the red app that installs next to the one from Google Play; it also gets this with its update button.
+            The .aab is the same game for Google Play.
           files: |
             build/faethorne-build-${{ env.BUILD }}.apk
             build/faethorne-build-${{ env.BUILD }}.aab
@@ -194,9 +190,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           url="https://github.com/${{ github.repository }}/releases/download/build-$BUILD/faethorne-build-$BUILD.apk"
-          printf '{"build": %d, "apk_url": "%s", "sha": "%s", "package": "com.indigosquall.faethorne", "name": "FAETHORNE", "notes": []}\n' "$BUILD" "$url" "${{ github.sha }}" > build/new-app.json
+          printf '{"build": %d, "apk_url": "%s", "sha": "%s", "package": "com.indigosquall.faethorne.test", "name": "FAETHORNE TEST", "notes": []}\n' "$BUILD" "$url" "${{ github.sha }}" > build/new-app.json
           # Update notes: the merged PR titles since the previous build, chained onto the
-          # previous one's notes (last 20 builds), so the title screen can list what
+          # previous one's notes (last 60 builds), so the title screen can list what
           # changed since whatever build the phone has.
           old=build/previous.json
           if ! gh release download latest-build --pattern new-app.json --output "$old" 2>/dev/null; then
@@ -210,7 +206,7 @@ jobs:
           fi
           jq --argjson build "$BUILD" --rawfile changes build/changes.txt --slurpfile old "$old" \
             '.notes = ([{build: $build, changes: ($changes | split("\n") | map(select(length > 0)))}]
-              + (($old[0].notes // []) | map(select(.build < $build))))[:20]' \
+              + (($old[0].notes // []) | map(select(.build < $build))))[:60]' \
             build/new-app.json > build/new-app.tmp && mv build/new-app.tmp build/new-app.json
           cat build/new-app.json
           if ! gh release view latest-build >/dev/null 2>&1; then
@@ -218,13 +214,3 @@ jobs:
               --title "Latest build pointer" --notes "new-app.json points the in-app updater at the newest build-N release."
           fi
           gh release upload latest-build build/new-app.json --clobber
-
-  # Each build of main goes to the testers on Google Play by itself (David, Jan 1).
-  play:
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    uses: ./.github/workflows/play.yml
-    with:
-      build: ${{ needs.build.outputs.number }}
-    secrets:
-      PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}

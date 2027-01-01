@@ -5,6 +5,9 @@ extends PixelScreen
 
 signal back_requested
 
+## Which build is on Google Play: written by play.yml when it sends one.
+const ON_PLAY := "https://github.com/neistadt/pixel-rpg/releases/download/latest-build/on-play.json"
+
 const HEADING := "WHAT'S NEW"
 ## In font pixels: the widest the text gets, around it, a line, and between two changes and two days.
 const WIDE := 230.0
@@ -18,8 +21,13 @@ const GLIDE := 0.03
 ## The changes up to this build were read before.
 var seen: int = 0
 var news: WhatsNew = null
+## Dev screenshots: the build on Google Play (-1 = ask).
+static var on_play_override: int = -1
 
 var c_read := Color.html("#b8c4d6")
+## In the red test app only (David, Jan 1): how far Google Play is behind, and its lines.
+var _behind: String = ""
+var _behind_lines: PackedStringArray = PackedStringArray()
 var _window: Control
 var _text: Node2D
 ## The screen it was laid out for.
@@ -56,7 +64,25 @@ func _ready() -> void:
 	_window.clip_contents = true
 	_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_window)
+	if on_play_override >= 0:
+		_behind = news.behind(on_play_override)
+	elif TitleView.is_test:
+		_ask_about_play()
 	_lay_out()
+
+
+func _ask_about_play() -> void:
+	_behind = "Google Play: checking..."
+	var http := HTTPRequest.new()
+	http.timeout = 15.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+		var is_there := result == HTTPRequest.RESULT_SUCCESS and code == 200
+		_behind = news.behind(int(PixelAssets.parse_json(body.get_string_from_utf8()).get("build", 0)) if is_there else 0)
+		_lay_out()
+	)
+	if http.request(ON_PLAY, PackedStringArray(["User-Agent: pixel-rpg-updater"])) != OK:
+		_behind = news.behind(0)
 
 
 func _process(delta: float) -> void:
@@ -86,7 +112,8 @@ func _lay_out() -> void:
 	_window.add_child(_text)
 	_high = _write(int(wide / u / (_font.width + 1))) * u
 	# Heading, text and the button, no higher than the text needs.
-	var head := (_font.height * 2.0 + PAD) * u
+	_behind_lines = PixelText.wrap(_behind, int(wide / u / (_font.width + 1))) if _behind != "" else PackedStringArray()
+	var head := (_font.height * 2.0 + PAD + (_behind_lines.size() * LINE + BETWEEN if _behind != "" else 0.0)) * u
 	var foot := (PAD + _font.height + 6.0) * u
 	var high := minf(_high, safe.size.y - PAD * 2.0 * u - head - foot)
 	var top := floorf(safe.get_center().y - (head + high + foot) / 2.0)
@@ -166,6 +193,10 @@ func _draw() -> void:
 	var at := Vector2(floorf(inside.get_center().x - PixelText.width(_font, HEADING) * u), inside.position.y)
 	PixelText.draw(self, _font, HEADING, at + Vector2.ONE * 2.0 * u, 2.0 * u, c_shadow)
 	PixelText.draw(self, _font, HEADING, at, 2.0 * u, c_gold)
+	var below := inside.position.y + (_font.height * 2.0 + PAD) * u
+	for line: String in _behind_lines:
+		PixelText.draw(self, _font, line, Vector2(floorf(inside.get_center().x - PixelText.width(_font, line) * u / 2.0), below), u, c_white)
+		below += LINE * u
 	if _high > _window.size.y:
 		# How far down it is, in the edge beside the text.
 		var bar := Rect2(inside.end.x + 3.0 * u, _window.position.y, 2.0 * u, _window.size.y)

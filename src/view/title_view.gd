@@ -17,6 +17,8 @@ signal whats_new_requested(seen: int)
 
 ## The version from Google Play is updated by Play: it has no update button and no recorded bot runs.
 static var from_play: bool = OS.has_feature("play")
+## Faethorne Test, the red app from GitHub that David plays first (Jan 1).
+static var is_test: bool = OS.has_feature("test")
 
 ## A small file CI rewrites on every main build. Plain release downloads are not rate
 ## limited, unlike the GitHub API (60 requests an hour per IP without a token).
@@ -57,7 +59,7 @@ func _ready() -> void:
 	_games = SavedGame.all()
 	var info: Dictionary = PixelAssets.parse_json(PixelAssets.read_text("res://build_info.json"))
 	_build_number = int(info.get("build", 0)) if build_override < 0 else build_override
-	_footer = "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
+	_footer = ("TEST " if is_test else "") + "BUILD %d - %s" % [_build_number, _format_time(int(info.get("time", 0)))] if _build_number > 0 else "DEV BUILD"
 	_load_whats_new(WhatsNew.load_own())
 	_http = HTTPRequest.new()
 	add_child(_http)

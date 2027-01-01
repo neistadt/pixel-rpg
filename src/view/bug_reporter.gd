@@ -208,6 +208,7 @@ func write_idea(title: String, words: String, with_picture: bool) -> BugReport:
 func _facts(game: GameView) -> Dictionary:
 	return {
 		"Build": build_number(),
+		"App": BugReport.app(),
 		"World": "seed %d" % game.world_seed() if game != null and game.world() != null else BugReport.last_world(),
 		"Device": device(),
 		"Screen": "%s (%s)" % [str(DisplayServer.window_get_size()), _name_of(game)],

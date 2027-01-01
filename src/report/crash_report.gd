@@ -53,7 +53,7 @@ static func write(ended: AppCrashReport, trace_of: Callable, build_now: int, pla
 	var kept := PlayBackup.read(crash.pid, play)
 	var facts := {
 		"Build": str(build) if build > 0 else "not known, reported by %d" % build_now,
-		"Device": ended.device, "Crashed": Time.get_datetime_string_from_unix_time(crash.time / 1000, true) + " UTC",
+		"App": BugReport.app(), "Device": ended.device, "Crashed": Time.get_datetime_string_from_unix_time(crash.time / 1000, true) + " UTC",
 	}
 	var along: Dictionary[String, PackedByteArray] = {"crash.txt": _whole_text(ended, crash, trace, trace_of, build_now).to_utf8_buffer(), "log.txt": log_text}
 	var rows: Array[PlayLog.Row] = []

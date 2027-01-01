@@ -67,12 +67,19 @@ def notes_since(manifest, there, build):
     return "\n".join([*lines, MORE])
 
 
+def remember(build):
+    """For play.yml, which publishes it: what the testers have now."""
+    with open("on-play.json", "w") as file:
+        json.dump({"build": build}, file)
+
+
 def send(token, bundle, build, manifest, status):
     app = f"{GOOGLE}/androidpublisher/v3/applications/{PACKAGE}/edits"
     edit = f"{app}/{ask('POST', app, b'{}', token=token)['id']}"
     releases = ask("GET", f"{edit}/tracks/{TRACK}", token=token).get("releases", [])
     there = max((int(code) for r in releases if r.get("status") == "completed" for code in r.get("versionCodes", [])), default=0)
     if there >= build:
+        remember(there)
         print(f"Nothing sent: build {there} is on Google Play already, and a phone never goes back to {build}.")
         sys.exit()
     have = [b["versionCode"] for b in ask("GET", f"{edit}/bundles", token=token).get("bundles", [])]
@@ -90,6 +97,7 @@ def send(token, bundle, build, manifest, status):
     beside = [r for r in releases if r.get("status") == "completed"] if status == "draft" else []
     ask("PUT", f"{edit}/tracks/{TRACK}", json.dumps({"track": TRACK, "releases": [release, *beside]}).encode(), token=token)
     ask("POST", f"{edit}:commit", token=token)
+    remember(build if status == "completed" else there)
     return notes
 
 
