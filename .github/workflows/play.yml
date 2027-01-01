@@ -1,7 +1,15 @@
 name: Send to Google Play
 
-# By hand only, so that the testers get a build when David says so: Actions > Send to Google Play > Run workflow.
+# Every build of main goes to the testers (godot.yml calls this). By hand: Actions > Send to Google Play > Run workflow.
 on:
+  workflow_call:
+    inputs:
+      build:
+        type: string
+        required: true
+    secrets:
+      PLAY_SERVICE_ACCOUNT:
+        required: true
   workflow_dispatch:
     inputs:
       build:
@@ -11,6 +19,7 @@ on:
 permissions:
   contents: read
 
+# One at a time. Of those that wait only the newest goes, with the notes of them all.
 concurrency: play
 
 jobs:

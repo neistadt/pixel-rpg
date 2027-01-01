@@ -73,7 +73,8 @@ def send(token, bundle, build, manifest, status):
     releases = ask("GET", f"{edit}/tracks/{TRACK}", token=token).get("releases", [])
     there = max((int(code) for r in releases if r.get("status") == "completed" for code in r.get("versionCodes", [])), default=0)
     if there >= build:
-        sys.exit(f"Build {there} is on Google Play already; a phone never goes back to {build}.")
+        print(f"Nothing sent: build {there} is on Google Play already, and a phone never goes back to {build}.")
+        sys.exit()
     have = [b["versionCode"] for b in ask("GET", f"{edit}/bundles", token=token).get("bundles", [])]
     if build not in have:
         upload = edit.replace(GOOGLE, GOOGLE + "/upload") + "/bundles?uploadType=media"
