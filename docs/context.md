@@ -197,7 +197,11 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   `play`, plugin flavor `play`), without update button, bot runs and the permission to install apps, which Play forbids (issue #1).
   `scripts/check_play_bundle.sh` fails the build if that slips in. Google signs what it hands out with its own key (David, Jan 1: the
   default, no export of ours), and ours is only the upload key. So neither version installs over the other: switching means uninstalling,
-  which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title. Uploading is by hand, in the Play Console.
+  which deletes the games, and the Play version can't fetch saves from Pixel RPG. `scripts/screenshot.sh ... --title --from-play` shows its title.
+- Sending a build to the testers (David, Jan 1): only when he says so, with the workflow "Send to Google Play" (`play.yml`, by hand, the
+  newest build or a number). `scripts/send_to_play.py` uploads that release's `.aab` to internal testing, with the update notes since the
+  build that is there. It signs in with the secret `PLAY_SERVICE_ACCOUNT`, a Google service account that may only release Faethorne to
+  testing. Until the app's setup in the Play Console is complete Google may take drafts only; then a tap there publishes it.
 - Update notes (Dec 20): CI adds the merged commit subjects (squash-merged PR titles) since
   the previous build to `new-app.json` (`notes`, last 20 builds), and the title screen lists
   every build newer than the installed one under the update button (a right-hand column in
@@ -246,7 +250,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
 ## Open items
 
 - Google Play, invite only (David, Dec 31): the internal testing track, for his nephews. His Play
-  Console account and the app there exist since Jan 1. Open: the first upload by hand, the testers, then one button to send a build. Play's In-App Updates API can replace the update button later.
+  Console account and the app there exist since Jan 1. Build 1458 went up by hand. Open: the testers. Play's In-App Updates API can replace the update button later.
 - Next design steps: decide steering and combat defaults from playtesting, then start on
   content (weapons from parts with stat budgets, outfits on body templates).
 - Chunks (Dec 20): outdoor ground is baked in 32x32-cell chunks near the camera
