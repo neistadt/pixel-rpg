@@ -72,7 +72,9 @@ func _move_camp(w: GameWorld) -> void:
 	var far := hero.distance_to(home.road_hunter)
 	if minf(far, hero.distance_to(home.hunter) if home.has_camp() else INF) < FAR_OFF:
 		return
-	var wants := not is_down and not w.gear.owns_bow() and far < minf(hero.distance_to(home.person), hero.distance_to(home.hunter) if home.has_camp() else INF)
+	# Whoever said no, or never asked, may leave by the road any time. The others have to be on their way down it.
+	var is_free := w.mission.quest.stage in ["new", "asked"]
+	var wants := not is_down and not w.gear.owns_bow() and (is_free or far < minf(hero.distance_to(home.person), hero.distance_to(home.hunter) if home.has_camp() else INF))
 	if wants != by_road:
 		by_road = wants
 		w.note("hunter", "camps by the road" if by_road else "camps by the ruins")
@@ -158,7 +160,7 @@ func update(w: GameWorld, dt: float) -> void:
 	if not waits:
 		_reminds_in -= dt
 		var m := w.mission
-		if _reminds_in <= 0.0 and m.bark_left <= 0.0 and m.talk == null and m.has_news_from(w, "hunter") and at(w).distance_to(Vector2(w.player.x, w.player.y)) < Mission.HEAR_REACH:
+		if _reminds_in <= 0.0 and m.bark_left <= 0.0 and m.talk == null and m.has_news_from(w, "hunter") and at(w).distance_to(Vector2(w.player.x, w.player.y)) < MissionChild.HAILS:
 			_reminds_in = Mission.BARK_EVERY
 			m.bark_by("hunter", m.quest.next_line(w, "hunter_barks"))
 		return

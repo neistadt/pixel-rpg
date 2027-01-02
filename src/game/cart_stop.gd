@@ -51,7 +51,7 @@ func update(w: GameWorld, dt: float) -> void:
 			m.quest.open(w, "thawed")
 		return
 	_calls_in -= dt
-	if _calls_in <= 0.0 and far < Mission.HEAR_REACH and m.bark_left <= 0.0 and m.talk == null and m.has_news_from(w, "carter"):
+	if _calls_in <= 0.0 and far < MissionChild.HAILS and m.bark_left <= 0.0 and m.talk == null and m.has_news_from(w, "carter"):
 		_calls_in = Mission.BARK_EVERY
 		m.bark_by("carter", m.quest.next_line(w, "carter_barks"))
 

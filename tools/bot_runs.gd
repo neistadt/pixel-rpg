@@ -10,7 +10,7 @@ extends SceneTree
 const PLAN := "res://tools/balance_plan.json"
 const SKILLS: Array[String] = ["average", "clumsy", "skilled"]
 const STYLES: Array[String] = ["sword", "bow", "mix"]
-const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers", "gave_up", "explore_s", "grind_s", "learned", "fought_s", "walked", "again", "skipped"]
+const RUN_COLUMNS: Array[String] = ["run", "kind", "skill", "style", "foes", "start_level", "seed", "result", "seconds", "deaths", "level", "xp", "hp", "hp_max", "dungeon_at", "killers", "gave_up", "explore_s", "grind_s", "learned", "fought_s", "walked", "again", "skipped", "trees", "met", "town_at", "town_met", "left_at", "left_met", "callers", "ice_s", "first_mission_at"]
 
 var _args: Dictionary = {}
 var _out: String = ""
@@ -47,6 +47,11 @@ func _orders(rules: RunRules) -> Array[BotRun.Order]:
 		for i: int in _number("journeys", 6):
 			var o := _order(BotRun.JOURNEY, skill, LiveBot.STYLE, first + i)
 			o.limit = _number("minutes", 30) * 60.0
+			out.append(o)
+		# Those who say "not now" to the first mission only have to get to town.
+		for i: int in _number("passers", 2 if _number("journeys", 6) > 0 else 0):
+			var o := _order(BotRun.JOURNEY, skill, BotRun.PASSER, first + i)
+			o.limit = minf(_number("minutes", 30), 8) * 60.0
 			out.append(o)
 	for skill: String in SKILLS:
 		for style: String in STYLES:

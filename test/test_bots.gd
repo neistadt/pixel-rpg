@@ -293,6 +293,34 @@ func test_the_summary_says_what_bots_find_out() -> void:
 	check(page.contains("dash 2 of 2 (after 2 min), charge 0 of 2 (after - min), swap 0 of 1"), page)
 
 
+func test_the_summary_says_who_met_all_weapons_before_the_first_town() -> void:
+	var runs: Array[Dictionary] = []
+	for knew: String in ["3", "3", "2"]:
+		runs.append({"run": "p%d" % runs.size(), "kind": "journey", "skill": "average", "style": BotRun.PASSER, "foes": "", "result": "time up", "start_level": "1", "dungeon_at": "-1", "deaths": "0", "seconds": "600", "killers": "", "level": "2",
+			"town_at": "200", "town_met": knew, "left_at": "-1" if runs.is_empty() else "250", "left_met": "3", "callers": "0" if knew == "3" else "1", "ice_s": "4", "first_mission_at": "-1"})
+	var fights: Array[Dictionary] = []
+	var page := RunReport.new(runs, fights, {}).text("t")
+	check(page.contains("(passer, 3 runs): 3 came to the first town, 2 of them had used all three; 2 left it, 2 of them had; somebody in town walked up to 1. Ice melted in 4 s"), page)
+	check(not page.contains("Journeys (wander"), "they say nothing about journeys")
+
+
+func test_who_passes_by_says_not_now_and_follows_the_road() -> void:
+	check(_shared().bots.style(BotRun.PASSER).passes and not _shared().bots.style("sword").passes, "styles")
+	var o := BotRun.Order.new()
+	o.kind = BotRun.JOURNEY
+	o.style = BotRun.PASSER
+	o.skill = "skilled"
+	o.seed_value = 1
+	o.limit = 150.0
+	var run := BotRun.new(o, _shared(), "user://test_passer")
+	while not run.done() and run.met.size() < 3:
+		run.advance()
+	run.finish()
+	run.clean_up()
+	eq(run.world.mission.quest.stage, "asked", "said no")
+	eq(run.met.size(), 3, "and has used all three on the way: " + " ".join(run.met))
+
+
 func test_watching_says_what_a_bot_finds_out() -> void:
 	var r := RunRecording.new()
 	r.step_rate = 60

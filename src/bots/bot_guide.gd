@@ -7,6 +7,10 @@ extends RefCounted
 
 ## This far off its way (tiles) the bot looks for a new one.
 const STRAYED := 20
+## How far ahead (tiles) it looks along a road that it follows.
+const AHEAD := 14.0
+## This near (tiles) it is back on it.
+const ON_ROAD := 4
 const T := GridPhysics.TILE
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Unknown rooms straight ahead are better than behind by this many tiles.
@@ -37,16 +41,25 @@ var _nudge: Vector2 = Vector2.ZERO
 ## Where it goes to grind next (a tile of the world), and until when it tries to get there.
 var _grind_to: Vector2i = Vector2i.MAX
 var _grind_until: float = -1.0
+## It says "not now" to the first mission and walks down the road to town; and it has been there.
+var passes: bool = false
+var _was_in_town: bool = false
+var _view: Vector2
+## Whose words it read at the edge of the screen: "hunter", "carter", or "".
+var _called_by: String = ""
 ## It knows that there is somebody to visit.
 var _saw_sign: bool = false
 ## The way to a far mark (world tiles), and when it may look for one again (looking takes time).
 var _way: Array[Vector2i] = []
 var _way_again: float = 0.0
+## Where it gets back onto a road that it follows (a tile of the world; MAX = it is on it).
+var _back_to: Vector2i = Vector2i.MAX
 
 
 ## [param view]: how far it sees from the hero, across and up (px); [param curious], [param sights]: see [BotSkill].
 func _init(rng: RandomNumberGenerator, plan: BotPlan, view: Vector2, curious: float = 0.0, sights: PackedStringArray = []) -> void:
 	_plan_of = plan
+	_view = view
 	_scout = BotScout.new(rng, plan, view, curious, sights)
 	_rng = rng
 	_heading = Vector2.from_angle(rng.randf() * TAU)
@@ -174,7 +187,7 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 	if w.below == null and map.home != null and map.home.house.holds(from + map.origin):
 		# Woke up there: to the neighbor if they have news, or out by the door.
 		aim = "door"
-		return cell_of(w.mission.person_at(w)) if w.mission.has_news(w) else map.home.house.doorstep().position - map.origin
+		return cell_of(w.mission.person_at(w)) if w.mission.has_news(w) and not (passes and w.mission.quest.stage == "asked") else map.home.house.doorstep().position - map.origin
 	var depth := w.hero_depth()
 	if up:
 		for s: Stairwell in map.stairs:
@@ -208,6 +221,12 @@ func _goal(w: GameWorld, from: Vector2i) -> Vector2i:
 ## Outdoors: after the child once it has seen the sign, to whoever lives there, and to the mark they
 ## put on the map; or (-1, -1).
 func _errand(w: GameWorld) -> Vector2i:
+	var called := _who_calls(w)
+	if called.x >= 0:
+		return called
+	if passes and w.mission.quest.stage == "asked":
+		_was_in_town = _was_in_town or w.townsfolk.town() != null
+		return Vector2i(-1, -1) if _was_in_town or w.land == null else _down_the_road(w)
 	if w.mission.trip.goal(w) == "town":
 		return _down_the_road(w)
 	var home := w.map.home
@@ -243,21 +262,52 @@ func _errand(w: GameWorld) -> Vector2i:
 	return _along(w, home.person + Vector2i(0, -2))
 
 
-## The farthest cell still on the map of the road to the first big town, or the nearest one if it strayed.
+## To the hunter or the carter, if they are in view or called, and have something to say; or (-1, -1).
+func _who_calls(w: GameWorld) -> Vector2i:
+	var m := w.mission
+	if m.child.step == MissionChild.Step.LEADING:
+		# The child would only call it back.
+		return Vector2i(-1, -1)
+	for who: String in ["hunter", "carter"]:
+		var at := m.hunter.at(w) if who == "hunter" else m.cart.at(w)
+		var off := (at - Vector2(w.player.x, w.player.y)).abs()
+		if m.bark_left > 0.0 and m.barker == who:
+			_called_by = who
+		if at == Vector2.INF or not m.has_news_from(w, who) or off.length() > STRAYED * T or _called_by != who and (off.x > _view.x or off.y > _view.y):
+			_called_by = "" if _called_by == who else _called_by
+			continue
+		var beside := cell_of(at) + Vector2i(0, -1)
+		if not w.map.is_solid(beside.x, beside.y):
+			return beside
+	return Vector2i(-1, -1)
+
+
+## A bit farther along the road to the first big town, or back onto it if it strayed. It doesn't cut the corners: what
+## stands beside the road is there to be met.
 func _down_the_road(w: GameWorld) -> Vector2i:
 	var plan := w.land.atlas.plan
 	var town := plan.first_town(plan.people)
 	var from := cell_of(Vector2(w.player.x, w.player.y)) + w.map.origin
-	var tiles: Array[Vector2i] = []
-	for i: int in plan.road_to(town):
-		tiles.append(plan.tile_of(plan.cell_at(i)))
-	tiles.append(plan.site_of(town).get_center())
+	# Where it really lies.
+	var nth := plan.roads.find(plan.road_to(town))
+	if town == null or nth < 0:
+		return Vector2i(-1, -1)
+	var road := w.land.store.roads()[nth].duplicate()
+	# It starts on the beach, but the way off the beach is another one.
+	var cove := w.land.store.start_cove()
+	while cove != null and road.size() > 2 and cove.at(Vector2i(road[0])) != Cove.NOTHING:
+		road.remove_at(0)
+	road.append(Vector2(plan.site_of(town).get_center()))
+	var at := RoadSigns._nearest(road, Vector2(from))
+	var on := Vector2i(RoadSigns._along(road, at))
+	if _back_to == Vector2i.MAX and on.distance_squared_to(from) > STRAYED * STRAYED:
+		_back_to = on
+	if _back_to != Vector2i.MAX and mini(_back_to.distance_squared_to(from), on.distance_squared_to(from)) > ON_ROAD * ON_ROAD:
+		return _along(w, _back_to)
+	_back_to = Vector2i.MAX
+	var ahead := Vector2i(RoadSigns._along(road, at + AHEAD))
 	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
-	for i: int in range(tiles.size() - 1, -1, -1):
-		if room.has_point(tiles[i] - w.map.origin):
-			return LandStream.standing_spot(w.map, tiles[i])
-	tiles.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(from) < b.distance_squared_to(from))
-	return _along(w, tiles[0])
+	return LandStream.standing_spot(w.map, ahead) if room.has_point(ahead - w.map.origin) else _along(w, ahead)
 
 
 ## The farthest cell still on the map of the way to world tile [param to], or (-1, -1). A player sees the

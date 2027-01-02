@@ -48,9 +48,13 @@ func _init(run_rows: Array[Dictionary], fight_rows: Array[Dictionary], goals: Di
 
 
 ## The runs that match all of [param what] (column -> text).
+## The runs that are like [param what]. Those that walk past the first mission only show how the beginning goes,
+## so they are left out unless asked for.
 func pick(what: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for r: Dictionary in runs:
+		if r["style"] == BotRun.PASSER and not what.has("style"):
+			continue
 		if what.keys().all(func(key: String) -> bool: return r[key] == what[key]):
 			out.append(r)
 	return out
@@ -133,6 +137,7 @@ func text(title: String) -> String:
 	_add_bots(out)
 	_add_enemies(out)
 	_add_journeys(out)
+	_add_beginnings(out)
 	out.append("Everything behind this: runs.csv, fights.csv, events.csv (docs/bot-runs.md says how to search them).")
 	return "\n".join(out) + "\n"
 
@@ -220,6 +225,30 @@ func _add_enemies(out: Array[String]) -> void:
 			times.append(_num(beat_seconds(who.merged({"style": style}))))
 		var many := _how_many(foe)
 		out.append("| %s | %s | %s | %s |" % [foe if many <= 1 else "%s (swarm of %d)" % [foe, many], ", ".join(times), _percent(cost(who)), _percent(_share(pick(who), "won"))])
+	out.append("")
+
+
+## How many met all three kinds of weapon before the first town (David, Jan 1: hard to miss), for those who take
+## the first mission and those who walk past it.
+func _add_beginnings(out: Array[String]) -> void:
+	for style: String in _values("style", BotRun.JOURNEY):
+		var all := pick({"kind": BotRun.JOURNEY, "style": style})
+		var came := all.filter(func(r: Dictionary) -> bool: return float(r.get("town_at", -1.0)) >= 0.0)
+		var left := came.filter(func(r: Dictionary) -> bool: return float(r["left_at"]) >= 0.0)
+		var knew := came.filter(func(r: Dictionary) -> bool: return int(r["town_met"]) >= Skills.WAYS.size())
+		var knew_after := left.filter(func(r: Dictionary) -> bool: return int(r["left_met"]) >= Skills.WAYS.size())
+		var called := came.filter(func(r: Dictionary) -> bool: return int(r["callers"]) > 0)
+		var ice: Array[float] = []
+		var missions: Array[float] = []
+		for r: Dictionary in all:
+			if int(r.get("ice_s", -1)) >= 0:
+				ice.append(float(r["ice_s"]))
+			if float(r.get("first_mission_at", -1.0)) >= 0.0:
+				missions.append(float(r["first_mission_at"]) / 60.0)
+		if came.is_empty() and ice.is_empty() and missions.is_empty():
+			continue
+		out.append("Sword, bow and magic (%s, %d runs): %d came to the first town, %d of them had used all three; %d left it, %d of them had; somebody in town walked up to %d. Ice melted in %s s, the first mission took %s min (median)." %
+			[style, all.size(), came.size(), knew.size(), left.size(), knew_after.size(), called.size(), _num(median(ice)), _num(median(missions))])
 	out.append("")
 
 

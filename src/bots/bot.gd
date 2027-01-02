@@ -109,6 +109,7 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 	_rng.seed = seed_value
 	plan = BotPlan.new(how.patience)
 	_guide = BotGuide.new(_rng, plan, _view, how.curious, how.sights)
+	_guide.passes = armed.passes
 	if armed.melee:
 		_guide.can_cut()
 
@@ -288,7 +289,7 @@ func _think(w: GameWorld) -> void:
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
 		return
-	if _is_with_neighbor(w) or _is_shooting_pack(w) or _is_freeing_cart(w) or _is_with_pet(w):
+	if _is_with_neighbor(w) or _is_shooting_pack(w) or _is_freeing_cart(w) or _is_with_pet(w) or _is_trying_new(w):
 		return
 	doing = _guide.aim
 	_let_go(w)
@@ -322,6 +323,8 @@ func _talk(w: GameWorld) -> void:
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)
+	if style.passes and w.mission.talk.ids.has("not_now"):
+		_controls.stat = w.mission.talk.ids.find("not_now")
 	if n > 0 and _is_searching(w) and w.mission.talk.who not in ["hunter", "carter"]:
 		# Heard it all.
 		_controls.stat = n - 1
@@ -341,7 +344,7 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.has_news_from(w, "hunter") or near == "carter" and (not w.mission.has_news_from(w, "carter") or w.mission.cart.is_asked(w)) or near == "sign" and _knows_sign:
+	if near in ["", "folk"] or style.passes and near == "person" and w.mission.quest.stage == "asked" or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.has_news_from(w, "hunter") or near == "carter" and (not w.mission.has_news_from(w, "carter") or w.mission.cart.is_asked(w)) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
@@ -389,6 +392,37 @@ func _is_freeing_cart(w: GameWorld) -> bool:
 		_want = Vector2.ZERO
 		_steer(Vector2.ZERO)
 		_back_to_own(w)
+	return true
+
+
+## Nothing going on, and a bow, a staff or a wand that they have never used: what does it do?
+func _is_trying_new(w: GameWorld) -> bool:
+	if w.gear == null or w.swim.active:
+		return false
+	var for_magic := w.gear.has_magic() and not w.magic.book.is_empty() and not w.skills.used.has("magic")
+	var for_bow := w.gear.owns_bow() and w.arrows_left > 0 and not w.skills.used.has("bow")
+	if not for_magic:
+		_back_to_own(w)
+	if not for_magic and not for_bow:
+		return false
+	doing = "lesson"
+	_let_go(w)
+	_steer(Vector2.ZERO)
+	if for_magic:
+		_melt(w)
+	elif _step >= _tap_at and _later.is_empty() and w.player.cooldown <= 0.0:
+		_tap_at = _step + _steps(0.6)
+		if w.weapon.ranged:
+			_controls.acts |= HeroControls.PRESS
+			_later.append([_step + _steps(0.07), HeroControls.RELEASE, Vector2.ZERO])
+		elif w.gear.has_bow():
+			_controls.acts |= HeroControls.SWAP
+		else:
+			# It stays beside what they fight with.
+			for id: String in w.gear.bag():
+				if w.gear.item(id) is WeaponDef and (w.gear.item(id) as WeaponDef).ranged:
+					w.gear.wear(w, id, true, w.gear.place_of(w.gear.magic_weapon().id) if w.gear.magic_weapon() != null else "")
+					break
 	return true
 
 

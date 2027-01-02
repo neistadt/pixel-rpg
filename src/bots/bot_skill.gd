@@ -48,6 +48,8 @@ class Style:
 	var points: Array[String] = []
 	## What it learns from the skill trees, in this order (a passive once for each upgrade).
 	var learns: Array[String] = []
+	## Says "not now" to the first mission and walks down the road to the first big town.
+	var passes: bool = false
 
 
 ## Everything in the file.
@@ -101,6 +103,7 @@ static func parse(text: String) -> Book:
 		s.display_name = str(item.get("name", s.id))
 		s.melee = bool(item.get("melee", true))
 		s.bow = bool(item.get("bow", false))
+		s.passes = bool(item.get("passes", false))
 		for stat: String in item.get("points", []):
 			if not HeroStats.IDS.has(stat):
 				PixelAssets.last_error = "Bot style '%s' puts points into unknown '%s'" % [s.id, stat]

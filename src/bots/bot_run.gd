@@ -9,6 +9,8 @@ const GROUP := "group"
 const BOSS := "boss"
 ## Washed ashore, wanders, finds a dungeon and tries to beat its boss.
 const JOURNEY := "journey"
+## The style that says "not now" to the first mission and walks down the road to town ([member BotSkill.Style.passes]).
+const PASSER := "passer"
 ## Longest runs, in seconds of the game's time.
 const LIMITS: Dictionary = {DUEL: 60.0, GROUP: 90.0, BOSS: 240.0, JOURNEY: 1800.0}
 ## Goes on this long after the end, so that it can be seen.
@@ -57,6 +59,17 @@ var deaths: int = 0
 ## Who beat the hero, and when a journey first came to a dungeon (s; -1 = never).
 var killers: Array[String] = []
 var dungeon_at: float = -1.0
+## The first kinds of weapon used ("bow:95": what, and when in s), how many of them were known when it came to the
+## first town and when it left again, how often somebody there walked up with one, how long it took to melt
+## the first ice, and when the first mission was done (-1 = never).
+var met: Array[String] = []
+var town_at: float = -1.0
+var town_met: int = 0
+var left_at: float = -1.0
+var left_met: int = 0
+var callers: int = 0
+var ice_seconds: int = -1
+var mission_at: float = -1.0
 var _ends_at: float = INF
 var _folder: String
 var _rows_read: int = 0
@@ -225,6 +238,9 @@ func advance() -> void:
 	recording.note_controls(step, _controls)
 	_controls.apply(world, swap)
 	world.update(dt)
+	if town_at >= 0.0 and left_at < 0.0 and world.below == null and world.townsfolk.town() == null:
+		left_at = world.time
+		left_met = met.size()
 	if world.below == null and world.land != null and not world.land.loading:
 		tracks.at(BotGuide.cell_of(Vector2(world.player.x, world.player.y)) + world.map.origin, world.time, bot.doing)
 	if world.swap_requested:
@@ -269,6 +285,7 @@ func _read_rows() -> void:
 		_rows_read += 1
 		if bot.learn(world, r) and order.kind == JOURNEY:
 			recording.marks.append([step, RunPlayer.LEARNED + bot.learning.newest])
+		_note_beginning(r)
 		if r.kind == "died":
 			deaths += 1
 			killers.append(r.what.get_slice(" ", 0))
@@ -285,6 +302,26 @@ func _read_rows() -> void:
 			if r.t > _fight_until:
 				recording.marks.append([step, "fight"])
 			_fight_until = r.t + FightList.PAUSE
+
+
+## How the hero met each kind of weapon (David, Jan 1: all of them before the first town).
+func _note_beginning(r: PlayLog.Row) -> void:
+	match r.kind:
+		"weapon":
+			met.append("%s:%d" % [r.what.trim_prefix("met "), roundi(r.t)])
+		"town":
+			if town_at < 0.0:
+				town_at = r.t
+				town_met = met.size()
+		"caller":
+			if r.what.ends_with("comes"):
+				callers += 1
+		"ice", "cart":
+			if r.what == "gone" and ice_seconds < 0:
+				ice_seconds = int(r.amount)
+		"mission":
+			if r.what == "stage done":
+				mission_at = r.t
 
 
 func finish() -> void:
@@ -306,4 +343,5 @@ func info() -> Dictionary:
 		"gave_up": bot.plan.decisions(), "explore_s": roundi(bot.plan.spent[BotPlan.EXPLORE]), "grind_s": roundi(bot.plan.spent[BotPlan.GRIND]),
 		"learned": bot.learning.found_text(), "fought_s": roundi(bot.learning.fought),
 		"walked": tracks.came, "again": tracks.again, "skipped": " ".join(bot.learning.skipped),
+		"met": " ".join(met), "town_at": snappedf(town_at, 0.1), "town_met": town_met, "left_at": snappedf(left_at, 0.1), "left_met": left_met, "callers": callers, "ice_s": ice_seconds, "first_mission_at": snappedf(mission_at, 0.1),
 	}

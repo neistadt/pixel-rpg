@@ -47,6 +47,8 @@ const BEFORE_TOWN := 56.0
 const ROAD_TRIES: Array[float] = [0.0, 8.0, -8.0, 16.0, -16.0, 24.0, -24.0, 32.0, 40.0, 48.0]
 const ROAD_LOOKS: Array[int] = [8, 13]
 const CART := Vector2i(9, 6)
+## Whoever walks by sees them on the screen: this many tiles across and up at most from the middle of the road.
+const ROAD_SIGHT := Vector2(12.0, 6.0)
 const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
@@ -552,32 +554,49 @@ func find_road_stops(store: LandStore, great: PackedVector2Array) -> void:
 	knows_road = true
 	if great.size() < 2:
 		return
-	var from := RoadSigns._nearest(great, Vector2(branch[-1] if not branch.is_empty() else road[-1]))
+	# From the signpost, or from the neighbor's home, which may lie farther along: most leave from there.
+	var from := maxf(RoadSigns._nearest(great, Vector2(branch[-1] if not branch.is_empty() else road[-1])), RoadSigns._nearest(great, Vector2(yard_area().get_center())))
 	var left := RoadSigns._length(great) - BEFORE_TOWN - from
-	road_camp = _beside(store, great, from, left, ROAD_CAMP, CAMP)
-	road_cart = _beside(store, great, from, left, ROAD_CART, CART)
+	road_camp = _beside(store, great, from, left, ROAD_CAMP, CAMP, store.scenery.scenes["hunter_camp"].hero)
+	road_cart = _beside(store, great, from, left, ROAD_CART, CART, store.scenery.scenes["frozen_cart"].hero)
 
 
-func _beside(store: LandStore, great: PackedVector2Array, from: float, left: float, far: Array[float], size: Vector2i) -> Vector2i:
+func _beside(store: LandStore, great: PackedVector2Array, from: float, left: float, far: Array[float], size: Vector2i, who: Vector2i) -> Vector2i:
+	var hidden := Vector2i.MAX
 	for reach: int in ROAD_LOOKS:
 		for on: float in ROAD_TRIES:
 			var at := clampf(left * far[0], far[1], far[2]) + on
 			if at > left:
 				continue
-			var found := _room_near(store, Vector2i(RoadSigns._along(great, from + at)), reach, size, 1)
-			if found != Vector2i.MAX:
+			var found := _room_near(store, Vector2i(RoadSigns._along(great, from + at)), reach, size, 1, who, 2)
+			if found == Vector2i.MAX:
+				continue
+			if sees_from(great, from + at, found + who):
 				return found
-	return Vector2i.MAX
+			if hidden == Vector2i.MAX:
+				hidden = found
+	return hidden
+
+
+## Does [param who] come into view (see [constant ROAD_SIGHT]) somewhere near [param along] the road?
+static func sees_from(great: PackedVector2Array, along: float, who: Vector2i) -> bool:
+	for k: int in range(-20, 21):
+		var off := (RoadSigns._along(great, along + k) - Vector2(who)).abs()
+		if off.x <= ROAD_SIGHT.x and off.y <= ROAD_SIGHT.y:
+			return true
+	return false
 
 
 ## The lower left tile of [param size] free tiles as near to [param middle] as possible, with no road so close to them, or MAX.
-func _room_near(store: LandStore, middle: Vector2i, reach: int, size: Vector2i, off_road: int) -> Vector2i:
+## If [param who] is given, that tile of them is to be near, and up and down counts so many times.
+func _room_near(store: LandStore, middle: Vector2i, reach: int, size: Vector2i, off_road: int, who: Vector2i = size / 2, up: int = 1) -> Vector2i:
 	var room := size + Vector2i.ONE * CAMP_ROOM * 2
 	var land := DungeonSite.Around.new(store, middle - Vector2i.ONE * reach - room / 2, reach * 2 + room.x)
 	var options: Array[Vector3i] = []
 	for y: int in land.side - room.y:
 		for x: int in land.side - room.x:
-			options.append(Vector3i(Vector2i(x, y).distance_squared_to(Vector2i.ONE * reach), x, y))
+			var off := Vector2i(x, y) + who - size / 2 - Vector2i.ONE * reach
+			options.append(Vector3i(Vector2i(off.x, off.y * up).length_squared(), x, y))
 	options.sort()
 	var cove := store.start_cove()
 	for o: Vector3i in options:
