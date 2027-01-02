@@ -47,6 +47,8 @@ var mood_time: float = 0.0
 ## The slimes are after the hero.
 var roused: bool = false
 var _trail: PackedVector2Array = []
+## It was in the water before it came to the bridge it is at.
+var _from_water: bool = false
 var _calls_in: float = 1.0
 
 
@@ -99,6 +101,12 @@ func swims(w: GameWorld) -> bool:
 	return w.map.is_swim(c.x, c.y)
 
 
+## Followed the hero under a bridge, not onto it.
+func is_under_bridge(w: GameWorld) -> bool:
+	var c := Vector2i(((at - _off(w)) / GridPhysics.TILE).floor())
+	return _from_water and w.map.is_deck(c.x, c.y)
+
+
 func _go(next: Mood) -> void:
 	if next != mood:
 		mood = next
@@ -123,6 +131,9 @@ func update(w: GameWorld, dt: float) -> void:
 			_follow(w, home, hero, dt)
 		Step.HOME:
 			_stay(w, home, dt)
+	var c := Vector2i(((at - _off(w)) / GridPhysics.TILE).floor())
+	if not w.map.is_deck(c.x, c.y):
+		_from_water = Rescue.is_in_river(w.map, c)
 
 
 # ------------------------------------------------------------------ in the grove

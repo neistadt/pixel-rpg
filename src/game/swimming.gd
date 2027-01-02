@@ -4,7 +4,7 @@ extends RefCounted
 ## hero in like down a ledge, also off a small cliff. In the water stamina only drains, faster
 ## the more the gear weighs ([method GameWorld.carried_weight]); there is no attacking, dashing
 ## or blocking. The hero climbs out at any shore, or up a small cliff, so every way in is also
-## a way out. Out of stamina they go under and come back where they went in, with the
+## a way out. Bridges are swum under, and waded up to one the hero ducks under it. Out of stamina they go under and come back where they went in, with the
 ## health they had then (see [method Respawn.after_drowning]).
 
 ## How long you push against the water (or, swimming, against a small cliff) before hopping,
@@ -138,7 +138,7 @@ func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult)
 	var p := w.player
 	if _check_mud(w):
 		return
-	if active and not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
+	if active and not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)) and not is_under_bridge(w):
 		_leave(w, _inside_cell(p))
 		return
 	var busy := p.dash_timer > 0.0 or p.holding or p.stagger > 0.0
@@ -149,8 +149,12 @@ func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult)
 	if not active and w.gap_landing(p.x, p.y, desired) != Vector2.INF:
 		busy = true
 	var to := Vector2.INF
+	var ducks := false
 	if not busy and (r.hit_x or r.hit_y):
 		to = hop_spot(w.map, Vector2(p.x, p.y), desired, p.radius, not active)
+		if to == Vector2.INF and not active:
+			to = duck_spot(w.map, Vector2(p.x, p.y), desired, p.radius)
+			ducks = to != Vector2.INF
 	if to == Vector2.INF:
 		_push = 0.0
 		return
@@ -163,6 +167,9 @@ func check(w: GameWorld, dt: float, desired: Vector2, r: GridPhysics.MoveResult)
 	else:
 		entry = Vector2(p.x, p.y)
 		entry_hp = p.hp
+		if ducks:
+			w.duck_to(to)
+			return
 		w.hop_to(to, "jumped into deep water, carrying %.1f kg" % w.carried_weight())
 
 
@@ -206,6 +213,9 @@ func _check_mud(w: GameWorld) -> bool:
 ## A hop ended: in the water the hero starts swimming.
 func landed(w: GameWorld) -> void:
 	var p := w.player
+	if w.ducking:
+		active = true
+		return
 	if not w.map.is_swim(floori(p.x / GridPhysics.TILE), floori(p.y / GridPhysics.TILE)):
 		_check_mud(w)
 		return
@@ -222,6 +232,36 @@ func _leave(w: GameWorld, to: Vector2) -> void:
 func _splash(w: GameWorld, sound_id: String) -> void:
 	splashes.append(Vector3(w.player.x, w.player.y, 0.0))
 	w.sound(sound_id)
+
+
+## Swimming with a bridge overhead.
+func is_under_bridge(w: GameWorld) -> bool:
+	return active and w.map.is_under_deck(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE))
+
+
+## How fast one swims there: the bridge's own ground is for walking on.
+static func speed_under(map: DungeonMap) -> float:
+	for g: GroundDef in map.grounds:
+		if g.swim:
+			return g.speed
+	return 1.0
+
+
+## Where a hero wading at [param from] and steering [param desired] against the side of a bridge comes to be under it, or
+## Vector2.INF.
+static func duck_spot(map: DungeonMap, from: Vector2, desired: Vector2, radius: float) -> Vector2:
+	var t := float(GridPhysics.TILE)
+	var cell := Vector2i(floori(from.x / t), floori(from.y / t))
+	var g := map.ground_at(cell.x, cell.y)
+	if g == null or not g.wade or map.is_deck(cell.x, cell.y) or desired.length() < 1.0:
+		return Vector2.INF
+	var d := Vector2i(signi(roundi(desired.x)), 0) if absf(desired.x) > absf(desired.y) else Vector2i(0, signi(roundi(desired.y)))
+	var at := cell + d
+	if not map.has_rail(cell, at) or not map.is_under_deck(at.x, at.y):
+		return Vector2.INF
+	var middle := (Vector2(at) + Vector2(0.5, 0.5)) * t
+	var straight := Vector2(middle.x, from.y) if d.x != 0 else Vector2(from.x, middle.y)
+	return middle if GridPhysics.overlaps(map, straight.x, straight.y, radius, radius, true, true) else straight
 
 
 ## The nearest spot to the hero wholly inside the cell they are on.
@@ -250,6 +290,9 @@ static func hop_spot(map: DungeonMap, from: Vector2, desired: Vector2, radius: f
 			if g.swim != into or (k == 1 and not into) or map.is_exit(at.x, at.y):
 				return Vector2.INF
 			if k > 1 and int(map.tiers[at.y * map.width + at.x]) != here + (-1 if into else 1):
+				return Vector2.INF
+			# Nobody climbs a bridge from its side.
+			if not into and map.has_rail(at - d, at):
 				return Vector2.INF
 			var middle := (Vector2(at) + Vector2(0.5, 0.5)) * t
 			var straight := Vector2(middle.x, from.y) if d.x != 0 else Vector2(from.x, middle.y)

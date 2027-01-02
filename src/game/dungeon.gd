@@ -133,6 +133,13 @@ var crowns: PackedByteArray = PackedByteArray()
 ## Half a trunk (px). With the hero's radius it is more than half a cell: nobody as big as the
 ## hero gets their middle into a tree's cell.
 const TRUNK := 4.0
+## The bridges, per cell (empty: there are none): which way they lead, with [constant DECK_GAP] where a piece has fallen in and
+## [constant DECK_WET] where there is water under them.
+var decks: PackedByteArray = PackedByteArray()
+const DECK_NS := 1
+const DECK_EW := 2
+const DECK_GAP := 4
+const DECK_WET := 8
 var _solid: PackedByteArray
 var _floor_cells: PackedInt32Array = PackedInt32Array()
 var _floor_cached: bool = false
@@ -151,6 +158,46 @@ func is_solid(tx: int, ty: int) -> bool:
 		return true
 	var i := ty * width + tx
 	return _solid[i] == 1 or (door_locked and door_cells.has(i))
+
+
+## The bridge on that cell: 0 = none (see [member decks]).
+func deck_at(tx: int, ty: int) -> int:
+	if decks.is_empty() or tx < 0 or ty < 0 or tx >= width or ty >= height:
+		return 0
+	return decks[ty * width + tx]
+
+
+## Are there planks (or stones) of a bridge on that cell?
+func is_deck(tx: int, ty: int) -> bool:
+	var deck := deck_at(tx, ty)
+	return deck > 0 and deck & DECK_GAP == 0
+
+
+## Water under a bridge, which one can swim through.
+func is_under_deck(tx: int, ty: int) -> bool:
+	return is_deck(tx, ty) and deck_at(tx, ty) & DECK_WET > 0
+
+
+## Is the side of a bridge between two cells next to each other? Nobody walks through that (David, Jan 2): a bridge is
+## walked onto at its ends. Where it has fallen in there is no side.
+func has_rail(a: Vector2i, b: Vector2i) -> bool:
+	if decks.is_empty():
+		return false
+	var way := DECK_EW if a.x == b.x else DECK_NS
+	var one := deck_at(a.x, a.y)
+	var other := deck_at(b.x, b.y)
+	return (one & way > 0 and one & DECK_GAP == 0 and other & way == 0) or (other & way > 0 and other & DECK_GAP == 0 and one & way == 0)
+
+
+## Is a side of a bridge inside the box of cells from ([param x0], [param y0]) to ([param x1], [param y1])?
+func rail_within(x0: int, y0: int, x1: int, y1: int) -> bool:
+	if decks.is_empty():
+		return false
+	for ty: int in range(y0, y1 + 1):
+		for tx: int in range(x0, x1 + 1):
+			if (tx < x1 and has_rail(Vector2i(tx, ty), Vector2i(tx + 1, ty))) or (ty < y1 and has_rail(Vector2i(tx, ty), Vector2i(tx, ty + 1))):
+				return true
+	return false
 
 
 ## What grows on that cell: 0 = nothing (see [member trees]).

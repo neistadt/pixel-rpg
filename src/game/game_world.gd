@@ -213,6 +213,8 @@ var _seed: int = 0
 var _boss_introduced: Array[DungeonMap] = []
 ## A hop down a ledge in progress: seconds into it (negative = none), from and to.
 var ledge_hop: float = -1.0
+## The hop is no hop but ducking under a bridge (see [method Swimming.duck_spot]).
+var ducking: bool = false
 var _hop_from: Vector2 = Vector2.ZERO
 var _hop_to: Vector2 = Vector2.ZERO
 var _ledge_push: float = 0.0
@@ -1565,6 +1567,8 @@ func _update_player(dt: float) -> void:
 	if stamina.tired:
 		speed_factor *= _tuning.stamina_tired_speed
 	speed_factor *= ground_speed(p.x, p.y, desired)
+	if is_under_bridge():
+		speed_factor *= swim.speed_under(map)
 	if not swim.active:
 		speed_factor *= mud.slows(_tuning)
 	var current := Vector2(p.vx, p.vy)
@@ -1589,7 +1593,7 @@ func _update_player(dt: float) -> void:
 	p.vy = v.y
 	var drift := slope_drift(p.x, p.y) if p.dash_timer <= 0.0 else Vector2.ZERO
 	drift += ashore.current(self)
-	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active, p.dash_timer <= 0.0)
+	var r := GridPhysics.move(map, p.x, p.y, p.radius, p.radius, (p.vx + drift.x) * dt, (p.vy + drift.y) * dt, swim.active, p.dash_timer <= 0.0, swim.active)
 	var kept := FortSite.fence(map, Vector2(p.x, p.y), Vector2(r.x, r.y)) if map.windowed else Vector2(r.x, r.y)
 	p.x = kept.x
 	p.y = kept.y
@@ -2153,6 +2157,9 @@ func _charge(e: Actors.Enemy, dt: float) -> void:
 ## player and a shove for the enemy. Clingers and fusing exploders never hurt by touch.
 func _handle_contacts() -> void:
 	var p := player
+	# Whoever is on the bridge overhead can't touch them.
+	if is_under_bridge():
+		return
 	for e: Actors.Enemy in enemies:
 		if e.held or e.sitting() or e.airborne() or e.aloft() or Wildlife.is_hidden(e) or e.attached() or e.hopping() or e.cling_state == Actors.Enemy.ClingState.FLY:
 			continue
@@ -2401,9 +2408,14 @@ func _pick_def(tough: float = 0.0) -> EnemyDef:
 	return _defs[_defs.size() - 1]
 
 
+## Down in the water with a bridge overhead, or on the way there.
+func is_under_bridge() -> bool:
+	return ducking or swim.is_under_bridge(self)
+
+
 ## How high the hero is in a ledge hop (world px; 0 on the ground).
 func hop_height() -> float:
-	if ledge_hop < 0.0:
+	if ledge_hop < 0.0 or ducking:
 		return 0.0
 	return sin(PI * clampf(ledge_hop / LEDGE_HOP_TIME, 0.0, 1.0)) * LEDGE_HOP_HEIGHT
 
@@ -2424,18 +2436,26 @@ func _check_ledge(dt: float, desired: Vector2, r: GridPhysics.MoveResult) -> voi
 	if _ledge_push < LEDGE_PUSH_TIME:
 		return
 	_ledge_push = 0.0
-	hop_to(d, "hopped over a gap" if over_gap else "hopped down a ledge")
+	var on := Vector2i(floori(player.x / GridPhysics.TILE), floori(player.y / GridPhysics.TILE))
+	hop_to(d, "hopped over a gap" if over_gap else "hopped off a bridge" if map.is_deck(on.x, on.y) else "hopped down a ledge")
 
 
 ## Starts a hop to [param land] (world px): down a ledge, into the water or out of it.
 ## [param what] the hero did, for the event log.
 func hop_to(land: Vector2, what: String = "hopped down a ledge") -> void:
 	ledge_hop = 0.0
+	ducking = false
 	_hop_from = Vector2(player.x, player.y)
 	_hop_to = land
 	cancel_charge()
 	log_event("hero " + what)
 	note("hop", what)
+
+
+## From wading to [param under] (world px) a bridge.
+func duck_to(under: Vector2) -> void:
+	hop_to(under, "ducked under a bridge")
+	ducking = true
 
 
 ## Busy with something that rules out a hop (charging, staggered).
@@ -2460,8 +2480,13 @@ func ledge_drop(x: float, y: float, desired: Vector2) -> Vector2:
 		if g == null or map.zone_at(at.x, at.y) != DungeonMap.ZONE_OUTDOORS:
 			return Vector2.INF
 		if g.walkable:
+			var drop := here - int(map.tiers[at.y * map.width + at.x])
+			if k == 1 and map.is_deck(cell.x, cell.y) and map.has_rail(cell, at):
+				# Off the side of a bridge, onto land or into a ford.
+				if drop < 0 or drop > 1:
+					return Vector2.INF
 			# Small cliffs only: one level down.
-			if k == 1 or map.tiers[at.y * map.width + at.x] != here - 1 or map.is_exit(at.x, at.y):
+			elif k == 1 or drop != 1 or map.is_exit(at.x, at.y) or map.has_rail(at - d, at):
 				return Vector2.INF
 			var land := Vector2(x, y)
 			if d.x != 0:
@@ -2497,7 +2522,8 @@ func gap_landing(x: float, y: float, desired: Vector2) -> Vector2:
 	# Rock as high as you is a wall, not a gap.
 	if over.walkable or not (over.swim or int(map.tiers[gap.y * map.width + gap.x]) < here):
 		return Vector2.INF
-	if map.is_solid(far.x, far.y) or map.is_exit(far.x, far.y) or int(map.tiers[far.y * map.width + far.x]) != here:
+	# Nobody gets onto a bridge over its side.
+	if map.has_rail(gap, far) or map.is_solid(far.x, far.y) or map.is_exit(far.x, far.y) or int(map.tiers[far.y * map.width + far.x]) != here:
 		return Vector2.INF
 	var middle := (Vector2(far) + Vector2(0.5, 0.5)) * t
 	var straight := Vector2(middle.x, y) if d.x != 0 else Vector2(x, middle.y)
@@ -2519,6 +2545,7 @@ func _update_ledge_hop(dt: float) -> void:
 	if t >= 1.0:
 		ledge_hop = -1.0
 		swim.landed(self)
+		ducking = false
 
 
 ## Walking speed multiplier at (x, y) going [param dir]: the ground type's speed (TUNE
@@ -2605,7 +2632,7 @@ func clear_enemies() -> void:
 func _hurt_player(damage: int, source: String = "hit", attack: float = INF) -> bool:
 	var p := player
 	# Nothing hurts the hero while a boss dies, or while they go under.
-	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0:
+	if p.invulnerable > 0.0 or p.dash_timer > 0.0 or boss_fall != null or swim.drowning >= 0.0 or is_under_bridge():
 		return false
 	if magic.absorb(self, _kind_of(source)):
 		p.invulnerable = INVULN_TIME

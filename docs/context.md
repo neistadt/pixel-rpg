@@ -130,7 +130,7 @@ Keep it current when something important changes.
   Second step: walking in it (WALK in the preview), staged by `--seed=42 --pose=land` or
   `--pose=land=10` (zone 10). `--pose=land_forest=0` (1, 2...) stands in a forest, `land_branches=0`
   (1, 2...) beside branches across a way (`land_branches_cut=0`: chopping them). `--pose=land_animals=calm|wary|fierce|marks|slow|run`
-  shows the animals. `--pose=land_ledge --face=left` hops down a ledge there. `Sight` looks around on another thread
+  shows the animals. `--pose=land_ledge --face=left` hops down a ledge there. `land_bridge_swim=0,-6` (see `GameView._stage_under_bridge`): by a bridge in the water. `Sight` looks around on another thread
   while playing (`background`; tests look right away), because doing it in the frame made every
   tile stepped onto stutter on a phone. `--pose=land_map|land_map_zoom` show its map (`--set=warpMap=0`: as
   a player will see it).

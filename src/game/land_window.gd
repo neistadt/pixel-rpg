@@ -33,7 +33,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 				heights.append_array(c.heights.slice(y * S, y * S + S))
 				trees.append_array(c.trees.slice(y * S, y * S + S))
 	var area := Rect2i(corner * S, Vector2i(CELLS, CELLS))
-	store.lay_roads(area, ground, solid, trees)
+	var decks := store.lay_roads(area, ground, solid, trees)
 	var props: Array[Scenery.Prop] = []
 	var scene := store.start_scene()
 	var beach := store.terrain.ground_index(scene.ground)
@@ -54,6 +54,7 @@ static func build(store: LandStore, corner: Vector2i) -> DungeonMap:
 	map.grounds = store.terrain.grounds
 	map.terrain = store.terrain
 	map.ground = ground
+	map.decks = decks
 	map.tiers = tiers
 	map.rise = rise
 	map.seen = seen

@@ -169,6 +169,8 @@ func _picture(w: GameWorld, r: Rescue) -> String:
 
 
 func _draw_pet(on: Node2D, w: GameWorld, r: Rescue) -> void:
+	if r.is_under_bridge(w):
+		return
 	var tex: ImageTexture = _frames.get(_picture(w, r), _frames.get(""))
 	if tex == null:
 		return

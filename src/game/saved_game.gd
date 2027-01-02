@@ -34,6 +34,8 @@ var stamina: float = Stamina.MAX
 var tired: bool = false
 ## Where they went into the water they are swimming in (world px), and their hit points then.
 var swim_from: Vector2 = Vector2.ZERO
+## In the water under a bridge, not on it.
+var swims_under: bool = false
 var swim_hp: int = Actors.Player.MAX_HP
 ## See [member GameWorld.beaten].
 var beaten: Dictionary = {}
@@ -102,6 +104,7 @@ static func of(w: GameWorld) -> SavedGame:
 	g.stamina = w.stamina.value
 	g.tired = w.stamina.tired
 	g.swim_from = w.swim.entry + origin
+	g.swims_under = w.is_under_bridge()
 	g.swim_hp = w.swim.entry_hp
 	g.beaten = w.beaten.duplicate(true)
 	g.level = w.leveling.level
@@ -184,13 +187,16 @@ func put(w: GameWorld) -> void:
 				if w.map.fort != null:
 					return
 	# Land made anew by an update may have rock there: then beside it, where they are now.
-	if GridPhysics.overlaps(w.map, spot.x, spot.y, p.radius, p.radius, true):
+	# Saved astride the side of a bridge, from before those had any.
+	if not swims_under and GridPhysics.overlaps(w.map, spot.x, spot.y, p.radius, p.radius, true):
+		spot = ((spot / GridPhysics.TILE).floor() + Vector2(0.5, 0.5)) * GridPhysics.TILE
+	if GridPhysics.overlaps(w.map, spot.x, spot.y, p.radius, p.radius, true, swims_under):
 		return
 	p.x = spot.x
 	p.y = spot.y
 	w.camera = spot
 	var in_mud := w.map.is_mire(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE))
-	if in_mud or w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
+	if in_mud or swims_under or w.map.is_swim(floori(spot.x / GridPhysics.TILE), floori(spot.y / GridPhysics.TILE)):
 		w.swim.active = true
 		w.swim.in_mud = in_mud
 		w.swim.entry = swim_from - Vector2(w.map.origin) * GridPhysics.TILE
@@ -216,7 +222,7 @@ func to_bytes() -> PackedByteArray:
 		"format": FORMAT, "seed": world_seed, "savedAt": saved_at, "look": look, "at": at,
 		"inDungeon": in_dungeon, "dungeon": dungeon, "entrance": entrance, "floorsFrom": floors_from,
 		"aim": aim, "facingLeft": facing_left, "hp": hp, "arrows": arrows, "stamina": stamina,
-		"tired": tired, "swimFrom": swim_from, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
+		"tired": tired, "swimFrom": swim_from, "swimsUnder": swims_under, "swimHp": swim_hp, "beaten": beaten, "storey": storey,
 		"level": level, "xp": xp, "xpTotal": xp_total, "points": points, "pointsEdition": points_edition, "skills": skills, "gear": gear, "ashore": ashore, "tips": tips, "mud": mud, "mission": mission, "quests": quests, "keys": keys, "food": food,
 		"fallen": fallen, "waypoints": waypoints, "found": found, "knownTo": known_to, "magic": magic, "place": place,
 	})
@@ -244,6 +250,7 @@ static func from_bytes(bytes: PackedByteArray) -> SavedGame:
 	g.stamina = float(d["stamina"])
 	g.tired = bool(d["tired"])
 	g.swim_from = d["swimFrom"]
+	g.swims_under = bool(d.get("swimsUnder", false))
 	g.swim_hp = int(d["swimHp"])
 	g.beaten = d["beaten"]
 	g.storey = int(d.get("storey", 0))

@@ -9,7 +9,7 @@ extends RefCounted
 ## variables that are added later are fine.
 
 ## Parts of [GameWorld] that are plain values.
-const WORLD: Array[String] = ["time", "hitstop", "shake", "slow_motion_left", "_slow_motion_length", "ledge_hop",
+const WORLD: Array[String] = ["time", "hitstop", "shake", "slow_motion_left", "_slow_motion_length", "ledge_hop", "ducking",
 	"_hop_from", "_hop_to", "_ledge_push", "_attack_buffer", "_shot_aim", "quiver_flash", "arrows_left", "camera",
 	"_zone", "swap_requested"]
 ## Variables that aren't values, handled one by one.

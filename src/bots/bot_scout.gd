@@ -410,6 +410,8 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 					continue
 				if (stride > 1 and map.is_solid(at.x + d.x, at.y + d.y)) or (k >= 4 and not _corner_is_clear(map, at, c)):
 					continue
+				if k < 4 and (map.has_rail(at, at + d) or (stride > 1 and map.has_rail(at + d, c))):
+					continue
 				var g := map.ground_at(c.x, c.y)
 				var n := at_cost + ((STEP if k < 4 else CORNER) + (WADE if g != null and (g.wade or g.mire) else 0) + (CUT if branches else 0)) * stride
 				if n >= int(cost.get(j, 1 << 30)) or BotGuide._in_fort(map, c) or BotGuide._on_stairs(map, c):
@@ -442,7 +444,9 @@ func _find(w: GameWorld, from: Vector2i, stride: int) -> PackedVector2Array:
 
 ## Nothing solid beside the way across from [param a] to [param b]?
 static func _corner_is_clear(map: DungeonMap, a: Vector2i, b: Vector2i) -> bool:
-	return not (map.is_solid(a.x, b.y) or map.is_solid(b.x, a.y))
+	var one := Vector2i(a.x, b.y)
+	var other := Vector2i(b.x, a.y)
+	return not (map.is_solid(one.x, one.y) or map.is_solid(other.x, other.y) or map.has_rail(a, one) or map.has_rail(one, b) or map.has_rail(a, other) or map.has_rail(other, b))
 
 
 ## What going to [param at] is worth, in tiles of walking.
