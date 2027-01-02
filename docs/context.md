@@ -282,7 +282,7 @@ steering); auto-aim preferred; full-screen with the button overlaid preferred.
   Since then homes are real houses you can walk into (vision "All buildings have real space inside"; poses `home=inside`,
   `home=door`); worlds whose home had no rooms get a new place for it.
 - First mission, part two (Dec 24): guardian, chest, den, pet and the way home (vision "The ruins"). Poses `home=guardian`, `sits`, `rise_NN` (that many hundredths of the way up), `pots`, `wake`, `wake_talk`, `wake_up` (the neighbor's bed), `trip`, `trip_talk`, `trip_map`, `trip_mini`, `trip_quests` (the way to the first town), `camp`, `camp_talk`, `camp_shoot`, `camp_fall`, `camp_down` (the hunter), `ice`, `ice_chip`, `ice_cast`, `ice_mid`, `ice_thin`, `ice_gone` (the frozen gate), `road_camp`, `road_cart`, `road_ask`, `road_cast`, `road_free`, `road_come` (the catches on the way to town),
-  `chest`, `chest_read` (open), `chest_look1` (the second thing, closer), `chest_lesson2` (the tutorial, third step), `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`,
+  `chest`, `chest_read` (open), `chest_look1` (the second thing, closer), `chest_lesson2` (the tutorial, third step), `gift` (a talk gives something), `gift_look`, `gift_bow`, `gate`, `warn`, `charge`, `dazed`, `sniff`, `friend`, `follow`, `reunion`,
   `fall_NN` (the guardian NN hundredths into falling apart, from 100 the chest flying), `pet_<ground>` (the pet in it). Bots play it to the end.
   The neighbor's child who leads the hero there (Dec 24): poses `home=kid_hail`, `kid_ask`, `kid_met`, `kid_lead`, `kid_call`,
   `kid_play` (`--face=up`: resting together), `kid_home`. Works in worlds from before that have a home. Not weighed in on by David: what the chest holds, the reward at home.

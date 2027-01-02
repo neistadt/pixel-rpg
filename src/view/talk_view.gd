@@ -1,23 +1,27 @@
 class_name TalkView
-extends MenuScreen
+extends ItemScreen
 ## What a neighbor says, or a signpost, in a box at the bottom of the screen while the world stands
 ## still ([Quest.Talk]). A tap shows the rest of what is being said, then goes on: a page too long for
-## the box comes in parts. After the last one the hero's answers are buttons.
+## the box comes in parts. After the last one the hero's answers are buttons. What the hero gets, or is promised, is shown as
+## pictures under the words, and a tap on one opens the closer look (David, Jan 2).
 
 const PAD := 7.0
 const WIDE := 330.0
 const FACE := 48.0
-const LINE := 10.0
+const ROW := 10.0
 const ANSWER := 17.0
 ## How much of the screen's height the box may take, without the answers.
 const SHARE := 0.4
 const LEAST_LINES := 3
+## The pictures of what the hero gets, and the room for them.
+const GIFT := 32.0
+const GIFTS := 40.0
+const CARD_W := 178.0
 ## Letters a second.
 const PACE := 70.0
 const WAYS: Array[String] = ["East", "North east", "North", "North west", "West", "South west", "South", "South east"]
 
 var c_paper := Color.html("#2a2f45")
-var _world: GameWorld
 var _talk: Quest.Talk = null
 var _page: int = -1
 ## The page in as many parts as the box needs, and which one is there.
@@ -30,6 +34,8 @@ var _age: float = 0.0
 var _face: Texture2D = null
 ## What the sign points along (world, y up).
 var way: Vector2 = Vector2.ZERO
+## The gift looked at closely ("" = none).
+var _look: String = ""
 ## Letters shown so far.
 var _shown: int = 0
 ## Where the box begins (screen y): the game shows the two of them above it.
@@ -56,6 +62,7 @@ func follow(world: GameWorld, face: Texture2D, dt: float) -> void:
 		_page = talk.page
 		_part = 0
 		_parts.clear()
+		_look = ""
 		_age = 0.0
 		_face = face
 		way = Vector2(world.map.home.yard_area().get_center() - world.map.home.post) if world.map.home != null else Vector2.ZERO
@@ -106,7 +113,9 @@ func hurry() -> void:
 func handle(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null:
-		if key.pressed and not key.echo and (key.keycode == KEY_SPACE or key.keycode == KEY_J):
+		if _look != "":
+			_look = "" if key.pressed else _look
+		elif key.pressed and not key.echo and (key.keycode == KEY_SPACE or key.keycode == KEY_J):
 			_go_on()
 		elif key.pressed and key.keycode >= KEY_1 and key.keycode <= KEY_4 and _is_whole():
 			_answer(key.keycode - KEY_1)
@@ -115,10 +124,22 @@ func handle(event: InputEvent) -> void:
 
 
 func _choose(id: String) -> void:
-	if id == "on":
+	if id.begins_with("gift:"):
+		_look = id.trim_prefix("gift:")
+		_world.note("gift", "looked " + _look)
+	elif id in ["close", "outside"]:
+		_look = ""
+	elif id == "on":
 		_go_on()
 	elif id.begins_with("say:"):
 		_answer(int(id.trim_prefix("say:")))
+
+
+## Android's back: closes the closer look.
+func back() -> bool:
+	var was := _look != ""
+	_look = ""
+	return was
 
 
 func _go_on() -> void:
@@ -142,14 +163,56 @@ func _draw() -> void:
 	if not open or _talk == null:
 		return
 	_rects.clear()
+	_draw_talk()
+	if _look != "":
+		_rects.clear()
+		_draw_look()
+
+
+func _draw_look() -> void:
+	var u := _unit
+	var w := CARD_W - 2.0 * EDGE_W
+	var rows := _world.gear.details(_look)
+	var card := _card(_name_of(_look), Vector2(CARD_W, 26.0 + maxf(PICTURE, rows.size() * LINE) + _story_height(_story_lines(_look, w).size()) + BUTTON + 14.0))
+	_draw_details(_look, rows, card.position + Vector2(EDGE_W, 26.0) * u, w * u)
+	_button("close", "BACK", Rect2(roundf(card.get_center().x - 40.0 * u), card.end.y - (BUTTON + 7.0) * u, 80.0 * u, BUTTON * u), true, c_box)
+	_rects["card"] = card
+	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
+
+
+## The gifts side by side, from [param at] on (the left edge of the box); [param x]: where the words begin, [param end]: where they end.
+func _draw_gifts(at: Vector2, x: float, end: float) -> void:
+	var u := _unit
+	_text("Reward" if _talk.is_promise else "You get", at + Vector2(0.0, (GIFT - _font.height) / 2.0) * u, u, c_muted)
+	for id: String in _talk.gifts:
+		var r := Rect2(Vector2(x, at.y).floor(), Vector2.ONE * GIFT * u)
+		var is_xp := id.begins_with("xp ")
+		draw_rect(r, c_outline if is_xp else c_gold)
+		draw_rect(r.grow(-u), c_box)
+		if is_xp:
+			_centered(id.trim_prefix("xp "), r.position.y + 7.0 * u, u, c_white, r.get_center().x)
+			_centered("XP", r.position.y + 17.0 * u, u, c_gold, r.get_center().x)
+		else:
+			_picture(id, r.grow(-2.0 * u))
+			_rects["gift:" + id] = r.grow(2.0 * u)
+		x = r.end.x + 5.0 * u
+		if _talk.gifts.size() == 1 and not is_xp:
+			# Room for its name, which can be tapped too.
+			var lines := PixelText.wrap(_name_of(id), int((end - x) / u / (_font.width + 1)))
+			for i: int in lines.size():
+				_text(lines[i], Vector2(x, r.get_center().y + (i * ROW - lines.size() * ROW / 2.0 + 1.0) * u), u, c_white)
+			_rects["gift:" + id] = Rect2(r.position, Vector2(end - r.position.x, r.size.y)).grow(2.0 * u)
+
+
+func _draw_talk() -> void:
 	var u := _unit
 	var is_sign := _talk.who == "sign"
 	var w := minf(WIDE * u, _safe.size.x - 8.0 * u)
 	var chars := int((w / u - PAD * 3.0 - FACE) / (_font.width + 1))
 	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else str(_world.mission.story[_talk.who if _talk.who in ["child", "hunter", "carter"] else "npc"])
 	var title := title_lines(called, chars)
-	var above := 4.0 + title.size() * LINE
-	_parts = parts_of(PixelText.wrap(_talk.text(), chars), maxi(LEAST_LINES, floori((_safe.size.y * SHARE / u - PAD * 2.0 - 8.0 - above) / LINE)))
+	var above := 4.0 + title.size() * ROW
+	_parts = parts_of(PixelText.wrap(_talk.text(), chars), maxi(LEAST_LINES, floori((_safe.size.y * SHARE / u - PAD * 2.0 - 8.0 - above) / ROW)))
 	_part = mini(_part, _parts.size() - 1)
 	var lines := _parts[_part]
 	# The answers are there from the last page on, once it has been read; side by side where they fit.
@@ -162,13 +225,17 @@ func _draw() -> void:
 		var wrapped := PixelText.wrap(a, most)
 		if answers.size() % in_row == 0:
 			rows.append(0.0)
-		rows[-1] = maxf(rows[-1], ANSWER + (wrapped.size() - 1) * LINE)
+		rows[-1] = maxf(rows[-1], ANSWER + (wrapped.size() - 1) * ROW)
 		answers.append(wrapped)
 	var high := 0.0
 	for r: float in rows:
 		high += r + 3.0
 	# As high as its longest part, the first.
-	var body := maxf(FACE, above + _parts[0].size() * LINE)
+	var body := maxf(FACE, above + _parts[0].size() * ROW)
+	var has_gifts := not _talk.gifts.is_empty() and _talk.page == _talk.gifts_page and _part == _parts.size() - 1
+	var text_high := body
+	if has_gifts:
+		body += GIFTS
 	var size := Vector2(w, (PAD * 2.0 + body + (high + 4.0 if high > 0.0 else 8.0)) * u)
 	var box := Rect2(Vector2(roundf(_safe.get_center().x - w / 2.0), _safe.end.y - size.y - 4.0 * u).round(), size)
 	top = box.position.y
@@ -185,13 +252,15 @@ func _draw() -> void:
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)
 	for line: String in title:
 		_text(line, at, u, c_gold)
-		at.y += LINE * u
+		at.y += ROW * u
 	at.y += 4.0 * u
 	var left := _shown
 	for line: String in lines:
 		_text(line.left(maxi(0, left)), at, u, c_white)
 		left -= line.length() + 1
-		at.y += LINE * u
+		at.y += ROW * u
+	if has_gifts:
+		_draw_gifts(box.position + Vector2(PAD, PAD + text_high + 5.0) * u, face.end.x + PAD * u, box.end.x - PAD * u)
 	if not _is_read():
 		_rects["on"] = Rect2(Vector2.ZERO, _screen)
 		return
@@ -209,7 +278,7 @@ func _draw() -> void:
 		draw_rect(r, c_outline)
 		draw_rect(r.grow(-u), c_box)
 		for k: int in answers[i].size():
-			_text(answers[i][k], r.position + Vector2(6.0, 5.0 + k * LINE) * u, u, c_white)
+			_text(answers[i][k], r.position + Vector2(6.0, 5.0 + k * ROW) * u, u, c_white)
 		_rects["say:%d" % i] = r.grow(u)
 		if i % in_row == in_row - 1:
 			y += r.size.y + 3.0 * u

@@ -89,6 +89,11 @@ classDiagram
 - **Lines** are keys into the words of this game (`Quest.words`; the first mission's come from `MissionBook`). A list is
   said in full; `{"next": key}` says one line of it, another one each time. The words of an answer are `hero_<say>`.
 
+- **Gifts and rewards** (David, Jan 2): what a talk gives (`give`, `xp`) is shown as pictures in its box; a tap on an item says what it does and
+  its story. It comes with the last page of the node, or with the line written as `{"gives": key}`; what an answer gives is shown with what is said next. What the
+  hero won't get, because they have one, isn't shown. A node can also promise a `reward` (`[{"give": id}, {"xp": 40}]`), shown over the answers. That is only what
+  the giver hands over when the quest is turned in, never what lies on the way: they can't know that (David). `QuestDef` refuses a promise that no end of the quest keeps.
+
 - **The hero's name** (`Acquaintances`; David, Dec 27) is only used by those who were told it. A line has a version for them and one for
   everybody else: `"Go well[, {hero}|]."` or `"[{hero}! Come in|Welcome]."`. It is filled in when it is said, not when the words of
   a game are picked. All speakers of a quest count as one household (`Quest.circle`), shared by the neighbor's two quests.

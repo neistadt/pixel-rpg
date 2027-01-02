@@ -20,6 +20,10 @@ class Talk:
 	## Answers: their ids ([member QuestDef.Choice.say]) and their words.
 	var ids: Array[String] = []
 	var answers: Array[String] = []
+	## What the hero gets, or ([member is_promise]) will get in the end: ids of items, or XP and how much ("xp 40"). Shown with one page.
+	var gifts: Array[String] = []
+	var gifts_page: int = 0
+	var is_promise: bool = false
 
 	func is_last() -> bool:
 		return page >= pages.size() - 1
@@ -237,13 +241,17 @@ func open(w: GameWorld, id: String) -> void:
 		_say(w, id, e.goto)
 
 
-func _say(w: GameWorld, id: String, node_id: String) -> void:
+## [param got]: what the hero was just given for their answer.
+func _say(w: GameWorld, id: String, node_id: String, got: Array[String] = []) -> void:
 	var node := def.talks[id].nodes[node_id]
 	talk = Talk.new()
 	talk.id = id
 	talk.node = node_id
 	talk.who = def.talks[id].speaker
+	var gives_at := -1
 	for l: QuestDef.Line in node.lines:
+		if l.gives:
+			gives_at = talk.pages.size()
 		if l.next:
 			talk.pages.append(next_line(w, l.key))
 		else:
@@ -253,6 +261,14 @@ func _say(w: GameWorld, id: String, node_id: String) -> void:
 		if holds(w, c.when) and not talk.ids.has(c.say):
 			talk.ids.append(c.say)
 			talk.answers.append(Acquaintances.fill(str(words.get("hero_" + c.say, c.say)), w.hero_name()))
+	talk.gifts = got
+	if got.is_empty():
+		talk.gifts = _gifts(w, node.effects)
+		talk.gifts_page = gives_at if gives_at >= 0 else talk.pages.size() - 1
+	if talk.gifts.is_empty() and not node.reward.is_empty():
+		talk.gifts = _gifts(w, node.reward)
+		talk.gifts_page = talk.pages.size() - 1
+		talk.is_promise = true
 	w.sound("talk")
 
 
@@ -283,8 +299,9 @@ func choose(w: GameWorld, index: int) -> void:
 	for c: QuestDef.Choice in def.talks[talk.id].nodes[talk.node].choices:
 		if c.say == talk.ids[index] and holds(w, c.when):
 			w.note("talk", c.say)
+			var got := _gifts(w, c.effects)
 			_run(w, c.effects)
-			_say(w, talk.id, c.goto)
+			_say(w, talk.id, c.goto, got)
 			return
 
 
@@ -314,6 +331,25 @@ func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
 				w.acquaintances.meet(w, _circle(), _circle())
 
 
+## What the hero would get from [param effects], for [member Talk.gifts].
+static func _gifts(w: GameWorld, effects: Array[QuestDef.Term]) -> Array[String]:
+	var out: Array[String] = []
+	for e: QuestDef.Term in effects:
+		if e.kind == "xp":
+			out.append("xp %d" % int(e.value))
+		elif e.kind == "give" and w.gear != null and w.gear.kind_of(e.id()) != "" and not _has_own(w, e.id()):
+			out.append(e.id())
+	return out
+
+
+## The hero has something of that kind already and keeps it: one of each way to fight is enough.
+static func _has_own(w: GameWorld, id: String) -> bool:
+	var kind := w.gear.kind_of(id)
+	if kind != Equipment.WEAPON:
+		return w.gear.has_any(kind)
+	return w.gear.has_magic() if (w.gear.item(id) as WeaponDef).magic else w.gear.owns_bow()
+
+
 ## A shield, armor, a weapon or arrows. Whoever found something on the way keeps that.
 func _give(w: GameWorld, id: String) -> void:
 	if w.gear == null:
@@ -321,9 +357,7 @@ func _give(w: GameWorld, id: String) -> void:
 	var is_shield := w.gear.shields.any(func(s: ShieldDef) -> bool: return s.id == id)
 	var kind := w.gear.kind_of(id)
 	if kind == Equipment.WEAPON or kind == "Quiver":
-		# One of each way to fight is enough.
-		var arm := w.gear.item(id) as WeaponDef
-		if w.gear.has_any("Quiver") if arm == null else w.gear.has_magic() if arm.magic else w.gear.owns_bow():
+		if _has_own(w, id):
 			w.note("gift", "kept own instead of " + id)
 			return
 		if not w.gear.find(w, id):
@@ -333,7 +367,7 @@ func _give(w: GameWorld, id: String) -> void:
 		w.note("gift", id)
 		return
 	# Worn or in the bag.
-	if w.gear.has_any(kind):
+	if _has_own(w, id):
 		var has := w.gear.items().filter(func(i: String) -> bool: return w.gear.kind_of(i) == kind)
 		w.note("mission", "kept " + (w.gear.worn(w.gear.place_of(id)) if w.gear.worn(w.gear.place_of(id)) != "" else str(has[0])))
 		return
@@ -362,13 +396,13 @@ func apply_dict(d: Dictionary) -> void:
 
 ## The talk going on right now (recorded runs).
 func talk_to_data() -> Array:
-	return [talk.id, talk.node, talk.who, talk.pages, talk.page, talk.ids, talk.answers] if talk != null else []
+	return [talk.id, talk.node, talk.who, talk.pages, talk.page, talk.ids, talk.answers, talk.gifts, talk.gifts_page, talk.is_promise] if talk != null else []
 
 
 func talk_from_data(data: Array) -> void:
 	talk = null
-	# Runs from before quests were data had six entries; the next snapshot after that talk is fine again.
-	if data.size() != 7:
+	# Runs from before quests were data had six entries; the next snapshot after that talk is fine again. Until Jan 2, 2027 there were seven.
+	if data.size() not in [7, 10]:
 		return
 	talk = Talk.new()
 	talk.id = str(data[0])
@@ -378,3 +412,7 @@ func talk_from_data(data: Array) -> void:
 	talk.page = int(data[4])
 	talk.ids.assign(data[5])
 	talk.answers.assign(data[6])
+	if data.size() == 10:
+		talk.gifts.assign(data[7])
+		talk.gifts_page = int(data[8])
+		talk.is_promise = bool(data[9])

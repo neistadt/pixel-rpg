@@ -26,8 +26,8 @@
         {"goto": "way"}
       ],
       "nodes": {
-        "offer": {"lines": ["lead", "where_to"], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}, {"say": "about", "goto": "about"}]},
-        "about": {"lines": ["about"], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}]},
+        "offer": {"lines": ["lead", "where_to"], "reward": [{"xp": 25}], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}, {"say": "about", "goto": "about"}]},
+        "about": {"lines": ["about"], "reward": [{"xp": 25}], "choices": [{"say": "go", "do": [{"mark": "town"}, {"stage": "going"}], "goto": "send_off"}]},
         "send_off": {"lines": ["send_off"]},
         "way": {"lines": [{"next": "way"}]},
         "been": {"lines": [{"next": "been"}]},

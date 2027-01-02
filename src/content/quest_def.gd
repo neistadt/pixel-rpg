@@ -74,6 +74,8 @@ class Line:
 	var key: String = ""
 	## One line of the list, another one each time, instead of all of them.
 	var next: bool = false
+	## What the talk gives is shown with this line, not with the last one.
+	var gives: bool = false
 
 
 class Choice:
@@ -91,6 +93,8 @@ class TalkNode:
 	var lines: Array[Line] = []
 	var choices: Array[Choice] = []
 	var effects: Array[Term] = []
+	## What the hero is told they get for it in the end ("give" and "xp"). Only what whoever speaks hands over then (David, Jan 2).
+	var reward: Array[Term] = []
 
 
 class Talk:
@@ -217,6 +221,28 @@ func _read(d: Dictionary) -> void:
 				_need(e.kind != "start" or talks.has(e.id()), "nothing is said after '%s'" % e.id())
 
 
+	_check_rewards()
+
+
+## A promised reward has to be handed over where the quest ends.
+func _check_rewards() -> void:
+	var ends: Array[Array] = []
+	for s: Stage in stages.values():
+		for o: Step in s.once:
+			ends.append(o.effects)
+	for t: Talk in talks.values():
+		for n: TalkNode in t.nodes.values():
+			ends.append(n.effects)
+			for c: Choice in n.choices:
+				ends.append(c.effects)
+	ends = ends.filter(func(all: Array) -> bool: return all.any(func(e: Term) -> bool: return e.kind == "stage" and stages.has(e.id()) and stages[e.id()].final))
+	for key: String in talks:
+		for n: TalkNode in talks[key].nodes.values():
+			for r: Term in n.reward:
+				_need(r.kind in ["give", "xp"], "%s: '%s' is no reward" % [key, r.kind])
+				_need(ends.any(func(all: Array) -> bool: return all.any(func(e: Term) -> bool: return e.kind == r.kind and e.value == r.value)), "%s: promises %s %s, which nobody gives in the end" % [key, r.kind, r.value])
+
+
 static func _effects_of(n: TalkNode) -> Array[Term]:
 	var out: Array[Term] = n.effects.duplicate()
 	for c: Choice in n.choices:
@@ -248,8 +274,9 @@ func _node(nodes: Dictionary, key: String, where: String) -> TalkNode:
 	var n := TalkNode.new()
 	for l: Variant in d.get("lines", []):
 		var line := Line.new()
-		line.next = l is Dictionary
-		line.key = str((l as Dictionary).get("next", "")) if line.next else str(l)
+		line.next = l is Dictionary and (l as Dictionary).has("next")
+		line.gives = l is Dictionary and (l as Dictionary).has("gives")
+		line.key = str((l as Dictionary).get("next", (l as Dictionary).get("gives", ""))) if l is Dictionary else str(l)
 		_need(line.key != "", where + ": a line without a key")
 		n.lines.append(line)
 	_need(not n.lines.is_empty(), where + ": says nothing")
@@ -268,6 +295,7 @@ func _node(nodes: Dictionary, key: String, where: String) -> TalkNode:
 		_need(not n.choices.any(func(o: Choice) -> bool: return o.say == choice.say and o.when.is_empty()), "%s: answer '%s' twice" % [where, choice.say])
 		n.choices.append(choice)
 	n.effects = _effects(d.get("do", []), where)
+	n.reward = _effects(d.get("reward", []), where)
 	_need(n.choices.is_empty() or n.effects.is_empty(), where + ": effects belong to the answers, or to the end of a talk")
 	_need(n.choices.is_empty() or n.choices.any(func(c: Choice) -> bool: return c.when.is_empty()), where + ": no answer that always fits")
 	return n
