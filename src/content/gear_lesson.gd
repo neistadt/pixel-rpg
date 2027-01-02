@@ -2,10 +2,11 @@ class_name GearLesson
 extends RefCounted
 ## The tutorial's lesson about the inventory (David, Dec 24): opening it, choosing armor, reading what it does, comparing
 ## and equipping it, on the real screens. Its steps are data (assets/content/gear_lesson.json, which explains them).
-## The one about the skill trees works the same way ([method about_skills]).
+## The ones about the skill trees and the first chest work the same way ([method about_skills], [method about_chest]).
 
 const PATH := "res://assets/content/gear_lesson.json"
 const SKILLS_PATH := "res://assets/content/skill_lesson.json"
+const CHEST_PATH := "res://assets/content/chest_lesson.json"
 
 
 class Step:
@@ -18,7 +19,7 @@ class Step:
 	var tap: bool = false
 
 
-## Which lesson it is ([constant Tips.GEAR] or [constant Tips.SKILL]).
+## Which lesson it is ([constant Tips.GEAR], [constant Tips.SKILL] or [constant Tips.CHEST]).
 var about: String = Tips.GEAR
 ## The item it is about.
 var item: String = ""
@@ -40,6 +41,14 @@ static func about_skills(json: String, missing: String) -> GearLesson:
 	var out := _read(json, {"missing": missing}, ["late" if missing != "" else ""])
 	if out != null:
 		out.about = Tips.SKILL
+	return out
+
+
+## The one in the first chest. [param first]: the name of the first thing in it. [param more]: there are others.
+static func about_chest(json: String, first: String, more: bool) -> GearLesson:
+	var out := _read(json, {"item": first.to_lower()}, ["more" if more else ""])
+	if out != null:
+		out.about = Tips.CHEST
 	return out
 
 

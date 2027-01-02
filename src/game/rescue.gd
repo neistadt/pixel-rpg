@@ -78,9 +78,10 @@ var _flown: float = POP
 var _swims: bool = false
 ## It was in the water before it came to the bridge it is at.
 var _from_water: bool = false
-## What keeps the gate shut besides its lock, and whether the wand was in the chest.
+## What keeps the gate shut besides its lock.
 var ice := DenIce.new()
-var gave_wand: bool = false
+## What is in the chest.
+var box := Chest.new()
 ## Until the pet calls again, and since it last did (s).
 var _calls_in: float = 1.0
 var called: float = INF
@@ -101,7 +102,7 @@ func reset() -> void:
 	_calls_in = 1.0
 	called = INF
 	ice.reset()
-	gave_wand = false
+	box.reset()
 
 
 ## The land moved under everybody by [param by] px.
@@ -119,7 +120,7 @@ func is_friend() -> bool:
 
 ## What happened of it, as facts of the [Quest].
 func has_happened(fact: String) -> bool:
-	return gave_wand if fact == "wand_found" else FACTS.has(fact) and step >= FACTS[fact]
+	return FACTS.has(fact) and step >= FACTS[fact]
 
 
 ## The pet is somewhere on this map.
@@ -132,8 +133,9 @@ func is_locked() -> bool:
 	return step < Step.UNLOCKED
 
 
+## For the first time, or again for what was left in it.
 func can_open_chest(w: GameWorld) -> bool:
-	return step == Step.BEATEN and w.boss_fall == null and _flown >= POP and Mission._spot(w, chest).distance_to(Vector2(w.player.x, w.player.y)) < CHEST_REACH
+	return (step == Step.BEATEN or step > Step.BEATEN and not box.things.is_empty()) and w.boss_fall == null and _flown >= POP and Mission._spot(w, chest).distance_to(Vector2(w.player.x, w.player.y)) < CHEST_REACH
 
 
 ## The chest is there to be seen (open or not).
@@ -167,7 +169,7 @@ func update(w: GameWorld, home: Homestead, dt: float) -> void:
 	if _map != w.map:
 		_map = w.map
 		_shut_den(w, home, is_locked())
-		if step >= Step.OPENED:
+		if step >= Step.OPENED and not box.things.has(KEY):
 			w.keyring.make_up(KEY, _key_words(w), not is_locked())
 	mood_time += dt
 	_throw_chest(w, dt)
@@ -270,24 +272,19 @@ static func _free_spot(w: GameWorld, home: Homestead, from: Vector2i) -> Vector2
 	return best
 
 
-## The chest is opened: something to wear, the key, and a wand.
+## The chest is opened: something to wear, a wand for whoever has no magic, and the key. The player takes what they want ([Chest]).
 func open_chest(w: GameWorld) -> void:
-	step = Step.OPENED
-	var before := w.gains.size()
-	if w.gear != null:
-		w.gear.find(w, TUNIC)
-		gave_wand = not w.gear.has_magic() and w.gear.find(w, WAND)
-	w.keyring.find(w, KEY, _key_words(w))
-	w.sound("pickup")
-	w.note("mission", "chest " + (TUNIC if w.gear != null and w.gear.items().has(TUNIC) else "nothing"))
-	# What is new, one line above the other.
-	for i: int in range(before, w.gains.size()):
-		w.gains[i].y += (i - before) * 9.0
-	if gave_wand:
-		w.note("gift", WAND)
-	elif w.gear != null:
-		w.note("gift", "kept own magic")
-	w.save_wanted = true
+	if step == Step.BEATEN:
+		step = Step.OPENED
+		box.things.clear()
+		if w.gear != null and not w.gear.items().has(TUNIC):
+			box.things.append(TUNIC)
+		if w.gear != null and not w.gear.has_magic():
+			box.things.append(WAND)
+		box.things.append(KEY)
+		w.save_wanted = true
+	box.words = _key_words(w)
+	box.open(w)
 
 
 func _key_words(w: GameWorld) -> Dictionary:
@@ -295,6 +292,8 @@ func _key_words(w: GameWorld) -> Dictionary:
 
 
 func _try_key(w: GameWorld, home: Homestead) -> void:
+	if box.things.has(KEY):
+		return
 	var door := (Vector2(home.den.doorstep().position - w.map.origin) + Vector2(1.0, 2.0)) * GridPhysics.TILE
 	if door.distance_to(Vector2(w.player.x, w.player.y)) > DOOR_REACH:
 		return
@@ -562,7 +561,7 @@ func _stay_home(w: GameWorld, home: Homestead, dt: float) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"step": step, "chest": [chest.x, chest.y], "ice": ice.to_dict(), "wand": gave_wand}
+	return {"step": step, "chest": [chest.x, chest.y], "ice": ice.to_dict(), "things": box.things.duplicate()}
 
 
 func apply_dict(d: Dictionary) -> void:
@@ -571,7 +570,7 @@ func apply_dict(d: Dictionary) -> void:
 	var at: Array = d.get("chest", [0, 0])
 	chest = Vector2i(int(at[0]), int(at[1]))
 	ice.apply_dict(d.get("ice", {}), step >= Step.OPENED)
-	gave_wand = bool(d.get("wand", false))
+	box.things.assign(d.get("things", []))
 	if step == Step.FRIEND:
 		mood = Mood.WITH_HERO
 

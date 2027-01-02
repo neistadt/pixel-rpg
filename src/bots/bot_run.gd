@@ -99,6 +99,7 @@ func _init(to_do: Order, by: RunRules, folder: String = "user://bot_worlds") -> 
 	var style := rules.bots.style(order.style)
 	bot = Bot.new(rules.bots.skill(order.skill), style, rules.bots.view, tuning.step_rate, hash([order.seed_value, order.skill, order.style, order.kind]), rules.bots.pace)
 	gear = Equipment.new(rules.weapons, rules.shields, rules.arrows, rules.armors)
+	gear.stories = rules.stories
 	if not style.melee:
 		gear.second_active = true
 	if order.kind == JOURNEY and tuning.bare_start:

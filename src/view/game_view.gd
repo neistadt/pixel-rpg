@@ -315,6 +315,7 @@ var _tip: TipView
 var _lesson: LessonView
 ## What is being said, and who the neighbor is (made when the hero first has one).
 var _talk: TalkView
+var _chest: ChestView
 var _neighbor: HeroSprites = null
 var _child_look: ChildSprites = null
 var _child_for: String = ""
@@ -417,6 +418,9 @@ func _ready() -> void:
 	if arrows.is_empty():
 		push_error("Bad arrows: " + PixelAssets.last_error)
 	_equipment = Equipment.new(weapons, shields, arrows, ArmorDef.parse_all(PixelAssets.read_text("res://assets/content/armors.json")))
+	_equipment.stories = ItemStories.read()
+	if _equipment.stories == null:
+		push_error("Bad item stories: " + PixelAssets.last_error)
 	if replay == null:
 		# What GEAR changed, like TUNE's values. And games saved without their gear had it only there.
 		if _dev or (resume != null and resume.gear.is_empty()):
@@ -896,6 +900,15 @@ func _build_ui() -> void:
 	_talk = TalkView.new(_font)
 	_talk.answering = func(number: int) -> void: _note_act(HeroControls.TALK, number)
 	_ui_layer.add_child(_talk)
+	_chest = ChestView.new(_font)
+	_chest.play = play_sound
+	_chest.item_icon = item_icon
+	_chest.key_defs = _inventory.key_defs
+	_chest.key_icon = _key_icon
+	_load_texture("chest", "res://assets/sprites/home/treasure_open.json", {})
+	_chest.picture = _textures["chest"]
+	_chest.choosing = func(choice: int) -> void: _note_act(HeroControls.TALK, choice)
+	_ui_layer.add_child(_chest)
 	_log = EventLogView.new(ui_scale)
 	_ui_layer.add_child(_log)
 	_ui_layer.add_child(_log.button)
@@ -1159,7 +1172,7 @@ func _hide_ui_in_opening() -> void:
 	var hidden := _opening != null and _opening.bars() > 0.0 and not _world.land.loading
 	# The HUD says that the world is being made.
 	hidden = hidden or pose.begins_with("land_animals") or pose == "cove=above"
-	_hud.visible = _starting or not hidden and not _talk.open
+	_hud.visible = _starting or not hidden and not _talk.open and not _chest.open
 	_ui_layer.visible = not _starting and not hidden and _world.waypoints.step == Waypoints.Step.NONE
 	if demo != null:
 		_hud.visible = false
@@ -1246,6 +1259,8 @@ func close_map() -> bool:
 	if _book.open:
 		_book.back()
 		return true
+	if _chest.open:
+		return _chest.back()
 	if _travel.open:
 		_travel.close()
 		return true
@@ -1258,7 +1273,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _talk.open or _chest.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1406,7 +1421,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _chest.open or _settings_panel.visible or _book.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1446,8 +1461,25 @@ func start_skill_lesson() -> void:
 	_lesson.start(lesson)
 
 
+## The open chest. Its first time the lesson goes along, and the player can't leave until they have everything (David, Jan 2).
+func _follow_chest() -> void:
+	if not _chest.follow(_world):
+		return
+	_release_controls()
+	if not _chest._chest.must_empty or replay != null or (smoke and pose == ""):
+		return
+	var things := _chest.things()
+	var lesson := GearLesson.about_chest(PixelAssets.read_text(GearLesson.CHEST_PATH), _chest._name_of(things[0]), things.size() > 1)
+	if lesson == null:
+		push_error("Bad lesson: " + PixelAssets.last_error)
+		return
+	_lesson.start(lesson)
+
+
 ## Where on the screen a thing of the lesson is.
 func _area_of_thing(at: String) -> Rect2:
+	if _lesson.lesson.about == Tips.CHEST:
+		return _chest.area_of(at) if _chest.open else Rect2()
 	if _lesson.lesson.about == Tips.SKILL and at != "hero_button":
 		if at.begins_with("tab:"):
 			return _book.area_of(at) if _book.open else Rect2()
@@ -1465,6 +1497,9 @@ func _area_of_thing(at: String) -> Rect2:
 
 
 func _on_lesson_tapped(at: String) -> void:
+	if _lesson.lesson.about == Tips.CHEST:
+		_chest._choose(at)
+		return
 	match at:
 		"hero_button":
 			open_book()
@@ -1480,6 +1515,11 @@ func _on_lesson_tapped(at: String) -> void:
 
 
 func _on_lesson_closed(finished: bool) -> void:
+	if _lesson.lesson.about == Tips.CHEST and not finished:
+		# Whoever skips it may leave things behind.
+		_world.tips.seen[Tips.CHEST] = true
+		if _world.mission.chest != null:
+			_world.mission.chest.must_empty = false
 	_world.tips.read(_world)
 	_world.note("tip", _lesson.lesson.about + (" learned" if finished else " skipped at " + _lesson.lesson.step().id))
 
@@ -1614,6 +1654,7 @@ func _refresh_map() -> void:
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
 	_talk.refresh(_size, Rect2(_safe), _unit())
+	_chest.refresh(_size, Rect2(_safe), _unit())
 	_place_buttons()
 	# The log's lines go below the boss bar and the minimap; the whole log below its button.
 	var strip := maxf(_boss_bar_y() + _unit() * 6.0, _map.mini_rect.end.y + _unit() * 3.0)
@@ -1914,6 +1955,7 @@ func _process(delta: float) -> void:
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
+	_follow_chest()
 	_keep_game(dt)
 	_hide_ui_in_opening()
 	_follow_window()
@@ -2253,6 +2295,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if _talk.open:
 		_talk.handle(event)
+		return
+	if _chest.open:
+		_chest.handle(event)
 		return
 	if _book.open:
 		_book.handle(event)
@@ -6085,22 +6130,29 @@ func _pose_rescue(what: String, home: Homestead) -> void:
 			shot_ready = true
 		return
 	if _smoke_frames == 20:
-		if what != "chest" and what != "chest_read":
+		if not what.begins_with("chest"):
 			_equipment.take_shield(Mission.SHIELD)
 			_equipment.take_armor(Rescue.TUNIC)
 			apply_equipment(true)
 		_world.enemies.clear()
 		r.step = Rescue.Step.BEATEN
 		r.chest = home.arena() + Vector2i(1, -2)
-		if what in ["chest", "chest_read"]:
+		if what.begins_with("chest"):
 			_world.corpses.append(Actors.Corpse.new(p.x - 34.0, p.y + 44.0, _world.def_by_id(Rescue.GUARDIAN), false))
 	if _smoke_frames < 20 or what == "chest":
 		return
-	if what == "chest_read":
+	if what.begins_with("chest_"):
+		# The same with "chest_look" (closer, at its number: "chest_look1"); "chest_lesson2" the tutorial at its third step.
 		if _smoke_frames == 24:
+			_world.tips.restart(what.begins_with("chest_lesson"))
 			_world.mission.start(_world)
-		if _talk.open:
-			_talk.hurry()
+		var number := int(what.right(1))
+		if _smoke_frames == 30 and what.begins_with("chest_look"):
+			_chest.look_at_thing(number)
+		var past := _smoke_frames - 40
+		if _lesson.open and past >= 0 and past % 30 == 0 and past / 30 < number:
+			_lesson._choose("thing" if _lesson.lesson.step().tap else "next")
+		shot_ready = _smoke_frames > 50 + 30 * number
 		return
 	if what.begins_with("ice"):
 		_pose_ice(what, home)
@@ -6292,7 +6344,7 @@ func _stage_home() -> void:
 		apply_equipment(true)
 		var town := _world.land.store.plan.first_town(_world.land.store.plan.people)
 		var on_road: Dictionary[String, Vector2i] = {"road_camp": home.road_hunter + Vector2i(2, -2), "road_ox_ask": home.carter + Vector2i(0, -2), "road_ox_home": home.carter + Vector2i(1, -3), "road_ox": home.ox + Vector2i(-5, -1), "road_ox_fight": home.ox + Vector2i(-3, -2), "road_ox_free": home.ox + Vector2i(-3, -1), "road_ox_walk": home.ox + Vector2i(-4, -2), "road_cart": home.carter + Vector2i(0, -3), "road_ask": home.carter + Vector2i(0, -2), "road_cast": home.cart.position + Vector2i(1, -4), "road_free": home.cart.position + Vector2i(1, -3)}
-		var to := on_road[what] if on_road.has(what) else _world.land.store.plan.site_of(town).position + Vector2i(TownSite.SQUARE.floor()) + Vector2i(0, -5) if what == "road_come" else home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" or what.begins_with("ice") else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
+		var to := on_road[what] if on_road.has(what) else _world.land.store.plan.site_of(town).position + Vector2i(TownSite.SQUARE.floor()) + Vector2i(0, -5) if what == "road_come" else home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "pots"] or what.begins_with("chest") else home.den.doorstep().position if what == "gate" or what.begins_with("ice") else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
 		return
@@ -6311,7 +6363,7 @@ func _stage_home() -> void:
 		m.child.reset()
 		m.child.step = MissionChild.Step.HOME
 	var up_to: int = {"hello": 0, "answers": 0, "met": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
-	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "chest", "chest_read", "gate", "reunion"] or what.begins_with("ice"):
+	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "gate", "reunion"] or what.begins_with("chest") or what.begins_with("ice"):
 		_pose_rescue(what, home)
 		return
 	if what.begins_with("trip"):

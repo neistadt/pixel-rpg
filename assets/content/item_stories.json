@@ -1,0 +1,51 @@
+{
+  "formatVersion": 1,
+  "notes": "What can be told about an item besides its numbers (ItemStories), shown where the player looks at it closely. One piece of each list, in this order: make (what it is made of, or how), past (what it has been through) and odd (one detail). Every piece has to go with every other one of its item, stay under 60 letters, use only letters the pixel font has, and be true wherever the item comes from: a chest, a neighbor, a stranger. It must fit what the item does: nothing light sounds heavy, nothing plain sounds strong. Nobody knows what the storm is, and nobody says how many years ago it came (see first_mission.json). Each item keeps the text it got.",
+  "items": {
+    "short_sword": {
+      "make": ["Plain steel, short and honest.", "A short blade with a worn leather grip.", "Simple work from a village smith."],
+      "past": ["Salt has started on the edge.", "It has been sharpened many times.", "The guard was bent once, and hammered straight."],
+      "odd": ["Two letters are scratched into the pommel.", "The grip fits a smaller hand than most.", "A strip of blue cloth is tied below the guard."]
+    },
+    "bow": {
+      "make": ["Yew, bent slowly over many evenings.", "A hunter's bow, made to be carried all day.", "Ash wood, wrapped with sinew at the grip."],
+      "past": ["The string is new. The rest is not.", "Rain has darkened the wood.", "Years of the same hand have polished the grip."],
+      "odd": ["Small notches run along the inside.", "It smells faintly of pine smoke.", "A feather is carved near the upper tip."]
+    },
+    "arrows": {
+      "make": ["Straight shafts with goose feathers.", "Birch wood and plain iron tips.", "Cut, straightened and feathered by hand."],
+      "past": ["A few have been shot before, and found again.", "Somebody kept them dry with great care.", "The tips were sharpened not long ago."],
+      "odd": ["One feather in each is dyed red.", "They are tied with a child's hair ribbon.", "Each shaft has a ring of ash rubbed into it."]
+    },
+    "old_shield": {
+      "make": ["Oak boards held by an iron rim.", "Good wood, and iron only where it counts.", "Made by somebody who knew barrels better."],
+      "past": ["It has been mended twice.", "The dents are old. All of them are in front.", "One board is newer than the rest."],
+      "odd": ["Tally marks are cut on the inside.", "The strap was made for a longer arm.", "There are traces of paint, perhaps a bird."]
+    },
+    "willow_wand": {
+      "make": ["Willow, peeled and smoothed.", "A willow branch, cut where it forked.", "Light wood that bends before it breaks."],
+      "past": ["The tip is black with soot.", "It has been wrapped in scorched cloth.", "One side is singed from end to end."],
+      "odd": ["It is warm to the touch.", "Hold it long enough and it starts to hum.", "No rain seems to stay on it."]
+    },
+    "padded_tunic": {
+      "make": ["Thick cloth, stitched by a patient hand.", "Layers of linen with wool between them.", "Quilted for somebody who expected blows."],
+      "past": ["One sleeve was cut open and sewn up again.", "It was folded with care, and never collected.", "The elbows are worn. The chest is not."],
+      "odd": ["A name is sewn into the collar, too worn to read.", "A pressed flower is hidden in the lining.", "One button is a small coin."]
+    },
+    "ragged_shirt": {
+      "make": ["It was a good shirt once.", "Thin linen, more holes than cloth.", "Cheap cloth, made for warmer days."],
+      "past": ["The sea has had most of it.", "Salt has made it stiff.", "The rocks took one sleeve."],
+      "odd": ["It is still yours.", "Sand falls out of it, however often you shake it.", "It smells of seaweed."]
+    },
+    "ragged_leggings": {
+      "make": ["Rough wool, torn at both knees.", "Plain leggings, held up by a rope.", "Sailor's cloth, or what is left of it."],
+      "past": ["They dried stiff with salt.", "The waves pulled at every seam.", "They were longer before the wreck."],
+      "odd": ["A tiny shell is stuck in the hem.", "One pocket is left. It is empty.", "They itch."]
+    },
+    "den_key": {
+      "make": ["Black iron, as long as a hand.", "A heavy key for a heavy door.", "Old iron, cut by hand."],
+      "past": ["It is cold as the stones it lay under.", "Rust has eaten the ring, not the teeth.", "It has not been turned in a long time."],
+      "odd": ["Something has chewed on the handle.", "The teeth are shaped like a small crown.", "A thread of fur is caught in the ring."]
+    }
+  }
+}
