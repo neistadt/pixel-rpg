@@ -2852,7 +2852,7 @@ func _draw_child(at: Vector2) -> void:
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
 	var at := m.barker_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker == "child" else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker in ["child", "hunter", "carter"] else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)

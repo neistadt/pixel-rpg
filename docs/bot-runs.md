@@ -36,6 +36,11 @@ differ in skill and use the sword that is found there:
 | `boss` | the dungeon's boss, at the level journeys arrive with | 4 min |
 | `journey` | a new game: washed ashore, wander, find a dungeon, beat its boss | 30 min |
 
+Besides, two journeys for each skill (`--passers=`, at most 8 min) say "not now" to the first mission and follow the road to town (style `passer`).
+They only show how the beginning goes and are left out of all other numbers. Wanted (David, Jan 1: bow and magic must be hard to miss): at least
+95% of the journeys used sword, bow and magic before they come to the first town, and all before they leave it; somebody in town has to
+walk up to at most 1 in 10; the ice melts in under 30 s. Bots try out a bow or a wand that they were given as soon as nothing is going on.
+
 What is wanted (`tools/balance_plan.json`, David, Dec 23, "feels right for now"; an average player
 in a zone at their level): an enemy takes 3-6 s, a group costs about a third of the health, a boss takes 2-4
 tries, a level about every 10 minutes early on.
@@ -99,7 +104,9 @@ the hero stronger goes into that order.
   `gave_up`: "boss@612s:lv3" = too hard then; `explore_s`, `grind_s`: seconds spent getting stronger; `learned`: "dash@122s" = found out then, "dash" =
   knew it from the start, "-dash" = never; `fought_s`: seconds of fighting practice at the end;
   `walked`, `again`: patches of 3x3 tiles they came to outdoors while nobody bothered them, and those of them they had left
-  less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`; `skipped`: the tips it tapped away).
+  less than a minute before: `again / walked` of much more than 0.1 is pacing back and forth, `src/bots/bot_tracks.gd`; `skipped`: the tips it tapped away;
+  `met`: when (s) it first used a sword, a bow and magic; `town_at`, `town_met`: when it came to the first town and how many of the three it had used by then; `left_at`, `left_met`:
+  the same when it left; `callers`: how often somebody walked up to it in town; `ice_s`: how long the first ice took; `first_mission_at`: when the first mission was done; -1 = never).
   `trees`: the skills it had learned in the end, "heavy_hands:2" = two upgrades. What each style learns, in order, is `learns` under `styles` in
   `bots.json`; fights that start at a level begin with what that level's points buy.
 - `fights`: from the first blow to the last, with 5 s of peace between two (`src/bots/fight_list.gd`).

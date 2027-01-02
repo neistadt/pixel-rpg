@@ -114,6 +114,7 @@ func test_both_wait_beside_the_road_to_town() -> void:
 			along.append(RoadSigns._nearest(road, middle))
 			check(RoadSigns._along(road, along[-1]).distance_to(middle) < 15.0, "world %d: near the road" % s)
 			check(not Homestead._has_road(store, area), "but not on it")
+			check(Homestead.sees_from(road, along[-1], home.road_hunter if area.size == Homestead.CAMP else home.carter), "world %d: in view from it" % s)
 			check(along[-1] > begins + 4.0 and along[-1] < RoadSigns._length(road) - Homestead.BEFORE_TOWN + 10.0, "after the first home, before the town")
 			check(home.reserves(area) and home.is_quiet(area.get_center()), "nothing else settles there")
 		check(along[0] < along[1], "world %d: the hunter comes first" % s)
@@ -162,6 +163,25 @@ func test_the_hunter_waits_by_the_road_for_who_has_no_bow() -> void:
 	_place(w, home.road_hunter + Vector2i(0, -40))
 	w.update(DT)
 	check(not w.mission.hunter.by_road, "back to the other camp")
+
+
+func test_the_hunter_is_ahead_of_who_said_no_before_they_leave() -> void:
+	var home := _store(911).start_home()
+	var w := _at(_store(911).plan.tile_of(_store(911).plan.start), Vector2i.ZERO)
+	check(w.mission.hunter.by_road, "nobody has asked them for help yet")
+	w.mission.quest.stage = "search"
+	_place(w, home.hunter + Vector2i((Vector2(home.hunter - home.road_hunter).normalized() * 30.0).round()))
+	w.update(DT)
+	check(not w.mission.hunter.by_road, "on the way to the ruins for who helps")
+
+
+func test_they_call_out_to_who_walks_by() -> void:
+	var home := _store(911).start_home()
+	for who: String in ["hunter", "carter"]:
+		var w := _at(home.road_hunter if who == "hunter" else home.carter, Vector2i(0, -40))
+		_place(w, (home.road_hunter if who == "hunter" else home.carter) + Vector2i(-11, 0))
+		_run(w, 2.0)
+		eq(w.mission.barker, who, "from farther than the screen is high")
 
 
 func test_who_has_a_bow_meets_no_hunter_on_the_road() -> void:
