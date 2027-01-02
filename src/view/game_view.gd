@@ -2712,7 +2712,7 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		var at := (prop.at - Vector2(_world.map.origin)) * T
 		var middle := at.y + prop.def.size.y * T / 2.0
 		var piece := prop.def as FortDef.Piece
-		if (prop.def.blocks.is_empty() or (piece != null and piece.hangs)) != flat or middle < low or middle >= high:
+		if prop.lies_flat() != flat or middle < low or middle >= high:
 			continue
 		var tex: Texture2D = _textures.get("prop:" + prop.def.id)
 		if tex == null:
@@ -2948,6 +2948,7 @@ func _find_forts(origin: Vector2, s: float) -> void:
 					continue
 				_behind_forts[prop] = true
 		_near_props.append(prop)
+	_near_props.assign(Scenery.back_to_front(_near_props))
 
 
 ## Opens up the walls and roofs in front of the hero.
@@ -7587,6 +7588,10 @@ func _draw_way_out(x0: int, x1: int, y0: int, y1: int) -> void:
 			draw_rect(Rect2(tx * t, -(ty * t + (k + 1) * 6.0), t, 6.0), Color(day, 0.5 - 0.12 * k))
 
 
+## With less of it than this over mud or shallow water a wide body doesn't sink in (see [method _sunk]).
+const SINKS_FROM := 0.5
+
+
 ## Tall grass or shallow water covers the hero's feet.
 func _cover_player() -> void:
 	var p := _world.player
@@ -7632,15 +7637,20 @@ func _cover_enemy(e: Actors.Enemy) -> void:
 	var key := "enemy:" + e.def.id
 	if e.shelled():
 		key = _shell_key(e.def, e.def.shell.stage(e.shell_hp))
+	elif e.def.wild != null:
+		var frame := AnimalLook.frame(e, _world.time, _frames[e.def.id])
+		if frame != "":
+			key += "/" + frame
 	var shape := _enemy_shape(e, key)
 	if shape != null:
-		_draw_cover((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0, shape.y1 - shape.y0)
+		_draw_cover((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0, shape.y1 - shape.y0, shape)
 		_cover_with_fort((shape.x0 + shape.x1) / 2.0, shape.y0, shape.x1 - shape.x0 + 2.0, shape.y1 - shape.y0 + 2.0)
 
 
 ## Draws the ground a body stands in over its lower part: blades of grass in front of the
-## feet, or water with a ripple line. How much is the ground's "hides" attribute.
-func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
+## feet, or water or mud with a ripple line. How much is the ground's "hides" attribute.
+## Water and mud follow the outline of [param shape], if there is one.
+func _draw_cover(x: float, feet: float, width: float, body: float, shape: StatusFx.Shape = null) -> void:
 	if not tuning().tall_grass_hides or _world.map.tiers.is_empty():
 		return
 	var map := _world.map
@@ -7660,16 +7670,19 @@ func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
 	var left := floorf(x - width / 2.0) - 1.0
 	var w := int(roundf(width)) + 2
 	var bottom := floorf(feet) - 1.0
-	if g.mire:
-		draw_rect(Rect2(left, -(bottom + cover), w, cover), MudLook.DARK)
-		draw_rect(Rect2(left + 1.0, -(bottom + cover), w - 2.0, 1.0), MudLook.LIGHT)
-		return
-	if g.wade:
-		draw_rect(Rect2(left, -(bottom + cover), w, cover), Color(colors[0], 0.75))
+	if g.mire or g.wade:
+		if shape != null:
+			cover = roundf(cover * _sunk(map, g, left + 1.0, left + w - 1.0, ty))
 		var ripple := int(_world.time * 6.0) % 3
 		for k: int in w:
-			if (k + ripple) % 3 != 0:
-				draw_rect(Rect2(left + k, -(bottom + cover + 1.0), 1.0, 1.0), Color(colors[2], 0.9))
+			var rows := _under_cover(shape, left + k, bottom, bottom + cover)
+			if rows.y <= rows.x:
+				continue
+			draw_rect(Rect2(left + k, -rows.y, 1.0, rows.y - rows.x), MudLook.DARK if g.mire else Color(colors[0], 0.75))
+			if g.mire:
+				draw_rect(Rect2(left + k, -rows.y, 1.0, 1.0), MudLook.LIGHT)
+			elif (k + ripple) % 3 != 0:
+				draw_rect(Rect2(left + k, -(rows.y + 1.0), 1.0, 1.0), Color(colors[2], 0.9))
 		return
 	# Wide bodies (animals): a ragged row, and only where the grass really stands.
 	var wide := w > 26
@@ -7688,6 +7701,27 @@ func _draw_cover(x: float, feet: float, width: float, body: float) -> void:
 		var blade := colors[1 + k % 2] if colors.size() > 3 else colors[1]
 		draw_rect(Rect2(left + k, -(bottom + hgt), 1.0, hgt - 1.0), blade)
 		draw_rect(Rect2(left + k, -(bottom + hgt), 1.0, 1.0), tip)
+
+
+## How far (0 to 1) a body from [param x0] to [param x1] (world px) sinks into [param g] in row [param ty]: it stays on top
+## while much of it is on other ground.
+static func _sunk(map: DungeonMap, g: GroundDef, x0: float, x1: float, ty: int) -> float:
+	var inside := 0
+	var all := maxi(1, int(x1 - x0))
+	for k: int in all:
+		var there := map.ground_at(floori((x0 + k) / GridPhysics.TILE), ty)
+		if there != null and there.mire == g.mire and there.wade == g.wade:
+			inside += 1
+	return clampf((float(inside) / all - SINKS_FROM) / (1.0 - SINKS_FROM), 0.0, 1.0)
+
+
+## From where to where (world px, y up) a body is under water or mud that reaches from [param low] to [param high], at the
+## column [param x]: all of it without a [param shape], else only where that has a body.
+static func _under_cover(shape: StatusFx.Shape, x: float, low: float, high: float) -> Vector2:
+	if shape == null:
+		return Vector2(low, high)
+	var body := shape.column(x + 0.5)
+	return Vector2(maxf(low, body.y), minf(high, body.x)) if body != Vector2.ZERO else Vector2.ZERO
 
 
 ## Screenshots outdoors: the hero in tall grass near stairs up a cliff, a slime wading in
