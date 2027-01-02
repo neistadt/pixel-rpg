@@ -43,6 +43,9 @@ var shield_index: int = 0
 var arrow_index: int = 0
 ## What they wear: place (one of [constant ARMOR_SLOTS]) -> [ArmorDef].
 var clothes: Dictionary = {}
+## What can be told about items, and what was told about the hero's own: id -> text. Each keeps the one it got (David, Jan 2).
+var stories: ItemStories = null
+var told: Dictionary = {}
 var _armor_data: Array[ArmorDef] = []
 var _weapon_data: Array[WeaponDef] = []
 var _shield_data: Array[ShieldDef] = []
@@ -306,6 +309,7 @@ func find(w: GameWorld, id: String) -> bool:
 	else:
 		found.append(id)
 		w.gains.append(Actors.Gain.new(w.player.x, w.player.y + 10.0, "%s: IN YOUR BAG" % str(item(id).get("display_name")).to_upper(), Actors.Gain.Kind.ARROWS))
+	_remember(w)
 	w.note("gear", ("found, on " if goes_on else "found, bag ") + id)
 	if goes_on and kind_of(id) == WEAPON:
 		_note_pair(w)
@@ -625,6 +629,18 @@ func give_to(w: GameWorld) -> void:
 	w.gear_weight = weight()
 	w.arrow_weight = arrow_weight()
 	w.cancel_charge()
+	_remember(w)
+
+
+## What is told about an item in the game of [param w], "" = nothing.
+func story_of(w: GameWorld, id: String) -> String:
+	return str(told[id]) if told.has(id) else stories.of(id, w.world_seed()) if stories != null else ""
+
+
+func _remember(w: GameWorld) -> void:
+	for id: String in items():
+		if not told.has(id) and story_of(w, id) != "":
+			told[id] = story_of(w, id)
 
 
 ## Index of the first weapon that fights that way ([method fights_as]), or -1.
@@ -843,7 +859,7 @@ func to_dict() -> Dictionary:
 	var arrow_tweaks: Dictionary = {}
 	for a: ArrowDef in arrows:
 		arrow_tweaks[a.id] = {"element": a.element, "aoeRadius": a.aoe_radius, "pierce": a.pierce, "damage": a.damage}
-	return {"found": items(), "pockets": pocketed().duplicate(), "clothes": clothes_ids(), "hands": WEAPON_PLACES.map(worn), "second": second_active,
+	return {"found": items(), "told": told.duplicate(), "pockets": pocketed().duplicate(), "clothes": clothes_ids(), "hands": WEAPON_PLACES.map(worn), "second": second_active,
 		"shield": shield().id if shield_equipped() else "", "arrows": quiver().id if arrows_equipped() else "",
 		"weapons": tweaks, "shields": shield_tweaks, "quivers": arrow_tweaks}
 
@@ -883,6 +899,7 @@ func apply_dict(d: Dictionary) -> void:
 		if a != null:
 			clothes[a.slot] = a
 	found.clear()
+	told = (d.get("told", {}) as Dictionary).duplicate()
 	# Games from before the ragged clothes were things of their own: everybody had them.
 	if d.has("rags") or not d.has("clothes"):
 		_put_on_rags()

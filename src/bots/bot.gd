@@ -118,7 +118,7 @@ func _init(how: BotSkill, armed: BotSkill.Style, view_tiles: Vector2, rate: int,
 func decide(w: GameWorld) -> HeroControls:
 	_step += 1
 	_controls.acts = 0
-	if w.mission.talk != null:
+	if w.mission.holds_still():
 		_talk(w)
 		return _controls
 	_read_at = 0
@@ -305,7 +305,7 @@ func _think(w: GameWorld) -> void:
 		_tap_attack(w)
 
 
-## Reads on, and picks an answer.
+## Reads on, and picks an answer. Takes all there is in a chest.
 func _talk(w: GameWorld) -> void:
 	doing = "talk"
 	_later.clear()
@@ -320,6 +320,9 @@ func _talk(w: GameWorld) -> void:
 	_read_at = _step + _steps(READING * _rng.randf_range(0.7, 1.3))
 	_controls.acts = HeroControls.TALK
 	_controls.stat = 0
+	if w.mission.chest != null:
+		_controls.stat = Chest.ALL
+		return
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)

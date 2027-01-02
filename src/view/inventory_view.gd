@@ -1,5 +1,5 @@
 class_name InventoryView
-extends MenuPage
+extends ItemScreen
 ## The tab with the inventory (David, Dec 24): what the hero wears around their
 ## picture, and the bag, which takes the rest of the page (David, Jan 1). Once it is full it scrolls, up and down if the
 ## phone is held upright and left and right if not. A tap on an item opens a closer look at it
@@ -20,10 +20,9 @@ const PLACE_H := 35.0
 const PLACE_W := 34.0
 const PLACE_W_SIDEWAYS := 31.0
 const HERO_SCALE := 3.0
-## The closer look: its width, the zoomed picture, and the height of one line about the item. It grows with the lines.
+## The width of the closer look; held sideways it is wider, with all buttons in one row, as there is less height.
 const CARD_W := 178.0
-const PICTURE := 66.0
-const LINE := 11.0
+const CARD_W_SIDEWAYS := 262.0
 ## The two pictures and names over a comparison.
 const COMPARED := 58.0
 ## Keys on one page of the keyring, upright; sideways there is room for one less.
@@ -34,17 +33,11 @@ const UPRIGHT: Array[Array] = [["Helmet", "", "", "", "Amulet"], ["Coat", "", ""
 const SIDEWAYS: Array[Array] = [["Weapon 1", "Helmet", "", "", "Amulet", "Shield"], ["Weapon 2", "Coat", "", "", "Shirt", "Belt"],
 	["Quiver", "Gloves", "", "", "Leggings", "Boots"]]
 
-## The picture of an item: func(id: String) -> Texture2D.
-var item_icon: Callable = Callable()
 ## The hero as they look now: func() -> Texture2D.
 var hero: Callable = Callable()
 
 var c_better := Color.html("#73d06a")
 var c_worse := Color.html("#ef6a5a")
-
-## What the keys are, and their pictures: func(def: KeyDef) -> Texture2D (null = the ring).
-var key_defs: Array[KeyDef] = []
-var key_icon: Callable = Callable()
 
 ## The keyring is open, at which page.
 var _keys_open: bool = false
@@ -56,8 +49,6 @@ var _comparing: bool = false
 var _other_one: bool = false
 ## A third weapon is to be equipped: which of the two makes room?
 var _choosing: bool = false
-## Where the lines about it are.
-var _details_area: Rect2 = Rect2()
 var _compare_area: Rect2 = Rect2()
 var _touch := BagTouch.new()
 ## The item under the finger, picked up or not yet.
@@ -537,13 +528,6 @@ func _draw_keys() -> void:
 	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
 
 
-func _key_def(id: String) -> KeyDef:
-	for k: KeyDef in key_defs:
-		if k.id == id:
-			return k
-	return null
-
-
 func _draw_bag(at: Vector2, size: Vector2) -> void:
 	var u := _unit
 	var wide := _is_wide()
@@ -597,7 +581,6 @@ func _draw_look() -> void:
 		return
 	# Only the card's own buttons work under it.
 	_rects.clear()
-	draw_rect(Rect2(Vector2.ZERO, _screen), Color(c_outline, 0.75))
 	if _choosing:
 		_draw_choice()
 		return
@@ -605,18 +588,16 @@ func _draw_look() -> void:
 	var against := gear.compare(_look, held_to)
 	var comparing := _comparing and not against.is_empty()
 	var rows := against if comparing else gear.details(_look)
-	var size := Vector2(CARD_W, 26.0 + (COMPARED + rows.size() * LINE if comparing else maxf(PICTURE, rows.size() * LINE)) + (BUTTON + 5.0) * 2.0 + 9.0) * u
-	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
-	draw_rect(card, c_muted)
-	draw_rect(card.grow(-u), c_back)
+	var wide := _is_wide()
+	var card_w := CARD_W_SIDEWAYS if wide else CARD_W
+	var about := COMPARED + rows.size() * LINE if comparing else maxf(PICTURE, rows.size() * LINE) + _story_height(_story_lines(_look, card_w - 2.0 * EDGE_W).size())
+	var card := _card("Compare" if comparing else _name_of(_look), Vector2(card_w, 26.0 + about + (BUTTON + 5.0) * (1.0 if wide else 2.0) + 9.0))
 	var at := card.position + Vector2(8.0, 8.0) * u
 	var w := card.size.x - 16.0 * u
-	_text("Compare" if comparing else str(def.get("display_name")), at + Vector2(0.0, 3.0) * u, u, c_gold)
-	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
 	if comparing:
 		_draw_comparison(rows, held_to, at + Vector2(0.0, 18.0) * u, w)
 	else:
-		_draw_details(rows, at + Vector2(0.0, 18.0) * u, w)
+		_draw_details(_look, rows, at + Vector2(0.0, 18.0) * u, w)
 	var y := card.end.y - (BUTTON + 7.0) * u
 	var several := in_order().size() > 1
 	var arrow := 28.0 * u
@@ -624,8 +605,14 @@ func _draw_look() -> void:
 	_button("next", ">", Rect2(at.x + w - arrow, y, arrow, BUTTON * u), several, c_box)
 	var on := gear.is_worn(_look)
 	var middle := Rect2(at.x + arrow + 6.0 * u, y, w - 2.0 * (arrow + 6.0 * u), BUTTON * u)
+	if wide:
+		middle.size.x = floorf((middle.size.x - 6.0 * u) / 2.0)
+		middle.position.x += middle.size.x + 6.0 * u
 	_button("wear", "UNEQUIP" if on else "EQUIP", middle, true, c_box if on else c_gold)
-	middle.position.y -= (BUTTON + 5.0) * u
+	if wide:
+		middle.position.x -= middle.size.x + 6.0 * u
+	else:
+		middle.position.y -= (BUTTON + 5.0) * u
 	var label := "COMPARE"
 	if comparing:
 		label = "DETAILS"
@@ -649,14 +636,9 @@ func _place_to_compare(other: bool) -> String:
 ## Which of the two weapons makes room for this one? A tap on it puts it in the bag.
 func _draw_choice() -> void:
 	var u := _unit
-	var size := Vector2(CARD_W, 26.0 + COMPARED + LINE + (BUTTON + 5.0) + 9.0) * u
-	var card := Rect2((_safe.get_center() - size / 2.0).floor(), size)
-	draw_rect(card, c_muted)
-	draw_rect(card.grow(-u), c_back)
+	var card := _card("Which makes room?", Vector2(CARD_W, 26.0 + COMPARED + LINE + (BUTTON + 5.0) + 9.0))
 	var at := card.position + Vector2(8.0, 8.0) * u
 	var w := card.size.x - 16.0 * u
-	_text("Which makes room?", at + Vector2(0.0, 3.0) * u, u, c_gold)
-	_button("close", "X", Rect2(card.end.x - (6.0 + 16.0) * u, card.position.y + 5.0 * u, 16.0 * u, 16.0 * u), true, c_box)
 	at.y += 18.0 * u
 	var side := 34.0 * u
 	for i: int in 2:
@@ -676,23 +658,6 @@ func _draw_choice() -> void:
 	_button("wear", "BACK", Rect2(at.x + (w - wide) / 2.0, card.end.y - (BUTTON + 7.0) * u, wide, BUTTON * u), true, c_box)
 	_rects["card"] = card
 	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
-
-
-## The zoomed picture and the lines about the item.
-func _draw_details(rows: Array[Array], at: Vector2, w: float) -> void:
-	var u := _unit
-	var picture := Rect2(at, Vector2.ONE * PICTURE * u)
-	draw_rect(picture, c_outline)
-	draw_rect(picture.grow(-u), c_box)
-	_picture(_look, picture.grow(-4.0 * u))
-	var x := picture.end.x + 7.0 * u
-	var y := picture.position.y + u
-	for row: Array in rows:
-		_text(str(row[0]), Vector2(x, y), u, c_muted)
-		var value := str(row[1])
-		_text(value, Vector2(at.x + w - PixelText.width(_font, value) * u, y), u, c_white)
-		y += LINE * u
-	_details_area = Rect2(x, picture.position.y, at.x + w - x, y - picture.position.y).grow(u)
 
 
 ## What is worn on the left, the item on the right, line by line; green is better, red is worse.
@@ -734,16 +699,3 @@ func _tile(id: String, r: Rect2, seen: float, chosen: bool) -> void:
 			if maxf(size.x, size.y) * 2.0 <= r.size.x:
 				size *= 2.0
 			draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false, Color(1.0, 1.0, 1.0, seen))
-
-
-## An item as large as fits in [param r].
-func _picture(id: String, r: Rect2) -> void:
-	var tex: Texture2D = item_icon.call(id)
-	if tex == null:
-		return
-	var size := tex.get_size() * maxf(1.0, floorf(minf(r.size.x / tex.get_width(), r.size.y / tex.get_height())))
-	draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false)
-
-
-func _small_text(line: String, at: Vector2, color: Color) -> void:
-	_text(line, at, _read, color)

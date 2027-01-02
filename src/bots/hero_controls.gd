@@ -14,7 +14,7 @@ const DOUBLE_TAP := 8
 const SWAP := 16
 ## A point into stat number [member stat] of [constant HeroStats.IDS].
 const POINT := 32
-## Taps on while somebody talks; if there are answers, number [member stat].
+## Taps on while somebody talks; if there are answers, number [member stat]. Before an open chest: what [method Chest.use] takes.
 const TALK := 64
 ## Eats number [member stat] of what the hero carries ([member Provisions.held]).
 const EAT := 128
@@ -82,7 +82,9 @@ func apply(w: GameWorld, swap: Callable) -> void:
 		w.release_attack()
 	if acts & EAT and stat < w.provisions.held.size():
 		w.provisions.eat(w, w.provisions.held[stat])
-	if acts & TALK and w.mission.talk != null:
+	if acts & TALK and w.mission.chest != null:
+		w.mission.chest.use(w, stat)
+	elif acts & TALK and w.mission.talk != null:
 		if w.mission.talk.is_last() and not w.mission.talk.ids.is_empty():
 			w.mission.choose(w, clampi(stat, 0, w.mission.talk.ids.size() - 1))
 		else:

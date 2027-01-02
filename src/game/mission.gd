@@ -48,6 +48,10 @@ var talk: Quest.Talk:
 	get:
 		return quest.talk if quest.talk != null else trip.talk
 var rescue: Rescue = Rescue.new()
+## The chest the hero has open, or null.
+var chest: Chest:
+	get:
+		return rescue.box if rescue.box.is_open else null
 var child: MissionChild = MissionChild.new()
 var recovery: Recovery = Recovery.new()
 var hunter: HunterCamp = HunterCamp.new()
@@ -151,10 +155,15 @@ func child_at(w: GameWorld) -> Vector2:
 	return child.on_map(w) if _home(w) != null and child.at != Vector2.ZERO else Vector2.INF
 
 
+## The world waits: somebody talks, or a chest is open.
+func holds_still() -> bool:
+	return talk != null or chest != null
+
+
 ## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest", "folk" (of a town,
 ## see [Townsfolk]), "hunter", "carter" or "" for nobody.
 func near(w: GameWorld) -> String:
-	if talk != null or lesson or recovery.in_bed or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
+	if holds_still() or lesson or recovery.in_bed or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
 		return ""
 	var what := _near_home(w)
 	if what == "" and w.townsfolk.near(w) != null:
@@ -309,6 +318,7 @@ func start(w: GameWorld) -> bool:
 		w.note("sign", str(story["place"]))
 	elif who == "chest":
 		rescue.open_chest(w)
+		return true
 	elif who == "hunter":
 		w.note("hunter", "met " + quest.stage)
 	elif who == "carter":
@@ -589,6 +599,7 @@ func to_snapshot() -> Dictionary:
 	var s := to_dict().duplicate(true)
 	s["lesson"] = [blocked, _throw_in, lesson]
 	s["pet"] = rescue.to_snapshot()
+	s["chest"] = [rescue.box.is_open, rescue.box.words, rescue.box.must_empty]
 	s["kid"] = child.to_snapshot()
 	s["camp"] = hunter.to_snapshot()
 	s["carter"] = cart.to_snapshot()
@@ -610,6 +621,10 @@ func apply_snapshot(s: Dictionary) -> void:
 	lesson = now[-1] if now[-1] is bool else int(now[-1]) == OLD_STAGES.find("search")
 	if s.has("pet"):
 		rescue.apply_snapshot(s["pet"])
+	if s.has("chest"):
+		rescue.box.is_open = bool(s["chest"][0])
+		rescue.box.words = s["chest"][1]
+		rescue.box.must_empty = bool(s["chest"][2])
 	if s.has("kid"):
 		child.apply_snapshot(s["kid"])
 	hunter.apply_snapshot(s.get("camp", []))
