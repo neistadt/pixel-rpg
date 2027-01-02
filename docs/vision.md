@@ -557,7 +557,7 @@ truth; propose changes via PR, don't silently diverge.
   the rooms, which are the wall walks. Every storey is a map of its own over the same land, and the
   hero changes to it halfway up a flight. From up there the land below is still in view. Windows and
   arrow slits let daylight fall in and give a narrow view out. Walls and roofs in
-  front of the hero, of houses too, give way around them (David, Dec 27: far more translucent), so that the open ground behind, and who is
+  front of the hero, of houses too, disappear around them (David, Dec 27 and Jan 2), so that the open ground behind, and who is
   there, can be seen; rooms keep their roofs (`FortLook.see_through`; TUNE: how much of the walls stays, how far around). The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
 - Waypoints (`WaypointSites`, `Waypoints`, `WaypointLook`, `TravelView`; David, Dec 24): an old stone with a gem, one in the
