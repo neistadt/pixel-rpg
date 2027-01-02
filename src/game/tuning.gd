@@ -432,9 +432,9 @@ var sight_fade: float = 0.2
 var soft_sight: bool = true
 ## How far the edge of what is in sight blurs far from the hero (tiles; half of it close by).
 var sight_blur: float = 1.2
-## Behind a wall or roof of a fort or house: this much of it stays (1 = all), up to so many tiles around the hero (0 = it
+## Behind a wall or roof of a fort or house: this much of it stays (0 = none, David, Jan 2; 1 = all), up to so many tiles around the hero (0 = it
 ## only lets those behind it show a little).
-var see_through_walls: float = 0.2
+var see_through_walls: float = 0.0
 var see_through_reach: float = 7.0
 ## Daylight falls into a dungeon through its mouth, and from inside the land outside only shows
 ## near it, instead of as a beam.
