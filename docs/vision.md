@@ -794,7 +794,8 @@ truth; propose changes via PR, don't silently diverge.
 - Until chests can be opened everywhere, each boss leaves a scroll the hero doesn't have, others seldom (TUNE), none more than 5 levels too high and only for
   heroes with a staff or wand. Scrolls don't fade.
 - The first four: Ice Lance (level 3), Flame Ring (5), Static Field (7, Lightning) and Vortex (9, Gale), which pulls enemies together where most of them are.
-- Later: videos for these spells, more of them (a wall, healing, a helper). Poses `spells`, `spells=wand`, `new`, `all`, `look`, and `magic_vortex` and the like.
+- A play button shows the video of the spell in the slice picked, and of a scroll's before it is learned.
+- Later: more spells (a wall, healing, a helper). Poses `spells`, `spells=wand`, `new`, `all`, `look`, and `magic_vortex` and the like.
 
 ## Character screen (Jan 1, David)
 
