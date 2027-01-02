@@ -69,6 +69,8 @@ func test_the_tips_are_valid_data() -> void:
 	for tree: SkillDef.SkillTree in skills.trees:
 		for d: SkillDef in tree.basics + tree.skills:
 			check(d.later or _shared().tips.showing(d.id) != null, "a video of " + d.id)
+	for d: SpellDef in SpellDef.parse_all(asset("content/spells.json")):
+		check(_shared().tips.showing(d.id) != null, "a video of the spell " + d.id)
 	for t: TipDef in _shared().tips.tips:
 		check(t.when != TipDef.ASKED or t.of != "", t.id + " can be asked for")
 		for id: String in t.scene.learned:
@@ -96,6 +98,9 @@ func test_each_scene_shows_the_move_it_teaches() -> void:
 				var blown := w.enemies.filter(func(e: Actors.Enemy) -> bool: return Vector2(e.x - w.player.x, e.y - w.player.y).length() > 2.5 * GridPhysics.TILE)
 				if t.id == "gale":
 					hit = blown.size() == t.scene.foes.size()
+				# A vortex hurts nobody either: they end up beside each other.
+				if t.id == "vortex":
+					hit = w.enemies.all(func(e: Actors.Enemy) -> bool: return Vector2(e.x, e.y).distance_to(Vector2(w.enemies[0].x, w.enemies[0].y)) < 1.7 * GridPhysics.TILE)
 				check(hit, "%s, time %d: and it works" % [t.id, round_no + 1])
 			eq(w.player.hp, w.player.max_hp, t.id + ": nobody gets hurt")
 			# Starts over.

@@ -153,6 +153,10 @@ func _draw_wheel(at: Vector2, out: float) -> void:
 	var x := at.x + FAN.x * 0.5 * out
 	var y := at.y + FAN.y * out + 1.0
 	_line(d.display_name if d != null else "Empty", x, y, _unit, c_gold)
+	var video := _video_of(d.id) if d != null else null
+	if video != null:
+		# Under the last slice, where the wheel leaves room.
+		_push_icon("video:" + video.id, PLAY, Rect2(x - inward * (FAN.x * 0.5 * out - 11.0) - 11.0, y - BUTTON - 3.0, 22.0, BUTTON))
 	_line(d.does if d != null else "Tap a spell to put it here", x, y + 11.0, _read, c_muted)
 
 
@@ -224,6 +228,9 @@ func _draw_look() -> void:
 		y += 10.0
 		_text(need.text, _at(x, y), _unit, c_met if need.met else c_missing)
 	_push("learn:" + _look, "LEARN", Rect2(at.x + (CARD.x - 78.0) / 2.0, at.y + CARD.y - 27.0, 78.0, BUTTON), _scrolls().can_learn(_world, _look), c_gold)
+	var video := _video_of(_look)
+	if video != null:
+		_push_icon("video:" + video.id, PLAY, Rect2(at.x + CARD.x - 30.0, at.y + CARD.y - 27.0, 22.0, BUTTON))
 	_rects["card"] = Rect2(_at(at.x, at.y), CARD * _unit)
 	_rects["outside"] = Rect2(Vector2.ZERO, _screen)
 

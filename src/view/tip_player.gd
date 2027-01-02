@@ -124,6 +124,7 @@ func _start(w: GameWorld) -> void:
 	w.swim.reset()
 	w.mud.reset()
 	w.magic.reset()
+	w.magic.scrolls.learned.assign(s.spells)
 	w.mud.coat = 1.0 if s.muddy else 0.0
 	w.skills.learned.clear()
 	w.skills.rest()
