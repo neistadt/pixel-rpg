@@ -1,0 +1,60 @@
+{
+  "formatVersion": 1,
+  "notes": "What is said in the quest carters_ox (QuestBook). Every game picks one line of each list and keeps it; of lists that are told line by line it keeps all, in its own order. Every line has to go with every other one it can meet. In braces: carter, their name. The offer comes right after they thanked the hero for the thawed cart, or later by itself.",
+  "lines": {
+    "title": ["{carter}'s ox"],
+    "from": ["{carter}"],
+    "goal_ox": ["Drive the slimes away from {carter}'s ox, in the trees off the road."],
+    "goal_back": ["Lead the ox back to {carter}'s cart. It follows you."],
+    "goal_tell": ["Talk to {carter}."],
+    "outcome": ["You brought {carter}'s ox back."],
+    "ox_gone": [
+      "A cart is no use without an ox, though. Mine ran off when the ice came.",
+      "Now I only need my ox. It tore loose that night and ran into the trees.",
+      "But I can't pull it myself. My ox ran when the ice came, and it hasn't come back."
+    ],
+    "slimes": [
+      "I followed its bell. It's standing in a clearing with slimes all around it, and they won't let it go. I had nothing but a stick. Would you help it?",
+      "I know where it is. I can hear the bell from here. There are slimes around it, and it's too frightened to move. I couldn't get near. Could you?",
+      "I found it, over in the trees. Slimes had it in a ring. They jump at it, and it only stands there and shakes. I'm no fighter. Will you go?"
+    ],
+    "hero_help": ["I'll get your ox back.", "Leave the slimes to me.", "Show me where it is."],
+    "hero_not_yet": ["Not now.", "I have to go on.", "Maybe later."],
+    "drink": [
+      "Here, drink this first. You look worn out, and I won't send anybody out there hurt.",
+      "Wait. Take a good swallow of this before you go. It closes cuts, and it tastes like it."
+    ],
+    "send_off": [
+      "Thank you. Here, on your map. Listen for the bell. Once it's free it will follow you, it's a gentle animal.",
+      "Bless you. I've marked the place for you. Drive them off and then just walk. It will come after you.",
+      "Thank you. It's not far, I'll put it on your map. When they're gone, lead it back here. It follows anyone who is kind to it."
+    ],
+    "later": [
+      "I understand. I'm not leaving without it. You'll find me here.",
+      "You've done enough for me already. If you come by again, I'll still be here."
+    ],
+    "again": [
+      "Can you hear the bell? That's where it is. In the trees.",
+      "It's still out there. I marked the place on your map.",
+      "Be careful. There were four of them, at least."
+    ],
+    "nearly": [
+      "The slimes are gone? Then walk it back to me. It follows you."
+    ],
+    "thanks": [
+      "There you are! Look at you, not a scratch. I thought I'd never hear that bell up close again.",
+      "You brought it back. Easy now, easy. It's over. They're gone.",
+      "I heard the bell come nearer, and I didn't dare to believe it. Thank you. Thank you."
+    ],
+    "reward": [
+      "Sit a moment and eat with me. It's only bread, but there is plenty. You've earned more than that.",
+      "First the ice, and now this. Here, drink something, and let me see to those cuts. I won't forget you."
+    ],
+    "after": [
+      "We'll let it rest a while. Then we both go on to town.",
+      "It hasn't stopped eating since you brought it back. I take that as a good sign.",
+      "It looks up whenever you come by. It knows who you are."
+    ],
+    "ox_calls": ["Clang, clang...", "Mooo!", "Clang... Mooo!"]
+  }
+}

@@ -6,7 +6,7 @@
   "from": "npc",
   "start": "new",
   "places": ["home", "hunter", "ruins"],
-  "facts": ["hunter_asked", "hunter_gave", "carter_asked", "carter_gave", "cart_free", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
+  "facts": ["hunter_asked", "hunter_gave", "carter_asked", "carter_gave", "cart_free", "ox_near", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
@@ -139,8 +139,9 @@
     },
     "thawed": {
       "speaker": "carter",
-      "entries": [{"goto": "thanks"}],
+      "entries": [{"when": [{"fact": "ox_near"}], "goto": "freed"}, {"goto": "thanks"}],
       "nodes": {
+        "freed": {"lines": ["carter_thawed"], "do": [{"xp": 15}]},
         "thanks": {"lines": ["carter_thawed", "carter_wait"], "do": [{"xp": 15}]}
       }
     },

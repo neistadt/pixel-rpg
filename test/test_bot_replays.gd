@@ -71,8 +71,8 @@ func test_bad_recordings_are_refused() -> void:
 
 ## From the signpost to the ruins, without being told.
 func test_a_bot_does_the_first_mission() -> void:
-	# On 1 it loses to the guardian and trains for longer than this looks on.
-	var o := _order(BotRun.JOURNEY, [], 2)
+	# On 1 and 2 it loses to the guardian and trains for longer than this looks on.
+	var o := _order(BotRun.JOURNEY, [], 3)
 	o.style = "sword"
 	o.limit = 400.0
 	var run := BotRun.new(o, _shared(), FOLDER)

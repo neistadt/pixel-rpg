@@ -347,7 +347,7 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near in ["", "folk"] or style.passes and near == "person" and w.mission.quest.stage == "asked" or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.has_news_from(w, "hunter") or near == "carter" and (not w.mission.has_news_from(w, "carter") or w.mission.cart.is_asked(w)) or near == "sign" and _knows_sign:
+	if near in ["", "folk"] or style.passes and near == "person" and w.mission.quest.stage == "asked" or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.has_news_from(w, "hunter") or near == "carter" and not w.mission.carter_offers(w) and (not w.mission.has_news_from(w, "carter") or w.mission.cart.is_asked(w) and not w.mission.cart.is_done) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)

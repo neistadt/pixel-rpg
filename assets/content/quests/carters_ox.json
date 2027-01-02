@@ -1,0 +1,44 @@
+{
+  "formatVersion": 1,
+  "notes": "The carter whose cart was frozen to the town road asks the hero to get their ox back from the slimes around it (QuestDef; docs/quests.md explains every field). What happens out there is in StrayOx. The words are in quest_words/carters_ox.json.",
+  "id": "carters_ox",
+  "title": "title",
+  "from": "from",
+  "nearby": true,
+  "start": "new",
+  "places": ["ox", "cart"],
+  "facts": ["ox_free", "ox_home"],
+  "calls": ["ox_calls"],
+  "stages": {
+    "new": {},
+    "going": {
+      "goals": [
+        {"at": "ox", "text": "goal_ox", "until": [{"fact": "ox_free"}]},
+        {"at": "cart", "text": "goal_back", "until": [{"fact": "ox_home"}]},
+        {"at": "cart", "text": "goal_tell", "mark": "turn_in"}
+      ]
+    },
+    "done": {"final": true, "text": "outcome"}
+  },
+  "talks": {
+    "carter": {
+      "speaker": "carter",
+      "entries": [
+        {"when": [{"stage": "new"}], "goto": "offer", "offers": true},
+        {"when": [{"stage": "done"}], "goto": "after"},
+        {"when": [{"fact": "ox_home"}], "goto": "thanks", "news": true},
+        {"when": [{"fact": "ox_free"}], "goto": "nearly"},
+        {"goto": "again"}
+      ],
+      "nodes": {
+        "offer": {"lines": ["ox_gone", "slimes"], "choices": [{"say": "help", "do": [{"mark": "ox"}, {"mark": "cart"}, {"stage": "going"}, {"heal": true}], "goto": "send_off"}, {"say": "not_yet", "goto": "later"}]},
+        "send_off": {"lines": ["drink", "send_off"]},
+        "later": {"lines": ["later"]},
+        "again": {"lines": [{"next": "again"}]},
+        "nearly": {"lines": ["nearly"]},
+        "thanks": {"lines": ["thanks", "reward"], "do": [{"stage": "done"}, {"heal": true}, {"xp": 30}]},
+        "after": {"lines": [{"next": "after"}]}
+      }
+    }
+  }
+}

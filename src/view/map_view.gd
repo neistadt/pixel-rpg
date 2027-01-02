@@ -315,6 +315,9 @@ func _marks() -> Array[Array]:
 	var home := _world.mission.known_home(_world)
 	if home != null and (to == null or to.place.tile != home.tile):
 		out.append(["quest_offer" if _world.mission.offers(_world) else "home", home.tile, home.name, false])
+	var cart := _world.mission.known_cart(_world)
+	if cart != null:
+		out.append(["quest_offer", cart.tile, cart.name, false])
 	if to != null:
 		out.append(["quest_" + to.kind, to.place.tile, to.place.name, true])
 	return out

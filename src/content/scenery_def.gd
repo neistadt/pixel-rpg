@@ -48,6 +48,14 @@ class Patch:
 	var square: bool = false
 
 
+## Somebody who waits in a scene.
+class Foe:
+	extends RefCounted
+	var enemy: String = ""
+	## Tiles from the scene's lower left corner.
+	var at: Vector2 = Vector2.ZERO
+
+
 class Scene:
 	extends RefCounted
 	var size: Vector2i = Vector2i.ONE
@@ -62,6 +70,7 @@ class Scene:
 	var ground: String = ""
 	var items: Array[Item] = []
 	var patches: Array[Patch] = []
+	var foes: Array[Foe] = []
 	## Null: nothing.
 	var find: Find = null
 
@@ -129,6 +138,12 @@ static func parse(text: String) -> SceneryDef:
 			patch.square = bool(entry.get("square", false))
 			valid = valid and patch.ground != "" and patch.reach.x > 0.0 and patch.reach.y > 0.0
 			scene.patches.append(patch)
+		for entry: Dictionary in from.get("foes", []):
+			var foe := Foe.new()
+			foe.enemy = str(entry.get("enemy", ""))
+			foe.at = _pair(entry.get("at", []))
+			valid = valid and foe.enemy != ""
+			scene.foes.append(foe)
 		if from.has("find"):
 			var d_find: Dictionary = from["find"]
 			scene.find = Find.new()

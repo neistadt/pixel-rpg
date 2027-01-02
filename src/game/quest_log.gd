@@ -50,7 +50,7 @@ func track(w: GameWorld, id: String) -> void:
 		w.save_wanted = true
 
 
-## A new quest is tracked if no other is; when the tracked one is over, the next one is.
+## A new quest is tracked if no other is, or if it goes on right there ([member QuestDef.nearby]); when the tracked one is over, the next one is.
 func update(w: GameWorld) -> void:
 	for q: Quest in quests:
 		q.update(w)
@@ -61,7 +61,7 @@ func update(w: GameWorld) -> void:
 	for q: Quest in quests:
 		if q.is_known() and not _met.has(q.def.id):
 			_met.append(q.def.id)
-			if tracked == "" and not q.is_over():
+			if (tracked == "" or q.def.nearby) and not q.is_over():
 				track(w, q.def.id)
 
 

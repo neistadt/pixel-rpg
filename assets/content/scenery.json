@@ -34,6 +34,10 @@
     {"id": "crate", "sprite": "sprites/fort/crate.json", "blocks": ["#"]},
     {"id": "sack", "sprite": "sprites/fort/sack.json", "blocks": ["#"]},
     {"id": "pack_tree", "sprite": "sprites/home/pack_tree.json", "blocks": ["#"]},
+    {"id": "grove_oak", "sprite": "sprites/trees/oak_a.json", "blocks": ["#"]},
+    {"id": "grove_birch", "sprite": "sprites/trees/birch_a.json", "blocks": ["#"]},
+    {"id": "grove_pine", "sprite": "sprites/trees/pine_a.json", "blocks": ["#"]},
+    {"id": "grove_bush", "sprite": "sprites/trees/bush_a.json", "blocks": ["#"]},
     {"id": "camp_fire", "sprite": "sprites/home/camp_fire.json", "blocks": ["#"]},
     {"id": "spears", "sprite": "sprites/fort/rack_spears.json", "blocks": ["##"]},
     {"id": "reef_boulder_a", "sprite": "sprites/scenery/reef_boulder_a.json", "blocks": ["#"]},
@@ -142,6 +146,15 @@
       {"prop": "town_cart", "at": [2, 2]}, {"prop": "sack", "at": [1, 4]}, {"prop": "crate", "at": [7, 4]}, {"prop": "basket", "at": [0, 2]}
     ], "patches": [
       {"ground": "dirt", "at": [4.5, 3], "reach": [4.5, 2.6]}
+    ]},
+    "ox_grove": {"size": [13, 11], "hero": [6, 5], "items": [
+      {"prop": "grove_pine", "at": [1, 9]}, {"prop": "grove_oak", "at": [4, 10]}, {"prop": "grove_birch", "at": [8, 9]}, {"prop": "grove_oak", "at": [11, 10]},
+      {"prop": "grove_birch", "at": [0, 5]}, {"prop": "grove_pine", "at": [12, 6]}, {"prop": "grove_bush", "at": [1, 1]}, {"prop": "grove_bush", "at": [11, 2]}
+    ], "patches": [
+      {"ground": "forest_floor", "at": [6.5, 5.5], "reach": [6.5, 5.5]},
+      {"ground": "short_grass", "at": [6.5, 5], "reach": [3.6, 2.8]}
+    ], "foes": [
+      {"enemy": "slime", "at": [8.3, 5.5]}, {"enemy": "slime_tall", "at": [6.5, 7.3]}, {"enemy": "slime_tall", "at": [4.7, 5.5]}, {"enemy": "slime_puddle", "at": [6.5, 3.7]}
     ]}
   },
   "cove": {
