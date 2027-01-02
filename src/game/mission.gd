@@ -35,9 +35,12 @@ var book: MissionBook = null:
 		book = value
 		quest.def = book.quest if book != null else null
 		trip.def = book.trip.quest if book != null and book.trip != null else null
+		errand.def = book.errand.quest if book != null and book.errand != null else null
 var quest: Quest = Quest.new()
 ## Afterwards the neighbor tells them where the first big town is (David, Dec 24). No words: there is none in this world.
 var trip: Quest = Quest.new()
+## The carter asks the hero to get their ox back (David, Jan 2). No words: they haven't spoken of it, or there is none in this world.
+var errand: Quest = Quest.new()
 ## They spoke of that town the last time.
 var _spoke_of_trip: bool = false
 ## Empty: nobody lives here (an older world, or a dungeon by itself).
@@ -46,12 +49,13 @@ var story: Dictionary:
 		return quest.words
 var talk: Quest.Talk:
 	get:
-		return quest.talk if quest.talk != null else trip.talk
+		return quest.talk if quest.talk != null else trip.talk if trip.talk != null else errand.talk
 var rescue: Rescue = Rescue.new()
 var child: MissionChild = MissionChild.new()
 var recovery: Recovery = Recovery.new()
 var hunter: HunterCamp = HunterCamp.new()
 var cart: CartStop = CartStop.new()
+var ox: StrayOx = StrayOx.new()
 var caller: TownCaller = TownCaller.new()
 ## The neighbor is throwing things to block.
 var lesson: bool = false
@@ -76,17 +80,22 @@ func _init() -> void:
 	quest.circle = HOUSEHOLD
 	trip.circle = HOUSEHOLD
 	trip.find = find_town
+	errand.happened = ox.has_happened
+	errand.find = find_ox
+	errand.logs_as = "ox"
 
 
 func reset() -> void:
 	quest.reset()
 	trip.reset()
+	errand.reset()
 	_spoke_of_trip = false
 	rescue.reset()
 	child.reset()
 	recovery.reset()
 	hunter.reset()
 	cart.reset()
+	ox.reset()
 	caller.reset()
 	lesson = false
 	blocked = 0
@@ -197,8 +206,26 @@ func has_news(w: GameWorld) -> bool:
 func has_news_from(w: GameWorld, who: String) -> bool:
 	if caller.is_it(who):
 		return not caller.is_done
+	var asks := _errand_entry(w) if who == "carter" else null
+	if asks != null:
+		return asks.news
 	var e := quest.entry(w, who) if who != "hunter" or not hunter.waits else null
 	return e != null and e.news
+
+
+## The carter has a quest to give ("?").
+func carter_offers(w: GameWorld) -> bool:
+	var e := _errand_entry(w) if not caller.is_it("carter") else null
+	return e != null and e.offers
+
+
+## What the carter would say about their ox now, or null if there is nothing to say.
+func _errand_entry(w: GameWorld) -> QuestDef.Entry:
+	if errand.def == null or book == null or not cart.is_done or not cart.is_here(w) or not w.map.home.has_ox():
+		return null
+	if errand.words.is_empty():
+		errand.words = book.errand.roll({"carter": story["carter"]}, hash([w.world_seed(), int(w.look.get("seed", 0)), "carter's ox"]))
+	return errand.entry(w, "carter")
 
 
 ## The ice there is: on the den, and on the cart by the road.
@@ -269,6 +296,14 @@ func find(w: GameWorld, id: String) -> Quest.Site:
 	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
 
 
+## The places of the carter's: the grove the ox is in, and the cart.
+func find_ox(w: GameWorld, id: String) -> Quest.Site:
+	var home := w.land.store.start_home() if w.land != null and not story.is_empty() else null
+	if home == null or not home.has_ox():
+		return null
+	return Quest.Site.new(home.ox, "%s's ox" % story["carter"]) if id == "ox" else Quest.Site.new(home.carter, "%s's cart" % story["carter"])
+
+
 ## The first big town: the middle of its square, where its waypoint is.
 func find_town(w: GameWorld, _id: String) -> Quest.Site:
 	var town := _town(w)
@@ -277,6 +312,11 @@ func find_town(w: GameWorld, _id: String) -> Quest.Site:
 
 static func _town(w: GameWorld) -> WorldPlan.Placed:
 	return w.land.atlas.plan.first_town(w.land.atlas.plan.people) if w.land != null else null
+
+
+## The cart, while the carter has a quest to give that the hero turned down before. Or null.
+func known_cart(w: GameWorld) -> Quest.Site:
+	return find_ox(w, "cart") if cart.is_done and errand.stage == "new" and not errand.words.is_empty() else null
 
 
 ## The neighbor's home, once the hero knows them: it stays on the map whatever they are after. Or null.
@@ -315,6 +355,9 @@ func start(w: GameWorld) -> bool:
 		w.note("cart", "met " + quest.stage)
 	elif child.step == MissionChild.Step.WAITING:
 		w.note("child", "met")
+	if who == "carter" and not caller.is_it(who) and _errand_entry(w) != null:
+		errand.open(w, who)
+		return true
 	quest.open(w, who + "_town" if caller.is_it(who) else who)
 	return true
 
@@ -347,7 +390,7 @@ func face(w: GameWorld, at: Vector2) -> void:
 ## The next page, or the end of the talk if there is nothing to answer.
 func next(w: GameWorld) -> void:
 	if quest.talk == null:
-		trip.next(w)
+		(trip if trip.talk != null else errand).next(w)
 		return
 	var was_over := quest.is_over()
 	var id := quest.talk.id
@@ -359,12 +402,14 @@ func next(w: GameWorld) -> void:
 		# In the same breath.
 		_spoke_of_trip = true
 		trip.open(w, "person")
+	if quest.talk == null and id == "thawed" and carter_offers(w):
+		errand.open(w, "carter")
 
 
 ## The hero gives answer number [param index].
 func choose(w: GameWorld, index: int) -> void:
 	if quest.talk == null:
-		trip.choose(w, index)
+		(trip if trip.talk != null else errand).choose(w, index)
 		return
 	if quest.talk.id == "":
 		quest.talk = w.townsfolk.answered(w, quest.talk, index)
@@ -498,6 +543,8 @@ func barker_at(w: GameWorld) -> Vector2:
 		return hunter.at(w)
 	if barker == "carter":
 		return cart.at(w)
+	if barker == "ox":
+		return ox.on_map(w)
 	return child_at(w) if barker == "child" else person_at(w)
 
 
@@ -517,6 +564,7 @@ func update(w: GameWorld, dt: float) -> void:
 	rescue.update(w, w.map.home, dt)
 	hunter.update(w, dt)
 	cart.update(w, dt)
+	ox.update(w, dt)
 	caller.update(w, dt)
 	var far := from.distance_to(Vector2(w.player.x, w.player.y))
 	if lesson:
@@ -555,6 +603,8 @@ func to_dict() -> Dictionary:
 	d["child"] = child.to_dict()
 	d["hunter"] = hunter.to_dict()
 	d["cart"] = cart.to_dict()
+	d["errand"] = errand.to_dict()
+	d["ox"] = ox.to_dict()
 	d["nursing"] = recovery.nursing
 	return d
 
@@ -570,6 +620,8 @@ func apply_dict(d: Dictionary) -> void:
 	child.apply_dict(d.get("child", {}), quest.stage not in ["", "new"])
 	hunter.apply_dict(d.get("hunter", {}))
 	cart.apply_dict(d.get("cart", {}))
+	errand.apply_dict(d.get("errand", {}))
+	ox.apply_dict(d.get("ox", {}))
 	recovery.nursing = bool(d.get("nursing", false))
 
 
@@ -592,12 +644,14 @@ func to_snapshot() -> Dictionary:
 	s["kid"] = child.to_snapshot()
 	s["camp"] = hunter.to_snapshot()
 	s["carter"] = cart.to_snapshot()
+	s["stray"] = ox.to_snapshot()
 	s["caller"] = caller.to_snapshot()
 	s["recovery"] = recovery.to_data()
 	s["barker"] = barker
 	s["bark"] = [bark, bark_left, _bark_in, _spoke]
 	s["talk"] = quest.talk_to_data()
 	s["tripTalk"] = trip.talk_to_data()
+	s["errandTalk"] = errand.talk_to_data()
 	return s
 
 
@@ -614,6 +668,7 @@ func apply_snapshot(s: Dictionary) -> void:
 		child.apply_snapshot(s["kid"])
 	hunter.apply_snapshot(s.get("camp", []))
 	cart.apply_snapshot(s.get("carter", []))
+	ox.apply_snapshot(s.get("stray", []))
 	caller.apply_snapshot(s.get("caller", []))
 	recovery.apply_data(s.get("recovery", []))
 	barker = str(s.get("barker", "person"))
@@ -624,3 +679,4 @@ func apply_snapshot(s: Dictionary) -> void:
 	_spoke = bool(mutters[-1])
 	quest.talk_from_data(s.get("talk", []))
 	trip.talk_from_data(s.get("tripTalk", []))
+	errand.talk_from_data(s.get("errandTalk", []))

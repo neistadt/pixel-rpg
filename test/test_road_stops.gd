@@ -236,6 +236,9 @@ func test_the_carter_gives_a_wand_and_fire_frees_the_cart() -> void:
 	_run(w, 1.0)
 	check(w.mission.talk != null and w.mission.talk.who == "carter", "thanks the hero")
 	_read(w)
+	# Then it is about their ox (test_stray_ox.gd).
+	_answer(w, "not_yet")
+	_read(w)
 	check(w.mission.talk == null and not w.mission.has_news_from(w, "carter"), "that was it")
 	_run(w, 2.0)
 	check(w.mission.talk == null, "only once")

@@ -49,6 +49,13 @@ const ROAD_LOOKS: Array[int] = [8, 13]
 const CART := Vector2i(9, 6)
 ## Whoever walks by sees them on the screen: this many tiles across and up at most from the middle of the road.
 const ROAD_SIGHT := Vector2(12.0, 6.0)
+## The carter's ox ran into a grove off the road ([StrayOx]): so far from the cart (tiles), where the most trees are around it.
+const OX_FAR: Array[int] = [30, 36, 25, 42]
+const OX_TURNS := 12
+const OX_LOOKS := 7
+const OX_OFF_ROAD := 3
+const OX_DETOUR := 2.2
+const GROVE := Vector2i(13, 11)
 const FORMAT := 2
 const SIDES: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.UP, Vector2i.DOWN]
 ## Race -> what their home is, unless everybody lives on a farm.
@@ -80,6 +87,11 @@ var road_cart: Vector2i = Vector2i.MAX
 var carter: Vector2i = Vector2i.ZERO
 var cart: Rect2i = Rect2i()
 var knows_road: bool = false
+## The lower left tile of the grove with the ox (MAX: none), where the ox stands in it, and who is around it.
+var ox_grove: Vector2i = Vector2i.MAX
+var ox: Vector2i = Vector2i.ZERO
+var ox_foes: Array[SceneryDef.Foe] = []
+var knows_ox: bool = false
 var house: HomeSite = null
 ## What still stands of the ruins, where the pet is.
 var den: HomeSite = null
@@ -120,7 +132,11 @@ func has_cart() -> bool:
 	return road_cart != Vector2i.MAX
 
 
-## The camps and the cart: wherever somebody waits for the hero on the way.
+func has_ox() -> bool:
+	return ox_grove != Vector2i.MAX and has_cart()
+
+
+## The camps, the cart and the grove: wherever somebody waits for the hero on the way.
 func places() -> Array[Rect2i]:
 	var out: Array[Rect2i] = []
 	if has_camp():
@@ -129,6 +145,8 @@ func places() -> Array[Rect2i]:
 		out.append(Rect2i(road_camp, CAMP))
 	if has_cart():
 		out.append(Rect2i(road_cart, CART))
+	if has_ox():
+		out.append(Rect2i(ox_grove, GROVE))
 	return out
 
 
@@ -567,6 +585,36 @@ func find_road_stops(store: LandStore, great: PackedVector2Array) -> void:
 	road_cart = _beside(store, great, from, left, ROAD_CART, CART, store.scenery.scenes["frozen_cart"].hero)
 
 
+## Where the carter's ox is: in a clearing off the road, among trees if there are any, and not too long a walk from the cart.
+func find_ox(store: LandStore) -> void:
+	knows_ox = true
+	if not has_cart():
+		return
+	var from: Vector2i = road_cart + (store.scenery.scenes["frozen_cart"] as SceneryDef.Scene).hero
+	var options: Array[Vector3i] = []
+	for k: int in OX_FAR.size():
+		for turn: int in OX_TURNS:
+			var spot := from + Vector2i((Vector2.RIGHT.rotated(TAU * turn / OX_TURNS) * OX_FAR[k]).round())
+			if not store.has_road_by(spot, OX_LOOKS):
+				options.append(Vector3i(k * 4 - _trees_near(store, spot), spot.x, spot.y))
+	options.sort()
+	for o: Vector3i in options:
+		var found := _room_near(store, Vector2i(o.y, o.z), OX_LOOKS, GROVE, OX_OFF_ROAD)
+		if found != Vector2i.MAX and not way_on_foot(store, from + Vector2i(0, -2), found + GROVE / 2, OX_DETOUR).is_empty():
+			ox_grove = found
+			return
+
+
+static func _trees_near(store: LandStore, tile: Vector2i) -> int:
+	const S := LandChunk.SIZE
+	var n := 0
+	for y: int in range(-9, 10):
+		for x: int in range(-9, 10):
+			var t := tile + Vector2i(x, y)
+			n += 1 if store.chunk(LandChunk.of_tile(t)).trees[posmod(t.y, S) * S + posmod(t.x, S)] != 0 else 0
+	return n
+
+
 func _beside(store: LandStore, great: PackedVector2Array, from: float, left: float, far: Array[float], size: Vector2i, who: Vector2i) -> Vector2i:
 	var hidden := Vector2i.MAX
 	for reach: int in ROAD_LOOKS:
@@ -740,6 +788,11 @@ func arrange(to_kind: String, scenery: SceneryDef, homes: HomeDef) -> void:
 		carter = road_cart + place.hero
 		cart = Rect2i(road_cart + Vector2i(place.items[0].at), place.items[0].prop.size)
 		_furnish(road_cart, place)
+	if has_ox():
+		var place: SceneryDef.Scene = scenery.scenes["ox_grove"]
+		ox = ox_grove + place.hero
+		ox_foes = place.foes
+		_furnish(ox_grove, place)
 	var board := Scenery.Prop.new()
 	board.def = scenery.by_id("signpost")
 	board.at = Vector2(post)
@@ -838,7 +891,7 @@ func stamp(window: DungeonMap, growing: PackedByteArray) -> void:
 # ------------------------------------------------------------------ storage
 
 func to_bytes() -> PackedByteArray:
-	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops), camp if knows_camp else null, [road_camp, road_cart] if knows_road else null])
+	return var_to_bytes([FORMAT, yard, ruins, _packed(road), post, _packed(branch), _packed(stops), camp if knows_camp else null, [road_camp, road_cart] if knows_road else null, ox_grove if knows_ox else null])
 
 
 static func _packed(tiles: Array[Vector2i]) -> PackedVector2Array:
@@ -873,4 +926,7 @@ static func from_bytes(bytes: PackedByteArray) -> Homestead:
 		h.road_camp = d[8][0]
 		h.road_cart = d[8][1]
 		h.knows_road = true
+	if d.size() > 9 and d[9] is Vector2i:
+		h.ox_grove = d[9]
+		h.knows_ox = true
 	return h if not h.road.is_empty() else null

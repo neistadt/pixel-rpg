@@ -224,6 +224,12 @@ func _errand(w: GameWorld) -> Vector2i:
 	var called := _who_calls(w)
 	if called.x >= 0:
 		return called
+	# The carter's ox comes first: it is right there.
+	var errand := w.mission.errand.place(w, w.mission.errand.goal(w)) if w.mission.errand.goal(w) != "" else null
+	if errand != null and w.map.home != null:
+		var spot := errand.tile + Vector2i(0, -1)
+		var close := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6).has_point(spot - w.map.origin)
+		return spot - w.map.origin if close else _along(w, spot)
 	if passes and w.mission.quest.stage == "asked":
 		_was_in_town = _was_in_town or w.townsfolk.town() != null
 		return Vector2i(-1, -1) if _was_in_town or w.land == null else _down_the_road(w)
@@ -274,7 +280,7 @@ func _who_calls(w: GameWorld) -> Vector2i:
 		var off := (at - Vector2(w.player.x, w.player.y)).abs()
 		if m.bark_left > 0.0 and m.barker == who:
 			_called_by = who
-		if at == Vector2.INF or not m.has_news_from(w, who) or off.length() > STRAYED * T or _called_by != who and (off.x > _view.x or off.y > _view.y):
+		if at == Vector2.INF or not (m.has_news_from(w, who) or who == "carter" and m.carter_offers(w)) or off.length() > STRAYED * T or _called_by != who and (off.x > _view.x or off.y > _view.y):
 			_called_by = "" if _called_by == who else _called_by
 			continue
 		var beside := cell_of(at) + Vector2i(0, -1)
