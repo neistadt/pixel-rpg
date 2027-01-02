@@ -4373,7 +4373,7 @@ func _draw_ui() -> void:
 	if _starting or (_world.land != null and _world.land.loading):
 		# The opening fades in from black.
 		_hud.draw_rect(Rect2(Vector2.ZERO, _size), Color.BLACK if _starting else c_outline)
-		var text := "FINDING THE WAY..." if not _starting else "RETURNING TO YOUR WORLD..." if _progress == null else "MAKING A NEW WORLD..."
+		var text := "FINDING THE WAY..." if not _starting else "RETURNING TO FAETHORNE..." if _progress == null else "GENERATING FAETHORNE..."
 		PixelText.draw(_hud, _font, text, (_size / 2.0 - Vector2(PixelText.width(_font, text) * u / 2.0, 0.0)).round(), u, c_gold)
 		if _starting and _progress != null:
 			_draw_progress(_size / 2.0 + Vector2(0.0, 16.0 * u), u)
