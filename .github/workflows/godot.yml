@@ -198,6 +198,11 @@ jobs:
           if ! gh release download latest-build --pattern new-app.json --output "$old" 2>/dev/null; then
             echo '{}' > "$old"
           fi
+          # Two merges in a row: the newer build can be done first, and it lists the older one's changes too.
+          if [ "$(jq '.build // 0' "$old")" -gt "$BUILD" ]; then
+            echo "A newer build is out already."
+            exit 0
+          fi
           prev_sha=$(jq -r '.sha // empty' "$old")
           if [ -n "$prev_sha" ] && git merge-base --is-ancestor "$prev_sha" HEAD 2>/dev/null; then
             git log --first-parent --format=%s "$prev_sha..HEAD" > build/changes.txt
