@@ -108,6 +108,10 @@ var from: String = ""
 ## The quest that has to be over before anybody speaks of this one ("" = none).
 var after: String = ""
 var start: String = ""
+## It goes on right where it is taken on, so the map turns to it at once, whatever else is tracked.
+var nearby: bool = false
+## Lists of words that somebody calls out now and then, one line at a time, apart from the talks.
+var calls: Array[String] = []
 var places: Array[String] = []
 var facts: Array[String] = []
 var stages: Dictionary[String, Stage] = {}
@@ -145,6 +149,8 @@ func words() -> Array[String]:
 				out[l.key] = true
 			for c: Choice in n.choices:
 				out["hero_" + c.say] = true
+	for key: String in calls:
+		out[key] = true
 	return out.keys()
 
 
@@ -156,6 +162,8 @@ func told_one_by_one() -> Array[String]:
 			for l: Line in n.lines:
 				if l.next:
 					out[l.key] = true
+	for key: String in calls:
+		out[key] = true
 	return out.keys()
 
 
@@ -165,6 +173,8 @@ func _read(d: Dictionary) -> void:
 	from = str(d.get("from", ""))
 	after = str(d.get("after", ""))
 	start = str(d.get("start", ""))
+	nearby = bool(d.get("nearby", false))
+	calls.assign(d.get("calls", []))
 	places.assign(d.get("places", []))
 	facts.assign(d.get("facts", []))
 	var all_stages: Dictionary = d.get("stages", {})

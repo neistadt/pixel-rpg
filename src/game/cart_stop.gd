@@ -48,6 +48,9 @@ func update(w: GameWorld, dt: float) -> void:
 		if far < HEARS:
 			is_done = true
 			m.face(w, at(w))
+			# Then they ask for help with it ([StrayOx]).
+			if w.map.home.has_ox():
+				m.quest.learn(w, "ox_near")
 			m.quest.open(w, "thawed")
 		return
 	_calls_in -= dt

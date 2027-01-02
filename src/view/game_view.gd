@@ -321,6 +321,7 @@ var _neighbor_for: String = ""
 ## The hunter and the carter, and who these looks are for.
 var _rolled: Dictionary[String, HeroSprites] = {}
 var _cart_look: CartLook = CartLook.new()
+var _ox_look: OxLook = OxLook.new()
 var _points_rect: Rect2 = Rect2()
 var _skill_rect: Rect2 = Rect2()
 var _points_index: int = -1
@@ -2612,6 +2613,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	_draw_standing(-INF, from)
 	_draw_trees(-INF)
 	_pet_look.draw_mood(self, _world)
+	_ox_look.draw_mood(self, _world)
 	for e: Actors.Enemy in sorted:
 		if e.aloft() and _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
@@ -2668,6 +2670,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 		cuts.append(carter.y)
 		var ice := _cart_look.feet(_world)
 		cuts.append(ice)
+		var ox := _world.mission.ox.on_map(_world)
+		cuts.append(ox.y)
 		cuts.sort()
 		cuts.reverse()
 		for y: float in cuts:
@@ -2684,6 +2688,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 				_draw_carter(carter)
 			if ice >= y and ice < top:
 				_cart_look.draw(self, _world)
+			if ox.y >= y and ox.y < top:
+				_draw_ox(ox)
 			var pet := _world.mission.rescue
 			_pet_look.wet = _wet_rows(pet)
 			_pet_look.draw(self, _world, y, top)
@@ -2780,7 +2786,10 @@ func _draw_hunter(at: Vector2) -> void:
 func _draw_their_news(who: String, x: float, feet: float) -> void:
 	var m := _world.mission
 	if m.has_news_from(_world, who) and m.talk == null and m.bark_left <= 0.0:
-		_draw_news(Vector2(roundf(x), feet - 29.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
+		_draw_news(Vector2(roundf(x), feet - 29.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))), c_turn_in if who == "carter" and m.errand.has_fact("ox_home") else c_gold)
+	elif who == "carter" and m.carter_offers(_world) and m.talk == null and m.bark_left <= 0.0:
+		var ask := _map.icon("quest_offer")
+		draw_texture(ask, Vector2(roundf(x - ask.get_width() / 2.0), feet - 35.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
 
 
 ## Which picture of walking, for somebody who comes up to the hero.
@@ -2798,6 +2807,26 @@ func _draw_carter(at: Vector2) -> void:
 	var dir := one.face if one.is_it("carter") else to if to.length() < Mission.HEAR_REACH else Vector2(-1.0, 0.0)
 	_draw_standing_person(look, at, dir, _step_of(one) if one.is_it("carter") else 0)
 	_draw_their_news("carter", at.x, -at.y + 7.0)
+
+
+## The carter's ox, in the grass and in water like any animal.
+func _draw_ox(at: Vector2) -> void:
+	var size := _ox_look.size()
+	var feet := floorf(at.y - StrayOx.RADIUS)
+	if _world.mission.ox.swims(_world):
+		_ox_look.draw(self, _world, 0.0)
+		_draw_rings(Vector2(roundf(at.x), roundf(-at.y)), true, _world.map.is_mire(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE)), size.x * 0.4)
+		return
+	var row := floori((feet + 2.0) / GridPhysics.TILE)
+	var g := _world.map.ground_at(floori(at.x / GridPhysics.TILE), row)
+	var soft := g != null and (g.wade or g.mire)
+	var wet := 0.0
+	if soft:
+		wet = roundf(maxf(2.0, g.hides * size.y * 0.7) * _sunk(_world.map, g, at.x - size.x / 2.0, at.x + size.x / 2.0, row))
+	_ox_look.draw(self, _world, wet)
+	if not soft:
+		_draw_cover(at.x, feet, size.x, size.y)
+	_cover_with_fort(at.x, feet, size.x + 2.0, size.y + 2.0)
 
 
 ## Their pack: on its rope in the tree, or on the ground below.
@@ -2852,7 +2881,7 @@ func _draw_child(at: Vector2) -> void:
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
 	var at := m.barker_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker in ["child", "hunter", "carter"] else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker in ["child", "hunter", "carter"] else Rescue.HEARD if m.barker in ["pet", "ox"] else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
@@ -6093,12 +6122,50 @@ func _pose_camp(what: String) -> void:
 	_frozen = shot_ready and what != "camp_down"
 
 
+func _pose_ox(what: String, home: Homestead) -> void:
+	var m := _world.mission
+	var p := _world.player
+	if _smoke_frames == 20:
+		m.cart.ice.left = 0.0
+		m.cart.is_done = true
+		if what in ["ask", "home"]:
+			m.carter_offers(_world)
+		if what == "ask":
+			m.errand.open(_world, "carter")
+			_world.mission.next(_world)
+			return
+		m.carter_offers(_world)
+		m.errand.mark(_world, "ox")
+		m.errand.mark(_world, "cart")
+		m.errand.stage = "going"
+	if _smoke_frames == 24 and what in ["free", "walk", "home"]:
+		for i: int in home.ox_foes.size():
+			m.ox.beaten.append(i)
+		_world.enemies.clear()
+	if what == "home" and _smoke_frames == 26:
+		m.ox.step = StrayOx.Step.HOME
+		m.ox.at = Vector2.ZERO
+	if what == "walk" and _smoke_frames == 26:
+		m.ox.step = StrayOx.Step.FREE
+		m.ox.mood = StrayOx.Mood.WALKING
+	if what == "walk" and _smoke_frames > 26:
+		p.x += 1.2
+	if _talk.open:
+		_talk.hurry()
+	shot_ready = _smoke_frames > (100 if what in ["fight", "home"] else 70)
+	_frozen = shot_ready
+
+
 ## On the way to town: "road_camp" (the hunter there), "road_cart" (the carter), "road_ask" (what they say), "road_cast",
-## "road_free" and "road_come" (the hunter walks up to the hero in town).
+## "road_free" and "road_come" (the hunter walks up to the hero in town); "road_ox_ask" (the carter asks), "road_ox" (slimes around the ox),
+## "road_ox_fight", "road_ox_free", "road_ox_walk" and "road_ox_home".
 func _pose_road(what: String) -> void:
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	m.hunter.by_road = what == "road_camp"
+	if what.begins_with("road_ox"):
+		_pose_ox(what.trim_prefix("road_ox").trim_prefix("_"), home)
+		return
 	if _smoke_frames == 20 and what in ["road_ask", "road_cast", "road_free"]:
 		if what == "road_ask":
 			m.start(_world)
@@ -6163,7 +6230,7 @@ func _stage_home() -> void:
 			_equipment.arrow_index = 0
 		apply_equipment(true)
 		var town := _world.land.store.plan.first_town(_world.land.store.plan.people)
-		var on_road: Dictionary[String, Vector2i] = {"road_camp": home.road_hunter + Vector2i(2, -2), "road_cart": home.carter + Vector2i(0, -3), "road_ask": home.carter + Vector2i(0, -2), "road_cast": home.cart.position + Vector2i(1, -4), "road_free": home.cart.position + Vector2i(1, -3)}
+		var on_road: Dictionary[String, Vector2i] = {"road_camp": home.road_hunter + Vector2i(2, -2), "road_ox_ask": home.carter + Vector2i(0, -2), "road_ox_home": home.carter + Vector2i(1, -3), "road_ox": home.ox + Vector2i(-5, -1), "road_ox_fight": home.ox + Vector2i(-3, -2), "road_ox_free": home.ox + Vector2i(-3, -1), "road_ox_walk": home.ox + Vector2i(-4, -2), "road_cart": home.carter + Vector2i(0, -3), "road_ask": home.carter + Vector2i(0, -2), "road_cast": home.cart.position + Vector2i(1, -4), "road_free": home.cart.position + Vector2i(1, -3)}
 		var to := on_road[what] if on_road.has(what) else _world.land.store.plan.site_of(town).position + Vector2i(TownSite.SQUARE.floor()) + Vector2i(0, -5) if what == "road_come" else home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" or what.begins_with("ice") else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
@@ -7017,6 +7084,9 @@ func _draw_drop_shadows() -> void:
 		for at: Vector2 in [_world.mission.hunter.at(_world), _world.mission.cart.at(_world)]:
 			if at != Vector2.INF:
 				_draw_drop_shadow(at.x, floorf(at.y - 7.0), 12.0)
+		var ox := _world.mission.ox.on_map(_world)
+		if ox != Vector2.INF and not _world.mission.ox.swims(_world):
+			_draw_drop_shadow(ox.x, floorf(ox.y - StrayOx.RADIUS), 32.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for one: Townsfolk.Person in _near_folk:

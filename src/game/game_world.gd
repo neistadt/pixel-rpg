@@ -166,7 +166,7 @@ var keyring: Keyring = Keyring.new()
 ## The food and drink the hero carries.
 var provisions: Provisions = Provisions.new()
 ## All quests, and the one that is tracked.
-var quests: QuestLog = QuestLog.new([mission.quest, mission.trip])
+var quests: QuestLog = QuestLog.new([mission.quest, mission.trip, mission.errand])
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -1985,6 +1985,8 @@ func _update_enemies(dt: float) -> void:
 			var friction := maxf(0.0, 1.0 - dt * 8.0)
 			e.vx *= friction
 			e.vy *= friction
+		elif e.pest >= 0 and mission.ox.pester(self, e, dt):
+			pass
 		elif e.def.wild != null:
 			Wildlife.update(self, e, dt)
 		elif e.def.leap != null and e.pinned <= 0.0 and _leap_ground(e, dt):
@@ -2090,6 +2092,7 @@ func _update_enemies(dt: float) -> void:
 			sound("death")
 			leveling.reward(self, e)
 			ashore.fell(e)
+			mission.ox.fell(self, e)
 			fallen.add(self, e)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))

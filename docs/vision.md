@@ -485,6 +485,9 @@ truth; propose changes via PR, don't silently diverge.
     frees the cart (15 XP). The ice is the den's (`DenIce`), but steel never gets through. Both stand near the road, with open land around
     them, where whoever walks by has them on the screen (12 tiles across, 6 up; the bots walked past half of the hunters before), and they call out from 13 tiles away, at the screen's edge if they are out of sight.
     The hunter is there from the start for whoever said no or was never asked, and at the ruins for whoever goes to look for the pet (`Homestead.find_road_stops`), also in worlds from before.
+    Then the carter asks for help with their ox, a side quest (David, Jan 2; `StrayOx`, `quests/carters_ox.json`): it stands in a grove off the road
+    with four slimes in a ring around it that jump at it, until the hero comes near; then they turn on the hero, two at a time (bots at level 1 kept dying to all four; the carter also heals the hero before they go). Its bell and its lowing
+    lead there, it can't be hurt, and once it is free it follows the hero back to the cart. Claude's calls: the map turns to it at once, 30 XP, no is an answer.
     In town the hunter, then the carter, walk up to whoever still lacks a bow or magic and give them theirs (`TownCaller`). No is an
     answer; they ask again on the next visit. Whoever has their own gets no second one. A world without a first neighbor has none of this.
   - Once the guardian is beaten the pet calls from the den in its own voice and rattles the gate, every 5 seconds and every 3 when the
