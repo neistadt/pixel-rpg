@@ -1,6 +1,6 @@
 class_name MenuScreen
 extends Node2D
-## What the pixel-font screens over the game share ([HeroBook], [SpellsView], [TipView]): colors,
+## What the pixel-font screens over the game share ([HeroBook], [TipView]): colors,
 ## text, buttons and taps on them. The game pauses under them.
 
 var c_back := Color(0.1, 0.11, 0.17, 0.95)

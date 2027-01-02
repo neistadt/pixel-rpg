@@ -20,6 +20,9 @@ static func drop(w: GameWorld, def: EnemyDef, at: Vector2) -> void:
 	var need := w.loot_need()
 	var got := Loot.roll(def, need, w.pickup_defs, t.drop_rate_factor, t.drop_need_boost, rng)
 	got.append_array(Loot.roll_mana(def, need, w.pickup_defs, t.mana_drops, t.drop_rate_factor, t.drop_need_boost, rng))
+	var scroll := w.magic.scrolls.dropped_by(w, def)
+	if scroll != "":
+		got.append_array(w.pickup_defs.filter(func(p: PickupDef) -> bool: return p.scroll == scroll))
 	var start := rng.randf() * TAU
 	for i: int in got.size():
 		var angle := start + TAU * i / got.size() + rng.randf_range(-0.4, 0.4)
@@ -39,7 +42,7 @@ static func update(w: GameWorld, dt: float) -> void:
 		k.age += dt
 		if not k.landed:
 			_fly(w.map, k, dt)
-		if lifetime > 0.0 and k.def.weapon == "" and k.age >= lifetime:
+		if lifetime > 0.0 and k.def.weapon == "" and k.def.scroll == "" and k.age >= lifetime:
 			w.log_event("%s fades" % k.def.id)
 			continue
 		var close := Vector2(k.x - p.x, k.y - p.y).length() <= p.radius + REACH
@@ -76,6 +79,13 @@ static func _fly(map: DungeonMap, k: Actors.Pickup, dt: float) -> void:
 static func _collect(w: GameWorld, k: Actors.Pickup) -> bool:
 	if k.def.weapon != "":
 		return _take_weapon(w, k)
+	if k.def.scroll != "":
+		if not w.magic.scrolls.find(w, k.def.scroll):
+			return false
+		w.sound("pickup")
+		w.log_event("hero picks up the %s" % k.def.display_name)
+		w.note("pickup", k.def.id)
+		return true
 	var p := w.player
 	var heal := mini(k.def.heal, p.max_hp - p.hp)
 	var more := mini(k.def.arrows, w.quiver_size() - w.arrows_left)

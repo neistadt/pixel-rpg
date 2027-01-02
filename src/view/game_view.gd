@@ -300,7 +300,7 @@ var _book: HeroBook
 var _settings_panel: SettingsPanel
 var _inventory: InventoryView
 var _quests: QuestsView
-var _spells: SpellsView
+var _spells: SpellbookView
 var _magic_look := MagicLook.new()
 ## The thumb on the attack button with a staff or wand in hand, and where it is now.
 var _flick: Gestures.SpellFlick = null
@@ -842,28 +842,24 @@ func _build_ui() -> void:
 	_hero_button.pressed.connect(open_book)
 	_inventory = InventoryView.new(_font)
 	_inventory.item_icon = item_icon
-	_inventory.spells_wanted.connect(open_spells)
 	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
 	_inventory.key_icon = _key_icon
 	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_skills = SkillsView.new(_font)
 	_skills.dev = _dev
-	_skills.spells_wanted.connect(open_spells)
+	_skills.spells_wanted.connect(open_book.bind("spells"))
+	_spells = SpellbookView.new(_font)
 	_stats = StatsView.new(_font)
 	_stats.settings_wanted.connect(open_settings)
 	_quests = QuestsView.new(_font)
 	_quests.mark = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
 	_quests.map_wanted.connect(_show_on_map)
-	var pages: Array[MenuPage] = [_inventory, _skills, _stats, _quests]
+	var pages: Array[MenuPage] = [_inventory, _skills, _spells, _stats, _quests]
 	for page: MenuPage in pages:
 		page.play = play_sound
 		page.video_wanted.connect(show_tip.bind(true))
 	_book = HeroBook.new(_font, pages, _icon_at)
 	_ui_layer.add_child(_book)
-	_spells = SpellsView.new(_font)
-	_spells.play = play_sound
-	_spells.icon = spell_icon
-	_ui_layer.add_child(_spells)
 	_settings_panel = SettingsPanel.new(_settings, ui_scale)
 	_settings_panel.visible = false
 	_settings_panel.changed.connect(func() -> void:
@@ -1242,8 +1238,6 @@ func close_map() -> bool:
 	if _settings_panel.visible:
 		_settings_panel.visible = false
 		return true
-	if _spells.open:
-		_spells.close()
 		return true
 	if _book.open:
 		_book.back()
@@ -1260,7 +1254,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1321,12 +1315,6 @@ func swap_icon() -> Texture2D:
 	return _textures.get("swap_icon", null)
 
 
-## The spells in the hero's slots.
-func open_spells() -> void:
-	_release_controls()
-	_spells.show_for(_world, _inward())
-
-
 func spell_icon(id: String) -> Texture2D:
 	return _textures.get("spell:" + id, null)
 
@@ -1347,6 +1335,13 @@ func give_magic() -> void:
 		_equipment.find(_world, id)
 	_equipment.take("oak_staff")
 	apply_equipment(true)
+
+
+## Every scroll there is (TUNE).
+func give_scrolls() -> void:
+	for d: SpellDef in _world.magic.book:
+		_world.magic.scrolls.find(_world, d.id)
+	_world.gains.clear()
 
 
 ## The waypoints to travel to, once the hero touched one.
@@ -1407,7 +1402,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _spells.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1610,7 +1605,7 @@ func relayout() -> void:
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
 	_book.refresh(_size, Rect2(_safe), _unit())
-	_spells.refresh(_size, Rect2(_safe), _unit())
+	_spells.inward = _inward()
 	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
@@ -1911,7 +1906,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -2254,9 +2249,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if _talk.open:
 		_talk.handle(event)
-		return
-	if _spells.open:
-		_spells.handle(event)
 		return
 	if _book.open:
 		_book.handle(event)
@@ -3407,7 +3399,10 @@ func _draw_arrows() -> void:
 	var origin := _world_origin
 	for a: Actors.Arrow in _world.arrows:
 		if a.spell != "":
-			_magic_look.draw_fireball(self, a, _world.time)
+			if a.element == "ice":
+				_magic_look.draw_lance(self, a, _world.time)
+			else:
+				_magic_look.draw_fireball(self, a, _world.time)
 			continue
 		var tail := Vector2(a.x, a.y) - a.dir * 8.0
 		if a.burst:
@@ -4183,6 +4178,8 @@ func _draw_waves() -> void:
 				_draw_ice_wave(w.x, w.y, r, fade)
 			Magic.WIND:
 				_magic_look.draw_wind(self, w, r, fade)
+			Magic.PULL:
+				_magic_look.draw_vortex(self, w, fade)
 			_:
 				_draw_plain_wave(w.x, w.y, r, fade)
 
@@ -4556,11 +4553,14 @@ func _drive_smoke(dt: float) -> void:
 		_world.press_attack()
 		_cast(_smoke_frames / 3 % Magic.SLOTS)
 	if _smoke_frames == 498:
-		open_book("inventory")
+		for d: SpellDef in _world.magic.book:
+			_world.magic.scrolls.find(_world, d.id)
+		open_book("spells")
 	if _smoke_frames == 499:
-		_inventory._choose("spells")
-		if not _spells.open:
-			push_error("SCRIPT ERROR: no spells from the inventory")
+		for id: String in ["slot:2", "spell:fire_bolt", "scroll:vortex", "close", "learn:ice_lance"]:
+			_spells._choose(id)
+		if not _world.magic.scrolls.learned.has("ice_lance"):
+			push_error("SCRIPT ERROR: a scroll wasn't learned")
 		close_map()
 		# The skill trees: a level set, a skill learned and undone, all cleared.
 		open_book("skills")
@@ -4708,6 +4708,8 @@ func _drive_pose() -> void:
 	if pose.begins_with("opening"):
 		_stage_opening()
 		return
+	if pose.begins_with("spells"):
+		_stage_spells()
 	if pose.begins_with("inventory"):
 		_stage_inventory()
 		return
@@ -5306,7 +5308,7 @@ func _draw_pickups() -> void:
 		var bottom := ground + 1.0 + lift
 		_draw_sprite(key, left + w / 2.0, bottom + h / 2.0, false, false, _world_origin, float(_scale), 1)
 		# A glint sweeps over it now and then once it has settled.
-		if k.def.weapon != "":
+		if k.def.weapon != "" or k.def.scroll != "":
 			_draw_gleam(Vector2(k.x, ground + 1.0 + lift), k.age)
 		elif k.landed and fmod(k.age, 1.6) < 0.12:
 			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
@@ -5714,8 +5716,7 @@ func _stage_opening() -> void:
 ## "inventory=empty" at the very start, "bare" with everything taken off, "inventory=full" with many things, "look" and "look_bow" a closer look at one, "compare" one held against what is worn,
 ## "pair" a sword and a wand carried (the other weapons in the bag), "pair_shield" a closer look at the shield then, "pair_room" a third weapon to equip, "pair_vs" and "pair_vs2" one held against each,
 ## "keys" the keyring with the key to the den, "ring" the screen with it, "keys_none" and "keys_many" without and with more,
-## "drag" one carried by the finger, "scroll" the bag scrolled on, "spells" a staff on and every spell learned, "spells_wand", "spells_new" a staff and only
-## Fire Bolt, "spells_open", "spells_open_wand" and "spells_open_new" the wheel tapped, and its third slice.
+## "drag" one carried by the finger, "scroll" the bag scrolled on.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
 	var what := pose.get_slice("=", 1)
@@ -5752,12 +5753,6 @@ func _stage_inventory() -> void:
 			_world.gains.clear()
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
-		if what.begins_with("spells"):
-			if not what.ends_with("new"):
-				_learn_spells()
-			_equipment.carry("short_sword", "willow_wand" if what.ends_with("wand") else "oak_staff")
-			apply_equipment(true)
-			_world.gains.clear()
 		open_book("inventory")
 	if _smoke_frames == 6:
 		if what == "look" or what == "look_bow":
@@ -5771,13 +5766,34 @@ func _stage_inventory() -> void:
 			_inventory.look_at_item(Mission.SHIELD if what == "pair_shield" else "longsword")
 			for press: String in {"pair_room": ["wear"], "pair_vs": ["compare"], "pair_vs2": ["compare", "compare"]}.get(what, []):
 				_inventory._choose(press)
-		elif what.begins_with("spells_open"):
-			_inventory._choose("spells")
-			_spells._choose("slot:1" if what.ends_with("wand") else "slot:2")
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
 				_equipment.put_in(_world, "longsword", 50)
 			_inventory.stage(what)
+	shot_ready = _smoke_frames > 40
+
+
+## Screenshots of the Spells tab: "spells" with a staff, "spells=wand", "spells=new" (only Fire Bolt, no scrolls), "spells=all" (every spell known),
+## "spells=look" a closer look at a scroll.
+func _stage_spells() -> void:
+	tuning().show_debug_overlay = false
+	var what := pose.get_slice("=", 1)
+	if _smoke_frames == 3:
+		_world.leveling.jump_to(_world, 20 if what == "all" else 8)
+		if what != "new":
+			for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
+				_world.skills.learn(_world, id)
+			give_scrolls()
+			for d: SpellDef in _world.magic.book:
+				if what == "all" or d.id == "ice_lance":
+					_world.magic.scrolls.learn(_world, d.id)
+		_equipment.carry("short_sword", "willow_wand" if what == "wand" else "oak_staff")
+		apply_equipment(true)
+		open_book("spells")
+	if _smoke_frames == 6:
+		_spells._choose("slot:1")
+		if what == "look":
+			_spells._choose("scroll:vortex")
 	shot_ready = _smoke_frames > 40
 
 
@@ -7039,6 +7055,8 @@ func _element_light(element: String) -> Color:
 			return Color(0.45, 0.75, 1.15)
 		Magic.WIND:
 			return Color(0.3, 0.5, 0.42)
+		Magic.PULL:
+			return Color(0.45, 0.35, 0.8)
 		"slime":
 			return Color(0.3, 0.85, 0.4)
 		"blast":
@@ -7325,10 +7343,11 @@ func _learn_spells() -> void:
 	_world.leveling.jump_to(_world, 8)
 	for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
 		_world.skills.learn(_world, id)
+	_world.magic.scrolls.learned.assign(_world.magic.book.filter(func(d: SpellDef) -> bool: return d.from_scroll).map(func(d: SpellDef) -> String: return d.id))
 
 
 ## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
-## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen).
+## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_ice_lance" and the other spells by their ids.
 func _stage_magic(what: String) -> void:
 	var p := _world.player
 	var m := _world.magic
@@ -7353,9 +7372,7 @@ func _stage_magic(what: String) -> void:
 		e.stun = maxf(e.stun, 0.5)
 		e.state = Actors.Enemy.State.IDLE
 	if _smoke_frames == 70:
-		if what == "spells":
-			open_spells()
-		elif what.begins_with("wheel"):
+		if what.begins_with("wheel"):
 			var at := Vector2(_layout.button_x, _layout.button_y)
 			_button_index = 1
 			_flick = Gestures.SpellFlick.new(at, _layout.button_radius * 0.45, _world.magic.usable(_weapon).size(), _inward())
@@ -7369,7 +7386,7 @@ func _stage_magic(what: String) -> void:
 			if what == "shattered":
 				m.ward = 1
 				m.absorb(_world, "pose")
-			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "gale": 0.1, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
+			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "gale": 0.1, "ice_lance": 0.09, "flame_ring": 0.14, "static_field": 0.14, "vortex": 0.1, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
 	if _smoke_frames > 75 and (_smoke_pose_at <= 0.0 or _smoke_time >= _smoke_pose_at):
 		_frozen = true
 		shot_ready = true

@@ -4,10 +4,6 @@ extends MenuPage
 ## picture, and the bag, which takes the rest of the page (David, Jan 1). Once it is full it scrolls, up and down if the
 ## phone is held upright and left and right if not. A tap on an item opens a closer look at it
 ## with EQUIP or UNEQUIP and arrows to the other items. Items can also be dragged on, off and around the bag.
-## With a staff or wand on, its spell wheel is under the hero, and a tap on it opens the spells (David, Jan 2).
-
-## The spell slots are to be filled ([SpellsView]).
-signal spells_wanted
 
 const TILE := 26.0
 const PITCH := 29.0
@@ -338,8 +334,6 @@ func _choose(id: String) -> void:
 		look_at_item("")
 		return
 	match id:
-		"spells":
-			spells_wanted.emit()
 		"wear" when _needs_room(_look):
 			_choosing = not _choosing
 		"wear":
@@ -440,10 +434,6 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	var u := _unit
 	var cell := PLACE_W_SIDEWAYS if _is_wide() else PLACE_W
 	var room := Vector2(places[0].size() * cell, mini(places.size(), 4) * PLACE_H) * u
-	if _world.gear.magic_weapon() != null:
-		# In the last row beside the hero, who stands over it.
-		room.y -= PLACE_H * u
-		_draw_wheel(Rect2((at + Vector2((room.x - TILE * u) / 2.0, room.y)).floor(), Vector2.ONE * TILE * u))
 	var tex: Texture2D = hero.call()
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
@@ -462,20 +452,6 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 			_tile(id, r, 1.0, carrying and _fits(_held, place))
 			var s := _read
 			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_gold if place == in_hand else c_muted if id != "" else c_dim)
-
-
-## The spell wheel of the staff or wand, in the colors of its spells.
-func _draw_wheel(r: Rect2) -> void:
-	var u := _unit
-	draw_rect(r, c_outline)
-	draw_rect(r.grow(-u), c_box)
-	var outer := 12.0 * u
-	var ids := _world.magic.equipped().slice(0, _world.gear.magic_weapon().spell_slots)
-	# A quarter of the wheel is under its middle.
-	MagicLook.draw_fan(self, _world.magic, ids, r.get_center() + Vector2(0.07, 0.25) * outer, outer, -1.0, -1, u)
-	var s := _read
-	_small_text("Spells", Vector2(roundf(r.get_center().x - PixelText.width(_font, "Spells") * s / 2.0), r.end.y + u), c_muted)
-	_rects["spells"] = r.grow_individual(4.0 * u, 2.0 * u, 4.0 * u, (PLACE_H - TILE) * u)
 
 
 ## The keyring: how many keys hang on it.

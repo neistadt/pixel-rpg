@@ -36,7 +36,7 @@ func _run(w: GameWorld, seconds: float) -> void:
 
 
 func test_spell_data() -> void:
-	eq(SpellDef.parse_all(asset("content/spells.json")).size(), 5, "five spells")
+	eq(SpellDef.parse_all(asset("content/spells.json")).size(), 9, "nine spells")
 	eq(SpellDef.parse_all('{"spells": [{"id": "x", "kind": "bolt"}]}').size(), 0, "a bolt that goes nowhere is rejected")
 	eq(SpellDef.parse_all('{"spells": [{"id": "x", "kind": "song"}]}').size(), 0, "no such kind")
 
@@ -238,3 +238,33 @@ func test_thumbs_cast_the_same() -> void:
 	a.magic.reset()
 	WorldSnapshot.put(a, s)
 	check(a.magic.open and not a.magic.is_ready("lightning", a.tuning()), "a snapshot has it all")
+
+
+func test_ice_lance_freezes() -> void:
+	var w := _world()
+	w.magic.scrolls.learned.assign(["ice_lance"])
+	var hit := _foe(w, 70.0, 0.0)
+	var beside := _foe(w, 70.0, 30.0)
+	check(w.magic.cast(w, "ice_lance"), "cast")
+	_run(w, 0.4)
+	check(hit.hp <= 46 and hit.element == "ice" and hit.stun > 0.0, "a hard hit, frozen: %d left" % hit.hp)
+	eq(beside.hp, 50, "one enemy only")
+
+
+func test_vortex_pulls_them_together() -> void:
+	var w := _world()
+	w.magic.scrolls.learned.assign(["vortex"])
+	var near: Array[Actors.Enemy] = [_foe(w, 90.0, 0.0), _foe(w, 120.0, 40.0), _foe(w, 120.0, -40.0)]
+	var alone := _foe(w, -60.0, 0.0)
+	var was := alone.x
+	check(w.magic.cast(w, "vortex"), "cast")
+	_run(w, 0.5)
+	var middle := Vector2(near[0].x, near[0].y)
+	for e: Actors.Enemy in near.slice(1):
+		check(Vector2(e.x, e.y).distance_to(middle) < 30.0, "close: %s" % Vector2(e.x, e.y).distance_to(middle))
+		eq(e.hp, 50, "unharmed")
+	check(absf(alone.x - was) < 20.0, "where the crowd is, not the nearest one")
+	var empty := _world()
+	empty.magic.scrolls.learned.assign(["vortex"])
+	empty.magic.cast(empty, "vortex")
+	check(empty.magic.is_ready("vortex", empty.tuning()), "nobody there: it costs nothing")

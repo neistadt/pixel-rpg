@@ -1,8 +1,6 @@
 extends TestCase
 ## The menus fit on every shape of screen, tablets too.
 
-const SPELLS := 5
-
 
 func test_menus_fit_on_tablets_and_phones() -> void:
 	# 16:10 and 4:3 tablets, an opened foldable, phones.
@@ -10,22 +8,22 @@ func test_menus_fit_on_tablets_and_phones() -> void:
 		for room: Vector2 in [size, Vector2(size.y, size.x)]:
 			var wide := room.x > room.y
 			var game_unit := float(maxi(2, int(size.y) / 180))
-			for needed: Vector2 in [HeroBook.room_for(wide), SpellsView.room_for(wide, SPELLS)]:
+			for needed: Vector2 in [HeroBook.room_for(wide)]:
 				var unit := MenuScreen.fitting(game_unit, room, needed)
 				check(needed.x * unit <= room.x and needed.y * unit <= room.y, "%s fits in %s" % [needed, room])
 				check(unit >= 4.0, "and can be read")
 
 
 func test_the_usual_phone_keeps_its_size() -> void:
-	for needed: Vector2 in [HeroBook.room_for(true), SpellsView.room_for(true, SPELLS)]:
-		eq(MenuScreen.fitting(6.0, Vector2(2300, 1080), needed), 6.0, "sideways, beside the camera")
-	eq(MenuScreen.fitting(6.0, Vector2(1080, 2250), SpellsView.room_for(false, SPELLS)), 6.0, "upright")
+	eq(MenuScreen.fitting(6.0, Vector2(2300, 1080), HeroBook.room_for(true)), 6.0, "sideways, beside the camera")
 	eq(MenuScreen.fitting(6.0, Vector2(1080, 2250), HeroBook.room_for(false)), 5.0, "the tabs take a little more")
 	eq(MenuScreen.fitting(6.0, Vector2(300, 200), Vector2.ZERO), 6.0, "what adapts by itself")
 
 
 func test_the_tabs_and_their_pages_fit() -> void:
 	var stats := StatDef.parse_all(asset("content/stats.json"))
+	var spells := SpellDef.parse_all(asset("content/spells.json"))
+	var scrolls := spells.filter(func(d: SpellDef) -> bool: return d.from_scroll).size()
 	for wide: bool in [false, true]:
 		# The least room there is, and more than it takes.
 		for room: Vector2 in [HeroBook.room_for(wide), HeroBook.room_for(wide) * 1.3]:
@@ -35,6 +33,10 @@ func test_the_tabs_and_their_pages_fit() -> void:
 			check(page.position.x - safe.position.x >= 160.0 if wide else safe.end.y - page.end.y >= 116.0, "with room for the tabs")
 			for needed: Vector2 in [InventoryView.room_for(wide), StatsView.room_for(wide, stats)]:
 				check(needed.x * 4.0 <= page.size.x and needed.y * 4.0 <= page.size.y, "%s fits in %s" % [needed, page.size / 4.0])
+			# However many of them are learned.
+			for left: int in scrolls + 1:
+				var needed := SpellbookView.room_for(wide, spells.size() - left, left)
+				check(needed.x * 4.0 <= page.size.x and needed.y * 4.0 <= page.size.y, "%d scrolls: %s fits in %s" % [left, needed, page.size / 4.0])
 
 
 func test_the_bag_takes_the_room_there_is() -> void:
@@ -80,7 +82,7 @@ func test_the_bag_scrolls_up_and_down_upright_and_left_and_right_sideways() -> v
 
 func _book(w: GameWorld) -> HeroBook:
 	var font := PixelAssets.parse_font(asset("ui/font5x7.json"))
-	var pages: Array[MenuPage] = [InventoryView.new(font), SkillsView.new(font), StatsView.new(font), QuestsView.new(font)]
+	var pages: Array[MenuPage] = [InventoryView.new(font), SkillsView.new(font), SpellbookView.new(font), StatsView.new(font), QuestsView.new(font)]
 	var book := HeroBook.new(font, pages, func(_path: String) -> Texture2D: return null)
 	book.refresh(Vector2(1080, 2250), Rect2(0, 0, 1080, 2250), 6.0)
 	return book
@@ -161,17 +163,33 @@ func test_a_tap_on_a_slice_picks_its_slot() -> void:
 
 func test_the_wheel_fits_in_its_room() -> void:
 	for inward: float in [-1.0, 1.0]:
-		var at := Vector2(SpellsView.FAN.x * 0.5 - inward * SpellsView.OUT * 0.07, SpellsView.FAN.y - SpellsView.OUT * 0.53)
+		var at := Vector2(SpellbookView.FAN.x * 0.5 - inward * 0.07, 1.06)
 		for way: Vector2 in Gestures.SpellFlick.ways_for(4, inward):
-			for point: Vector2 in MagicLook.slice(at, SpellsView.OUT, way.angle(), PI / 4.0):
-				check(Rect2(Vector2.ZERO, SpellsView.FAN).has_point(point), "%s at %s" % [point, at])
+			for point: Vector2 in MagicLook.slice(at + way * 0.05, 1.0, way.angle(), PI / 4.0):
+				check(Rect2(Vector2.ZERO, SpellbookView.FAN).grow(0.03).has_point(point), "%s at %s" % [point, at])
 
 
-func test_the_wheel_under_the_hero_opens_the_spells() -> void:
-	var bag := InventoryView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
-	bag.begin(_world())
-	var asked: Array[bool] = []
-	bag.spells_wanted.connect(func() -> void: asked.append(true))
-	bag._choose("spells")
-	eq(asked.size(), 1, "asked once")
-	bag.free()
+func test_the_spells_have_a_tab_once_there_is_something_on_it() -> void:
+	var w := _world()
+	w.magic.book = SpellDef.parse_all(asset("content/spells.json"))
+	var book := _book(w)
+	book.show_for(w, "spells")
+	check(book.tab == "inventory" and not book.tabs().has("spells"), "nothing yet")
+	w.magic.scrolls.find(w, "ice_lance")
+	check(book.tabs().has("spells"), "with the first scroll")
+	eq(book.badge("spells"), 0, "can't be learned yet")
+	w.leveling.restore(3, 0, 0)
+	eq(book.badge("spells"), 1, "one to learn")
+	book.turn_to("spells")
+	var page := book.page() as SpellbookView
+	check(not page._known().any(func(d: SpellDef) -> bool: return d.id == "ice_lance" or d.id == "gale"), "only what they know")
+	page._choose("scroll:ice_lance")
+	check(page.is_covered(), "a closer look")
+	book.back()
+	check(book.open and not page.is_covered(), "back closes that first")
+	page._choose("learn:ice_lance")
+	check(w.magic.scrolls.learned.has("ice_lance"), "learned")
+	page._choose("slot:1")
+	page._choose("spell:ice_lance")
+	eq(w.magic.equipped()[1], "ice_lance", "in the slice picked")
+	book.free()

@@ -7,6 +7,7 @@ extends RefCounted
 const WARD: Array[Color] = [Color("#f4f4f4"), Color("#c9b6ff"), Color("#8b76e8"), Color("#5b4bb0")]
 const FIRE: Array[Color] = [Color("#f4f4f4"), Color("#ffcd75"), Color("#ef7d57"), Color("#b13e53")]
 const ZAP: Array[Color] = [Color("#ffffff"), Color("#ffe9a8"), Color("#73eff7")]
+const ICE: Array[Color] = [Color("#f4f4f4"), Color("#73eff7"), Color("#41a6f6")]
 const EDGE := Color("#3b5dc9")
 const BUBBLE := Vector2(13.0, 15.0)
 const MANA := Color("#41a6f6")
@@ -51,6 +52,31 @@ func draw_bolts(view: GameView, m: Magic, time: float) -> void:
 				_zap(view, b.way[i], b.way[i + 1], 5.0 if strand == 0 else 9.0, Color(ZAP[2 if strand == 0 else 1], fade * (1.0 if strand == 0 else 0.6)), strand == 0 and t < 0.6)
 			for _k: int in 5:
 				view._pixel(b.way[i + 1] + Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-8.0, 8.0)), Color(ZAP[0], fade))
+
+
+## A splinter of ice with its glitter.
+func draw_lance(view: GameView, a: Actors.Arrow, time: float) -> void:
+	_rng.seed = int(time * 30.0) + int(a.range_left)
+	var at := Vector2(a.x, a.y)
+	var side := a.dir.orthogonal()
+	for i: int in 18:
+		for k: int in range(-2, 3):
+			if absi(k) <= (2 if i > 3 and i < 11 else 1 if i < 15 else 0):
+				view._pixel(at + a.dir * (4.0 - i) + side * float(k), ICE[0 if k == 0 and i < 9 else 1 if absi(k) < 2 else 2])
+	for _i: int in 6:
+		view._pixel(at - a.dir * _rng.randf_range(10.0, 24.0) + side * _rng.randf_range(-4.0, 4.0), ICE[_rng.randi_range(0, 1)])
+
+
+## Arms that wind inward, faster and tighter.
+func draw_vortex(view: GameView, w: Actors.Wave, fade: float) -> void:
+	var t := w.age / Actors.Wave.DURATION
+	for arm: int in 6:
+		for k: int in 26:
+			var along := k / 26.0
+			var out := w.max_radius * (1.0 - t * 0.75) * along
+			var at := Vector2(w.x, w.y) + Vector2.from_angle(TAU * arm / 6.0 - along * 2.6 + t * 5.0) * out
+			var thick := 2.0 if k % 3 != 0 else 1.0
+			view.draw_rect(Rect2(floorf(at.x), -(floorf(at.y) + thick), thick, thick), Color(WARD[1 + arm % 3], minf(1.0, fade * 2.2) * (1.0 - along * 0.6)))
 
 
 ## Gusts going round and outward.
