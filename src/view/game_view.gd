@@ -842,7 +842,6 @@ func _build_ui() -> void:
 	_hero_button.pressed.connect(open_book)
 	_inventory = InventoryView.new(_font)
 	_inventory.item_icon = item_icon
-	_inventory.spell_icon = spell_icon
 	_inventory.spells_wanted.connect(open_spells)
 	_inventory.key_defs = KeyDef.parse_all(_content("content/keys.json"))
 	_inventory.key_icon = _key_icon
@@ -1322,10 +1321,10 @@ func swap_icon() -> Texture2D:
 	return _textures.get("swap_icon", null)
 
 
-## The spells in the hero's slots, [param slot] to be filled.
-func open_spells(slot: int = 0) -> void:
+## The spells in the hero's slots.
+func open_spells() -> void:
 	_release_controls()
-	_spells.show_for(_world, _inward(), slot)
+	_spells.show_for(_world, _inward())
 
 
 func spell_icon(id: String) -> Texture2D:
@@ -4559,7 +4558,7 @@ func _drive_smoke(dt: float) -> void:
 	if _smoke_frames == 498:
 		open_book("inventory")
 	if _smoke_frames == 499:
-		_inventory._choose("slot:2")
+		_inventory._choose("spells")
 		if not _spells.open:
 			push_error("SCRIPT ERROR: no spells from the inventory")
 		close_map()
@@ -5716,7 +5715,7 @@ func _stage_opening() -> void:
 ## "pair" a sword and a wand carried (the other weapons in the bag), "pair_shield" a closer look at the shield then, "pair_room" a third weapon to equip, "pair_vs" and "pair_vs2" one held against each,
 ## "keys" the keyring with the key to the den, "ring" the screen with it, "keys_none" and "keys_many" without and with more,
 ## "drag" one carried by the finger, "scroll" the bag scrolled on, "spells" a staff on and every spell learned, "spells_wand", "spells_new" a staff and only
-## Fire Bolt, "spells_open" its third slot tapped.
+## Fire Bolt, "spells_open", "spells_open_wand" and "spells_open_new" the wheel tapped, and its third slice.
 func _stage_inventory() -> void:
 	tuning().show_debug_overlay = false
 	var what := pose.get_slice("=", 1)
@@ -5754,9 +5753,9 @@ func _stage_inventory() -> void:
 		if what == "compare":
 			_equipment.wear(_world, "ragged_shirt", true)
 		if what.begins_with("spells"):
-			if what != "spells_new":
+			if not what.ends_with("new"):
 				_learn_spells()
-			_equipment.carry("short_sword", "willow_wand" if what == "spells_wand" else "oak_staff")
+			_equipment.carry("short_sword", "willow_wand" if what.ends_with("wand") else "oak_staff")
 			apply_equipment(true)
 			_world.gains.clear()
 		open_book("inventory")
@@ -5772,8 +5771,9 @@ func _stage_inventory() -> void:
 			_inventory.look_at_item(Mission.SHIELD if what == "pair_shield" else "longsword")
 			for press: String in {"pair_room": ["wear"], "pair_vs": ["compare"], "pair_vs2": ["compare", "compare"]}.get(what, []):
 				_inventory._choose(press)
-		elif what == "spells_open":
-			_inventory._choose("slot:2")
+		elif what.begins_with("spells_open"):
+			_inventory._choose("spells")
+			_spells._choose("slot:1" if what.ends_with("wand") else "slot:2")
 		elif what in ["drag", "scroll"]:
 			if what == "scroll":
 				_equipment.put_in(_world, "longsword", 50)

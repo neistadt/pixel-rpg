@@ -184,6 +184,36 @@ func draw_wheel(hud: CanvasItem, w: GameWorld, at: Vector2, r: float, inward: fl
 	PixelText.draw(hud, font, label, line, u, Color("#ffcd75") if m.is_ready(ids[picked], w.tuning()) else Color("#94b0c2"))
 
 
+## The wheel at rest, in the menus: a slice for each of the spells in [param ids] ("" = an empty slot), [param picked] stands out.
+static func draw_fan(on: CanvasItem, m: Magic, ids: Array[String], at: Vector2, outer: float, inward: float, picked: int, u: float) -> void:
+	var ways := Gestures.SpellFlick.ways_for(ids.size(), inward)
+	var wide := PI / maxi(1, ids.size())
+	for i: int in ids.size():
+		var d := m.find(ids[i])
+		var color := d.color if d != null else Color("#333c57")
+		if picked >= 0 and i != picked:
+			color = color.darkened(0.2)
+		# Apart from each other by the same gap all along.
+		var from := at + ways[i] * (u * 0.5 / sin(wide / 2.0) + (outer * 0.05 if i == picked else 0.0))
+		var way := ways[i].angle()
+		on.draw_colored_polygon(slice(from, outer, way, wide), color)
+		on.draw_colored_polygon(crust(from, outer, outer * 0.07, way, wide), color.lightened(0.3))
+		var rim := slice(from, outer, way, wide)
+		rim.append(rim[0])
+		on.draw_polyline(rim, Color("#f4f4f4") if i == picked else Color("#1a1c2c"), u * (1.5 if i == picked else 0.5), true)
+
+
+## The slice of a wheel with [param many] under [param to], from its middle, or -1.
+static func slice_at(to: Vector2, outer: float, many: int, inward: float) -> int:
+	if to.length() > outer:
+		return -1
+	var ways := Gestures.SpellFlick.ways_for(many, inward)
+	for i: int in many:
+		if absf(to.angle_to(ways[i])) <= PI / many / 2.0:
+			return i
+	return -1
+
+
 ## [param tex] without its colors.
 func grey(tex: Texture2D) -> Texture2D:
 	if tex == null or _greys.has(tex):

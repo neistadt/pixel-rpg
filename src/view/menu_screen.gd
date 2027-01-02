@@ -82,10 +82,17 @@ func handle(event: InputEvent) -> void:
 	_taps.slop = 8.0 * _unit
 	if not _taps.release(touch.index, touch.position, touch.canceled):
 		return
+	var id := _button_at(touch.position)
+	if id != "":
+		_choose(id)
+
+
+## The button under a finger, or "".
+func _button_at(pos: Vector2) -> String:
 	for id: String in _rects:
-		if (_rects[id] as Rect2).has_point(touch.position):
-			_choose(id)
-			return
+		if (_rects[id] as Rect2).has_point(pos):
+			return id
+	return ""
 
 
 ## Where a button is, as of the last frame.

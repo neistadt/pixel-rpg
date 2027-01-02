@@ -4,10 +4,10 @@ extends MenuPage
 ## picture, and the bag, which takes the rest of the page (David, Jan 1). Once it is full it scrolls, up and down if the
 ## phone is held upright and left and right if not. A tap on an item opens a closer look at it
 ## with EQUIP or UNEQUIP and arrows to the other items. Items can also be dragged on, off and around the bag.
-## With a staff or wand on, its spells are under the hero, and a tap on one changes it (David, Jan 2).
+## With a staff or wand on, its spell wheel is under the hero, and a tap on it opens the spells (David, Jan 2).
 
-## The spell slot [param slot] is to be filled ([SpellsView]).
-signal spells_wanted(slot: int)
+## The spell slots are to be filled ([SpellsView]).
+signal spells_wanted
 
 const TILE := 26.0
 const PITCH := 29.0
@@ -24,10 +24,6 @@ const PLACE_H := 35.0
 const PLACE_W := 34.0
 const PLACE_W_SIDEWAYS := 31.0
 const HERO_SCALE := 3.0
-## A spell slot under the hero with the gap to the next one, where there is room, and the line under them.
-const SPELL := 24.0
-const SPELL_GAP := 2.0
-const SPELL_FOOT := 9.0
 ## The closer look: its width, the zoomed picture, and the height of one line about the item. It grows with the lines.
 const CARD_W := 178.0
 const PICTURE := 66.0
@@ -46,8 +42,6 @@ const SIDEWAYS: Array[Array] = [["Weapon 1", "Helmet", "", "", "Amulet", "Shield
 var item_icon: Callable = Callable()
 ## The hero as they look now: func() -> Texture2D.
 var hero: Callable = Callable()
-## The picture of a spell: func(id: String) -> Texture2D.
-var spell_icon: Callable = Callable()
 
 var c_better := Color.html("#73d06a")
 var c_worse := Color.html("#ef6a5a")
@@ -160,25 +154,6 @@ func refresh(screen: Vector2, safe: Rect2, unit: float) -> void:
 static func _worn_size(wide: bool) -> Vector2:
 	var places := SIDEWAYS if wide else UPRIGHT
 	return Vector2(places[0].size() * (PLACE_W_SIDEWAYS if wide else PLACE_W), places.size() * PLACE_H)
-
-
-## The hero's room among them.
-static func _hero_room(wide: bool) -> Vector2:
-	var places := SIDEWAYS if wide else UPRIGHT
-	return Vector2(places[0].size() * (PLACE_W_SIDEWAYS if wide else PLACE_W), mini(places.size(), 4) * PLACE_H)
-
-
-## Where [param many] spell slots are in the hero's room: a row at its foot, between the places left and right.
-static func spell_row(many: int, wide: bool) -> Array[Rect2]:
-	var room := _hero_room(wide)
-	var free: int = (SIDEWAYS if wide else UPRIGHT)[0].count("")
-	var pitch := minf(SPELL, floorf(free * (PLACE_W_SIDEWAYS if wide else PLACE_W) / many))
-	var gap := SPELL_GAP if pitch == SPELL else 0.0
-	var side := pitch - gap
-	var out: Array[Rect2] = []
-	for i: int in many:
-		out.append(Rect2((room.x - many * pitch + gap) / 2.0 + i * pitch, room.y - SPELL_FOOT - side, side, side))
-	return out
 
 
 ## What is worn and the bag, side by side or one over the other.
@@ -362,10 +337,9 @@ func _choose(id: String) -> void:
 		_wear(_look, true, id.trim_prefix("room:"))
 		look_at_item("")
 		return
-	if id.begins_with("slot:"):
-		spells_wanted.emit(int(id.trim_prefix("slot:")))
-		return
 	match id:
+		"spells":
+			spells_wanted.emit()
 		"wear" when _needs_room(_look):
 			_choosing = not _choosing
 		"wear":
@@ -465,13 +439,11 @@ func _draw() -> void:
 func _draw_worn(places: Array[Array], at: Vector2) -> void:
 	var u := _unit
 	var cell := PLACE_W_SIDEWAYS if _is_wide() else PLACE_W
-	var room := _hero_room(_is_wide()) * u
-	var magic := _world.gear.magic_weapon()
-	if magic != null:
-		var row := spell_row(magic.spell_slots, _is_wide())
-		_draw_spells(row, at)
-		# The hero stands over them.
-		room.y = row[0].position.y * u
+	var room := Vector2(places[0].size() * cell, mini(places.size(), 4) * PLACE_H) * u
+	if _world.gear.magic_weapon() != null:
+		# In the last row beside the hero, who stands over it.
+		room.y -= PLACE_H * u
+		_draw_wheel(Rect2((at + Vector2((room.x - TILE * u) / 2.0, room.y)).floor(), Vector2.ONE * TILE * u))
 	var tex: Texture2D = hero.call()
 	if tex != null:
 		var size := tex.get_size() * HERO_SCALE * u
@@ -492,24 +464,18 @@ func _draw_worn(places: Array[Array], at: Vector2) -> void:
 			_small_text(place, Vector2(roundf(r.get_center().x - PixelText.width(_font, place) * s / 2.0), r.end.y + u), c_gold if place == in_hand else c_muted if id != "" else c_dim)
 
 
-## The spells of the staff or wand, each slot in its spell's color.
-func _draw_spells(row: Array[Rect2], at: Vector2) -> void:
+## The spell wheel of the staff or wand, in the colors of its spells.
+func _draw_wheel(r: Rect2) -> void:
 	var u := _unit
-	var ids := _world.magic.equipped()
-	for i: int in row.size():
-		var r := Rect2((at + row[i].position * u).floor(), row[i].size * u)
-		var d := _world.magic.find(ids[i])
-		draw_rect(r, c_outline)
-		draw_rect(r.grow(-u), d.color.darkened(0.35) if d != null else c_box)
-		var tex: Texture2D = spell_icon.call(ids[i]) if d != null else null
-		if tex != null:
-			var size := tex.get_size() * u
-			draw_texture_rect(tex, Rect2((r.get_center() - size / 2.0).floor(), size), false)
-		else:
-			_centered("+", r.get_center().y - _font.height * u / 2.0, u, c_muted, r.get_center().x)
-		# With the line under them.
-		_rects["slot:%d" % i] = r.grow_individual(u, 2.0 * u, u, SPELL_FOOT * u)
-	_centered("Spells", at.y + (row[0].end.y + 1.0) * u, _read, c_muted, at.x + (row[0].position.x + row[-1].end.x) / 2.0 * u)
+	draw_rect(r, c_outline)
+	draw_rect(r.grow(-u), c_box)
+	var outer := 12.0 * u
+	var ids := _world.magic.equipped().slice(0, _world.gear.magic_weapon().spell_slots)
+	# A quarter of the wheel is under its middle.
+	MagicLook.draw_fan(self, _world.magic, ids, r.get_center() + Vector2(0.07, 0.25) * outer, outer, -1.0, -1, u)
+	var s := _read
+	_small_text("Spells", Vector2(roundf(r.get_center().x - PixelText.width(_font, "Spells") * s / 2.0), r.end.y + u), c_muted)
+	_rects["spells"] = r.grow_individual(4.0 * u, 2.0 * u, 4.0 * u, (PLACE_H - TILE) * u)
 
 
 ## The keyring: how many keys hang on it.

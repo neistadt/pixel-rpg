@@ -148,29 +148,30 @@ func test_points_can_be_taken_back_until_the_screen_is_closed() -> void:
 	book.free()
 
 
-func test_the_spells_are_between_what_is_worn() -> void:
-	for wide: bool in [false, true]:
-		var cell := InventoryView.PLACE_W_SIDEWAYS if wide else InventoryView.PLACE_W
-		# The columns without places around the hero.
-		var free := Vector2(2.0 * cell, 4.0 * cell) if wide else Vector2(cell, 4.0 * cell)
+func test_a_tap_on_a_slice_picks_its_slot() -> void:
+	for inward: float in [-1.0, 1.0]:
 		for many: int in [2, 4]:
-			var row := InventoryView.spell_row(many, wide)
-			eq(row.size(), many, "one each")
-			check(row[0].position.x >= free.x and row[-1].end.x <= free.y, "wide %s, %d: %s to %s" % [wide, many, row[0], row[-1]])
-			for i: int in many - 1:
-				check(row[i].end.x <= row[i + 1].position.x, "apart")
+			var ways := Gestures.SpellFlick.ways_for(many, inward)
+			for i: int in many:
+				for out: float in [10.0, 90.0]:
+					eq(MagicLook.slice_at(ways[i] * out, 100.0, many, inward), i, "slice %d of %d, %d out" % [i, many, out])
+				eq(MagicLook.slice_at(ways[i] * 110.0, 100.0, many, inward), -1, "past the crust")
+			eq(MagicLook.slice_at(Vector2(-inward, 1.0) * 30.0, 100.0, many, inward), -1, "where no slice is")
 
 
-func test_a_spell_under_the_hero_opens_its_slot() -> void:
-	var w := _world()
+func test_the_wheel_fits_in_its_room() -> void:
+	for inward: float in [-1.0, 1.0]:
+		var at := Vector2(SpellsView.FAN.x * 0.5 - inward * SpellsView.OUT * 0.07, SpellsView.FAN.y - SpellsView.OUT * 0.53)
+		for way: Vector2 in Gestures.SpellFlick.ways_for(4, inward):
+			for point: Vector2 in MagicLook.slice(at, SpellsView.OUT, way.angle(), PI / 4.0):
+				check(Rect2(Vector2.ZERO, SpellsView.FAN).has_point(point), "%s at %s" % [point, at])
+
+
+func test_the_wheel_under_the_hero_opens_the_spells() -> void:
 	var bag := InventoryView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
-	bag.begin(w)
-	var wanted: Array[int] = []
-	bag.spells_wanted.connect(func(slot: int) -> void: wanted.append(slot))
-	bag._choose("slot:2")
-	eq(wanted, [2] as Array[int], "the third")
-	var spells := SpellsView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
-	spells.show_for(w, -1.0, 2)
-	eq(spells._picked, 2, "is the one to fill")
+	bag.begin(_world())
+	var asked: Array[bool] = []
+	bag.spells_wanted.connect(func() -> void: asked.append(true))
+	bag._choose("spells")
+	eq(asked.size(), 1, "asked once")
 	bag.free()
-	spells.free()
