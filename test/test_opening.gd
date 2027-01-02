@@ -120,6 +120,23 @@ func test_lakes_have_no_waves() -> void:
 	check(_beach(false).shore.is_empty(), "no sea, no waves")
 
 
+func test_the_tide_stays_out_of_pools_on_the_beach() -> void:
+	var map := _beach(true)
+	var shallow := map.ground[10]
+	for y: int in range(11, 14):
+		for x: int in range(3, 6):
+			map.ground[y * map.width + x] = shallow
+	ShoreWaves.prepare(map, func(_tile: Vector2i) -> bool: return true)
+	for x: int in range(2, 6):
+		check(not is_finite(ShoreWaves.distance(map, x, 12)), "no waves in or around the pool (%d)" % x)
+	check(ShoreWaves.distance(map, 10, 12) < 0.0 and ShoreWaves.distance(map, 9, 12) > 0.0, "the sea still has them")
+	# With a way to the sea it is a part of it.
+	for x: int in range(6, 10):
+		map.ground[12 * map.width + x] = shallow
+	ShoreWaves.prepare(map, func(_tile: Vector2i) -> bool: return true)
+	check(ShoreWaves.distance(map, 4, 12) < 0.0, "joined to the sea")
+
+
 func test_surf_sounds_go_with_the_waves() -> void:
 	var map := _beach(true)
 	var surf := Surf.new()

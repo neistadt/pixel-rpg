@@ -443,7 +443,8 @@ truth; propose changes via PR, don't silently diverge.
   - The neighbor doesn't mark the ruins but the camp of a hunter about halfway there (David, Jan 1: sword, bow and magic are
     to be met early, and hard to miss). The hunter's arm was broken in the ruins, so the hero gets their bow and arrows (whoever
     has a bow keeps theirs), and cuts down the pack that hangs in the tree, which no sword reaches (`HunterCamp`). Without an enemy
-    near, the shot finds the pack by itself. Then the hunter marks the ruins. Whoever walks off keeps the bow, and whoever finds the ruins
+    near, the shot finds the pack by itself. Then the hunter marks the ruins. The neighbor's last words name the hunter again, and in the
+    few worlds without room for a camp on that way the mark is on the one by the town road (David, Jan 2: the start directs to the hunter). Whoever walks off keeps the bow, and whoever finds the ruins
     alone can go on without the hunter. Worlds from before get the camp too; where the ruins are marked already they stay the goal.
   - Whoever gives a mission and knows the place marks it on the map (David: a rule for all missions).
   - The list of quests (David, Dec 24; `QuestsView`): what was done, what comes next, how it ended. One quest is tracked, and both
@@ -514,7 +515,7 @@ truth; propose changes via PR, don't silently diverge.
   two, showing wet sand, and washes in shallow with foam, slightly out of step along the coast.
   Drawn in the ground's shader from a per-cell distance to the shoreline made with each window.
   Only a look: where you wade or swim doesn't change. `Surf` times the sounds to the wave at the
-  nearest beach. TUNE Juice: on/off, seconds per wave. Lakes and rivers have none.
+  nearest beach. TUNE Juice: on/off, seconds per wave. Lakes, rivers and pools cut off from the sea have none.
 - The map must never show unvisited zones or their borders; a debug warp shows all zones and
   teleports to the one tapped.
 - Full-screen maps: drag to look around, pinch to zoom, out to everything discovered. Nothing on
@@ -555,8 +556,9 @@ truth; propose changes via PR, don't silently diverge.
   Stairs turn round the inside of the towers, one flight a storey; doors lead out onto the roofs of
   the rooms, which are the wall walks. Every storey is a map of its own over the same land, and the
   hero changes to it halfway up a flight. From up there the land below is still in view. Windows and
-  arrow slits let daylight fall in and give a narrow view out. Walls in front of the hero show them
-  through. The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
+  arrow slits let daylight fall in and give a narrow view out. Walls and roofs in
+  front of the hero, of houses too, give way around them (David, Dec 27: far more translucent), so that the open ground behind, and who is
+  there, can be seen; rooms keep their roofs (`FortLook.see_through`; TUNE: how much of the walls stays, how far around). The basement is an ordinary dungeon with the boss (for now: a reason to climb the towers
   comes later). Density in TUNE Worldgen; worlds planned before keep what they had.
 - Waypoints (`WaypointSites`, `Waypoints`, `WaypointLook`, `TravelView`; David, Dec 24): an old stone with a gem, one in the
   middle of every town's square and one in every other zone. It sleeps until the hero comes close, then it stays awake for

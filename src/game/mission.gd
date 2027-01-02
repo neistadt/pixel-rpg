@@ -380,8 +380,8 @@ func _do_as_told(w: GameWorld) -> void:
 		child.lead(w)
 	elif quest.to_start == "shooting":
 		hunter.ask(w)
-	# There is always somewhere to go, also where there was no room for the camp.
-	if quest.marked.has("hunter") and not w.map.home.has_camp():
+	# There is always somewhere to go, also where there was no room for the hunter at all.
+	if quest.marked.has("hunter") and hunter.tile(w.map.home) == Vector2i.MAX:
 		quest.mark(w, "ruins")
 	quest.to_start = ""
 

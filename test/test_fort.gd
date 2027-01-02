@@ -213,6 +213,32 @@ func test_its_pictures_show_who_is_behind_a_wall() -> void:
 	check(inside.image.get_pixel(p.gate * 16 + 8, inside.ground - 72).a == 1.0, "the passage has a floor")
 
 
+func test_walls_in_front_of_the_hero_open_up() -> void:
+	var store := _store(3)
+	var site := _fort(store)
+	var g := _game(store, site)
+	var look := FortLook.new(_fort_def())
+	var x := site.plan.gate + 1
+	var yard: int = range(1, site.plan.size.y).filter(func(y: int) -> bool: return site.plan.at(Vector2i(x, y), 0) == FortPlan.OPEN)[0]
+	var see := func(cell: Vector2i, left: float) -> Vector2:
+		var at := Vector2(cell + site.corner - g.map.origin) * GridPhysics.TILE
+		var body := Rect2(at.x + 2.0, -at.y - 18.0, 12.0, 18.0)
+		for _i: int in 60:
+			look.see_through(g.map, body, cell.y + site.corner.y - g.map.origin.y, 1.0 / 60.0, 7.0, left)
+		return body.get_center()
+	var middle: Vector2 = see.call(Vector2i(x, yard), 0.2)
+	near(look.open, 1.0, 0.001, "behind the front building")
+	near(look._wall_at(middle), 0.2, 0.001, "little of it stays")
+	check(look.shows(middle + Vector2(60.0, 0.0)) and not look.shows(middle + Vector2(120.0, 0.0)), "around the hero, not everywhere")
+	var p := look._picture(site, FortLook.OUTSIDE)
+	var hero := Vector2i(x, p.ground / FortPainter.T - 1 - yard)
+	check(look._gives_way(site, g.map, p, hero), "the roof in front of the hero")
+	check(not look._gives_way(site, g.map, p, Vector2i(x, p.ground / FortPainter.T - 1)), "not the wall by the gate")
+	see.call(Vector2i(x, -3), 0.2)
+	eq(look.open, 0.0, "nothing in front: closed again")
+	look.close()
+
+
 func test_walking_along_a_battlement_changes_nothing() -> void:
 	var painter := FortPainter.new(_fort_def())
 	eq((painter._tiles["merlon"] as Image).get_height(), FortPainter.MERLON, "a merlon's height")

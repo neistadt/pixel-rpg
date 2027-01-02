@@ -51,9 +51,10 @@ func is_here(w: GameWorld) -> bool:
 
 ## Where the hunter's place is now (tile), or MAX.
 func tile(home: Homestead) -> Vector2i:
-	if by_road:
-		return home.road_hunter
-	return home.hunter if home.has_camp() else Vector2i.MAX
+	if home.has_camp() and not by_road:
+		return home.hunter
+	# Where there was no room halfway to the ruins they are always by the road.
+	return home.road_hunter if home.has_road_camp() else Vector2i.MAX
 
 
 ## Where the hunter stands (px on the map), or INF.
@@ -66,15 +67,15 @@ func at(w: GameWorld) -> Vector2:
 ## They move camp while the hero is too far off to see it: to the town road ahead of a hero without a bow, and back.
 func _move_camp(w: GameWorld) -> void:
 	var home := w.map.home
-	if waits or w.gear == null or not home.has_road_camp():
+	if waits or w.gear == null or not home.has_road_camp() or not home.has_camp():
 		return
 	var hero := Vector2(Vector2i(floori(w.player.x / GridPhysics.TILE), floori(w.player.y / GridPhysics.TILE)) + w.map.origin)
 	var far := hero.distance_to(home.road_hunter)
-	if minf(far, hero.distance_to(home.hunter) if home.has_camp() else INF) < FAR_OFF:
+	if minf(far, hero.distance_to(home.hunter)) < FAR_OFF:
 		return
 	# Whoever said no, or never asked, may leave by the road any time. The others have to be on their way down it.
 	var is_free := w.mission.quest.stage in ["new", "asked"]
-	var wants := not is_down and not w.gear.owns_bow() and (is_free or far < minf(hero.distance_to(home.person), hero.distance_to(home.hunter) if home.has_camp() else INF))
+	var wants := not is_down and not w.gear.owns_bow() and (is_free or far < minf(hero.distance_to(home.person), hero.distance_to(home.hunter)))
 	if wants != by_road:
 		by_road = wants
 		w.note("hunter", "camps by the road" if by_road else "camps by the ruins")

@@ -58,6 +58,7 @@ static func field(map: DungeonMap, ocean: Callable) -> PackedByteArray:
 						any = any or sea
 	if not any:
 		return PackedByteArray()
+	_leave_out_pools(water, w, h)
 	# Tiles to the nearest beach (from the sea) and to the nearest sea (from land).
 	var to_beach := PackedFloat32Array()
 	var to_sea := PackedFloat32Array()
@@ -94,6 +95,29 @@ static func field(map: DungeonMap, ocean: Callable) -> PackedByteArray:
 		if water[i] == 2 and to_beach[i] <= FAR or water[i] == 0 and g.walkable and to_sea[i] <= IN + 2.5 and to_beach[i] <= IN + 2.5:
 			out[i * 2 + 1] = 255
 	return out
+
+
+## Only the sea goes on past the edge of the map. Water that doesn't is a pool on the beach, which no tide reaches
+## (David, Jan 1): turns its cells in [param water] from sea (2) into other water (1).
+static func _leave_out_pools(water: PackedByteArray, w: int, h: int) -> void:
+	const REACHED := 3
+	var open: PackedInt32Array = []
+	for i: int in w * h:
+		var x := i % w
+		if water[i] == 2 and (x == 0 or x == w - 1 or i < w or i >= w * (h - 1)):
+			water[i] = REACHED
+			open.append(i)
+	while not open.is_empty():
+		var i := open[-1]
+		open.remove_at(open.size() - 1)
+		var x := i % w
+		for j: int in [i - 1 if x > 0 else -1, i + 1 if x < w - 1 else -1, i - w, i + w]:
+			if j >= 0 and j < water.size() and water[j] == 2:
+				water[j] = REACHED
+				open.append(j)
+	for i: int in w * h:
+		if water[i] >= 2:
+			water[i] = 2 if water[i] == REACHED else 1
 
 
 ## Land right by the sea, on the sea's level.

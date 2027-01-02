@@ -48,7 +48,7 @@
           "choices": [{"say": "train", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "train", "goto": "put_on"}, {"say": "no_training", "goto": "trusts"}]
         },
         "put_on": {"lines": [{"next": "put_on"}]},
-        "trusts": {"lines": ["trusts", "promise", "bye"]},
+        "trusts": {"lines": ["trusts", "promise", "where_hunter", "bye"]},
         "searching": {
           "lines": [{"next": "again"}],
           "choices": [{"say": "where", "when": [{"fact": "ruins_known"}], "goto": "where"}, {"say": "where", "goto": "where_hunter"}, {"say": "more", "when": [{"left": "more"}], "goto": "more"}, {"say": "practice", "when": [{"holds": "shield"}], "goto": "practice"}, {"say": "practice", "goto": "put_on"}, {"say": "name", "when": [{"not": {"knows": "name"}}], "do": [{"introduce": true}], "goto": "met_searching"}, {"say": "bye", "goto": "bye"}]
@@ -68,8 +68,9 @@
     },
     "lesson": {
       "speaker": "person",
-      "entries": [{"when": [{"stage": "done"}], "goto": "praise_again"}, {"goto": "praise"}],
+      "entries": [{"when": [{"stage": "done"}], "goto": "praise_again"}, {"when": [{"fact": ["ruins_known", "pet_friend"]}], "goto": "praise"}, {"goto": "praise_hunter"}],
       "nodes": {
+        "praise_hunter": {"lines": ["praise", "promise", "where_hunter", "bye"]},
         "praise": {"lines": ["praise", "promise", "bye"]},
         "praise_again": {"lines": ["praise"]}
       }
