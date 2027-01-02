@@ -349,7 +349,7 @@ func queue_attack() -> void:
 ## The attack button went down: a melee weapon swings now and charges while it stays down;
 ## a bow starts drawing and shoots on release; a staff or wand opens the wheel of spells (see [method cast]).
 func press_attack() -> void:
-	if swim.active or mission.talk != null or mission.child.is_calling or mission.recovery.in_bed or waypoints.step != Waypoints.Step.NONE or mission.start(self) or waypoints.touch(self):
+	if swim.active or mission.holds_still() or mission.child.is_calling or mission.recovery.in_bed or waypoints.step != Waypoints.Step.NONE or mission.start(self) or waypoints.touch(self):
 		return
 	player.charge_time = 0.0
 	if weapon.magic:
@@ -1424,7 +1424,7 @@ func shield_hit(what: String) -> void:
 
 
 func update(dt: float) -> void:
-	if paused or _follow_land() or mission.talk != null or waypoints.is_away(self, dt):
+	if paused or _follow_land() or mission.holds_still() or waypoints.is_away(self, dt):
 		return
 	if magic.open:
 		magic.held += dt
@@ -1510,7 +1510,7 @@ func update(dt: float) -> void:
 	_update_waves(dt)
 	if staged:
 		return
-	if mission.talk != null:
+	if mission.holds_still():
 		return
 	tips.update(self)
 	_update_enemies(dt)

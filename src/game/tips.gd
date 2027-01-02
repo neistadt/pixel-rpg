@@ -18,6 +18,8 @@ const GEAR_PEACE := 7.0
 ## The lesson about the skill trees ([method GearLesson.about_skills]): with a point to spend, once the hero has used all three
 ## kinds of weapons (David, Jan 1: the choice comes early), and it is quiet. At this level it comes anyway.
 const SKILL := "skill"
+## The lesson in the first chest the hero opens ([Chest], chest_lesson.json), where everything has to be taken (David, Jan 2).
+const CHEST := "chest"
 const SKILL_LATEST := 4
 
 var book: TipDef.Book = null
@@ -106,6 +108,11 @@ func update(w: GameWorld) -> void:
 ## The lesson about the inventory is still to come.
 func waits_for_gear() -> bool:
 	return on and not seen.has(GEAR)
+
+
+## The lesson about chests is still to come.
+func waits_for_chest() -> bool:
+	return on and book != null and not seen.has(CHEST)
 
 
 ## The lesson about the skill trees is still to come: until then nothing else points at them.

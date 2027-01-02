@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1,
+  "notes": "The tutorial's lesson about chests, on the real screen, when the hero opens their first one (see GearLesson, ChestView). The same rules as in gear_lesson.json. {item}: the name of the first thing in it. only: more = only if there is something else in it. It ends with everything taken: whoever plays the tutorial can't leave something behind (David, Jan 2).",
+  "steps": [
+    {"id": "pick", "at": "thing:0", "tap": true, "say": "The chest is yours now. Tap the {item} for a closer look."},
+    {"id": "details", "at": "details", "say": "This is what it does. Below is what can be told about it."},
+    {"id": "take", "at": "take", "tap": true, "say": "Tap Take to keep the {item}."},
+    {"id": "all", "at": "all", "tap": true, "only": "more", "say": "Take the rest too. What you leave in a chest waits there for you."}
+  ]
+}

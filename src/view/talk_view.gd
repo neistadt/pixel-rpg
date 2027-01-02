@@ -26,10 +26,9 @@ var _part: int = 0
 ## Told before a tap goes on or answers: func(number: int), 0 when it only goes on.
 var answering: Callable = func(_number: int) -> void: pass
 var _age: float = 0.0
-## What the sign points along (world, y up).
-var _chest: ImageTexture = null
 ## The head of whoever speaks.
 var _face: Texture2D = null
+## What the sign points along (world, y up).
 var way: Vector2 = Vector2.ZERO
 ## Letters shown so far.
 var _shown: int = 0
@@ -145,10 +144,9 @@ func _draw() -> void:
 	_rects.clear()
 	var u := _unit
 	var is_sign := _talk.who == "sign"
-	var is_chest := _talk.who == "chest"
 	var w := minf(WIDE * u, _safe.size.x - 8.0 * u)
 	var chars := int((w / u - PAD * 3.0 - FACE) / (_font.width + 1))
-	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else "Old chest" if is_chest else str(_world.mission.story[_talk.who if _talk.who in ["child", "hunter", "carter"] else "npc"])
+	var called := _talk.title if _talk.title != "" else "Signpost" if is_sign else str(_world.mission.story[_talk.who if _talk.who in ["child", "hunter", "carter"] else "npc"])
 	var title := title_lines(called, chars)
 	var above := 4.0 + title.size() * LINE
 	_parts = parts_of(PixelText.wrap(_talk.text(), chars), maxi(LEAST_LINES, floori((_safe.size.y * SHARE / u - PAD * 2.0 - 8.0 - above) / LINE)))
@@ -182,11 +180,6 @@ func _draw() -> void:
 	draw_rect(face.grow(-u), c_dim)
 	if is_sign:
 		_draw_way(face)
-	elif is_chest:
-		if _chest == null:
-			_chest = PixelAssets.make_texture(PixelAssets.parse_sprite(PixelAssets.read_text("res://assets/sprites/home/treasure_open.json")))
-		var scale := minf(face.size.x / _chest.get_width(), face.size.y / _chest.get_height()) * 0.8
-		draw_texture_rect(_chest, Rect2(face.get_center() - _chest.get_size() * scale / 2.0, _chest.get_size() * scale), false)
 	elif _face != null:
 		draw_texture_rect(_face, face.grow(-u), false)
 	var at := Vector2(face.end.x + PAD * u, box.position.y + PAD * u)

@@ -23,6 +23,7 @@ var terrain: TerrainDef
 var scenery: SceneryDef
 var forts: FortDef
 var armors: Array[ArmorDef] = []
+var stories: ItemStories
 var homes: HomeDef
 var towns: TownDef
 var tales: TownTales
@@ -40,6 +41,7 @@ func _init(tweaks: Dictionary = {}) -> void:
 	weapons = WeaponDef.parse_all(texts["content/weapons.json"])
 	shields = ShieldDef.parse_all(texts["content/shields.json"])
 	armors = ArmorDef.parse_all(PixelAssets.read_text("res://assets/content/armors.json"))
+	stories = ItemStories.read()
 	arrows = ArrowDef.parse_all(texts["content/arrows.json"])
 	pickups = PickupDef.parse_all(texts["content/pickups.json"])
 	stats = StatDef.parse_all(texts["content/stats.json"])

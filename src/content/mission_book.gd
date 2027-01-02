@@ -7,7 +7,7 @@ extends RefCounted
 const LINES := 11
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
-	"chests", "keys", "wands", "reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
+	"reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
 ## What the neighbor's child says.
 const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks", "careful", "calls", "waits", "fetches", "arrives", "barks", "hopes", "plays", "together"]
 ## What the hunter on the way to the ruins says: one line for the whole game, or another one each time.
@@ -168,7 +168,9 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	for key: String in HERO:
 		story["hero_" + key] = some.call(hero, key)
 	# The rest came later: picked last, so that games from before keep their story.
-	story["chest"] = [some.call(_data, "chests"), some.call(_data, "keys")]
+	# Two lines about the chest were picked here (until Jan 2, 2027): so that the same game still gets the same people.
+	rng.randi_range(0, 4)
+	rng.randi_range(0, 4)
 	story["reunion"] = [some.call(_data, "reunions"), some.call(_data, "debts")]
 	story["truth"] = more.slice(0, 2).map(tell) + [some.call(_data, "changes"), some.call(_data, "truths")]
 	story["after"] = _shuffled(rng, _data["afters"]).map(tell)
@@ -204,7 +206,8 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 		story["hunter_" + key] = _shuffled(far, of_hunter[key]).map(tell)
 	for key: String in HERO_TO_HUNTER:
 		story["hero_" + key] = _said(str(_pick(far, hero[key])), says)
-	story["wand"] = _said(str(_pick(far, _data["wands"])), says)
+	# As above, the line about the wand.
+	far.randi_range(0, 3)
 	for key: String in ICE:
 		story["ice_" + key] = _shuffled(far, _data["ice"][key]).map(tell)
 	# And those who wait on the road to town.

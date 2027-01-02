@@ -166,6 +166,9 @@ truth; propose changes via PR, don't silently diverge.
 - Nothing is put on for the player (David, Dec 24: what is better won't be obvious once items get richer), unless it replaces nothing: the
   sword goes in the empty hand, the shield on the empty arm (`Equipment.find`). Rags count as something. Everything else waits in the bag.
 - COMPARE in the popup (David, Dec 24): what is worn there next to the item, line by line, better in green, worse in red (`Equipment.compare`).
+- Item stories (David, Jan 2; `ItemStories`, `item_stories.json`): under its numbers every item the hero can find so far has a few words on what it is
+  made of, what it has been through and one odd detail, put together from written pieces. An item keeps the text it got (`Equipment.told`). The
+  pieces have to fit what the item does; with rolled loot they can hint at what was rolled (later).
 - Keyring (David, Dec 24; `Keyring`, `keys.json`): keys don't lie in the bag. KEYS in the inventory lists every key by name, where it was
   found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be
@@ -471,6 +474,10 @@ truth; propose changes via PR, don't silently diverge.
     the key to the den, a stone house behind it (kind "den" in `homes.json`). Tunic, key and defense are Claude's choice.
   - The guardian sits there like a statue (David, Dec 24), its eyes dark, and gets up once the hero is within 6 tiles and can see it; only then
     does its name come up. Until it is up nobody can hurt it or be hurt; a blow or an arrow wakes it. Left alone it sits down again (`sits` in enemies.json works for any enemy).
+  - Chests (David, Jan 2; `Chest`, `ChestView`): nothing is taken by itself. An open chest shows everything in it; a tap on a thing opens the closer
+    look with what it does and its story, arrows to the others and TAKE, or TAKE ALL takes the lot. No talk follows. What is left behind waits in it:
+    players may make their own mistakes. Only in the tutorial's first chest (`chest_lesson.json`) everything has to be taken; who skips that
+    lesson may leave things (Claude's call). So far this is the only chest that opens.
   - The chest also holds a willow wand, and ice keeps the den's gate shut (David, Jan 1: everybody meets magic before the first town; a wand is the
     first magic weapon, and Fire Bolt the spell everybody has). Three Fire Bolts melt it, and they find it by themselves; then the key opens the
     gate. Anything else only chips it, and it grows back (`DenIce`). The ice is there from the start, so the hero sees what the wand is for

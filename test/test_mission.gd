@@ -518,8 +518,9 @@ func _unlock(w: GameWorld) -> void:
 	_place(w, r.chest + Vector2i(0, -1))
 	eq(w.mission.near(w), "chest")
 	_tap(w)
-	check(w.mission.talk != null and w.mission.talk.who == "chest", "what is in it")
-	_read(w)
+	check(w.mission.chest != null and w.mission.talk == null, "open, and nobody talks")
+	w.mission.chest.use(w, Chest.ALL)
+	check(w.mission.chest == null and w.mission.near(w) == "", "empty: nothing more to open")
 	eq(r.step, Rescue.Step.OPENED)
 	check(w.gear.bag().has(Rescue.TUNIC) and w.gear.worn("Shirt") == "ragged_shirt", "something to wear, for the player to put on")
 	w.gear.wear(w, Rescue.TUNIC, true)
@@ -1292,6 +1293,7 @@ func _at_ice(gear: Callable = Callable()) -> GameWorld:
 	w.enemies.clear()
 	w.mission.rescue.step = Rescue.Step.BEATEN
 	w.mission.rescue.open_chest(w)
+	w.mission.chest.use(w, Chest.ALL)
 	_place(w, w.map.home.den.doorstep().position)
 	w.player.aim = -TOWARD
 	return w
@@ -1300,12 +1302,89 @@ func _at_ice(gear: Callable = Callable()) -> GameWorld:
 func test_the_chest_holds_a_wand_for_who_has_no_magic() -> void:
 	var w := _at_ice()
 	check(w.gear.bag().has(Rescue.WAND) and w.weapon.id == "short_sword", "in the bag: two are carried")
-	check(w.mission._has_happened("wand_found"), "and the words say so")
 	eq(w.gear.to_try(), Rescue.WAND, "the lesson is about it")
 	var alone := _at_ice(func(a: GameWorld) -> void: a.gear.carry("short_sword"))
 	check(alone.gear.magic_weapon() != null and alone.weapon.id == "short_sword", "into an empty hand's place")
 	var own := _at_ice(func(a: GameWorld) -> void: a.gear.carry("short_sword", "oak_staff"))
-	check(not own.gear.items().has(Rescue.WAND) and not own.mission._has_happened("wand_found"), "none for who has a staff")
+	check(not own.gear.items().has(Rescue.WAND), "none for who has a staff")
+
+
+## Before the chest the guardian left.
+func _at_chest() -> GameWorld:
+	var w := _in_ruins(true)
+	w.gear.stories = _shared().stories
+	_run(w, 0.1)
+	w.enemies.clear()
+	var r := w.mission.rescue
+	r.step = Rescue.Step.BEATEN
+	r.chest = w.map.home.arena()
+	_place(w, r.chest + Vector2i(0, -1))
+	return w
+
+
+func test_a_chest_is_emptied_thing_by_thing() -> void:
+	var w := _at_chest()
+	_tap(w)
+	var box := w.mission.chest
+	eq(box.things, [Rescue.TUNIC, Rescue.WAND, Rescue.KEY] as Array[String], "all to be seen")
+	check(w.gear.bag().is_empty() and w.keyring.keys.is_empty(), "nothing is taken by itself")
+	var time := w.time
+	_run(w, 0.5)
+	eq(w.time, time, "the world stands still")
+	box.use(w, 1)
+	check(w.gear.items().has(Rescue.WAND) and box.is_open, "only that one")
+	check(w.gains.is_empty(), "no words over the hero")
+	check(not box.must_empty, "without the tutorial nobody has to take anything")
+	box.use(w, Chest.LEAVE)
+	check(w.mission.chest == null, "closed with things in it")
+	_run(w, 0.1)
+	check(w.keyring.keys.is_empty(), "the key stays there")
+	var kept := Rescue.new()
+	kept.apply_dict(w.mission.rescue.to_dict())
+	eq(kept.box.things, [Rescue.TUNIC, Rescue.KEY] as Array[String], "saved")
+	check(not kept.box.is_open, "a saved game begins with it closed")
+	w.mission.rescue.ice.left = 0.0
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, 1))
+	_run(w, 0.1)
+	eq(w.mission.rescue.step, Rescue.Step.OPENED, "no key, no way in")
+	_place(w, w.mission.rescue.chest + Vector2i(0, -1))
+	eq(w.mission.near(w), "chest", "there is something left")
+	_tap(w)
+	box.use(w, 0)
+	box.use(w, 0)
+	check(w.mission.chest == null and w.keyring.has(Rescue.KEY), "the last thing closes it")
+	_place(w, w.map.home.den.doorstep().position + Vector2i(0, 1))
+	_run(w, 0.1)
+	eq(w.mission.rescue.step, Rescue.Step.UNLOCKED, "the key opens the den")
+
+
+func test_the_tutorial_empties_the_first_chest() -> void:
+	var w := _at_chest()
+	w.tips.book = TipDef.parse(asset("content/tips.json"))
+	w.tips.restart(true)
+	_tap(w)
+	var box := w.mission.chest
+	box.use(w, 0)
+	box.use(w, Chest.LEAVE)
+	check(box.is_open and box.must_empty, "not before it is empty")
+	var data := w.mission.to_snapshot()
+	w.mission.apply_snapshot(data)
+	check(w.mission.chest != null and w.mission.chest.must_empty and w.mission.chest.things.size() == 2, "a recorded run goes on with it open")
+	box.use(w, Chest.ALL)
+	check(w.mission.chest == null and not w.tips.waits_for_chest(), "only the first one")
+
+
+func test_thumbs_and_bots_take_what_is_in_a_chest() -> void:
+	var w := _at_chest()
+	_tap(w)
+	var thumbs := HeroControls.new()
+	thumbs.acts = HeroControls.TALK
+	thumbs.stat = 2
+	thumbs.apply(w, Callable())
+	check(w.keyring.has(Rescue.KEY) and w.mission.chest != null, "the third thing")
+	thumbs.stat = Chest.ALL
+	thumbs.apply(w, Callable())
+	check(w.mission.chest == null, "and the rest")
 
 
 func test_fire_melts_the_ice_and_the_key_fits() -> void:
@@ -1367,7 +1446,7 @@ func test_ice_is_saved_and_old_games_go_on() -> void:
 	w.mission.rescue.ice.left = 2.0
 	var kept := Rescue.new()
 	kept.apply_dict(w.mission.rescue.to_dict())
-	check(kept.ice.left == 2.0 and kept.gave_wand, "saved")
+	eq(kept.ice.left, 2.0, "saved")
 	kept.apply_dict({"step": Rescue.Step.OPENED, "chest": [0, 0]})
 	eq(kept.ice.left, 0.0, "the key was found before there was ice")
 	kept.apply_dict({"step": Rescue.Step.GUARDED, "chest": [0, 0]})
