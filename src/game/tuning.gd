@@ -320,6 +320,8 @@ var magic_mana: bool = true
 var mana_refill: float = 1.5
 ## How many times as often as its other drops an enemy drops a bottle of mana, for who uses it.
 var mana_drops: float = 3.0
+## How often an enemy that isn't a boss leaves a scroll with a spell (0 to 1).
+var scroll_drops: float = 0.015
 var spell_cooldown: float = 1.0
 ## Blows a ward takes before it shatters.
 var ward_hits: int = 3

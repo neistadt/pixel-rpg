@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "notes": "What beaten enemies can drop (each enemy's drops {chance, rolls} in enemies.json says how often). heal: hit points a pickup gives back; arrows: arrows it puts in the quiver. mana: mana it gives back (of 100), for those with a staff or a wand; it is rolled apart from the others (TUNE Magic), so its weight is 0. weapon: a weapon (weapons.json) the hero takes in hand; it stays where it lies until then. weight: how likely this kind is, relative to the others, when a drop happens (0 = never drops). A kind the hero has no room for (full health, full quiver) never drops, and the less of it the hero has, the likelier it gets (TUNE Drops).",
+  "notes": "What beaten enemies can drop (each enemy's drops {chance, rolls} in enemies.json says how often). heal: hit points a pickup gives back; arrows: arrows it puts in the quiver. mana: mana it gives back (of 100), for those with a staff or a wand; it is rolled apart from the others (TUNE Magic), so its weight is 0. weapon: a weapon (weapons.json) the hero takes in hand; it stays where it lies until then. scroll: the spell (spells.json) whose scroll it is; bosses leave one, others seldom (Scrolls), so its weight is 0. weight: how likely this kind is, relative to the others, when a drop happens (0 = never drops). A kind the hero has no room for (full health, full quiver) never drops, and the less of it the hero has, the likelier it gets (TUNE Drops).",
   "pickups": [
     {
       "id": "heart",
@@ -29,6 +29,10 @@
       "sprite": "sprites/sword_diag.json",
       "weapon": "short_sword",
       "weight": 0
-    }
+    },
+    {"id": "scroll_ice_lance", "name": "Scroll of Ice Lance", "sprite": "sprites/spells/scroll_ice_lance.json", "scroll": "ice_lance", "weight": 0},
+    {"id": "scroll_flame_ring", "name": "Scroll of Flame Ring", "sprite": "sprites/spells/scroll_flame_ring.json", "scroll": "flame_ring", "weight": 0},
+    {"id": "scroll_static_field", "name": "Scroll of Static Field", "sprite": "sprites/spells/scroll_static_field.json", "scroll": "static_field", "weight": 0},
+    {"id": "scroll_vortex", "name": "Scroll of Vortex", "sprite": "sprites/spells/scroll_vortex.json", "scroll": "vortex", "weight": 0}
   ]
 }

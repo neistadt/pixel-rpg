@@ -7,6 +7,7 @@ extends RefCounted
 const WARD: Array[Color] = [Color("#f4f4f4"), Color("#c9b6ff"), Color("#8b76e8"), Color("#5b4bb0")]
 const FIRE: Array[Color] = [Color("#f4f4f4"), Color("#ffcd75"), Color("#ef7d57"), Color("#b13e53")]
 const ZAP: Array[Color] = [Color("#ffffff"), Color("#ffe9a8"), Color("#73eff7")]
+const ICE: Array[Color] = [Color("#f4f4f4"), Color("#73eff7"), Color("#41a6f6")]
 const EDGE := Color("#3b5dc9")
 const BUBBLE := Vector2(13.0, 15.0)
 const MANA := Color("#41a6f6")
@@ -51,6 +52,31 @@ func draw_bolts(view: GameView, m: Magic, time: float) -> void:
 				_zap(view, b.way[i], b.way[i + 1], 5.0 if strand == 0 else 9.0, Color(ZAP[2 if strand == 0 else 1], fade * (1.0 if strand == 0 else 0.6)), strand == 0 and t < 0.6)
 			for _k: int in 5:
 				view._pixel(b.way[i + 1] + Vector2(_rng.randf_range(-8.0, 8.0), _rng.randf_range(-8.0, 8.0)), Color(ZAP[0], fade))
+
+
+## A splinter of ice with its glitter.
+func draw_lance(view: GameView, a: Actors.Arrow, time: float) -> void:
+	_rng.seed = int(time * 30.0) + int(a.range_left)
+	var at := Vector2(a.x, a.y)
+	var side := a.dir.orthogonal()
+	for i: int in 18:
+		for k: int in range(-2, 3):
+			if absi(k) <= (2 if i > 3 and i < 11 else 1 if i < 15 else 0):
+				view._pixel(at + a.dir * (4.0 - i) + side * float(k), ICE[0 if k == 0 and i < 9 else 1 if absi(k) < 2 else 2])
+	for _i: int in 6:
+		view._pixel(at - a.dir * _rng.randf_range(10.0, 24.0) + side * _rng.randf_range(-4.0, 4.0), ICE[_rng.randi_range(0, 1)])
+
+
+## Arms that wind inward, faster and tighter.
+func draw_vortex(view: GameView, w: Actors.Wave, fade: float) -> void:
+	var t := w.age / Actors.Wave.DURATION
+	for arm: int in 6:
+		for k: int in 26:
+			var along := k / 26.0
+			var out := w.max_radius * (1.0 - t * 0.75) * along
+			var at := Vector2(w.x, w.y) + Vector2.from_angle(TAU * arm / 6.0 - along * 2.6 + t * 5.0) * out
+			var thick := 2.0 if k % 3 != 0 else 1.0
+			view.draw_rect(Rect2(floorf(at.x), -(floorf(at.y) + thick), thick, thick), Color(WARD[1 + arm % 3], minf(1.0, fade * 2.2) * (1.0 - along * 0.6)))
 
 
 ## Gusts going round and outward.
@@ -182,6 +208,36 @@ func draw_wheel(hud: CanvasItem, w: GameWorld, at: Vector2, r: float, inward: fl
 	var line := Vector2(x, at.y - r * 2.2 - font.height * u).round()
 	hud.draw_rect(Rect2(line - Vector2(3.0, 2.0) * u, Vector2(long + 6.0 * u, (font.height + 4.0) * u)), Color(0.1, 0.11, 0.17, 0.9))
 	PixelText.draw(hud, font, label, line, u, Color("#ffcd75") if m.is_ready(ids[picked], w.tuning()) else Color("#94b0c2"))
+
+
+## The wheel at rest, in the menus: a slice for each of the spells in [param ids] ("" = an empty slot), [param picked] stands out.
+static func draw_fan(on: CanvasItem, m: Magic, ids: Array[String], at: Vector2, outer: float, inward: float, picked: int, u: float) -> void:
+	var ways := Gestures.SpellFlick.ways_for(ids.size(), inward)
+	var wide := PI / maxi(1, ids.size())
+	for i: int in ids.size():
+		var d := m.find(ids[i])
+		var color := d.color if d != null else Color("#333c57")
+		if picked >= 0 and i != picked:
+			color = color.darkened(0.2)
+		# Apart from each other by the same gap all along.
+		var from := at + ways[i] * (u * 0.5 / sin(wide / 2.0) + (outer * 0.05 if i == picked else 0.0))
+		var way := ways[i].angle()
+		on.draw_colored_polygon(slice(from, outer, way, wide), color)
+		on.draw_colored_polygon(crust(from, outer, outer * 0.07, way, wide), color.lightened(0.3))
+		var rim := slice(from, outer, way, wide)
+		rim.append(rim[0])
+		on.draw_polyline(rim, Color("#f4f4f4") if i == picked else Color("#1a1c2c"), u * (1.5 if i == picked else 0.5), true)
+
+
+## The slice of a wheel with [param many] under [param to], from its middle, or -1.
+static func slice_at(to: Vector2, outer: float, many: int, inward: float) -> int:
+	if to.length() > outer:
+		return -1
+	var ways := Gestures.SpellFlick.ways_for(many, inward)
+	for i: int in many:
+		if absf(to.angle_to(ways[i])) <= PI / many / 2.0:
+			return i
+	return -1
 
 
 ## [param tex] without its colors.
