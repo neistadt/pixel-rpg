@@ -93,14 +93,15 @@ func _wall_at(at: Vector2) -> float:
 	return lerpf(1.0, _left, open * (1.0 - smoothstep(_reach * WIDE_OPEN, _reach, at.distance_to(_middle))))
 
 
-## Is [param tile] of the picture [param p] from outside a wall or roof in front of the hero, with open ground behind it?
-## Rooms keep their roofs.
-func _gives_way(site: FortSite, map: DungeonMap, p: FortPainter.Picture, tile: Vector2i) -> bool:
+## How much of [param tile] of the picture [param p] from outside (px from its lower edge up) is a wall or roof in front of
+## the hero with open ground behind it. Rooms keep their roofs.
+func _gives_way(site: FortSite, map: DungeonMap, p: FortPainter.Picture, tile: Vector2i) -> int:
 	var own := _row - site.corner.y
-	if not _is_in_front(site, map, p, tile, own):
-		return false
+	var high := T if own > 0 and p.rims.has(tile) else _in_front(site, map, p, tile, own, true)
+	if high == 0:
+		return 0
 	var behind := _behind(map, p, tile)
-	return behind.y >= own or not FortPainter._is_box(site.plan.at(behind, map.storey))
+	return high if behind.y >= own or not FortPainter._is_box(site.plan.at(behind, map.storey)) else 0
 
 
 ## The cell of the fort on the hero's storey that would be seen at [param tile] of its picture.
@@ -108,10 +109,19 @@ static func _behind(map: DungeonMap, p: FortPainter.Picture, tile: Vector2i) -> 
 	return Vector2i(tile.x + p.left / T, (p.ground - map.storey * FortPainter.STOREY) / T - 1 - tile.y)
 
 
-## Does [param tile] hide who stands in row [param own] of the fort? Not if it is only the battlement they stand at.
-static func _is_in_front(site: FortSite, map: DungeonMap, p: FortPainter.Picture, tile: Vector2i, own: int) -> bool:
-	var by := p.hidden_by(tile)
-	return by < own and not (by == own - 1 and site.plan.at(Vector2i(tile.x + p.left / T, by), map.storey) == FortPlan.PARAPET)
+## How much of [param tile] (px from its lower edge up) hides who stands in row [param own] of the fort. With [param
+## but_battlement] the one they stand right at doesn't count.
+static func _in_front(site: FortSite, map: DungeonMap, p: FortPainter.Picture, tile: Vector2i, own: int, but_battlement: bool) -> int:
+	for whole: bool in [true, false]:
+		var by := p.hidden_by(tile) if whole else p.peak_of(tile)
+		if by < own and not (but_battlement and by == own - 1 and site.plan.at(Vector2i(tile.x + p.left / T, by), map.storey) == FortPlan.PARAPET):
+			return T if whole else p.peak_height(tile)
+	return 0
+
+
+## The lowest [param high] px of [param tile].
+static func _lower(tile: Vector2i, high: int) -> Rect2:
+	return Rect2(tile.x * T, (tile.y + 1) * T - high, T, high)
 
 
 func _paint() -> void:
@@ -198,11 +208,14 @@ func _draw_open(on: CanvasItem, site: FortSite, map: DungeonMap, p: FortPainter.
 	for y: int in range(near.position.y / T, ceili(near.end.y / float(T))):
 		for x: int in range(near.position.x / T, ceili(near.end.x / float(T))):
 			var tile := Vector2i(x, y)
-			var part := Rect2(tile * T, Vector2(T, T))
-			var spot := Rect2(part.position + place, part.size)
-			if not _gives_way(site, map, p, tile):
-				walls.add(spot, part, func(_at: Vector2) -> float: return 1.0)
+			var high := _gives_way(site, map, p, tile)
+			if high < T:
+				var stays := Rect2(tile * T, Vector2(T, T - high))
+				walls.add(Rect2(stays.position + place, stays.size), stays, func(_at: Vector2) -> float: return 1.0)
+			if high == 0:
 				continue
+			var part := _lower(tile, high)
+			var spot := Rect2(part.position + place, part.size)
 			if site.plan.at(_behind(map, p, tile), map.storey) != FortPlan.VOID:
 				below.add(spot, Rect2(spot.position - floors_place, part.size), func(_at: Vector2) -> float: return 1.0)
 			walls.add(spot, part, _wall_at)
@@ -251,9 +264,10 @@ func cover(on: CanvasItem, map: DungeonMap, body: Rect2, row: int, most: float =
 		var own := row + map.origin.y - site.corner.y
 		var walls := Patches.new()
 		for tile: Vector2i in _tiles_of(body, place):
-			if p.hidden_by(tile) < own:
-				var part := Rect2(Vector2(tile * T), Vector2(T, T))
-				var gives_way := open > 0.0 and _gives_way(site, map, p, tile)
+			var high := _in_front(site, map, p, tile, own, false)
+			if high > 0:
+				var part := _lower(tile, high)
+				var gives_way := open > 0.0 and _gives_way(site, map, p, tile) > 0
 				walls.add(Rect2(part.position + place, part.size), part, func(at: Vector2) -> float: return minf(most, _wall_at(at)) if gives_way else most)
 		walls.draw(on, p.texture)
 		# The battlement right in front of them.
@@ -287,9 +301,11 @@ func hides(map: DungeonMap, body: Rect2, row: int, but_battlement: bool = false)
 		var p := _near(site, map, body)
 		if p == null:
 			continue
-		for tile: Vector2i in _tiles_of(body, _place(site, map, p)):
+		var place := _place(site, map, p)
+		for tile: Vector2i in _tiles_of(body, place):
 			var own := row + map.origin.y - site.corner.y
-			if _is_in_front(site, map, p, tile, own) if but_battlement else p.hidden_by(tile) < own:
+			var high := _in_front(site, map, p, tile, own, but_battlement)
+			if high > 0 and _lower(tile, high).intersects(Rect2(body.position - place, body.size)):
 				return true
 	return false
 

@@ -232,10 +232,65 @@ func test_walls_in_front_of_the_hero_open_up() -> void:
 	check(look.shows(middle + Vector2(60.0, 0.0)) and not look.shows(middle + Vector2(120.0, 0.0)), "around the hero, not everywhere")
 	var p := look._picture(site, FortLook.OUTSIDE)
 	var hero := Vector2i(x, p.ground / FortPainter.T - 1 - yard)
-	check(look._gives_way(site, g.map, p, hero), "the roof in front of the hero")
-	check(not look._gives_way(site, g.map, p, Vector2i(x, p.ground / FortPainter.T - 1)), "not the wall by the gate")
+	check(look._gives_way(site, g.map, p, hero) > 0, "the roof in front of the hero")
+	check(look._gives_way(site, g.map, p, Vector2i(x, p.ground / FortPainter.T - 1)) == 0, "not the wall by the gate")
 	see.call(Vector2i(x, -3), 0.2)
 	eq(look.open, 0.0, "nothing in front: closed again")
+	look.close()
+
+
+func test_the_top_of_a_battlement_hides_what_is_behind_it() -> void:
+	var store := _store(3)
+	var site := _fort(store)
+	var g := _game(store, site)
+	var look := FortLook.new(_fort_def())
+	var p := look._picture(site, FortLook.OUTSIDE)
+	var found := 0
+	for i: int in p.peaks.size():
+		var tile := Vector2i(i % p.across, i / p.across)
+		var behind := FortLook._behind(g.map, p, tile)
+		# Free ground that only the upper part of a battlement reaches into.
+		if p.peaks[i] == 0 or p.cover[i] != 0 or site.plan.at(behind, 0) != FortPlan.OPEN:
+			continue
+		found += 1
+		check(p.peak_height(tile) in [FortPainter.MERLON - 16, FortPainter.CRENEL - 16], "as high as it is painted")
+		var at := Vector2(behind + site.corner - g.map.origin) * GridPhysics.TILE
+		var row := behind.y + site.corner.y - g.map.origin.y
+		check(look.hides(g.map, Rect2(at.x + 2.0, -at.y - 4.0, 12.0, 4.0), row), "whoever stands there is behind it")
+		check(not look.hides(g.map, Rect2(at.x + 2.0, -at.y - 16.0, 12.0, 2.0), row), "but not above it")
+		look._row = behind.y + site.corner.y
+		eq(look._gives_way(site, g.map, p, tile), p.peak_height(tile), "and it opens up with the rest")
+	check(found > 0, "the yard has such places")
+	look.close()
+
+
+func test_the_edges_of_a_home_open_up_with_the_rest() -> void:
+	var image := Image.create_empty(48, 32, false, Image.FORMAT_RGBA8)
+	# Leaves that fill the middle tile, and reach 3 px into those beside it.
+	image.fill_rect(Rect2i(13, 0, 22, 32), Color.GREEN)
+	var painter := FortPainter.new(_fort_def())
+	painter._images["res://assets/leaves"] = image
+	var site := FortSite.new()
+	site.plan = FortPlan.new()
+	site.plan.size = Vector2i(3, 1)
+	site.plan.face = "leaves"
+	var cells := PackedByteArray()
+	cells.resize(3)
+	cells.fill(FortPlan.VOID)
+	site.plan.cells = [cells]
+	var p := painter.outside(site.plan)
+	var look := FortLook.new(_fort_def())
+	var open := PackedByteArray()
+	open.resize(64)
+	var map := DungeonMap.new(8, 8, open, 1, 1)
+	look._row = 1
+	for y: int in 2:
+		check(p.hidden_by(Vector2i(1, y)) == 0, "the middle hides who is behind it")
+		for x: int in [0, 2]:
+			check(p.hidden_by(Vector2i(x, y)) == 1000, "its edges don't")
+			eq(look._gives_way(site, map, p, Vector2i(x, y)), FortPainter.T, "but they open up too")
+	look._row = 0
+	eq(look._gives_way(site, map, p, Vector2i(0, 0)), 0, "only for who is behind it")
 	look.close()
 
 
