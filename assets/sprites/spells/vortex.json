@@ -1,0 +1,33 @@
+{
+ "formatVersion": 1,
+ "name": "vortex",
+ "width": 18,
+ "height": 18,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#8B76E8",
+  "c": "#C9B6FF",
+  "d": "#5B4BB0",
+  "e": "#F4F4F4"
+ },
+ "pixels": [
+  ".........aaa......",
+  ".......aabbbaaa...",
+  "......abbbbbbbba..",
+  ".....abbaaaaaabba.",
+  "aa..abba.aaa..aa..",
+  "cca.aba.adddaa....",
+  "ccaabbaadddddda...",
+  "ccaabbaadaaaddda..",
+  "aca.abbaeecaadda..",
+  "acca.abbeecaadda..",
+  "accca.aaaaca.ada..",
+  ".accaaaaaccaadda..",
+  "..accccccca.adda..",
+  "...aaaccaa..adda..",
+  "......aa..aadda...",
+  ".........addda....",
+  "........addda.....",
+  ".........aaa......"
+ ]
+}

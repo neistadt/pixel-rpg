@@ -37,6 +37,8 @@ var _data: Dictionary = {}
 var quest: QuestDef = null
 ## What the neighbor sends the hero on to afterwards.
 var trip: QuestBook = null
+## What the carter asks of them once the cart is free.
+var errand: QuestBook = null
 
 
 ## The first mission: its words and its [QuestDef]. Null if anything is wrong with them.
@@ -44,8 +46,9 @@ static func read() -> MissionBook:
 	var book := parse(PixelAssets.read_text("res://assets/content/first_mission.json"))
 	if book != null:
 		book.quest = QuestDef.parse(PixelAssets.read_text("res://assets/content/quests/first_mission.json"))
+		book.errand = QuestBook.read("carters_ox")
 		book.trip = QuestBook.read("first_town")
-	return book if book != null and book.quest != null and book.trip != null else null
+	return book if book != null and book.quest != null and book.trip != null and book.errand != null else null
 
 
 ## Null if anything is missing (see PixelAssets.last_error).

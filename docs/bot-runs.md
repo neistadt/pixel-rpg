@@ -130,6 +130,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `skill` | id of the skill from the trees ([Skills]) that just did its work (third_strike, riposte, blade_rush, split_shot, rolling_shot, pinning_shot: pinned somebody, piercing_shot, scavenger, gale: blew somebody away); settled: left the first town, so what was learned stays | |
 | `weapon` | met sword, met bow or met magic: the first time the hero fights with one (wanted: all three before entering the first town in 95 of 100 journeys) | hero level |
 | `learn` | id of the skill or passive learned | points in its tree now |
+| `scroll` | found or learned, and the spell it teaches | hero level |
+| `pull` | the spell that pulled enemies together (vortex) | how many were near its middle |
 | `unlearn` | id: undone right after learning it, or later while that is free; or all: the trees were cleared | |
 | `spread` | fire: a gale carried it on | to how many |
 | `debug` | level: the dev tools set the hero's level | the level |
@@ -183,9 +185,10 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `gift` | what the hero was given besides shields and armor (bow, arrows; willow_wand from the chest), or kept own instead of it (kept own magic) | |
 | `ice` | on the den's gate: met (the hero saw it; how far the mission was, `Rescue.Step`); chipped (by anything but fire, once in a while); melts (a Fire Bolt hit it); gone | melts: bolts still needed; gone: seconds before it with a wand or staff of their own (wanted: under 30) |
 | `cart` | the frozen cart on the town road: met and how far the mission was; chipped, melts, gone as with `ice` | as with `ice` |
+| `ox` | the carter's ox: marked ox, marked cart; stage going (said they would help), done; slimes turn (on the hero); slime beaten; free; home (beside the cart); xp | slimes turn, slime beaten: how many are beaten; xp: how much |
 | `caller` | in town, to a hero without a bow or magic: hunter or carter, and comes, gave or refused. Whoever needs these was missed by everything before (wanted: at most 1 in 10) | |
 | `mission` | marked home, marked hunter (the camp on the way), marked ruins (on the map); pet and which one is lost; stage asked, search, done, and of the quest to town going, arrived; marked town, town found; shield or armor and which one was given ("shield none": both hands are full), kept and the one they already had; xp; reached ruins; guardian beaten; chest and what was in it; den open; pet home; child home | xp: how much |
-| `quest` | tracks and the id of the quest (`first_mission`, `first_town`), or none: which one the map shows from now on, by itself or by the player's choice | |
+| `quest` | tracks and the id of the quest (`first_mission`, `first_town`, `carters_ox`), or none: which one the map shows from now on, by itself or by the player's choice | |
 | `child` | met (the hero spoke to it at the signpost); called back (the hero walked off and is turned around); fetched the hero (who was stuck); home | called back: how far they were (tiles); home: how long the way took (s) |
 | `pet` | calls (from the shut den: how many tiles away the hero was); bonked (ran into the shield), ran over (the hero, who had no shield up); friend | |
 | `lesson` | blocked, missed (a throw came down on the shield or the hero); left (walked off) | left: throws blocked |

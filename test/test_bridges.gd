@@ -130,6 +130,13 @@ func test_nobody_stands_astride_its_side() -> void:
 	check(not GridPhysics.overlaps(w.map, WEST * T, 10.5 * T, 5.0, 5.0, true, true), "but swimming one can be half under it")
 
 
+func test_who_follows_the_hero_goes_under_it_from_the_water_only() -> void:
+	var map := _river(Vector2(10, 3)).map
+	check(Rescue.is_in_river(map, Vector2i(8, 10)), "from beside it")
+	check(not Rescue.is_in_river(map, Vector2i(10, 5)), "not from its end")
+	check(not Rescue.is_in_river(_river(Vector2(10, 3), true).map, Vector2i(10, 10)), "nor from the ford where it has fallen in")
+
+
 func test_a_saved_game_knows_who_was_under_a_bridge() -> void:
 	var g := SavedGame.new()
 	g.swims_under = true

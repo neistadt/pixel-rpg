@@ -303,7 +303,7 @@ var _book: HeroBook
 var _settings_panel: SettingsPanel
 var _inventory: InventoryView
 var _quests: QuestsView
-var _spells: SpellsView
+var _spells: SpellbookView
 var _magic_look := MagicLook.new()
 ## The thumb on the attack button with a staff or wand in hand, and where it is now.
 var _flick: Gestures.SpellFlick = null
@@ -324,6 +324,7 @@ var _neighbor_for: String = ""
 ## The hunter and the carter, and who these looks are for.
 var _rolled: Dictionary[String, HeroSprites] = {}
 var _cart_look: CartLook = CartLook.new()
+var _ox_look: OxLook = OxLook.new()
 var _points_rect: Rect2 = Rect2()
 var _skill_rect: Rect2 = Rect2()
 var _points_index: int = -1
@@ -850,22 +851,19 @@ func _build_ui() -> void:
 	_inventory.hero = func() -> Texture2D: return _hero.texture("down", 0)
 	_skills = SkillsView.new(_font)
 	_skills.dev = _dev
-	_skills.spells_wanted.connect(open_spells)
+	_skills.spells_wanted.connect(open_book.bind("spells"))
+	_spells = SpellbookView.new(_font)
 	_stats = StatsView.new(_font)
 	_stats.settings_wanted.connect(open_settings)
 	_quests = QuestsView.new(_font)
 	_quests.mark = func(kind: String) -> Texture2D: return _map.icon("quest_" + kind)
 	_quests.map_wanted.connect(_show_on_map)
-	var pages: Array[MenuPage] = [_inventory, _skills, _stats, _quests]
+	var pages: Array[MenuPage] = [_inventory, _skills, _spells, _stats, _quests]
 	for page: MenuPage in pages:
 		page.play = play_sound
 		page.video_wanted.connect(show_tip.bind(true))
 	_book = HeroBook.new(_font, pages, _icon_at)
 	_ui_layer.add_child(_book)
-	_spells = SpellsView.new(_font)
-	_spells.play = play_sound
-	_spells.icon = spell_icon
-	_ui_layer.add_child(_spells)
 	_settings_panel = SettingsPanel.new(_settings, ui_scale)
 	_settings_panel.visible = false
 	_settings_panel.changed.connect(func() -> void:
@@ -1244,8 +1242,6 @@ func close_map() -> bool:
 	if _settings_panel.visible:
 		_settings_panel.visible = false
 		return true
-	if _spells.open:
-		_spells.close()
 		return true
 	if _book.open:
 		_book.back()
@@ -1262,7 +1258,7 @@ func close_map() -> bool:
 ## otherwise fold into the MENU button left of the minimap, dropping down from it.
 func _place_buttons() -> void:
 	var screen_open := _panel.visible or _gear.visible or _log.expanded
-	var covered := _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _talk.open
+	var covered := _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _talk.open
 	if _replay_bar != null:
 		for b: Button in [_menu_button, _hero_button, _tune_button, _gear_button, _log.button]:
 			b.visible = false
@@ -1323,12 +1319,6 @@ func swap_icon() -> Texture2D:
 	return _textures.get("swap_icon", null)
 
 
-## The spells in the hero's slots.
-func open_spells() -> void:
-	_release_controls()
-	_spells.show_for(_world, _inward())
-
-
 func spell_icon(id: String) -> Texture2D:
 	return _textures.get("spell:" + id, null)
 
@@ -1349,6 +1339,13 @@ func give_magic() -> void:
 		_equipment.find(_world, id)
 	_equipment.take("oak_staff")
 	apply_equipment(true)
+
+
+## Every scroll there is (TUNE).
+func give_scrolls() -> void:
+	for d: SpellDef in _world.magic.book:
+		_world.magic.scrolls.find(_world, d.id)
+	_world.gains.clear()
 
 
 ## The waypoints to travel to, once the hero touched one.
@@ -1409,7 +1406,7 @@ func _on_tip_closed(no_more: bool) -> void:
 
 ## Shows the tip that the rules ask for.
 func _update_tips() -> void:
-	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _spells.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
+	if _starting or _world.tips.wanted == "" or _tip.open or _lesson.open or _talk.open or _settings_panel.visible or _book.open or _travel.open or _world.waypoints.step != Waypoints.Step.NONE or _cinematic.letterboxed():
 		return
 	if replay != null or (smoke and pose != ""):
 		_world.tips.read(_world)
@@ -1612,7 +1609,7 @@ func relayout() -> void:
 func _refresh_map() -> void:
 	_map.refresh(_world, tuning(), _size, Rect2(_safe), _unit())
 	_book.refresh(_size, Rect2(_safe), _unit())
-	_spells.refresh(_size, Rect2(_safe), _unit())
+	_spells.inward = _inward()
 	_travel.refresh(_size, Rect2(_safe), _unit())
 	_tip.refresh(_size, Rect2(_safe), _unit())
 	_lesson.refresh(_size, Rect2(_safe), _unit())
@@ -1913,7 +1910,7 @@ func _process(delta: float) -> void:
 	_update_move_target()
 	# Gameplay pauses while the TUNE or GEAR screen or the world map is open.
 	_update_tips()
-	_world.paused = _settings_panel.visible or _map.open or _book.open or _spells.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
+	_world.paused = _settings_panel.visible or _map.open or _book.open or _travel.open or _tip.open or _lesson.open or _panel.visible or _gear.visible or _log.expanded or _frozen or _plan_task >= 0 or (_replay_bar != null and (_replay_bar.paused or _replayer.done()))
 	_step_world(dt)
 	_update_travel()
 	_follow_talk(dt)
@@ -2256,9 +2253,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if _talk.open:
 		_talk.handle(event)
-		return
-	if _spells.open:
-		_spells.handle(event)
 		return
 	if _book.open:
 		_book.handle(event)
@@ -2622,6 +2616,7 @@ func _draw_entities(origin: Vector2, s: float) -> void:
 	_draw_standing(-INF, from)
 	_draw_trees(-INF)
 	_pet_look.draw_mood(self, _world)
+	_ox_look.draw_mood(self, _world)
 	for e: Actors.Enemy in sorted:
 		if e.aloft() and _visible_at(e.x, e.y):
 			_draw_enemy(e, origin, s)
@@ -2678,6 +2673,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 		cuts.append(carter.y)
 		var ice := _cart_look.feet(_world)
 		cuts.append(ice)
+		var ox := _world.mission.ox.on_map(_world)
+		cuts.append(ox.y)
 		cuts.sort()
 		cuts.reverse()
 		for y: float in cuts:
@@ -2694,6 +2691,8 @@ func _draw_neighbors(low: float, high: float) -> void:
 				_draw_carter(carter)
 			if ice >= y and ice < top:
 				_cart_look.draw(self, _world)
+			if ox.y >= y and ox.y < top:
+				_draw_ox(ox)
 			var pet := _world.mission.rescue
 			_pet_look.wet = _wet_rows(pet)
 			_pet_look.draw(self, _world, y, top)
@@ -2790,7 +2789,10 @@ func _draw_hunter(at: Vector2) -> void:
 func _draw_their_news(who: String, x: float, feet: float) -> void:
 	var m := _world.mission
 	if m.has_news_from(_world, who) and m.talk == null and m.bark_left <= 0.0:
-		_draw_news(Vector2(roundf(x), feet - 29.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
+		_draw_news(Vector2(roundf(x), feet - 29.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))), c_turn_in if who == "carter" and m.errand.has_fact("ox_home") else c_gold)
+	elif who == "carter" and m.carter_offers(_world) and m.talk == null and m.bark_left <= 0.0:
+		var ask := _map.icon("quest_offer")
+		draw_texture(ask, Vector2(roundf(x - ask.get_width() / 2.0), feet - 35.0 - roundf(0.5 + 0.5 * sin(Time.get_ticks_msec() / 420.0))))
 
 
 ## Which picture of walking, for somebody who comes up to the hero.
@@ -2808,6 +2810,28 @@ func _draw_carter(at: Vector2) -> void:
 	var dir := one.face if one.is_it("carter") else to if to.length() < Mission.HEAR_REACH else Vector2(-1.0, 0.0)
 	_draw_standing_person(look, at, dir, _step_of(one) if one.is_it("carter") else 0)
 	_draw_their_news("carter", at.x, -at.y + 7.0)
+
+
+## The carter's ox, in the grass and in water like any animal.
+func _draw_ox(at: Vector2) -> void:
+	if _world.mission.ox.is_under_bridge(_world):
+		return
+	var size := _ox_look.size()
+	var feet := floorf(at.y - StrayOx.RADIUS)
+	if _world.mission.ox.swims(_world):
+		_ox_look.draw(self, _world, 0.0)
+		_draw_rings(Vector2(roundf(at.x), roundf(-at.y)), true, _world.map.is_mire(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE)), size.x * 0.4)
+		return
+	var row := floori((feet + 2.0) / GridPhysics.TILE)
+	var g := _world.map.ground_at(floori(at.x / GridPhysics.TILE), row)
+	var soft := g != null and (g.wade or g.mire)
+	var wet := 0.0
+	if soft:
+		wet = roundf(maxf(2.0, g.hides * size.y * 0.7) * _sunk(_world.map, g, at.x - size.x / 2.0, at.x + size.x / 2.0, row))
+	_ox_look.draw(self, _world, wet)
+	if not soft:
+		_draw_cover(at.x, feet, size.x, size.y)
+	_cover_with_fort(at.x, feet, size.x + 2.0, size.y + 2.0)
 
 
 ## Their pack: on its rope in the tree, or on the ground below.
@@ -2862,7 +2886,7 @@ func _draw_child(at: Vector2) -> void:
 func _draw_bark(u: float) -> void:
 	var m := _world.mission
 	var at := m.barker_at(_world)
-	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker in ["child", "hunter", "carter"] else Rescue.HEARD if m.barker == "pet" else Mission.HEAR_REACH * 1.2):
+	if m.bark_left <= 0.0 or m.talk != null or at == Vector2.INF or Vector2(_world.player.x, _world.player.y).distance_to(at) > (MissionChild.HAILS if m.barker in ["child", "hunter", "carter"] else Rescue.HEARD if m.barker in ["pet", "ox"] else Mission.HEAR_REACH * 1.2):
 		return
 	var lines := PixelText.wrap(m.bark, 26)
 	var fade := clampf(m.bark_left / 0.4, 0.0, 1.0)
@@ -3464,7 +3488,10 @@ func _draw_arrows() -> void:
 	var origin := _world_origin
 	for a: Actors.Arrow in _world.arrows:
 		if a.spell != "":
-			_magic_look.draw_fireball(self, a, _world.time)
+			if a.element == "ice":
+				_magic_look.draw_lance(self, a, _world.time)
+			else:
+				_magic_look.draw_fireball(self, a, _world.time)
 			continue
 		var tail := Vector2(a.x, a.y) - a.dir * 8.0
 		if a.burst:
@@ -4240,6 +4267,8 @@ func _draw_waves() -> void:
 				_draw_ice_wave(w.x, w.y, r, fade)
 			Magic.WIND:
 				_magic_look.draw_wind(self, w, r, fade)
+			Magic.PULL:
+				_magic_look.draw_vortex(self, w, fade)
 			_:
 				_draw_plain_wave(w.x, w.y, r, fade)
 
@@ -4613,8 +4642,14 @@ func _drive_smoke(dt: float) -> void:
 		_world.press_attack()
 		_cast(_smoke_frames / 3 % Magic.SLOTS)
 	if _smoke_frames == 498:
-		open_spells()
+		for d: SpellDef in _world.magic.book:
+			_world.magic.scrolls.find(_world, d.id)
+		open_book("spells")
 	if _smoke_frames == 499:
+		for id: String in ["slot:2", "spell:fire_bolt", "scroll:vortex", "close", "learn:ice_lance"]:
+			_spells._choose(id)
+		if not _world.magic.scrolls.learned.has("ice_lance"):
+			push_error("SCRIPT ERROR: a scroll wasn't learned")
 		close_map()
 		# The skill trees: a level set, a skill learned and undone, all cleared.
 		open_book("skills")
@@ -4762,6 +4797,8 @@ func _drive_pose() -> void:
 	if pose.begins_with("opening"):
 		_stage_opening()
 		return
+	if pose.begins_with("spells"):
+		_stage_spells()
 	if pose.begins_with("inventory"):
 		_stage_inventory()
 		return
@@ -5360,7 +5397,7 @@ func _draw_pickups() -> void:
 		var bottom := ground + 1.0 + lift
 		_draw_sprite(key, left + w / 2.0, bottom + h / 2.0, false, false, _world_origin, float(_scale), 1)
 		# A glint sweeps over it now and then once it has settled.
-		if k.def.weapon != "":
+		if k.def.weapon != "" or k.def.scroll != "":
 			_draw_gleam(Vector2(k.x, ground + 1.0 + lift), k.age)
 		elif k.landed and fmod(k.age, 1.6) < 0.12:
 			_pixel(Vector2(left + 2.0, bottom + h - 2.0), c_white)
@@ -5827,6 +5864,30 @@ func _stage_inventory() -> void:
 	shot_ready = _smoke_frames > 40
 
 
+## Screenshots of the Spells tab: "spells" with a staff, "spells=wand", "spells=new" (only Fire Bolt, no scrolls), "spells=all" (every spell known),
+## "spells=look" a closer look at a scroll.
+func _stage_spells() -> void:
+	tuning().show_debug_overlay = false
+	var what := pose.get_slice("=", 1)
+	if _smoke_frames == 3:
+		_world.leveling.jump_to(_world, 20 if what == "all" else 8)
+		if what != "new":
+			for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
+				_world.skills.learn(_world, id)
+			give_scrolls()
+			for d: SpellDef in _world.magic.book:
+				if what == "all" or d.id == "ice_lance":
+					_world.magic.scrolls.learn(_world, d.id)
+		_equipment.carry("short_sword", "willow_wand" if what == "wand" else "oak_staff")
+		apply_equipment(true)
+		open_book("spells")
+	if _smoke_frames == 6:
+		_spells._choose("slot:1")
+		if what == "look":
+			_spells._choose("scroll:vortex")
+	shot_ready = _smoke_frames > 40
+
+
 ## Screenshots of the lesson about the skills: "skill_lesson=2" at its third step; "skill_lesson_late=3" without having used magic.
 func _stage_skill_lesson() -> void:
 	tuning().show_debug_overlay = false
@@ -6122,12 +6183,50 @@ func _pose_camp(what: String) -> void:
 	_frozen = shot_ready and what != "camp_down"
 
 
+func _pose_ox(what: String, home: Homestead) -> void:
+	var m := _world.mission
+	var p := _world.player
+	if _smoke_frames == 20:
+		m.cart.ice.left = 0.0
+		m.cart.is_done = true
+		if what in ["ask", "home"]:
+			m.carter_offers(_world)
+		if what == "ask":
+			m.errand.open(_world, "carter")
+			_world.mission.next(_world)
+			return
+		m.carter_offers(_world)
+		m.errand.mark(_world, "ox")
+		m.errand.mark(_world, "cart")
+		m.errand.stage = "going"
+	if _smoke_frames == 24 and what in ["free", "walk", "home"]:
+		for i: int in home.ox_foes.size():
+			m.ox.beaten.append(i)
+		_world.enemies.clear()
+	if what == "home" and _smoke_frames == 26:
+		m.ox.step = StrayOx.Step.HOME
+		m.ox.at = Vector2.ZERO
+	if what == "walk" and _smoke_frames == 26:
+		m.ox.step = StrayOx.Step.FREE
+		m.ox.mood = StrayOx.Mood.WALKING
+	if what == "walk" and _smoke_frames > 26:
+		p.x += 1.2
+	if _talk.open:
+		_talk.hurry()
+	shot_ready = _smoke_frames > (100 if what in ["fight", "home"] else 70)
+	_frozen = shot_ready
+
+
 ## On the way to town: "road_camp" (the hunter there), "road_cart" (the carter), "road_ask" (what they say), "road_cast",
-## "road_free" and "road_come" (the hunter walks up to the hero in town).
+## "road_free" and "road_come" (the hunter walks up to the hero in town); "road_ox_ask" (the carter asks), "road_ox" (slimes around the ox),
+## "road_ox_fight", "road_ox_free", "road_ox_walk" and "road_ox_home".
 func _pose_road(what: String) -> void:
 	var m := _world.mission
 	var home := _world.land.store.start_home()
 	m.hunter.by_road = what == "road_camp"
+	if what.begins_with("road_ox"):
+		_pose_ox(what.trim_prefix("road_ox").trim_prefix("_"), home)
+		return
 	if _smoke_frames == 20 and what in ["road_ask", "road_cast", "road_free"]:
 		if what == "road_ask":
 			m.start(_world)
@@ -6192,7 +6291,7 @@ func _stage_home() -> void:
 			_equipment.arrow_index = 0
 		apply_equipment(true)
 		var town := _world.land.store.plan.first_town(_world.land.store.plan.people)
-		var on_road: Dictionary[String, Vector2i] = {"road_camp": home.road_hunter + Vector2i(2, -2), "road_cart": home.carter + Vector2i(0, -3), "road_ask": home.carter + Vector2i(0, -2), "road_cast": home.cart.position + Vector2i(1, -4), "road_free": home.cart.position + Vector2i(1, -3)}
+		var on_road: Dictionary[String, Vector2i] = {"road_camp": home.road_hunter + Vector2i(2, -2), "road_ox_ask": home.carter + Vector2i(0, -2), "road_ox_home": home.carter + Vector2i(1, -3), "road_ox": home.ox + Vector2i(-5, -1), "road_ox_fight": home.ox + Vector2i(-3, -2), "road_ox_free": home.ox + Vector2i(-3, -1), "road_ox_walk": home.ox + Vector2i(-4, -2), "road_cart": home.carter + Vector2i(0, -3), "road_ask": home.carter + Vector2i(0, -2), "road_cast": home.cart.position + Vector2i(1, -4), "road_free": home.cart.position + Vector2i(1, -3)}
 		var to := on_road[what] if on_road.has(what) else _world.land.store.plan.site_of(town).position + Vector2i(TownSite.SQUARE.floor()) + Vector2i(0, -5) if what == "road_come" else home.hunter + (Vector2i(2, -1) if what != "camp_talk" else Vector2i(0, -2)) if what.begins_with("camp") else home.road[0] if what in ["kid_hail", "kid_ask", "kid_met", "kid_lead", "kid_call"] else home.post + Vector2i(1, -1) if what.begins_with("sign") else home.arena() + Vector2i(0, 1) if what in ["guardian", "sits"] or what.begins_with("fall_") or what.begins_with("rise_") else home.arena() + Vector2i(0, -3) if what in ["ruins", "chest", "chest_read", "pots"] else home.den.doorstep().position if what == "gate" or what.begins_with("ice") else home.den.corner + Vector2i(7, 3) if what in RESCUE_POSES else home.person + Vector2i(0, -2) if what == "reunion" else home.house.hearth_side() if what == "inside" else home.house.doorstep().position if what == "door" else home.person + (Vector2i(3, -1) if what == "yard" else Vector2i(0, -2))
 		_smoke_frames = 2
 		warp_to(to)
@@ -7072,6 +7171,9 @@ func _draw_drop_shadows() -> void:
 		for at: Vector2 in [_world.mission.hunter.at(_world), _world.mission.cart.at(_world)]:
 			if at != Vector2.INF:
 				_draw_drop_shadow(at.x, floorf(at.y - 7.0), 12.0)
+		var ox := _world.mission.ox.on_map(_world)
+		if ox != Vector2.INF and not _world.mission.ox.swims(_world) and not _world.mission.ox.is_under_bridge(_world):
+			_draw_drop_shadow(ox.x, floorf(ox.y - StrayOx.RADIUS), 32.0)
 		if _pet_look.shows(_world) and not _world.mission.rescue.swims(_world):
 			_draw_drop_shadow(_world.mission.rescue.x, floorf(_world.mission.rescue.y - Rescue.RADIUS), 14.0)
 	for one: Townsfolk.Person in _near_folk:
@@ -7111,6 +7213,8 @@ func _element_light(element: String) -> Color:
 			return Color(0.45, 0.75, 1.15)
 		Magic.WIND:
 			return Color(0.3, 0.5, 0.42)
+		Magic.PULL:
+			return Color(0.45, 0.35, 0.8)
 		"slime":
 			return Color(0.3, 0.85, 0.4)
 		"blast":
@@ -7397,10 +7501,11 @@ func _learn_spells() -> void:
 	_world.leveling.jump_to(_world, 8)
 	for id: String in ["lightning", "ward", "far_reach", "frost_ring", "gale"]:
 		_world.skills.learn(_world, id)
+	_world.magic.scrolls.learned.assign(_world.magic.book.filter(func(d: SpellDef) -> bool: return d.from_scroll).map(func(d: SpellDef) -> String: return d.id))
 
 
 ## Screenshots of magic (--weapon=oak_staff or willow_wand): "magic" (at rest), "magic_wheel" and "magic_wheel0" (one
-## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_spells" (the screen).
+## picked), a spell in flight ("magic_fire_bolt"), "magic_burst", "magic_shattered", "magic_ice_lance" and the other spells by their ids.
 func _stage_magic(what: String) -> void:
 	var p := _world.player
 	var m := _world.magic
@@ -7425,9 +7530,7 @@ func _stage_magic(what: String) -> void:
 		e.stun = maxf(e.stun, 0.5)
 		e.state = Actors.Enemy.State.IDLE
 	if _smoke_frames == 70:
-		if what == "spells":
-			open_spells()
-		elif what.begins_with("wheel"):
+		if what.begins_with("wheel"):
 			var at := Vector2(_layout.button_x, _layout.button_y)
 			_button_index = 1
 			_flick = Gestures.SpellFlick.new(at, _layout.button_radius * 0.45, _world.magic.usable(_weapon).size(), _inward())
@@ -7441,7 +7544,7 @@ func _stage_magic(what: String) -> void:
 			if what == "shattered":
 				m.ward = 1
 				m.absorb(_world, "pose")
-			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "gale": 0.1, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
+			_smoke_pose_at = _smoke_time + float({"burst": 0.36, "gale": 0.1, "ice_lance": 0.09, "flame_ring": 0.14, "static_field": 0.14, "vortex": 0.1, "fire_bolt": 0.09, "lightning": 0.06, "frost_ring": 0.12, "ward": 0.5, "shattered": 0.16}.get(what, 0.2))
 	if _smoke_frames > 75 and (_smoke_pose_at <= 0.0 or _smoke_time >= _smoke_pose_at):
 		_frozen = true
 		shot_ready = true

@@ -300,6 +300,10 @@ func start_home() -> Homestead:
 		_home.find_road_stops(self, roads()[k] if k >= 0 else PackedVector2Array())
 		if _folder != "":
 			_write(_own(HOME_FILE), _home.to_bytes())
+	if _home != null and not _home.knows_ox and scenery.scenes.has("ox_grove"):
+		_home.find_ox(self)
+		if _folder != "":
+			_write(_own(HOME_FILE), _home.to_bytes())
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home

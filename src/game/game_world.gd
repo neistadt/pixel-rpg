@@ -166,7 +166,7 @@ var keyring: Keyring = Keyring.new()
 ## The food and drink the hero carries.
 var provisions: Provisions = Provisions.new()
 ## All quests, and the one that is tracked.
-var quests: QuestLog = QuestLog.new([mission.quest, mission.trip])
+var quests: QuestLog = QuestLog.new([mission.quest, mission.trip, mission.errand])
 var arrows_equipped: bool = true
 ## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
@@ -578,7 +578,7 @@ func _update_arrows(dt: float) -> void:
 				_end_arrow(a)
 				break
 			if _tuning.trees_stop_shots and map.tree_stops(nx, ny):
-				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) and a.spell != "":
+				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) and a.spell != "" and a.element == "fire":
 					woods.burn(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)))
 				elif map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 					woods.shrug_off(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)), "arrow")
@@ -1911,6 +1911,9 @@ func _update_waves(dt: float) -> void:
 			if w.element == Magic.WIND:
 				Magic.blow(self, e, to / d if d > 0.01 else Vector2.RIGHT, w.knockback)
 				continue
+			if w.element == Magic.PULL:
+				Magic.pull(self, e, -to)
+				continue
 			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave", true, w.kind)
 			if not w.impacted:
 				w.impacted = true
@@ -1986,6 +1989,8 @@ func _update_enemies(dt: float) -> void:
 			var friction := maxf(0.0, 1.0 - dt * 8.0)
 			e.vx *= friction
 			e.vy *= friction
+		elif e.pest >= 0 and mission.ox.pester(self, e, dt):
+			pass
 		elif e.def.wild != null:
 			Wildlife.update(self, e, dt)
 		elif e.def.leap != null and e.pinned <= 0.0 and _leap_ground(e, dt):
@@ -2091,6 +2096,7 @@ func _update_enemies(dt: float) -> void:
 			sound("death")
 			leveling.reward(self, e)
 			ashore.fell(e)
+			mission.ox.fell(self, e)
 			fallen.add(self, e)
 			log_event("%s dies" % e.tag())
 			drop_loot(e.def, Vector2(e.x, e.y))

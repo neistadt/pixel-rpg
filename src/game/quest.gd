@@ -54,6 +54,8 @@ var marked: Array[String] = []
 ## How many lines of a list were told already.
 var told: Dictionary[String, int] = {}
 var talk: Talk = null
+## What its steps are called in the log.
+var logs_as: String = "mission"
 ## func(fact: String) -> bool: did this happen? For what somebody else keeps track of.
 var happened: Callable = Callable()
 ## func(w: GameWorld, id: String) -> Site: where that place is; null = not in this land.
@@ -121,13 +123,13 @@ func has_fact(id: String) -> bool:
 func learn(w: GameWorld, id: String) -> void:
 	if not has_fact(id):
 		facts.append(id)
-		w.note("mission", id.replace("_", " "))
+		w.note(logs_as, id.replace("_", " "))
 
 
 func mark(w: GameWorld, place: String) -> void:
 	if not marked.has(place):
 		marked.append(place)
-		w.note("mission", "marked " + place)
+		w.note(logs_as, "marked " + place)
 
 
 ## What to do now, or null.
@@ -294,7 +296,7 @@ func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
 			"stage":
 				if stage != e.id():
 					stage = e.id()
-					w.note("mission", "stage " + stage)
+					w.note(logs_as, "stage " + stage)
 			"fact":
 				learn(w, e.id())
 			"mark":
@@ -305,7 +307,7 @@ func _run(w: GameWorld, effects: Array[QuestDef.Term]) -> void:
 				w.player.hp = w.player.max_hp
 			"xp":
 				w.leveling.add(w, int(e.value))
-				w.note("mission", "xp", int(e.value))
+				w.note(logs_as, "xp", int(e.value))
 			"start":
 				to_start = e.id()
 			"introduce":

@@ -175,10 +175,14 @@ func _tab_magic() -> void:
 	_col.add_child(_button("Take a staff (a wand goes in the bag)", func() -> void:
 		_game.give_magic()
 		visible = false))
+	_col.add_child(_button("Find every scroll", func() -> void:
+		_game.give_scrolls()
+		visible = false))
 	_toggle("Mana instead of cooldowns", "magic_mana")
 	_slider("Cooldowns (x each spell's)", 0.0, 3.0, 0.1, "spell_cooldown")
 	_slider("Mana back per second (of 100)", 0.0, 20.0, 0.5, "mana_refill")
 	_slider("Mana bottles (times as often as other drops)", 0.0, 10.0, 0.5, "mana_drops")
+	_slider("Scrolls from enemies that are no bosses (1 = always)", 0.0, 1.0, 0.005, "scroll_drops")
 	_slider("Hits a ward takes", 1.0, 10.0, 1.0, "ward_hits")
 	_slider("Game speed while the wheel is open (1 = no slow motion)", 0.1, 1.0, 0.05, "wheel_slow_motion")
 

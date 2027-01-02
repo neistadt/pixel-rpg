@@ -345,8 +345,7 @@ func _update_pet(w: GameWorld, home: Homestead, dt: float) -> void:
 		_follow(w, home, hero, dt)
 	var c := Vector2i(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
 	if not w.map.is_deck(c.x, c.y):
-		var g := w.map.ground_at(c.x, c.y)
-		_from_water = g != null and (g.wade or g.swim) and w.map.deck_at(c.x, c.y) == 0
+		_from_water = is_in_river(w.map, c)
 	if swims(w) != _swims:
 		_swims = not _swims
 		w.swim.splashes.append(Vector3(x, y, 0.0))
@@ -356,6 +355,12 @@ func _update_pet(w: GameWorld, home: Homestead, dt: float) -> void:
 ## In deep water or deep mud, with only head and back above it.
 func swims(w: GameWorld) -> bool:
 	return is_under_bridge(w) or w.map.is_swim(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+
+
+## In water that leads under a bridge, not in the ford where one has fallen in.
+static func is_in_river(map: DungeonMap, c: Vector2i) -> bool:
+	var g := map.ground_at(c.x, c.y)
+	return g != null and (g.wade or g.swim) and map.deck_at(c.x, c.y) == 0
 
 
 ## Followed the hero under a bridge, not onto it.
@@ -485,6 +490,28 @@ func _step_to(to: Vector2, dt: float) -> void:
 	y = to.y
 
 
+## How far along [param trail] somebody at [param from] gets in [param dt], keeping [param keep] px behind its end. What lies behind
+## them is taken off it.
+static func along(trail: PackedVector2Array, from: Vector2, keep: float, dt: float) -> Array:
+	var left := 0.0
+	var before := from
+	for at: Vector2 in trail:
+		left += before.distance_to(at)
+		before = at
+	var go := minf(left - keep, maxf(40.0, (left - keep) * 3.2) * dt)
+	var at := from
+	while go > 0.0 and not trail.is_empty():
+		var by := trail[0] - at
+		if by.length() <= go:
+			go -= by.length()
+			at = trail[0]
+			trail.remove_at(0)
+		else:
+			at += by.normalized() * go
+			go = 0.0
+	return [at, trail]
+
+
 ## Where the hero went, a little behind them.
 func _follow(w: GameWorld, home: Homestead, hero: Vector2, dt: float) -> void:
 	if not _placed or Vector2(x, y).distance_to(hero) > LOST:
@@ -508,27 +535,9 @@ func _follow(w: GameWorld, home: Homestead, hero: Vector2, dt: float) -> void:
 		w.note("mission", "pet home")
 		w.save_wanted = true
 		return
-	var left := 0.0
-	var before := Vector2(x, y)
-	for at: Vector2 in _trail:
-		left += before.distance_to(at)
-		before = at
-	var go := minf(left - KEEP, maxf(40.0, (left - KEEP) * 3.2) * dt)
-	if go <= 0.0:
-		vx = 0.0
-		vy = 0.0
-		return
-	var at := Vector2(x, y)
-	while go > 0.0 and not _trail.is_empty():
-		var by := _trail[0] - at
-		if by.length() <= go:
-			go -= by.length()
-			at = _trail[0]
-			_trail.remove_at(0)
-		else:
-			at += by.normalized() * go
-			go = 0.0
-	_step_to(at, dt)
+	var went := along(_trail, Vector2(x, y), KEEP, dt)
+	_trail = went[1]
+	_step_to(went[0], dt)
 
 
 ## With whoever missed it: it plays with their child.

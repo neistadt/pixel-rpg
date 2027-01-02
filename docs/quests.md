@@ -31,6 +31,8 @@ classDiagram
     start stage
     places[]
     facts[]
+    calls word keys[]
+    nearby bool
     after quest id
   }
   class Stage {
@@ -73,8 +75,10 @@ classDiagram
   `text` of each goal reached so far and of the next one, and in the end the `text` of its final stage.
 - **Tracked** is one quest at a time; the map shows where that one goes on. A new quest is tracked by itself if no other
   is, and when the tracked one is over the next one is. The player can also track none.
+  A quest with `nearby` goes on right where it is taken on, so it is tracked at once and the earlier one comes back when it is over.
 - **By itself**: a stage can have `once`: `{"when": conditions, "do": effects}`, done as soon as the conditions hold, without a talk. It has to
   lead to another stage. Its XP shows over the hero with the quest's title.
+- **Calls**: lists of words that game code lets somebody call out, one line at a time, apart from the talks (the ox's bell).
 - **After**: a quest with `after` is only spoken of once the quest of that id is over.
 - **Facts**: what happened, in any order and at any time, also before the quest was even offered. Game code reports
   them (`Quest.learn`, or `Quest.happened` for what is kept elsewhere, like `Rescue.FACTS`), and so can an effect.
@@ -144,7 +148,15 @@ talks about the town and about everything else in turns.
 Its words are in `assets/content/quest_words/first_town.json`: `QuestBook` picks them for each game and can do so for any quest with a file there. What
 is specific to it is in `Mission` (whose town, which way, whether it was found).
 
+## The carter's ox
+
+`carters_ox` (David, Jan 2), the first side quest. Once the cart on the town road is free of its ice the carter asks, in the same breath, for help with
+their ox: it ran into a grove some 25 to 40 tiles off the road (`Homestead.find_ox`), and slimes stand around it. No is an answer; the carter
+keeps a yellow "?". With the slimes beaten the ox follows the hero, and the carter thanks them at the cart (30 XP, healed). What happens out there is
+`StrayOx`; who the slimes are and where they stand is the scene `ox_grove` in `scenery.json`. Worlds from before get a grove as well,
+and who freed the cart earlier can still be asked. Where there is no room for a grove the carter waits for the ox as before.
+
 ## Not there yet
 
-- People other than the neighbor who give quests, standing with the races.
+- People in towns who give quests, standing with the races.
 - The generator. A generated quest must be saved whole with its game, like generated land.
