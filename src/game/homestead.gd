@@ -540,10 +540,16 @@ static func _is_open_line(store: LandStore, from: Vector2i, to: Vector2i) -> boo
 ## from before it was built get one, too.
 func find_camp(store: LandStore) -> void:
 	knows_camp = true
-	var spots := _spots()
+	var spots: Array[Vector2i] = _spots().duplicate()
 	var middle := spots[spots.size() / 2] if not spots.is_empty() else (yard_area().get_center() + ruins_area().get_center()) / 2
 	for reach: int in CAMP_LOOKS:
 		camp = _room_near(store, middle, reach, CAMP, 4)
+		if has_camp():
+			return
+	# No room there: anywhere else on the way, as near to its middle as possible.
+	spots.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.distance_squared_to(middle) < b.distance_squared_to(middle))
+	for spot: Vector2i in spots:
+		camp = _room_near(store, spot, CAMP_LOOKS[-1], CAMP, 4) if spot != middle else Vector2i.MAX
 		if has_camp():
 			return
 

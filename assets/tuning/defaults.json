@@ -125,6 +125,8 @@
   "sightFade": 0.2,
   "softSight": true,
   "sightBlur": 1.2,
+  "seeThroughWalls": 0.2,
+  "seeThroughReach": 7.0,
   "daylightIn": true,
   "fixedStep": true,
   "stepRate": 120,

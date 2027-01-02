@@ -364,6 +364,7 @@ func test_the_shield_comes_with_a_lesson() -> void:
 		if w.mission.talk != null:
 			break
 	check(w.mission.blocked == Mission.THROWS and w.mission.talk != null, "three blocked, and praised")
+	check(w.mission.talk.pages.has(w.mission.story["where_hunter"]), "and sent to the hunter once more")
 	_read(w)
 	eq(w.mission.quest.stage, "search")
 	check(not w.mission.lesson, "the lesson is over")

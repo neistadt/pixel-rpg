@@ -191,6 +191,8 @@ const FORT_DARKNESS := 0.5
 ## This frame's props on screen that can be seen from where the hero is.
 var _near_folk: Array[Townsfolk.Person] = []
 var _near_props: Array[Scenery.Prop] = []
+## Those of them that show through the walls of a fort.
+var _behind_forts: Dictionary[Scenery.Prop, bool] = {}
 ## Prop id -> the colors of its shards.
 var _shard_colors: Dictionary = {}
 var _trees: TreeLook = null
@@ -566,6 +568,8 @@ func _ready() -> void:
 	add_child(_hud)
 	_build_ui()
 	get_viewport().size_changed.connect(relayout)
+	# Added in the middle of a frame, it is drawn once before the first [method _process]: no map of the waiting room yet.
+	_hide_ui_in_opening()
 	relayout()
 	if replay != null and not replay.land.is_empty():
 		_walk_recorded_land()
@@ -1922,6 +1926,7 @@ func _process(delta: float) -> void:
 	_update_ground()
 	if _forts != null:
 		_forts.refresh(_world)
+		_see_through_forts(dt)
 	_join_when_ready()
 	_world.update_sight()
 	_refresh_map()
@@ -2715,6 +2720,8 @@ func _draw_props(low: float, high: float, flat: bool) -> void:
 		# Centered on the tiles it stands on.
 		var left := at.x + (roundf((prop.def.size.x * T - tex.get_width()) / 2.0) if not flat or piece != null else 0.0)
 		draw_texture(tex, Vector2(left, -at.y - tex.get_height() - (piece.lift if piece != null else 0)).round())
+		if _behind_forts.has(prop):
+			_forts.cover(self, _world.map, Rect2(Vector2(left, -at.y - tex.get_height()), tex.get_size()), roundi(prop.at.y) - _world.map.origin.y, 1.0)
 		if piece != null and piece.glow > 0.0:
 			_draw_fire(prop, piece)
 		if piece != null and piece.pillow != Vector2i.ZERO and _world.mission.recovery.in_bed and Vector2i(prop.at) == _world.map.home.house.corner + Recovery.bed(_world.map.home).at:
@@ -2916,6 +2923,7 @@ func _find_forts(origin: Vector2, s: float) -> void:
 	var map := _world.map
 	_in_fort = FortSite.around(_world) if _has_forts() and not is_outdoors() else null
 	_near_props.clear()
+	_behind_forts.clear()
 	_near_folk.clear()
 	_town_view.refresh(_world)
 	for one: Townsfolk.Person in TownView.shown(_world):
@@ -2933,9 +2941,23 @@ func _find_forts(origin: Vector2, s: float) -> void:
 			continue
 		if prop.def is FortDef.Piece and _in_fort == null:
 			# Under a roof, or behind one: then it is in the fort's picture.
-			if _under_roof(at.x + T / 2.0, at.y + T / 2.0) or (_forts != null and _forts.hides(map, body.grow_individual(0.0, T, 0.0, 0.0), roundi(prop.at.y) - map.origin.y)):
+			if _under_roof(at.x + T / 2.0, at.y + T / 2.0):
 				continue
+			if _forts != null and _forts.hides(map, body.grow_individual(0.0, T, 0.0, 0.0), roundi(prop.at.y) - map.origin.y):
+				if not _forts.shows(body.get_center()):
+					continue
+				_behind_forts[prop] = true
 		_near_props.append(prop)
+
+
+## Opens up the walls and roofs in front of the hero.
+func _see_through_forts(dt: float) -> void:
+	if not _has_forts() or not is_outdoors() and FortSite.around(_world) != null:
+		_forts.open = 0.0
+		return
+	var p := _world.player
+	var feet := floorf(p.y - p.radius - 1.0)
+	_forts.see_through(_world.map, Rect2(p.x - 6.0, -feet - 18.0, 12.0, 18.0), floori((feet + 1.0) / GridPhysics.TILE), dt, tuning().see_through_reach, tuning().see_through_walls)
 
 
 ## Walls and roofs of a fort in front of someone standing with their feet at world px (x, feet).
@@ -6385,6 +6407,9 @@ func _stage_town() -> void:
 			to = Vector2(town.heart) + Vector2(9.5, -3.5)
 		elif where == "south":
 			to = Vector2(town.corner) + Vector2(36.0, 7.0)
+		elif where == "behind":
+			var home := town.houses[0] as HomeSite
+			to = Vector2(home.corner) + Vector2(home.plan.size.x / 2.0, home.plan.size.y + 0.5)
 		elif where == "shop":
 			to = Vector2(town.signs[1].at) + Vector2(0.5, -1.0)
 		elif where != "square" and where != "all":
@@ -6430,7 +6455,7 @@ func _stage_town() -> void:
 	shot_ready = _smoke_frames > 262
 
 
-## Screenshots of a fort, "land_fort=<where>": front, yard, passage, or a kind of room
+## Screenshots of a fort, "land_fort=<where>": front, yard, behind (the front building hides the hero), passage, or a kind of room
 ## ("hall", or "hall2" for the second).
 func _stage_land_fort() -> void:
 	if _world.land == null:
@@ -6457,6 +6482,9 @@ func _stage_land_fort() -> void:
 			at.y = 4.0
 		elif where == "yard":
 			at.y = plan.size.y * 0.4
+		elif where == "behind":
+			# In the yard, right behind the front building.
+			at.y = range(1, plan.size.y).filter(func(y: int) -> bool: return plan.at(Vector2i(plan.gate + 1, y), 0) == FortPlan.OPEN)[0] + 0.5
 		else:
 			var nth := where.right(1).to_int() if where.right(1).is_valid_int() else 1
 			for room: FortPlan.Room in plan.rooms:

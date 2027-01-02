@@ -234,9 +234,10 @@ func _errand(w: GameWorld) -> Vector2i:
 		return Vector2i(-1, -1)
 	var origin := w.map.origin
 	var room := Rect2i(Vector2i.ZERO, Vector2i(w.map.width, w.map.height)).grow(-6)
-	if w.mission.goal(w) == "hunter" and home.has_camp():
-		var fire := home.hunter + Vector2i(0, -2) - origin
-		return fire if room.has_point(fire) else _along(w, home.hunter + Vector2i(0, -2))
+	var camp := w.mission.hunter.tile(home)
+	if w.mission.goal(w) == "hunter" and camp != Vector2i.MAX:
+		var fire := camp + Vector2i(0, -2) - origin
+		return fire if room.has_point(fire) else _along(w, camp + Vector2i(0, -2))
 	if w.mission.goal(w) == "ruins":
 		var r := w.mission.rescue
 		var there := (home.arena() if r.step == Rescue.Step.GUARDED else r.chest + Vector2i(0, -1) if r.step == Rescue.Step.BEATEN else home.den.doorstep().position) - origin

@@ -175,6 +175,29 @@ func test_the_hunter_is_ahead_of_who_said_no_before_they_leave() -> void:
 	check(not w.mission.hunter.by_road, "on the way to the ruins for who helps")
 
 
+func test_without_room_halfway_the_hunter_by_the_road_comes_first() -> void:
+	# Worlds like that are rare: this one is made into one.
+	var store := _store(911)
+	_worlds.erase(911)
+	var home := store.start_home()
+	home.camp = Vector2i.MAX
+	var w := _game(store)
+	w.mission.quest.stage = "search"
+	w.mission.quest.mark(w, "hunter")
+	w.mission._do_as_told(w)
+	check(not w.mission.quest.marked.has("ruins"), "the ruins are for the hunter to mark")
+	eq(w.mission.goal(w), "hunter")
+	w.update(DT)
+	eq(w.quests.mark(w).place.tile, home.road_hunter, "the mark is where they are")
+	_place(w, home.road_hunter + Vector2i(0, -2))
+	w.update(DT)
+	eq(w.mission.near(w), "hunter")
+	# Without any camp there is still somewhere to go.
+	home.road_camp = Vector2i.MAX
+	w.mission._do_as_told(w)
+	eq(w.mission.goal(w), "ruins")
+
+
 func test_they_call_out_to_who_walks_by() -> void:
 	var home := _store(911).start_home()
 	for who: String in ["hunter", "carter"]:
