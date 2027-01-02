@@ -895,6 +895,7 @@ func _build_ui() -> void:
 	_lesson.z_index = 10
 	_ui_layer.add_child(_lesson)
 	_talk = TalkView.new(_font)
+	_talk.item_icon = item_icon
 	_talk.answering = func(number: int) -> void: _note_act(HeroControls.TALK, number)
 	_ui_layer.add_child(_talk)
 	_chest = ChestView.new(_font)
@@ -1258,6 +1259,8 @@ func close_map() -> bool:
 		return true
 	if _chest.open:
 		return _chest.back()
+	if _talk.open and _talk.back():
+		return true
 	if _travel.open:
 		_travel.close()
 		return true
@@ -6304,6 +6307,19 @@ func _stage_home() -> void:
 	var up_to: int = {"hello": 0, "answers": 0, "met": 0, "storm": 1, "loss": 2, "offer": 2}.get(what, 9)
 	if what in RESCUE_POSES or what.begins_with("fall_") or what.begins_with("rise_") or what.begins_with("pet_") or what in ["guardian", "sits", "pots", "gate", "reunion"] or what.begins_with("chest") or what.begins_with("ice"):
 		_pose_rescue(what, home)
+		return
+	if what.begins_with("gift"):
+		# What a talk gives: "gift" the neighbor's shield, "gift_look" closer, "gift_bow" two things.
+		if _smoke_frames == 20:
+			_equipment.apply_dict(Equipment.NOTHING)
+			var got: Array[String] = ["bow", "arrows"]
+			m.quest._say(_world, "hunter_town" if what == "gift_bow" else "person", "bow" if what == "gift_bow" else "accepted", got if what == "gift_bow" else ([] as Array[String]))
+			m.talk.page = m.talk.gifts_page
+		if _talk.open:
+			_talk.hurry()
+			if what == "gift_look" and _smoke_frames == 40:
+				_talk._choose("gift:" + Mission.SHIELD)
+		shot_ready = _smoke_frames > 60
 		return
 	if what.begins_with("trip"):
 		# The quest to the first big town: offered ("trip", "trip_talk"), and taken on ("trip_map", "trip_mini", "trip_quests", "trip_show").

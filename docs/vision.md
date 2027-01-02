@@ -169,6 +169,9 @@ truth; propose changes via PR, don't silently diverge.
 - Item stories (David, Jan 2; `ItemStories`, `item_stories.json`): under its numbers every item the hero can find so far has a few words on what it is
   made of, what it has been through and one odd detail, put together from written pieces. An item keeps the text it got (`Equipment.told`). The
   pieces have to fit what the item does; with rolled loot they can hint at what was rolled (later).
+- Gifts and rewards in talks (David, Jan 2; `Quest.Talk.gifts`, `TalkView`): what somebody gives goes straight into the inventory, and the talk shows its
+  picture; a tap on it opens the same closer look. The same for what a quest pays in the end, and for a promised reward, shown over the answers. A promise
+  holds only what the giver hands over at the end, never what lies in a chest on the way (David).
 - Keyring (David, Dec 24; `Keyring`, `keys.json`): keys don't lie in the bag. KEYS in the inventory lists every key by name, where it was
   found and what it opens, if anybody can know; one that did its work stays on the ring, dimmed (Claude's call). The first is the key to the den.
 - Its lesson (David, Dec 24; `GearLesson`, `LessonView`, words in `gear_lesson.json`): the first time something in the bag could be

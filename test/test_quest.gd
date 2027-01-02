@@ -283,3 +283,67 @@ func test_something_happens_by_itself() -> void:
 func test_a_long_title_stays_in_its_row() -> void:
 	eq(QuestsView.shortened("Find Oakham", 19), "Find Oakham")
 	eq(QuestsView.shortened("The road to Stonedale", 14), "The road to..")
+
+
+func test_talks_show_what_they_give() -> void:
+	var w := _game("human")
+	var q := _quest()
+	q._say(w, "elder", "thanks")
+	eq(q.talk.gifts, ["padded_tunic", "xp 25"] as Array[String], "before it is handed over")
+	check(not q.talk.is_promise and q.talk.gifts_page == q.talk.pages.size() - 1, "with the last page")
+	var later := _quest()
+	later.talk_from_data(q.talk_to_data())
+	eq(later.talk.gifts, q.talk.gifts, "in recorded runs too")
+	later.talk_from_data(q.talk_to_data().slice(0, 7))
+	check(later.talk != null and later.talk.gifts.is_empty(), "and in those from before")
+	q.next(w)
+	check(w.gear.items().has("padded_tunic"), "straight into the inventory")
+	q._say(w, "elder", "thanks")
+	eq(q.talk.gifts, ["xp 25"] as Array[String], "not what they keep their own of")
+
+
+func test_gifts_come_with_the_line_about_them_and_after_an_answer() -> void:
+	var d := _wolves()
+	_elder(d)["nodes"]["thanks"]["lines"] = [{"gives": "thanks"}, "over"]
+	_elder(d)["nodes"]["ask"]["choices"][0]["do"].append({"give": "bow"})
+	var q := _quest()
+	q.def = QuestDef.from_dict(d)
+	check(q.def != null, PixelAssets.last_error)
+	var w := _game("human")
+	q._say(w, "elder", "thanks")
+	eq([q.talk.pages.size(), q.talk.gifts_page], [2, 0], "the first line is about it")
+	q._say(w, "elder", "ask")
+	check(q.talk.gifts.is_empty(), "nothing yet")
+	q.next(w)
+	q.choose(w, 0)
+	eq(q.talk.gifts, ["bow"] as Array[String], "shown with what is said next")
+	check(w.gear.owns_bow(), "theirs already")
+
+
+func test_only_what_the_giver_hands_over_is_promised() -> void:
+	var d := _wolves()
+	_elder(d)["nodes"]["ask"]["reward"] = [{"give": "padded_tunic"}, {"xp": 25}]
+	var q := _quest()
+	q.def = QuestDef.from_dict(d)
+	check(q.def != null, PixelAssets.last_error)
+	var w := _game("human")
+	q._say(w, "elder", "ask")
+	check(q.talk.is_promise and q.talk.gifts.size() == 2 and not w.gear.items().has("padded_tunic"), "told, not given")
+	_rejected(func(bad: Dictionary) -> void: _elder(bad)["nodes"]["ask"]["reward"] = [{"xp": 40}], "which nobody gives in the end")
+	_rejected(func(bad: Dictionary) -> void: _elder(bad)["nodes"]["ask"]["reward"] = [{"give": "willow_wand"}], "which nobody gives in the end")
+	_rejected(func(bad: Dictionary) -> void: _elder(bad)["nodes"]["ask"]["reward"] = [{"mark": "den"}], "is no reward")
+
+
+## A tap on a gift opens the closer look, and the talk waits.
+func test_a_gift_can_be_looked_at() -> void:
+	var w := _game("human")
+	w.mission.quest = _quest()
+	w.mission.quest._say(w, "elder", "thanks")
+	var view := TalkView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
+	view.follow(w, null, 0.1)
+	view.hurry()
+	view._choose("gift:padded_tunic")
+	check(w.mission.talk != null and view._look == "padded_tunic", "open")
+	check(view.back() and view._look == "", "closed, and the talk goes on")
+	check(not view.back(), "nothing more to close")
+	view.free()

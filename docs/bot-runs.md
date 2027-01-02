@@ -183,7 +183,7 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `introduced` | who the hero told their name: first home, or the role of a shopkeeper (inn, smith...); never the name itself. Bots have none, so they are never asked | how many know it by now |
 | `hunter` | met and how far the mission was; asks (the hero is to shoot down the pack); pack down; left (walked off before that); camps by the road, camps by the ruins: where they moved | shots so far |
 | `chest` | opened; took and which thing; left (closed with things in it) | how many things are in it then |
-| `gift` | what the hero was given besides shields and armor (bow, arrows, willow_wand), or kept own instead of it | |
+| `gift` | what the hero was given besides shields and armor (bow, arrows, willow_wand), or kept own instead of it; looked and which one: the player tapped its picture in the talk | |
 | `ice` | on the den's gate: met (the hero saw it; how far the mission was, `Rescue.Step`); chipped (by anything but fire, once in a while); melts (a Fire Bolt hit it); gone | melts: bolts still needed; gone: seconds before it with a wand or staff of their own (wanted: under 30) |
 | `cart` | the frozen cart on the town road: met and how far the mission was; chipped, melts, gone as with `ice` | as with `ice` |
 | `ox` | the carter's ox: marked ox, marked cart; stage going (said they would help), done; slimes turn (on the hero); slime beaten; free; home (beside the cart); xp | slimes turn, slime beaten: how many are beaten; xp: how much |

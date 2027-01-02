@@ -35,12 +35,12 @@
         "hello_led": {"lines": ["led", "hello"], "choices": "hello"},
         "fine": {"lines": ["fine"], "choices": [{"say": "storm", "goto": "storm"}]},
         "storm": {"lines": ["storm"], "choices": [{"say": "what_happened", "do": [{"stage": "asked"}], "goto": "loss"}]},
-        "loss": {"lines": ["loss"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
-        "lore": {"lines": ["lore"], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "not_now", "goto": "no"}]},
+        "loss": {"lines": ["loss"], "reward": [{"xp": 40}], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "ruins", "goto": "lore"}, {"say": "not_now", "goto": "no"}]},
+        "lore": {"lines": ["lore"], "reward": [{"xp": 40}], "choices": [{"say": "offer", "when": [{"has": "shield"}], "do": [{"mark": "hunter"}, {"stage": "search"}], "goto": "armed"}, {"say": "offer", "goto": "accepted"}, {"say": "not_now", "goto": "no"}]},
         "no": {"lines": ["no"]},
-        "asked_again": {"lines": [{"next": "again"}], "choices": "loss"},
+        "asked_again": {"lines": [{"next": "again"}], "reward": [{"xp": 40}], "choices": "loss"},
         "accepted": {
-          "lines": ["thanks", "shield", "mark", "jumpy", "teach"],
+          "lines": ["thanks", {"gives": "shield"}, "mark", "jumpy", "teach"],
           "do": [{"give": "old_shield"}, {"mark": "hunter"}, {"stage": "search"}, {"start": "lesson"}]
         },
         "armed": {

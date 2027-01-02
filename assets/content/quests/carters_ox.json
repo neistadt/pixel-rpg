@@ -31,7 +31,7 @@
         {"goto": "again"}
       ],
       "nodes": {
-        "offer": {"lines": ["ox_gone", "slimes"], "choices": [{"say": "help", "do": [{"mark": "ox"}, {"mark": "cart"}, {"stage": "going"}, {"heal": true}], "goto": "send_off"}, {"say": "not_yet", "goto": "later"}]},
+        "offer": {"lines": ["ox_gone", "slimes"], "reward": [{"xp": 30}], "choices": [{"say": "help", "do": [{"mark": "ox"}, {"mark": "cart"}, {"stage": "going"}, {"heal": true}], "goto": "send_off"}, {"say": "not_yet", "goto": "later"}]},
         "send_off": {"lines": ["drink", "send_off"]},
         "later": {"lines": ["later"]},
         "again": {"lines": [{"next": "again"}]},
