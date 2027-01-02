@@ -193,15 +193,15 @@ func cast(w: GameWorld, id: String) -> bool:
 		"bolt":
 			_bolt(w, d, far)
 		"ring":
-			w.waves.append(Actors.Wave.new(w.player.x, w.player.y, d.radius * far, d.damage, d.knockback, d.element))
+			_wave(w, d.radius * far, d.damage, d.knockback, d.element)
 			w.sound("wave")
 			w.shake = maxf(w.shake, t.screen_shake * 1.5)
 		"wind":
-			w.waves.append(Actors.Wave.new(w.player.x, w.player.y, d.radius * far, 0, d.knockback, WIND))
+			_wave(w, d.radius * far, 0, d.knockback * w.stats.power(HeroStats.MAGIC, t), WIND)
 			w.sound("gale")
 			w.shake = maxf(w.shake, t.screen_shake)
 		"ward":
-			ward = maxi(1, t.ward_hits)
+			ward = w.stats.ward_hits(t)
 			glint = GLINT
 			shattered = INF
 			w.sound("ward")
@@ -214,6 +214,12 @@ func cast(w: GameWorld, id: String) -> bool:
 	elif d.kind != "ward":
 		cooling[id] = d.cooldown * t.spell_cooldown
 	return true
+
+
+func _wave(w: GameWorld, reach: float, damage: int, push: float, element: String) -> void:
+	var wave := Actors.Wave.new(w.player.x, w.player.y, reach, damage, push, element)
+	wave.kind = HeroStats.MAGIC
+	w.waves.append(wave)
 
 
 func _bolt(w: GameWorld, d: SpellDef, far: float) -> void:
@@ -258,7 +264,7 @@ func _chain(w: GameWorld, d: SpellDef, far: float) -> bool:
 	# Found first, struck then: a blow must not move who comes next.
 	for i: int in struck.size():
 		var push := way[i + 1] - way[i]
-		w._hit(struck[i], push.normalized() if push.length() > 0.01 else p.aim, d.damage, d.knockback, d.element, d.id)
+		w._hit(struck[i], push.normalized() if push.length() > 0.01 else p.aim, d.damage, d.knockback, d.element, d.id, true, HeroStats.MAGIC)
 	bolts.append(Actors.Bolt.new(way))
 	w.note("chain", d.id, struck.size())
 	w._impact(1.2)

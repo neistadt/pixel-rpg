@@ -126,15 +126,13 @@ func test_higher_tiers_come_later() -> void:
 
 func test_undo_and_clear() -> void:
 	var w := _world("oak_staff", 10)
-	_learn(w, ["lightning", "deep_well", "deep_well"])
+	_learn(w, ["lightning", "mana_hunger", "mana_hunger"])
 	check(w.magic.equipped().has("lightning"), "a new spell goes on the wheel")
-	check(w.magic.most_mana > Magic.MOST_MANA, "more mana")
-	w.skills.unlearn(w, "deep_well")
-	eq(w.skills.rank("deep_well"), 1, "one upgrade back")
+	w.skills.unlearn(w, "mana_hunger")
+	eq(w.skills.rank("mana_hunger"), 1, "one upgrade back")
 	w.skills.clear(w)
 	eq(w.skills.left(10, w.tuning()), 9, "every point back")
 	check(not w.magic.equipped().has("lightning"), "off the wheel again")
-	eq(w.magic.most_mana, Magic.MOST_MANA, "as before")
 	check(w.magic.equipped().has("fire_bolt"), "Fire Bolt is everybody's")
 
 
@@ -176,23 +174,23 @@ func test_setting_the_level() -> void:
 	eq(w.skills.left(11, w.tuning()), 10, "with its skill points")
 	eq(w.stats.left(11, w.tuning()), 10 * w.tuning().points_per_level, "and its stat points")
 	_learn(w, ["third_strike", "riposte"])
-	check(w.stats.place(w, "damage"), "a stat point")
+	check(w.stats.place(w, "melee"), "a stat point")
 	w.leveling.jump_to(w, 21)
 	eq(w.skills.spent(), 2, "going up keeps what was learned")
-	eq(w.stats.points("damage"), 1, "and placed")
+	eq(w.stats.points("melee"), 1, "and placed")
 	w.leveling.jump_to(w, 2)
 	eq(w.skills.spent(), 0, "going down to fewer points than were spent gives them all back")
-	eq(w.stats.points("damage"), 1, "those that still fit stay")
+	eq(w.stats.points("melee"), 1, "those that still fit stay")
 	w.leveling.jump_to(w, 99)
 	eq(w.leveling.level, Leveling.MAX_LEVEL, "not past the end")
 	w.leveling.jump_to(w, -5)
 	eq(w.leveling.level, 1, "nor below the start")
-	eq(w.stats.points("damage"), 0, "no points there")
+	eq(w.stats.points("melee"), 0, "no points there")
 
 
 func test_what_was_learned_is_kept() -> void:
 	var w := _world("oak_staff", 10)
-	_learn(w, ["ward", "deep_well", "deep_well"])
+	_learn(w, ["ward", "mana_hunger", "mana_hunger"])
 	var stored: Dictionary = JSON.parse_string(JSON.stringify(w.skills.to_dict()))
 	var again := _world("oak_staff", 10)
 	again.skills.apply_dict(stored)
@@ -348,6 +346,11 @@ func test_passives() -> void:
 	w.stamina.value = 10.0
 	w.skills.beaten(w)
 	check(w.stamina.value > 10.0, "a kill gives stamina")
+	w = _world("oak_staff", 10)
+	_learn(w, ["lightning", "mana_hunger"])
+	w.magic.mana = 10.0
+	w.skills.beaten(w)
+	eq(w.magic.mana, 13.0, "and mana")
 	var bow := _bow()
 	var far := bow.shot_range()
 	_learn(bow, ["long_eye", "steady_hand"])

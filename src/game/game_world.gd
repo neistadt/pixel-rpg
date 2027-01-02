@@ -593,7 +593,7 @@ func _update_arrows(dt: float) -> void:
 				if e.aloft() or a.hits.has(e) or Vector2(e.x - a.x, e.y - a.y).length() > e.radius + 1.5:
 					continue
 				a.hits.append(e)
-				_hit(e, a.dir, a.damage, a.knockback, a.element, a.spell if a.spell != "" else "arrow")
+				_hit(e, a.dir, a.damage, a.knockback, a.element, a.spell if a.spell != "" else "arrow", true, a.kind())
 				if a.bleeds:
 					apply_bleed(e)
 				if a.pins:
@@ -631,6 +631,7 @@ func _burst_arrow(a: Actors.Arrow) -> void:
 			# Whom it hit had the whole of it already.
 			burst.hits.assign(a.hits)
 			sound("burst")
+		burst.kind = a.kind()
 		waves.append(burst)
 		shake = maxf(shake, _tuning.screen_shake * 1.5)
 
@@ -1419,7 +1420,7 @@ func shield_hit(what: String) -> void:
 		sound("block")
 		note("block", _kind_of(what))
 		skills.blocked(self)
-		spend_stamina(_tuning.stamina_block_cost * stats.block_cost(_tuning), "block")
+		spend_stamina(_tuning.stamina_block_cost, "block")
 
 
 func update(dt: float) -> void:
@@ -1704,7 +1705,7 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 			continue
 		_hit(e, to / d if d > 0.01 else dir, damage, knock * _melee_push(), "none", "swing")
 		landed = true
-	if Clingers.hit(self, floori(damage * stats.power(_tuning) + 0.0001), every_clinger):
+	if Clingers.hit(self, floori(damage * stats.power(HeroStats.MELEE, _tuning) + 0.0001), every_clinger):
 		landed = true
 	if woods.strike(self, dir, arc, reach, damage):
 		landed = true
@@ -1718,8 +1719,8 @@ func _strike(dir: Vector2, arc: float, reach: float, damage: int, knock: float, 
 ## Damages an enemy and knocks it [param away]. Knockback is set for a mass of 3; heavier
 ## enemies fly less far, immovable ones not at all.
 ## [param source] names the attack in the event log. The hero's own hits ([param by_hero]) grow
-## with their points and can be critical.
-func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit", by_hero: bool = true) -> void:
+## with their points in [param kind] (melee, ranged or magic) and can be critical.
+func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: String = "none", source: String = "hit", by_hero: bool = true, kind: String = HeroStats.MELEE) -> void:
 	if e.sitting():
 		# As hard as the statue it looks like, but it feels that.
 		sound("clank")
@@ -1737,7 +1738,7 @@ func _hit(e: Actors.Enemy, away: Vector2, damage: int, knock: float, element: St
 		_glance_off(e, source)
 		return
 	if by_hero:
-		damage = _hero_damage(e, damage)
+		damage = _hero_damage(e, damage, kind)
 	if e.shelled():
 		var shell_before := e.shell_hp
 		_hit_shell(e, damage)
@@ -1840,7 +1841,7 @@ func _update_burn(e: Actors.Enemy, dt: float) -> void:
 	# A small margin so a 3 s burn reliably ticks at 1, 2 and 3 s.
 	if e.burn_tick <= 0.001:
 		e.burn_tick += BURN_TICK
-		_tick_damage(e, FIRE_DAMAGE, "burn")
+		_tick_damage(e, _more_damage(e, FIRE_DAMAGE, HeroStats.MAGIC), "burn")
 		e.flash = 0.08
 	if e.burn <= 0.001:
 		e.burn = 0.0
@@ -1906,7 +1907,7 @@ func _update_waves(dt: float) -> void:
 			if w.element == Magic.WIND:
 				Magic.blow(self, e, to / d if d > 0.01 else Vector2.RIGHT, w.knockback)
 				continue
-			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave")
+			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave", true, w.kind)
 			if not w.impacted:
 				w.impacted = true
 				landed = true
@@ -3419,17 +3420,21 @@ func _punch() -> void:
 		_impact(0.5)
 
 
-## [param base] damage by the hero on [param e] with their points: harder, and now and then a
+## [param base] damage by the hero on [param e] with their points in [param kind]: harder, and now and then a
 ## critical hit. Fractions add up on each enemy ([member Actors.Enemy.chip]).
-func _hero_damage(e: Actors.Enemy, base: float) -> int:
-	var amount := base * stats.power(_tuning)
+func _hero_damage(e: Actors.Enemy, base: float, kind: String) -> int:
 	var chance := stats.crit_chance(_tuning)
 	if base > 0.0 and chance > 0.0 and _rng.randf() < chance:
-		amount *= _tuning.crit_damage
+		base *= _tuning.crit_damage
 		gains.append(Actors.Gain.new(e.x, e.y + e.radius, "CRIT!", Actors.Gain.Kind.CRIT))
 		sound("crit")
 		log_event("critical hit on %s" % e.tag())
-	e.chip += amount
+	return _more_damage(e, base, kind)
+
+
+## [param base] damage with the points in [param kind], in whole hit points; the rest waits for the next one.
+func _more_damage(e: Actors.Enemy, base: float, kind: String) -> int:
+	e.chip += base * stats.power(kind, _tuning)
 	var damage := floori(e.chip + 0.0001)
 	e.chip -= damage
 	return damage
@@ -3447,7 +3452,7 @@ func _punch_hit(e: Actors.Enemy, away: Vector2, knock: float, source: String) ->
 	if Wildlife.is_guarded(e):
 		_glance_off(e, source)
 		return
-	var damage := _hero_damage(e, _tuning.punch_damage) if _hittable(e) else 0
+	var damage := _hero_damage(e, _tuning.punch_damage, HeroStats.MELEE) if _hittable(e) else 0
 	if damage > 0:
 		_hit(e, away, damage, knock, "none", source, false)
 		return
