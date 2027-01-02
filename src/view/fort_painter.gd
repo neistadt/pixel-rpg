@@ -47,6 +47,31 @@ class Picture:
 	## none. It hides who stands further north.
 	var cover: PackedByteArray = PackedByteArray()
 	var across: int = 0
+	## Tiles that only the top of something reaches into, as the upper part of a battlement: its row (+1, 0 = none), and how
+	## far up from the tile's lower edge it goes (px).
+	var peaks: PackedByteArray = PackedByteArray()
+	var peak_heights: PackedByteArray = PackedByteArray()
+	## Tiles that a home's outline only touches, such as the edge of a tree's leaves. Too little to hide anyone, but it goes
+	## when the rest does.
+	var rims: Dictionary[Vector2i, bool] = {}
+
+	func make_room(tiles: int) -> void:
+		cover.resize(tiles)
+		peaks.resize(tiles)
+		peak_heights.resize(tiles)
+
+
+	## The row of the fort whose top reaches into that tile; a large number if none does.
+	func peak_of(tile: Vector2i) -> int:
+		if tile.x < 0 or tile.y < 0 or tile.x >= across or tile.y * across + tile.x >= peaks.size():
+			return 1000
+		var row := peaks[tile.y * across + tile.x]
+		return row - 1 if row > 0 else 1000
+
+
+	func peak_height(tile: Vector2i) -> int:
+		return peak_heights[tile.y * across + tile.x]
+
 
 	## What hides the ground there (tiles of the picture), as a row of the fort; a large number
 	## if nothing does.
@@ -122,7 +147,7 @@ func _portrait(plan: FortPlan, colors: Dictionary[int, Color]) -> Picture:
 	_out.ground = ceili(face.get_height() / float(T)) * T
 	_out.across = maxi(plan.size.x + margin + SHADE.x, ceili(face.get_width() / float(T)))
 	_out.image = Image.create_empty(_out.across * T, _out.ground + SHADE.y * T, false, Image.FORMAT_RGBA8)
-	_out.cover.resize(_out.across * (_out.ground / T + SHADE.y))
+	_out.make_room(_out.across * (_out.ground / T + SHADE.y))
 	_highest = HOME_HIGH + HOME_STOREY * (plan.levels() - 1)
 	_tops.resize(plan.size.x * plan.size.y)
 	for i: int in _tops.size():
@@ -136,11 +161,24 @@ func _portrait(plan: FortPlan, colors: Dictionary[int, Color]) -> Picture:
 						_out.image.blend_rect(_dark, Rect2i(0, 0, 8, 8), Vector2i((half.x + margin * 2) * 8, _base(y, 0) - (dy + 1) * 8))
 	var top := _out.ground - face.get_height()
 	_blend(face, 0, top)
+	var outline := Rect2i(Vector2i.ZERO, face.get_size())
 	# Whoever stands behind it is hidden by all of it.
 	for y: int in _out.ground / T:
 		for x: int in ceili(face.get_width() / float(T)):
 			if face.get_pixel(clampi(x * T + T / 2, 0, face.get_width() - 1), clampi(y * T + T / 2 - top, 0, face.get_height() - 1)).a > 0.0 and y * T + T / 2 >= top:
 				_out.cover[y * _out.across + x] = 1
+				continue
+			var part := Rect2i(x * T, y * T - top, T, T).intersection(outline)
+			if part.has_area() and not face.get_region(part).is_invisible():
+				_out.rims[Vector2i(x, y)] = true
+			# The ridge, or the top of a chimney.
+			var column := clampi(x * T + T / 2, 0, face.get_width() - 1)
+			var high := 0
+			while high < T / 2 and (y + 1) * T - 1 - high >= top and face.get_pixel(column, (y + 1) * T - 1 - high - top).a > 0.0:
+				high += 1
+			if high > 0:
+				_out.peaks[y * _out.across + x] = 1
+				_out.peak_heights[y * _out.across + x] = high
 	return _out
 
 
@@ -168,6 +206,7 @@ func storey(plan: FortPlan, level: int) -> Picture:
 		veil.fill(Color(0.16, 0.19, 0.24, 0.4))
 		out.image.blend_rect_mask(veil, out.image.duplicate(), Rect2i(Vector2i.ZERO, out.image.get_size()), Vector2i.ZERO)
 	out.cover.fill(0)
+	out.peaks.fill(0)
 	_cut_open(level)
 	return out
 
@@ -180,7 +219,7 @@ func _paint(plan: FortPlan, limit: int) -> Picture:
 	_out.ground = plan.levels() * STOREY + ABOVE * T + plan.size.y * T
 	_out.across = plan.size.x + SHADE.x
 	_out.image = Image.create_empty(_out.across * T, _out.ground + SHADE.y * T, false, Image.FORMAT_RGBA8)
-	_out.cover.resize(_out.across * (_out.ground / T + SHADE.y))
+	_out.make_room(_out.across * (_out.ground / T + SHADE.y))
 	_measure()
 	var by_row: Dictionary = {}
 	for t: FortPlan.Thing in plan.things:
@@ -264,6 +303,9 @@ func _block(c: Vector2i, level: int, kind: int) -> void:
 			var image: Image = _tiles["merlon" if merlon else "crenel"]
 			_blend(image, c.x * T, base - image.get_height())
 			_shade(Vector2i(c.x * 2, c.y * 2), base - (13 if merlon else 5), level * STOREY + 13)
+			var above := (base / T - 2) * _out.across + c.x
+			_out.peaks[above] = c.y + 1
+			_out.peak_heights[above] = image.get_height() - T
 		FortPlan.TIMBER, FortPlan.CHIMNEY:
 			_upright(c, level, kind, base)
 
@@ -322,6 +364,7 @@ func _rect(x: int, y: int, wide: int, high: int, color: Color) -> void:
 func _hides(c: Vector2i, top: int, rows: int) -> void:
 	for k: int in rows:
 		_out.cover[(top / T + k) * _out.across + c.x] = c.y + 1
+		_out.peaks[(top / T + k) * _out.across + c.x] = 0
 
 
 func _thing(t: FortPlan.Thing) -> void:
