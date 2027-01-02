@@ -190,10 +190,8 @@ func _changed(w: GameWorld) -> void:
 	w.save_wanted = true
 
 
-## Sets what follows from the skills elsewhere: how much mana there is, and which spells are in the slots.
+## Sets what follows from the skills elsewhere: which spells are in the slots.
 func apply(w: GameWorld) -> void:
-	w.magic.most_mana = Magic.MOST_MANA + worth("deep_well")
-	w.magic.mana = minf(w.magic.mana, w.magic.most_mana)
 	w.magic.forget(self)
 
 
@@ -234,6 +232,8 @@ func beaten(w: GameWorld) -> void:
 	var gives := worth("battle_hunger")
 	if gives > 0.0 and not w.swim.active:
 		w.stamina.value = minf(w.stamina.most, w.stamina.value + gives)
+	if w.uses_mana():
+		w.magic.mana = minf(w.magic.most_mana, w.magic.mana + worth("mana_hunger"))
 
 
 # ------------------------------------------------------------------ storage

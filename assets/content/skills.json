@@ -70,7 +70,7 @@
         {"id": "slow_time", "name": "Slow Time", "does": "For 4 seconds everything crawls but you.", "how": "Spell, nearly all your mana", "tier": 5, "side": 1, "later": true, "icon": "sprites/skills/slow_time.json"}
       ],
       "passives": [
-        {"id": "deep_well", "name": "Deep Well", "does": "You hold more mana.", "steps": [15, 30, 45], "shows": "+{n}", "icon": "sprites/skills/deep_well.json"},
+        {"id": "mana_hunger", "name": "Mana Hunger", "does": "Each enemy you beat gives mana.", "steps": [3, 6, 9], "shows": "+{n}", "icon": "sprites/skills/mana_hunger.json"},
         {"id": "wellspring", "name": "Wellspring", "does": "Mana comes back faster.", "steps": [20, 40, 60], "shows": "+{n}%", "icon": "sprites/skills/wellspring.json"},
         {"id": "lingering_magic", "name": "Lingering Magic", "does": "Burning, freezing and stunning last longer.", "steps": [15, 30, 45], "shows": "+{n}%", "icon": "sprites/skills/lingering_magic.json"},
         {"id": "far_reach", "name": "Far Reach", "does": "Spells reach farther.", "steps": [10, 20, 30], "shows": "+{n}%", "icon": "sprites/skills/far_reach.json"}

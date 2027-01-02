@@ -763,8 +763,9 @@ truth; propose changes via PR, don't silently diverge.
 - Open questions, TUNE toggles: a new level fills health and stamina (on); animals that only
   run away give XP (on, very little).
 - Points (`HeroStats`, `assets/content/stats.json`): 2 for each level, placed freely into health (+1 hit
-  point each), stamina (+10), speed (+2%), damage (+10%), critical hits (+3% chance of double damage)
-  and blocking (blocks cost less stamina); 20 in one at most. Damage adds up in fractions on each
+  point each), stamina (+10), mana (+5), speed (+2%), melee, ranged and magic (+10% damage each, fists are melee, burns are
+  magic) and critical hits (+3% chance of double damage); 20 in one at most. Magic also makes wind push harder, and the ward takes one
+  more hit at 10 and at 20 points. Damage adds up in fractions on each
   enemy, so every point counts. TUNE Levels: points per level, how much one does, critical damage.
 - They are spent on the stats tab of the character screen (`StatsView`), also behind the gold button under the bars. Points placed can be taken back until the screen is closed. Later: undone for gold
   (TUNE has a button that takes all back for now).
@@ -779,7 +780,10 @@ truth; propose changes via PR, don't silently diverge.
 - Every move gets a video behind a play button, to watch before it is learned (David). What everybody can do from the start is in the trees as
   well, as basics under each tree. The videos are the tutorial's tips (`of` in `tips.json`), so there is no menu of videos. Deep mud's is at Stamina.
   None for passives. In a scene the hero knows only the skills it names (`learned`), and has its `spells` in the slots; `asked` tips never come up by themselves.
-- Next: eight stats with Mana, Melee, Ranged and Magic in place of Damage and Blocking, so that magic can be improved too.
+- Eight stats (David, Jan 1: "a way to improve magic passively"): Mana, Melee, Ranged and Magic came, Damage and Blocking went. Stats say how much and how
+  strong, skills say how you fight; so the passive Deep Well (more mana) became Mana Hunger (mana for each enemy beaten). Heroes saved before got their
+  points back once (`HeroStats.EDITION`). The draft had +4% damage a point; bots beat the first boss a third less often with it (44 of 288 tries, 69 before),
+  so it stayed at +10% (59). Bots don't fight with magic yet, so its numbers are not tested.
 - Poses `hero_menu`, `points`, `skills=...`, `inventory=...`, `home=trip_quests`, `home=trip_show`.
 
 ## Skill trees (Jan 1, David)

@@ -4656,10 +4656,10 @@ func _drive_pose() -> void:
 		# The screen to spend them on: some kept from before, two placed just now.
 		if _smoke_frames == 60:
 			_world.leveling.restore(6, 100, 0)
-			for id: String in ["health", "damage", "damage", "stamina"]:
+			for id: String in ["health", "melee", "melee", "mana"]:
 				_world.stats.place(_world, id)
 			open_book("stats")
-			for id: String in ["crit", "crit", "damage"]:
+			for id: String in ["crit", "magic", "melee"]:
 				_world.stats.place(_world, id)
 		shot_ready = _smoke_frames > 65
 		return

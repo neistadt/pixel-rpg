@@ -320,6 +320,10 @@ class Arrow:
 		speed = fly_speed
 		range_left = fly_range
 
+	## What its damage grows with: a spell flies like an arrow.
+	func kind() -> String:
+		return HeroStats.MAGIC if spell != "" else HeroStats.RANGED
+
 
 ## A ring that grows from where it was released and hits each enemy once as it passes.
 class Wave:
@@ -331,18 +335,20 @@ class Wave:
 	var damage: int
 	var knockback: float
 	var element: String
+	## What it was made with, [constant HeroStats.MELEE] and so on.
+	var kind: String = HeroStats.MELEE
 	var age: float = 0.0
 	var hits: Array[Actors.Enemy] = []
 	## Set once the wave has frozen the game for its first hit; later hits don't freeze it again.
 	var impacted: bool = false
 
-	func _init(px: float, py: float, reach: float, hit_damage: int, push: float, kind: String = "none") -> void:
+	func _init(px: float, py: float, reach: float, hit_damage: int, push: float, charm: String = "none") -> void:
 		x = px
 		y = py
 		max_radius = reach
 		damage = hit_damage
 		knockback = push
-		element = kind
+		element = charm
 
 	## Fast at first, slowing as it reaches full size.
 	func radius() -> float:
