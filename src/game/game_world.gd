@@ -447,6 +447,7 @@ func _shoot(level: int) -> void:
 			level = charge_levels()
 			note("skill", "rolling_shot")
 	note("attack", "shot %d" % level)
+	skills.use(self, "bow")
 	mission.hunter.shot(self)
 	sound("shoot")
 	var dir := shot_dir()
@@ -1496,6 +1497,7 @@ func update(dt: float) -> void:
 	Drops.update(self, dt)
 	ashore.update(self)
 	mission.update(self, dt)
+	skills.watch(self)
 	waypoints.update(self, dt)
 	discoveries.update(self, dt)
 	townsfolk.update(self, dt)
@@ -1629,6 +1631,7 @@ func _attack() -> void:
 		_punch()
 		return
 	note("attack", "swing")
+	skills.use(self, "sword")
 	var dir := _attack_dir()
 	var range_px := _tuning.attack_range * weapon.reach
 	var times := skills.swing(self)

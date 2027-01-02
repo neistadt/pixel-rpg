@@ -266,3 +266,41 @@ func test_who_swapped_already_is_not_told() -> void:
 	_swap(w)
 	_run(w, 6.0)
 	check(w.tips.done.has("swap") and w.tips.wanted != "swap", "they know")
+
+
+func test_the_skill_trees_open_once_all_weapons_were_used() -> void:
+	var w := _game(false)
+	w.skills.book = SkillDef.parse(asset("content/skills.json"))
+	w.leveling.restore(2, 0, 0)
+	for id: String in ["swing", "dash", "spin", "block", "swap", "shoot", "cast"]:
+		w.tips.seen[id] = true
+	w.skills.use(w, "sword")
+	w.skills.use(w, "bow")
+	_run(w, 1.0)
+	check(w.tips.wanted == "" and w.tips.waits_for_skills(w), "not yet, and nothing points there")
+	w.skills.use(w, "magic")
+	var foe := _foe(w, "pip", Vector2(3.0, 0.0))
+	_run(w, 1.0)
+	check(w.tips.wanted != Tips.SKILL, "not in a fight")
+	w.enemies.erase(foe)
+	_run(w, 6.0)
+	eq(w.tips.wanted, Tips.SKILL, "then")
+	w.tips.read(w)
+	_run(w, 8.0)
+	check(w.tips.wanted != Tips.SKILL and not w.tips.waits_for_skills(w), "once")
+
+
+func test_the_skill_trees_open_at_the_latest_at_level_4() -> void:
+	var w := _game(false)
+	w.skills.book = SkillDef.parse(asset("content/skills.json"))
+	w.leveling.restore(Tips.SKILL_LATEST, 0, 0)
+	_run(w, 1.0)
+	eq(w.tips.wanted, Tips.SKILL, "with two weapons never used")
+	var late := GearLesson.about_skills(PixelAssets.read_text(GearLesson.SKILLS_PATH), w.skills.missing())
+	check(late.steps.any(func(s: GearLesson.Step) -> bool: return s.say.contains("a sword")), "says which")
+	var all := GearLesson.about_skills(PixelAssets.read_text(GearLesson.SKILLS_PATH), "")
+	check(all.steps.size() == late.steps.size() - 1 and all.about == Tips.SKILL, "unless all were used")
+	w.tips.restart(true)
+	w.tips.on = false
+	_run(w, 1.0)
+	check(w.tips.wanted == "" and not w.tips.waits_for_skills(w), "without the tutorial it is up to the player")

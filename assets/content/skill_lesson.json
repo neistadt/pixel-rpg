@@ -1,0 +1,11 @@
+{
+  "formatVersion": 1,
+  "notes": "The tutorial's lesson about the skill trees, on the real screens, once the hero has used a sword, a bow and magic and has a skill point to spend, or at level 4 (Tips.SKILL). The fields are those of gear_lesson.json. only: late = only if one of the three was never used; {missing}: which.",
+  "steps": [
+    {"id": "menu", "at": "hero_button", "tap": true, "say": "You can learn a skill. Tap your face to open your menu."},
+    {"id": "skills", "at": "tab:skills", "tap": true, "say": "Skills are in here. Tap Skills."},
+    {"id": "trees", "at": "trees", "say": "Three trees: melee, ranged and magic. Stay with one or mix them, as you like to fight."},
+    {"id": "missing", "at": "trees", "only": "late", "say": "You have never used {missing}. People on the road to town, and in it, may have one for you."},
+    {"id": "choose", "at": "learn", "say": "Touch a skill to see what it does, then learn the one you like. You can undo it for free until you leave the first town."}
+  ]
+}

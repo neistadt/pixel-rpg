@@ -127,9 +127,16 @@ func _choose(id: String) -> void:
 		if s.learn(_world, _pick()):
 			_fresh.append(_pick())
 			_sound("waypoint")
-	elif id == "undo" and not _fresh.is_empty():
-		s.unlearn(_world, _fresh.pop_back())
+	elif id == "undo" and _can_undo(_pick()):
+		if _fresh.has(_pick()):
+			_fresh.remove_at(_fresh.rfind(_pick()))
+		s.unlearn(_world, _pick())
 		_sound("empty")
+
+
+## The one learned last, and any other as long as that is free.
+func _can_undo(id: String) -> bool:
+	return not _fresh.is_empty() and _fresh[-1] == id or _world.skills.can_unlearn(id)
 
 
 ## The skill or the basic that is picked; null = the signature move.
@@ -508,7 +515,7 @@ func _draw_panel(x: float, y: float, w: float, h: float, tall: bool) -> void:
 func _draw_buttons(d: SkillDef, r: Rect2, tall: bool) -> void:
 	var from := r.position.x
 	var to := r.end.x
-	if not _fresh.is_empty() and d != null and _fresh[-1] == d.id:
+	if d != null and _can_undo(d.id):
 		if tall:
 			_push("undo", "UNDO", Rect2(from, r.position.y - 23.0, r.size.x, BUTTON), true, c_box)
 		else:

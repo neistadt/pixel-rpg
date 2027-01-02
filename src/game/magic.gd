@@ -187,6 +187,7 @@ func cast(w: GameWorld, id: String) -> bool:
 	w.player.cooldown = t.attack_cooldown
 	since_cast = 0.0
 	w.note("attack", "spell " + id)
+	w.skills.use(w, "magic")
 	var far := w.skills.more("far_reach")
 	match d.kind:
 		"bolt":
