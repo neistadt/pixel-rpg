@@ -1,6 +1,6 @@
 extends TestCase
-## Stamina: shield blocks and charging spend it, plain swings don't; running dry makes the
-## hero tired (slow, shield lowered, no charging) with a longer pause before it refills.
+## Stamina: shield blocks, charging and dashes spend it, plain swings don't; running dry makes the
+## hero tired (slow, shield lowered, no charging, no dashing) with a longer pause before it refills.
 
 const DT := 1.0 / 60.0
 
@@ -10,6 +10,8 @@ func _tuning() -> Tuning:
 	t.stamina_enabled = true
 	t.stamina_block_cost = 20.0
 	t.stamina_charge_drain = 25.0
+	t.stamina_dash_cost = 25.0
+	t.stamina_tired_no_dash = true
 	t.stamina_regen_rate = 40.0
 	t.stamina_regen_delay = 0.8
 	t.stamina_tired_delay = 2.0
@@ -145,6 +147,33 @@ func test_quick_tap_does_not_drain() -> void:
 	_run(world, 0.1)
 	world.release_attack()
 	near(world.stamina.value, 100.0, 0.001, "tap grace")
+
+
+func test_dashes_cost_stamina_until_the_hero_is_tired() -> void:
+	var world := _arena(_tuning())
+	check(world.dash(Vector2.RIGHT, false), "dashes")
+	near(world.stamina.value, 75.0, 0.001, "one dash's cost")
+	check(not world.dash(Vector2.RIGHT, false), "on cooldown")
+	near(world.stamina.value, 75.0, 0.001, "a refused dash is free")
+	world.player.dash_cooldown = 0.0
+	check(world.dash(Vector2.LEFT, true), "a dash attack")
+	near(world.stamina.value, 50.0, 0.001, "costs the same")
+	world.stamina.value = 10.0
+	world.player.dash_cooldown = 0.0
+	check(world.dash(Vector2.RIGHT, false), "the last bit of breath is enough for one more")
+	check(world.stamina.tired, "and then they are tired")
+	world.player.dash_cooldown = 0.0
+	check(not world.dash(Vector2.RIGHT, false), "too tired to dash")
+	world.stamina.refill()
+	check(world.dash(Vector2.RIGHT, false), "dashes again with their breath back")
+
+
+func test_tired_hero_can_dash_if_allowed() -> void:
+	var t := _tuning()
+	t.stamina_tired_no_dash = false
+	var world := _arena(t)
+	world.spend_stamina(100.0, "test")
+	check(world.dash(Vector2.RIGHT, false), "dashes anyway")
 
 
 func test_tired_hero_is_slow_has_no_shield_and_cannot_charge() -> void:

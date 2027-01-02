@@ -188,9 +188,11 @@ func _tab_magic() -> void:
 
 
 func _tab_stamina() -> void:
-	_toggle("Stamina (blocks and charging spend it)", "stamina_enabled")
+	_toggle("Stamina (blocks, charging and dashes spend it)", "stamina_enabled")
 	_slider("Shield block cost (of 100)", 0.0, 60.0, 5.0, "stamina_block_cost")
 	_slider("Charging cost per second", 0.0, 100.0, 5.0, "stamina_charge_drain")
+	_slider("Dash cost (of 100)", 0.0, 60.0, 5.0, "stamina_dash_cost")
+	_toggle("Tired: no dashing", "stamina_tired_no_dash")
 	_slider("Refill per second", 5.0, 150.0, 5.0, "stamina_regen_rate")
 	_slider("Pause before refilling (s)", 0.0, 3.0, 0.1, "stamina_regen_delay")
 	_slider("Tired: pause before refilling (s)", 0.0, 6.0, 0.25, "stamina_tired_delay")

@@ -607,7 +607,7 @@ func _dodge(w: GameWorld, foes: Array[Seen], moved: Vector2) -> bool:
 			out = out.rotated(PI * 0.5 * float(known[2]))
 		out = _free_way(w, out)
 		_steer(out)
-		if int(known[1]) == Answer.DASH and w.player.dash_cooldown <= 0.0 and _dash_at < 0:
+		if int(known[1]) == Answer.DASH and w.player.dash_cooldown <= 0.0 and not w.too_tired_to_dash() and _dash_at < 0:
 			# Turns there first, then taps twice.
 			_dash_at = _step + _steps(0.12)
 	_answers = live
@@ -620,7 +620,7 @@ func _pick_answer(w: GameWorld, s: Seen) -> Answer:
 	var can_block := w.has_shield() and learning.knows(BotLearning.SHIELD) and not w.stamina.tired and w.stamina.value > 25.0
 	if can_block and (s.tell == Tell.LUNGE or (s.tell == Tell.BLOW and s.enemy.shaking <= 0.0)) and _rng.randf() < skill.blocks:
 		return Answer.BLOCK
-	return Answer.DASH if _rng.randf() < skill.dashes else Answer.STEP
+	return Answer.DASH if _rng.randf() < skill.dashes and not w.too_tired_to_dash() else Answer.STEP
 
 
 ## Two or more clingers: a dash tears them off.
@@ -628,7 +628,7 @@ func _shake_off(w: GameWorld) -> bool:
 	var n := Clingers.count(w)
 	if n == 0:
 		return false
-	if n >= 2 and w.player.dash_cooldown <= 0.0 and _dash_at < 0 and learning.knows(BotLearning.DASH) and _rng.randf() < skill.knows:
+	if n >= 2 and w.player.dash_cooldown <= 0.0 and not w.too_tired_to_dash() and _dash_at < 0 and learning.knows(BotLearning.DASH) and _rng.randf() < skill.knows:
 		_steer(_free_way(w, w.player.aim))
 		_dash_at = _step + _steps(0.05)
 		return true
