@@ -700,8 +700,8 @@ truth; propose changes via PR, don't silently diverge.
   a ward). No charging: a long press is for the wheel (David). The world runs slower while the wheel is open, for a moment
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
-  of hits (TUNE, 3) before it shatters (David). Everybody has Fire Bolt, the others are learned in the magic tree ("Skill trees"); what is in the slots is picked on
-  the Spells screen, behind Spell Wheel in the magic tree, once they have a staff or a wand. Those can't be found yet: TUNE
+  of hits (TUNE, 3) before it shatters (David). Everybody has Fire Bolt, the others are learned in the magic tree ("Skill trees") or from
+  scrolls ("Spell book and scrolls"), and put on the wheel on the Spells tab. Staffs can't be found yet: TUNE
   "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
   staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
   enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
@@ -781,9 +781,21 @@ truth; propose changes via PR, don't silently diverge.
 - They are spent on the stats tab of the character screen (`StatsView`), also behind the gold button under the bars. Points placed can be taken back until the screen is closed. Later: undone for gold
   (TUNE has a button that takes all back for now).
 
+## Spell book and scrolls (Jan 2, David)
+
+- Lightning, Ward, Frost Ring and Gale stay in the magic tree; every further spell is taught by a scroll (`Scrolls`, `scroll` in `spells.json`). So
+  the tree makes a mage strong and exploring gives them more to choose from. Found spells are different, not better.
+- A scroll asks for a level and maybe for skills of the trees. It waits on the Spells tab until the hero has it all; learning costs no points and uses it up.
+- The Spells tab (`SpellbookView`): the wheel as in a fight (touch a slice, then a spell), the spell book with the spells the hero knows, and the
+  scrolls. What they don't know and have no scroll of isn't shown (David). The tab is there from the first staff, wand or scroll on.
+- Until chests can be opened everywhere, each boss leaves a scroll the hero doesn't have, others seldom (TUNE), none more than 5 levels too high and only for
+  heroes with a staff or wand. Scrolls don't fade.
+- The first four: Ice Lance (level 3), Flame Ring (5), Static Field (7, Lightning) and Vortex (9, Gale), which pulls enemies together where most of them are.
+- Later: videos for these spells, more of them (a wall, healing, a helper). Poses `spells`, `spells=wand`, `new`, `all`, `look`, and `magic_vortex` and the like.
+
 ## Character screen (Jan 1, David)
 
-- One screen (`HeroBook`) with four tabs: inventory, skills, stats, quests. The tabs are at the bottom held upright and on the left
+- One screen (`HeroBook`) with five tabs: items (the inventory), skills, spells, stats, quests. The tabs are at the bottom held upright and on the left
   sideways. It opens where it was left; the gold buttons under the bars open their tab. Each tab works alike: tap something, read about it in
   the box, press the one gold button. All tabs have the same size, so nothing jumps.
 - A number on a tab says how many points wait to be spent, until the player has looked (Claude's call); it comes back with new ones.

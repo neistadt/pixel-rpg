@@ -1,0 +1,36 @@
+{
+ "formatVersion": 1,
+ "name": "scroll_static_field",
+ "width": 18,
+ "height": 18,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#F4E6C8",
+  "c": "#EAD4AA",
+  "d": "#B8794F",
+  "e": "#EF7D57",
+  "f": "#FFCD75",
+  "g": "#F4F4F4",
+  "h": "#D9B88A"
+ },
+ "pixels": [
+  "..................",
+  "..aaaaaaaaaaaaaa..",
+  ".abbbbbbbbbbbbbba.",
+  ".abbbbbbbbbbbbbba.",
+  ".abbbbbbbbbbbbbba.",
+  "..aaccccccccccaa..",
+  "...accddddddcca...",
+  "...acccceecccca...",
+  "...acccfgffccca...",
+  "...acceffffecca...",
+  "...acceffffecca...",
+  "...acccffffccca...",
+  "..aacccceeccccaa..",
+  ".ahhhhhhhhhhhhhha.",
+  ".ahhhhhhhhhhhhhha.",
+  ".ahhhhhhhhhhhhhha.",
+  "..aaaaaaaaaaaaaa..",
+  ".................."
+ ]
+}

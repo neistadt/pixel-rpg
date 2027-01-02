@@ -33,6 +33,11 @@ func back() -> bool:
 	return false
 
 
+## Does it have a tab? One without anything on it yet has none.
+func is_there() -> bool:
+	return true
+
+
 ## Something lies over the page, and over the tabs too.
 func is_covered() -> bool:
 	return false

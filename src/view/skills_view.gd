@@ -5,7 +5,7 @@ extends MenuPage
 ## a line along the side joins two skills only where one needs the other. Touching a locked skill lights its path and says
 ## what is missing. Under the tree are the basics, which everybody can do.
 
-## The spell slots are to be filled ([SpellsView]).
+## The spell slots are to be filled ([SpellbookView]).
 signal spells_wanted
 
 enum State { KNOWN, CAN, NEXT, FAR }

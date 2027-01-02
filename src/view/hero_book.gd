@@ -1,11 +1,11 @@
 class_name HeroBook
 extends MenuScreen
-## The character screen, behind the button with the hero's face (David, Jan 1): inventory, skills, stats and quests as
+## The character screen, behind the button with the hero's face (David, Jan 1): inventory, skills, spells, stats and quests as
 ## tabs, at the bottom held upright and on the left held sideways. It opens where it was left. All tabs have the same
 ## size and the same art pixels, so that nothing jumps when they are turned.
 
-const TABS: Array[String] = ["inventory", "skills", "stats", "quests"]
-const NAMES: Array[String] = ["Inventory", "Skills", "Stats", "Quests"]
+const TABS: Array[String] = ["inventory", "skills", "spells", "stats", "quests"]
+const NAMES: Array[String] = ["Items", "Skills", "Spells", "Stats", "Quests"]
 const ICONS := "sprites/menu/%s.json"
 ## The room it takes, in art pixels, and how large the pages get where there is more.
 const TALL := Vector2(176.0, 397.0)
@@ -45,6 +45,8 @@ func show_for(world: GameWorld, at: String = "") -> void:
 	for p: MenuPage in _pages.values():
 		p.begin(world)
 	tab = at if at != "" else tab
+	if not page().is_there():
+		tab = TABS[0]
 	_open()
 	_lay_out()
 	page().show_page()
@@ -120,6 +122,11 @@ func _choose(id: String) -> void:
 		turn_to(id.trim_prefix("tab:"))
 
 
+## The tabs there are now.
+func tabs() -> Array[String]:
+	return TABS.filter(func(id: String) -> bool: return _pages[id].is_there())
+
+
 ## The number on a tab: points to spend, until they were looked at.
 func badge(at: String) -> int:
 	var p := _pages[at]
@@ -136,10 +143,12 @@ func _draw() -> void:
 	var size := area.size / _unit
 	var x_size := Vector2(BAR_W, 22.0) if wide else Vector2(18.0, BAR_H)
 	# The tabs share what the X leaves, with gaps of 2.
-	var each := (size.y - x_size.y - 8.0) / TABS.size() if wide else (size.x - x_size.x - 8.0) / TABS.size()
-	for i: int in TABS.size():
+	var here := tabs()
+	var gaps := 2.0 * here.size()
+	var each := (size.y - x_size.y - gaps) / here.size() if wide else (size.x - x_size.x - gaps) / here.size()
+	for i: int in here.size():
 		var r := Rect2(-BAR_W - GAP, i * (each + 2.0), BAR_W, each) if wide else Rect2(i * (each + 2.0), size.y + GAP, each, BAR_H)
-		_draw_tab(i, _placed(r, area.position))
+		_draw_tab(here[i], _placed(r, area.position))
 	var x := Rect2(Vector2(-BAR_W - GAP, size.y - x_size.y) if wide else Vector2(size.x - x_size.x, size.y + GAP), x_size)
 	var close_at := _placed(x, area.position)
 	_frame("close", close_at, false)
@@ -164,14 +173,13 @@ func _pic(id: String, middle: Vector2, alpha: float) -> void:
 		draw_texture_rect(tex, Rect2((middle - size / 2.0).round(), size), false, Color(1.0, 1.0, 1.0, alpha))
 
 
-func _draw_tab(i: int, r: Rect2) -> void:
+func _draw_tab(id: String, r: Rect2) -> void:
 	var u := _unit
-	var id := TABS[i]
 	var on := id == tab
 	_frame("tab:" + id, r, on)
 	var middle := r.get_center()
 	_pic(id, middle - Vector2(0.0, 4.0 * u), 1.0 if on else 0.55)
-	_centered(NAMES[i], r.end.y - 7.5 * u, maxf(1.0, floorf(u * 0.7)), c_white if on else c_muted, middle.x)
+	_centered(NAMES[TABS.find(id)], r.end.y - 7.5 * u, maxf(1.0, floorf(u * 0.7)), c_white if on else c_muted, middle.x)
 	var n := badge(id)
 	if n <= 0:
 		return

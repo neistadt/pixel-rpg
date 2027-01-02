@@ -130,6 +130,8 @@ evaluated. Add the kind here. A kind never changes its meaning.
 | `skill` | id of the skill from the trees ([Skills]) that just did its work (third_strike, riposte, blade_rush, split_shot, rolling_shot, pinning_shot: pinned somebody, piercing_shot, scavenger, gale: blew somebody away); settled: left the first town, so what was learned stays | |
 | `weapon` | met sword, met bow or met magic: the first time the hero fights with one (wanted: all three before entering the first town in 95 of 100 journeys) | hero level |
 | `learn` | id of the skill or passive learned | points in its tree now |
+| `scroll` | found or learned, and the spell it teaches | hero level |
+| `pull` | the spell that pulled enemies together (vortex) | how many were near its middle |
 | `unlearn` | id: undone right after learning it, or later while that is free; or all: the trees were cleared | |
 | `spread` | fire: a gale carried it on | to how many |
 | `debug` | level: the dev tools set the hero's level | the level |
