@@ -568,7 +568,7 @@
             " ##.......#.## ",
             "   DD#W#W###   "
           ],
-          "things": [["forge", 7, 6], ["anvil", 6, 4], ["rack_swords", 4, 6], ["counter_smith", 6, 2], ["armor", 2, 3], ["leaf_bed", 12, 3], ["chest", 12, 2], ["basket", 13, 2], ["stool", 2, 4]],
+          "things": [["forge", 7, 6], ["anvil", 6, 4], ["rack_swords", 4, 6], ["counter_smith", 6, 2], ["armor", 2, 3], ["leaf_bed", 12, 3], ["chest", 12, 2], ["basket", 13, 2], ["stool", 4, 4]],
           "torches": [[6, 7]],
           "people": [["keeper", 8, 3, 0]]
         }

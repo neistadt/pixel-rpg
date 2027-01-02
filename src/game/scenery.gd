@@ -40,6 +40,29 @@ class Prop:
 			out.append(Vector2i(at.floor()) + c)
 		return out
 
+	## Nobody stands behind or in front of it: it lies on the ground, or hangs on a wall.
+	func lies_flat() -> bool:
+		var piece := def as FortDef.Piece
+		return def.blocks.is_empty() or (piece != null and piece.hangs)
+
+	## How far up it stands (tiles, y up): what is farther up is behind.
+	func middle() -> float:
+		return at.y + def.size.y / 2.0
+
+
+## [param props] in the order to draw them: what lies flat as it came, one on the other, then what stands, the furthest first.
+static func back_to_front(props: Array[Prop]) -> Array[Prop]:
+	var out: Array[Prop] = []
+	var standing: Array[Prop] = []
+	for p: Prop in props:
+		if p.lies_flat():
+			out.append(p)
+		else:
+			standing.append(p)
+	standing.sort_custom(func(a: Prop, b: Prop) -> bool: return a.middle() > b.middle() if a.middle() != b.middle() else a.at.x < b.at.x)
+	out.append_array(standing)
+	return out
+
 
 ## A scene at its place. Empty [member props]: there was no room for it.
 class Placed:
