@@ -100,9 +100,9 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 		if iced:
 			var jolt := 1.0 if r.ice.since_hit < 0.08 else 0.0
 			on.draw_texture(_ice[clampi(ceili(r.ice.left - 0.001) - 1, 0, 2)], Vector2(door.x + jolt, -door.y - _gate.get_height()))
-			_draw_glints(on, w.time, door)
+			draw_glints(on, w.time, door, 32.0)
 	if door.y + 1.0 >= low and door.y + 1.0 < high and w._in_fort != home.den:
-		_draw_steam(on, r.ice, door)
+		draw_steam(on, r.ice, door, 32.0)
 	if r.has_chest(w):
 		var spot := r.chest_at(w)
 		var at := Vector2(spot.x, spot.y)
@@ -116,21 +116,21 @@ func draw(on: Node2D, w: GameWorld, low: float, high: float) -> void:
 		_draw_pet(on, w, r)
 
 
-## Light wanders over the ice.
-static func _draw_glints(on: Node2D, time: float, door: Vector2) -> void:
-	for i: int in 3:
+## Light wanders over the ice at [param door] (its lower left corner), [param wide] px of it.
+static func draw_glints(on: Node2D, time: float, door: Vector2, wide: float) -> void:
+	for i: int in ceili(wide / 12.0):
 		var beat := fmod(time * 0.7 + i * 0.37, 1.0)
 		if beat > 0.25:
 			continue
 		var turn := floori(time * 0.7 + i * 0.37)
-		var at := Vector2(door.x + 3.0 + (turn * 11 + i * 9) % 26, -door.y - 5.0 - (turn * 7 + i * 13) % 26)
+		var at := Vector2(door.x + 3.0 + (turn * 11 + i * 9) % int(wide - 6.0), -door.y - 5.0 - (turn * 7 + i * 13) % 26)
 		var size := 2.0 if beat > 0.08 and beat < 0.18 else 1.0
 		on.draw_rect(Rect2(at - Vector2(size, 0.0), Vector2(size * 2.0 + 1.0, 1.0)), Color.WHITE)
 		on.draw_rect(Rect2(at - Vector2(0.0, size), Vector2(1.0, size * 2.0 + 1.0)), Color.WHITE)
 
 
 ## Steam where fire just met the ice, more of it once all of it is gone, and shards that fall.
-static func _draw_steam(on: Node2D, ice: DenIce, door: Vector2) -> void:
+static func draw_steam(on: Node2D, ice: DenIce, door: Vector2, across: float) -> void:
 	var gone := ice.since_gone < STEAMS
 	var age := ice.since_gone if gone else ice.since_fire
 	if age >= STEAMS:
@@ -140,13 +140,13 @@ static func _draw_steam(on: Node2D, ice: DenIce, door: Vector2) -> void:
 		if k <= 0.0 or k >= 1.0:
 			continue
 		var wide := roundf(2.0 + 4.0 * k)
-		var at := Vector2(door.x + 2.0 + i * 13 % 28 + sin(age * 4.0 + i) * 2.0, -door.y - 4.0 - i * 7 % 22 - k * 20.0).round()
+		var at := Vector2(door.x + 2.0 + i * 13 % int(across - 4.0) + sin(age * 4.0 + i) * 2.0, -door.y - 4.0 - i * 7 % 22 - k * 20.0).round()
 		on.draw_rect(Rect2(at, Vector2(wide, wide)), Color(C_STEAM, 0.75 * (1.0 - k)))
 	if not gone:
 		return
 	for i: int in 10:
 		var t := age * 1.6
-		var at := Vector2(door.x + 2.0 + i * 3.0 + (i % 5 - 2) * 9.0 * t, minf(-door.y + 2.0 + i % 3, -door.y - 8.0 - i * 5 % 20 - 20.0 * t + 90.0 * t * t)).round()
+		var at := Vector2(door.x + 2.0 + i * (across - 2.0) / 10.0 + (i % 5 - 2) * 9.0 * t, minf(-door.y + 2.0 + i % 3, -door.y - 8.0 - i * 5 % 20 - 20.0 * t + 90.0 * t * t)).round()
 		on.draw_rect(Rect2(at, Vector2(2.0, 2.0)), Color(C_ICE, clampf(2.4 - 2.0 * age, 0.0, 1.0)))
 
 

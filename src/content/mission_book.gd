@@ -4,7 +4,7 @@ extends RefCounted
 ## which explains itself). [method roll] picks the story of one game out of it.
 
 ## Goes up when lines change so much that games already going should get the new ones too.
-const LINES := 10
+const LINES := 11
 ## Lists of lines everybody shares, and those every temper has of its own.
 const SHARED: Array[String] = ["sources", "seen", "losses", "trails", "ruins", "lore", "promises", "marks", "shields", "jumpy_pet", "teaches", "missed", "blocked", "leaves", "where",
 	"chests", "keys", "wands", "reunions", "debts", "changes", "truths", "where_hunter", "afters", "glads", "farewells", "led", "own_shields", "put_on", "trusts", "met"]
@@ -14,6 +14,12 @@ const CHILD: Array[String] = ["hello", "plea", "tells", "follow", "hails", "asks
 const HUNTER: Array[String] = ["hello", "arm", "pack", "own", "bow", "ready", "down", "heard", "way"]
 const HUNTER_OFTEN: Array[String] = ["later", "again", "swap", "bag", "aim", "arrows", "after", "barks"]
 const HERO_TO_HUNTER: Array[String] = ["shoot", "shoot_own", "not_yet"]
+## What they say to a hero without a bow in town, where they walk up to them ([TownCaller]).
+const HUNTER_IN_TOWN: Array[String] = ["town", "town_bow", "town_later"]
+## What the carter with the frozen cart on the road to town says ([CartStop]), and the answers.
+const CARTER: Array[String] = ["hello", "cart", "wand", "own", "give", "ready", "thawed", "wait", "town", "town_give", "town_later"]
+const CARTER_OFTEN: Array[String] = ["later", "again", "bag", "swap", "cast", "chips", "after", "barks", "seeks"]
+const HERO_TO_CARTER: Array[String] = ["take", "melt", "melt_own"]
 ## What the hero thinks before the ice on the den, another one each time.
 const ICE: Array[String] = ["met", "chips", "bag", "swap", "cast"]
 ## What the list of quests says.
@@ -49,15 +55,18 @@ static func parse(json: String) -> MissionBook:
 	for key: String in SHARED:
 		if _lines(d, key).is_empty():
 			missing.append(key)
-	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD + HERO_NAMED + HERO_TO_HUNTER:
+	for key: String in HERO + HERO_TO_CHILD + HERO_WITH_SHIELD + HERO_NAMED + HERO_TO_HUNTER + HERO_TO_CARTER:
 		if _lines(d.get("hero", {}) as Dictionary, key).is_empty():
 			missing.append("hero." + key)
 	for key: String in CHILD:
 		if _lines(d.get("child", {}) as Dictionary, key).is_empty():
 			missing.append("child." + key)
-	for key: String in HUNTER + HUNTER_OFTEN:
+	for key: String in HUNTER + HUNTER_OFTEN + HUNTER_IN_TOWN + ["seeks"]:
 		if _lines(d.get("hunter", {}) as Dictionary, key).is_empty():
 			missing.append("hunter." + key)
+	for key: String in CARTER + CARTER_OFTEN:
+		if _lines(d.get("carter", {}) as Dictionary, key).is_empty():
+			missing.append("carter." + key)
 	for key: String in ICE:
 		if _lines(d.get("ice", {}) as Dictionary, key).is_empty():
 			missing.append("ice." + key)
@@ -195,6 +204,23 @@ func roll(race: String, kind: String, seed_value: int) -> Dictionary:
 	story["wand"] = _said(str(_pick(far, _data["wands"])), says)
 	for key: String in ICE:
 		story["ice_" + key] = _shuffled(far, _data["ice"][key]).map(tell)
+	# And those who wait on the road to town.
+	for key: String in HUNTER_IN_TOWN:
+		story["hunter_" + key] = _said(str(_pick(far, of_hunter[key])), says)
+	story["hunter_seeks"] = _shuffled(far, of_hunter["seeks"])
+	var carter_sex := "male" if far.randf() < 0.5 else "female"
+	var still_free: Array = ((names.get(race, names["human"]) as Dictionary)[carter_sex] as Array).filter(func(n: String) -> bool: return n != says["npc"] and n != says["hunter"])
+	says["carter"] = str(_pick(far, still_free))
+	story["carter"] = says["carter"]
+	story["carter_sex"] = carter_sex
+	story["carter_look"] = far.randi_range(1, 1 << 30)
+	var of_carter: Dictionary = _data["carter"]
+	for key: String in CARTER:
+		story["carter_" + key] = _said(str(_pick(far, of_carter[key])), says)
+	for key: String in CARTER_OFTEN:
+		story["carter_" + key] = _shuffled(far, of_carter[key]).map(tell)
+	for key: String in HERO_TO_CARTER:
+		story["hero_" + key] = _said(str(_pick(far, hero[key])), says)
 	for key: String in LOG:
 		story[key] = _said(str(_data["log"][key]), says)
 	return story

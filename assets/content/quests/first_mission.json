@@ -6,7 +6,7 @@
   "from": "npc",
   "start": "new",
   "places": ["home", "hunter", "ruins"],
-  "facts": ["hunter_asked", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "wand_found", "den_open", "pet_friend", "pet_home", "child_home"],
+  "facts": ["hunter_asked", "hunter_gave", "carter_asked", "carter_gave", "cart_free", "pack_down", "ruins_known", "reached_ruins", "guardian_beaten", "chest_opened", "wand_found", "den_open", "pet_friend", "pet_home", "child_home"],
   "stages": {
     "new": {},
     "asked": {},
@@ -91,11 +91,13 @@
         {"when": [{"fact": "pack_down"}, {"stage": "search"}, {"not": {"fact": ["ruins_known", "pet_friend"]}}], "goto": "way", "news": true},
         {"when": [{"fact": "pack_down"}], "goto": "after"},
         {"when": [{"fact": "hunter_asked"}], "goto": "again", "news": true},
+        {"when": [{"fact": "hunter_gave"}], "goto": "known", "news": true},
         {"when": [{"has": "bow"}], "goto": "hello_own", "news": true},
         {"goto": "hello", "news": true}
       ],
       "nodes": {
         "hello": {"lines": ["hunter_hello", "hunter_arm", "hunter_pack"], "choices": [{"say": "shoot", "do": [{"give": "bow"}, {"give": "arrows"}, {"fact": "hunter_asked"}], "goto": "bow"}, {"say": "not_yet", "goto": "later"}]},
+        "known": {"lines": ["hunter_own"], "choices": [{"say": "shoot_own", "do": [{"give": "arrows"}, {"fact": "hunter_asked"}], "goto": "ready"}, {"say": "not_yet", "goto": "later"}]},
         "hello_own": {"lines": ["hunter_hello", "hunter_arm", "hunter_own"], "choices": [{"say": "shoot_own", "do": [{"give": "arrows"}, {"fact": "hunter_asked"}], "goto": "ready"}, {"say": "not_yet", "goto": "later"}]},
         "bow": {"lines": ["hunter_bow"], "do": [{"start": "shooting"}]},
         "ready": {"lines": ["hunter_ready"], "do": [{"start": "shooting"}]},
@@ -103,6 +105,51 @@
         "later": {"lines": [{"next": "hunter_later"}]},
         "way": {"lines": ["hunter_heard", "hunter_way"], "do": [{"mark": "ruins"}]},
         "after": {"lines": [{"next": "hunter_after"}]}
+      }
+    },
+    "hunter_town": {
+      "speaker": "hunter",
+      "entries": [{"goto": "offer", "news": true}],
+      "nodes": {
+        "offer": {"lines": ["hunter_town"], "choices": [{"say": "take", "do": [{"give": "bow"}, {"give": "arrows"}, {"fact": "hunter_gave"}], "goto": "bow"}, {"say": "not_yet", "goto": "later"}]},
+        "bow": {"lines": ["hunter_town_bow"]},
+        "later": {"lines": ["hunter_town_later"]}
+      }
+    },
+    "carter": {
+      "speaker": "carter",
+      "entries": [
+        {"when": [{"fact": "cart_free"}], "goto": "after"},
+        {"when": [{"fact": "carter_asked"}], "goto": "again", "news": true},
+        {"when": [{"fact": "carter_gave"}], "goto": "known", "news": true},
+        {"when": [{"has": "magic"}], "goto": "hello_own", "news": true},
+        {"goto": "hello", "news": true}
+      ],
+      "nodes": {
+        "hello": {"lines": ["carter_hello", "carter_cart", "carter_wand"], "choices": [{"say": "melt", "do": [{"give": "willow_wand"}, {"fact": "carter_asked"}], "goto": "give"}, {"say": "not_yet", "goto": "later"}]},
+        "hello_own": {"lines": ["carter_hello", "carter_cart", "carter_own"], "choices": [{"say": "melt_own", "do": [{"fact": "carter_asked"}], "goto": "ready"}, {"say": "not_yet", "goto": "later"}]},
+        "known": {"lines": ["carter_own"], "choices": [{"say": "melt_own", "do": [{"fact": "carter_asked"}], "goto": "ready"}, {"say": "not_yet", "goto": "later"}]},
+        "give": {"lines": ["carter_give"]},
+        "ready": {"lines": ["carter_ready"]},
+        "again": {"lines": [{"next": "carter_again"}]},
+        "later": {"lines": [{"next": "carter_later"}]},
+        "after": {"lines": [{"next": "carter_after"}]}
+      }
+    },
+    "thawed": {
+      "speaker": "carter",
+      "entries": [{"goto": "thanks"}],
+      "nodes": {
+        "thanks": {"lines": ["carter_thawed", "carter_wait"], "do": [{"xp": 15}]}
+      }
+    },
+    "carter_town": {
+      "speaker": "carter",
+      "entries": [{"goto": "offer", "news": true}],
+      "nodes": {
+        "offer": {"lines": ["carter_town"], "choices": [{"say": "take", "do": [{"give": "willow_wand"}, {"fact": "carter_gave"}], "goto": "wand"}, {"say": "not_yet", "goto": "later"}]},
+        "wand": {"lines": ["carter_town_give"]},
+        "later": {"lines": ["carter_town_later"]}
       }
     },
     "shooting": {

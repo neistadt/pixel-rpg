@@ -295,6 +295,11 @@ func start_home() -> Homestead:
 		_home.find_camp(self)
 		if _folder != "":
 			_write(_own(HOME_FILE), _home.to_bytes())
+	if _home != null and not _home.knows_road and scenery.scenes.has("frozen_cart"):
+		var k := plan.roads.find(plan.road_to(plan.first_town(plan.people)))
+		_home.find_road_stops(self, roads()[k] if k >= 0 else PackedVector2Array())
+		if _folder != "":
+			_write(_own(HOME_FILE), _home.to_bytes())
 	if _home != null:
 		_home.arrange(home_kind, scenery, homes)
 	return _home

@@ -95,7 +95,7 @@ classDiagram
 | `{"fact": id}` | that happened |
 | `{"race": id}` | the hero is one |
 | `{"wears": "shield"}`, `"armor"` | has one on |
-| `{"has": "shield"}`, `"bow"` | owns one, worn or in the bag |
+| `{"has": "shield"}`, `"bow"`, `"magic"` | owns one (magic: a wand or staff), worn or in the bag |
 | `{"holds": "shield"}` | could block with it right now: on the arm, with a hand free; `"bow"`: has it in hand |
 | `{"knows": "name"}` | the people of this quest know the hero's name (also when the hero has none to tell) |
 | `{"left": key}` | not all lines of that list were told yet |
@@ -131,7 +131,7 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Its fight, its pet, the lesson, the hunter's camp, the ice on the den and the child who leads the hero home are code (`Rescue`, `Mission`, `HunterCamp`, `DenIce`, `MissionChild`).
+Its fight, its pet, the lesson, the hunter's camp, the ice on the den, the cart on the town road, those who come up to the hero in town and the child who leads the hero home are code (`Rescue`, `Mission`, `HunterCamp`, `DenIce`, `CartStop`, `TownCaller`, `MissionChild`).
 In `search` the first goal is the hunter, who marks the ruins; it is over as soon as they are known in any way (`ruins_known`). `Mission` also says where the neighbor stands.
 
 ## The way to the first big town

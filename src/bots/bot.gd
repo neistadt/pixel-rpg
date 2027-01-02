@@ -288,7 +288,7 @@ func _think(w: GameWorld) -> void:
 		doing = "fight"
 		_fight(w, foes[0], foes, moved)
 		return
-	if _is_with_neighbor(w) or _is_shooting_pack(w) or _is_with_pet(w):
+	if _is_with_neighbor(w) or _is_shooting_pack(w) or _is_freeing_cart(w) or _is_with_pet(w):
 		return
 	doing = _guide.aim
 	_let_go(w)
@@ -322,7 +322,7 @@ func _talk(w: GameWorld) -> void:
 	var n := w.mission.talk.ids.size()
 	if n > 1 and w.mission.talk.is_last() and _rng.randf() > FIRST_ANSWER:
 		_controls.stat = _rng.randi_range(1, n - 1)
-	if n > 0 and _is_searching(w) and w.mission.talk.who != "hunter":
+	if n > 0 and _is_searching(w) and w.mission.talk.who not in ["hunter", "carter"]:
 		# Heard it all.
 		_controls.stat = n - 1
 
@@ -341,7 +341,7 @@ func _is_with_neighbor(w: GameWorld) -> bool:
 		_want = to.normalized() * TURN if absf(w.player.aim.angle_to(to)) > 0.3 else Vector2.ZERO
 		return true
 	var near := w.mission.near(w)
-	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.hunter_has_news(w) or near == "sign" and _knows_sign:
+	if near in ["", "folk"] or near == "child" and w.mission.child.step == MissionChild.Step.HOME or near == "person" and not w.mission.has_news(w) or near == "hunter" and not w.mission.has_news_from(w, "hunter") or near == "carter" and (not w.mission.has_news_from(w, "carter") or w.mission.cart.is_asked(w)) or near == "sign" and _knows_sign:
 		return false
 	_knows_sign = _knows_sign or near == "sign"
 	_let_go(w)
@@ -373,6 +373,32 @@ func _is_shooting_pack(w: GameWorld) -> bool:
 	return true
 
 
+## Melts the ice on the carter's cart, having said so.
+func _is_freeing_cart(w: GameWorld) -> bool:
+	var cart := w.mission.cart
+	if not cart.is_asked(w) or cart.is_done or cart.at(w).distance_to(Vector2(w.player.x, w.player.y)) > CartStop.HEARS:
+		return false
+	doing = "lesson"
+	_let_go(w)
+	if cart.ice.target(w) != Vector2.INF:
+		_melt(w)
+	elif cart.ice.is_there(w):
+		return false
+	else:
+		# What the carter has to say about it.
+		_want = Vector2.ZERO
+		_steer(Vector2.ZERO)
+		_back_to_own(w)
+	return true
+
+
+## The fight goes on with what it knows.
+func _back_to_own(w: GameWorld) -> void:
+	if _for_wand != "":
+		w.gear.wear(w, _for_wand, true, w.gear.place_of(w.gear.magic_weapon().id) if w.gear.magic_weapon() != null else "")
+		_for_wand = ""
+
+
 ## Goes through the door of the den, lets the pet run into the shield, waits until it is a friend, and
 ## goes out again.
 func _is_with_pet(w: GameWorld) -> bool:
@@ -390,10 +416,7 @@ func _is_with_pet(w: GameWorld) -> bool:
 	if r.ice.is_there(w):
 		_melt(w)
 		return true
-	if _for_wand != "":
-		# The fight goes on with what it knows.
-		w.gear.wear(w, _for_wand, true, w.gear.place_of(w.gear.magic_weapon().id) if w.gear.magic_weapon() != null else "")
-		_for_wand = ""
+	_back_to_own(w)
 	var to := Vector2(r.x, r.y) - hero
 	# In and out in one line with the door.
 	var aside := Vector2(signf(door.x - hero.x), 0.0) if absf(hero.x - door.x) > 4.0 and absf(hero.y - door.y) > T else Vector2.ZERO

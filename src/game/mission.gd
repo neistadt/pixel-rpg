@@ -51,6 +51,8 @@ var rescue: Rescue = Rescue.new()
 var child: MissionChild = MissionChild.new()
 var recovery: Recovery = Recovery.new()
 var hunter: HunterCamp = HunterCamp.new()
+var cart: CartStop = CartStop.new()
+var caller: TownCaller = TownCaller.new()
 ## The neighbor is throwing things to block.
 var lesson: bool = false
 ## Throws blocked in this lesson, and in how long the next one comes.
@@ -84,6 +86,8 @@ func reset() -> void:
 	child.reset()
 	recovery.reset()
 	hunter.reset()
+	cart.reset()
+	caller.reset()
 	lesson = false
 	blocked = 0
 	_met = 0
@@ -98,6 +102,8 @@ func _has_happened(fact: String) -> bool:
 	match fact:
 		"pack_down":
 			return hunter.is_down
+		"cart_free":
+			return cart.ice.left <= 0.0
 		"ruins_known":
 			# In games from before there was a hunter they are marked already.
 			return quest.marked.has("ruins") or rescue.step > Rescue.Step.GUARDED
@@ -146,7 +152,7 @@ func child_at(w: GameWorld) -> Vector2:
 
 
 ## Who the hero could talk to right now, instead of swinging: "person", "child", "sign", "chest", "folk" (of a town,
-## see [Townsfolk]), "hunter" or "" for nobody.
+## see [Townsfolk]), "hunter", "carter" or "" for nobody.
 func near(w: GameWorld) -> String:
 	if talk != null or lesson or recovery.in_bed or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0 or w.is_dashing():
 		return ""
@@ -170,7 +176,10 @@ func _near_home(w: GameWorld) -> String:
 		what = "chest"
 	if what == "" and not hunter.waits and hunter.since == INF and at.distance_to(hunter.at(w)) < TALK_REACH:
 		what = "hunter"
-	return what
+	# Who is about to cast at the ice doesn't want another talk.
+	if what == "" and at.distance_to(cart.at(w)) < TALK_REACH and not (w.weapon.magic and cart.is_asked(w) and cart.ice.is_there(w)):
+		what = "carter"
+	return caller.who if caller.is_near(w) else "" if what == caller.who else what
 
 
 ## The neighbor has something new to say.
@@ -184,10 +193,49 @@ func has_news(w: GameWorld) -> bool:
 	return t != null and t.news
 
 
-## The hunter has.
-func hunter_has_news(w: GameWorld) -> bool:
-	var e := quest.entry(w, "hunter") if not hunter.waits else null
+## The hunter or the carter ([param who]) has.
+func has_news_from(w: GameWorld, who: String) -> bool:
+	if caller.is_it(who):
+		return not caller.is_done
+	var e := quest.entry(w, who) if who != "hunter" or not hunter.waits else null
 	return e != null and e.news
+
+
+## The ice there is: on the den, and on the cart by the road.
+func ices() -> Array[DenIce]:
+	return [rescue.ice, cart.ice]
+
+
+## Something that flies is at [param spot] (px on the map). True if ice stopped it.
+func ice_struck(w: GameWorld, spot: Vector2, element: String) -> bool:
+	return ices().any(func(i: DenIce) -> bool: return i.struck(w, spot, element))
+
+
+## A swing. True if it reached ice.
+func ice_swung(w: GameWorld, dir: Vector2, arc: float, reach: float) -> bool:
+	return ices().any(func(i: DenIce) -> bool: return i.swung(w, dir, arc, reach))
+
+
+## The ice a bolt goes for without an enemy around (px on the map), or INF.
+func ice_target(w: GameWorld) -> Vector2:
+	for i: DenIce in ices():
+		if i.target(w) != Vector2.INF:
+			return i.target(w)
+	return Vector2.INF
+
+
+## What the hero just got, or needs right here, and has in the bag, or "": each once per visit, see [method reminded].
+func bagged(w: GameWorld) -> String:
+	for i: DenIce in ices():
+		if not i.reminded and i.bagged(w) != "":
+			return i.bagged(w)
+	return caller.bagged(w)
+
+
+func reminded(w: GameWorld) -> void:
+	for i: DenIce in ices():
+		i.reminded = i.reminded or i.bagged(w) != ""
+	caller.reminded = caller.is_done
 
 
 ## The neighbor has a quest to give ("?").
@@ -217,7 +265,7 @@ func find(w: GameWorld, id: String) -> Quest.Site:
 	if id == "home":
 		return Quest.Site.new(_person_tile(home), "%s's %s" % [story["npc"], story["place"]])
 	if id == "hunter":
-		return Quest.Site.new(home.hunter, "%s's camp" % story["hunter"]) if home.has_camp() else null
+		return Quest.Site.new(hunter.tile(home), "%s's camp" % story["hunter"]) if hunter.tile(home) != Vector2i.MAX else null
 	return Quest.Site.new(home.arena(), str(story["ruins"]).trim_prefix("the "))
 
 
@@ -256,16 +304,18 @@ func start(w: GameWorld) -> bool:
 		face(w, Townsfolk.on_map(w, one.at))
 		quest.talk = w.townsfolk.speak(w, one)
 		return true
-	face(w, child_at(w) if who == "child" else hunter.at(w) if who == "hunter" else _spot(w, rescue.chest if who == "chest" else w.map.home.post))
+	face(w, child_at(w) if who == "child" else hunter.at(w) if who == "hunter" else cart.at(w) if who == "carter" else _spot(w, rescue.chest if who == "chest" else w.map.home.post))
 	if who == "sign":
 		w.note("sign", str(story["place"]))
 	elif who == "chest":
 		rescue.open_chest(w)
 	elif who == "hunter":
 		w.note("hunter", "met " + quest.stage)
+	elif who == "carter":
+		w.note("cart", "met " + quest.stage)
 	elif child.step == MissionChild.Step.WAITING:
 		w.note("child", "met")
-	quest.open(w, who)
+	quest.open(w, who + "_town" if caller.is_it(who) else who)
 	return true
 
 
@@ -300,7 +350,10 @@ func next(w: GameWorld) -> void:
 		trip.next(w)
 		return
 	var was_over := quest.is_over()
+	var id := quest.talk.id
 	quest.next(w)
+	if quest.talk == null and id.ends_with("_town"):
+		caller.heard(w)
 	_do_as_told(w)
 	if quest.is_over() and not was_over and _trip_entry(w) != null:
 		# In the same breath.
@@ -443,6 +496,8 @@ func barker_at(w: GameWorld) -> Vector2:
 		return Vector2(w.player.x, w.player.y)
 	if barker == "hunter":
 		return hunter.at(w)
+	if barker == "carter":
+		return cart.at(w)
 	return child_at(w) if barker == "child" else person_at(w)
 
 
@@ -461,6 +516,8 @@ func update(w: GameWorld, dt: float) -> void:
 		return
 	rescue.update(w, w.map.home, dt)
 	hunter.update(w, dt)
+	cart.update(w, dt)
+	caller.update(w, dt)
 	var far := from.distance_to(Vector2(w.player.x, w.player.y))
 	if lesson:
 		_update_lesson(w, dt)
@@ -497,6 +554,7 @@ func to_dict() -> Dictionary:
 	d["rescue"] = rescue.to_dict()
 	d["child"] = child.to_dict()
 	d["hunter"] = hunter.to_dict()
+	d["cart"] = cart.to_dict()
 	d["nursing"] = recovery.nursing
 	return d
 
@@ -511,6 +569,7 @@ func apply_dict(d: Dictionary) -> void:
 	rescue.apply_dict(d.get("rescue", {}))
 	child.apply_dict(d.get("child", {}), quest.stage not in ["", "new"])
 	hunter.apply_dict(d.get("hunter", {}))
+	cart.apply_dict(d.get("cart", {}))
 	recovery.nursing = bool(d.get("nursing", false))
 
 
@@ -532,6 +591,8 @@ func to_snapshot() -> Dictionary:
 	s["pet"] = rescue.to_snapshot()
 	s["kid"] = child.to_snapshot()
 	s["camp"] = hunter.to_snapshot()
+	s["carter"] = cart.to_snapshot()
+	s["caller"] = caller.to_snapshot()
 	s["recovery"] = recovery.to_data()
 	s["barker"] = barker
 	s["bark"] = [bark, bark_left, _bark_in, _spoke]
@@ -552,6 +613,8 @@ func apply_snapshot(s: Dictionary) -> void:
 	if s.has("kid"):
 		child.apply_snapshot(s["kid"])
 	hunter.apply_snapshot(s.get("camp", []))
+	cart.apply_snapshot(s.get("carter", []))
+	caller.apply_snapshot(s.get("caller", []))
 	recovery.apply_data(s.get("recovery", []))
 	barker = str(s.get("barker", "person"))
 	var mutters: Array = s["bark"]

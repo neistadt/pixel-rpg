@@ -178,7 +178,7 @@ static func _find_room(store: LandStore, p: Planned) -> Vector2i:
 	var level := _tier(store, p.level_with) if p.level_with != UNKNOWN else -1
 	for tile: Vector2i in p.spots:
 		var room := Rect2i(tile - Vector2i.ONE, Vector2i.ONE * 3)
-		if home != null and (home.yard_area().grow(2).intersects(room) or home.ruins_area().grow(2).intersects(room) or home.camp_area().grow(2).intersects(room) or home.is_road(tile) or home.post.distance_to(tile) < 8.0):
+		if home != null and (home.yard_area().grow(2).intersects(room) or home.ruins_area().grow(2).intersects(room) or home.places().any(func(one: Rect2i) -> bool: return one.grow(2).intersects(room)) or home.is_road(tile) or home.post.distance_to(tile) < 8.0):
 			continue
 		if cove != null and cove.at(tile) != Cove.NOTHING:
 			continue

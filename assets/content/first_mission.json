@@ -357,6 +357,24 @@
     "You want to know what took your ship. So do I. Bring {him} back, and I'll share everything I have."
   ],
   "hunter": {
+    "town": [
+      "You there. You came in by the coast road, and you carry no bow. I did that once. Look at this arm.",
+      "Wait. I watched you come in. You let everything out there get within reach of you. So did I, until something broke my arm.",
+      "A moment. You have no bow on you. I have one, and an arm that can't draw it."
+    ],
+    "town_bow": [
+      "Take it. The arrows too. What you can hit from far off can't hit you. Let go, and it finds its mark.",
+      "It's yours now. Don't wait until something stands in front of you. Shoot, step back, and shoot again."
+    ],
+    "town_later": [
+      "As you wish. I'll be around.",
+      "Then not. Think of this arm when you go back out there."
+    ],
+    "seeks": [
+      "You! Wait a moment.",
+      "Hold on, you with no bow.",
+      "Wait. I can't run with this arm."
+    ],
     "hello": [
       "You walk loudly. Everything between here and the coast has heard you. ...Sit by the fire. You're safe here.",
       "I saw you a long way off. I'd have come to meet you, but I don't walk far at the moment.",
@@ -583,6 +601,95 @@
     "There is a wand, too. Your fingers close around it, and for a moment a small flame stands at its tip.",
     "And something in a burnt glove: a wand of willow. Heat runs up your arm as you lift it."
   ],
+  "carter": {
+    "hello": [
+      "Stop a moment, please. Don't touch it. I did, and my fingers are still numb.",
+      "Another person. Good. I've been standing beside this cart since morning.",
+      "Careful, it's slippery there. All of this was road yesterday."
+    ],
+    "cart": [
+      "I slept beside my cart. When I woke up it was frozen to the ground. The night was warm. I don't understand it.",
+      "The ice came overnight. Only here, only on my cart. I've struck it with everything I have, and it closes again.",
+      "I've driven this road for eleven years. Never ice, not in winter either. And now this, in one night."
+    ],
+    "wand": [
+      "There's a wand under the seat. It was my mother's. In my hands it stays cold. Would you try it?",
+      "I carry a wand that I was to sell in town. They say there's fire in it. I can't wake it. Perhaps you can.",
+      "I have a wand. I bought it years ago, and it never did a thing for me. It needs somebody else, I think."
+    ],
+    "own": [
+      "That on your belt is a wand, or something like it. Can you make fire with it? My cart is still stuck fast.",
+      "You carry magic. I can tell, my mother did too. Would you try some fire on that ice?"
+    ],
+    "give": [
+      "Here. And keep it, whatever happens. It's getting warm. It never did that for me. Point it at the ice, and let go.",
+      "Look, it glows. It's yours, then. I mean that. Now turn to the ice, and let go."
+    ],
+    "ready": [
+      "Thank you. I'll stand over here. Fire, right at the ice.",
+      "Go ahead. Mind the grain on top. It's dry."
+    ],
+    "thawed": [
+      "It moved. The wheels moved. Thank you. I thought I'd have to leave it all here.",
+      "It's gone. Just water. I don't know what I would have done without you. Thank you."
+    ],
+    "wait": [
+      "My ox ran off when the ice came. It knows the way back to me. I'll wait here until it does. Go safely.",
+      "Now I only need my ox. I can hear its bell, over in the trees. You go on. This road takes you to town."
+    ],
+    "town": [
+      "Excuse me. Yes, you. My cart froze to the road, and I came here on foot to find somebody who can use this.",
+      "Wait, please. You have no fire on you, and out there you will need it. I know what I'm talking about.",
+      "You there. I've asked half the town to hold this wand for me. It stays cold for all of them. Would you?"
+    ],
+    "town_give": [
+      "It's getting warm. Do you feel that? Then it's yours. I want nothing for it. Point it, and let go.",
+      "There. Look at it glow. Keep it. It was never mine, it seems. There's fire in it. Point it at what means you harm."
+    ],
+    "town_later": [
+      "I understand. I'll ask around a little more.",
+      "Then not. I'll be in town for a while."
+    ],
+    "later": [
+      "I'm not going anywhere. That's the trouble.",
+      "As you wish. If you change your mind, I'll be here."
+    ],
+    "again": [
+      "It's still frozen fast. The wand, when you're ready.",
+      "You have the wand. Turn to the ice, and let go."
+    ],
+    "bag": [
+      "The wand is in your bag. You have to hold it.",
+      "Take the wand out of your bag first."
+    ],
+    "swap": [
+      "Not with that. Take the wand in your hand.",
+      "The wand. It needs heat, not force."
+    ],
+    "cast": [
+      "Point it at the ice, and let go.",
+      "Fire. Right at the ice."
+    ],
+    "chips": [
+      "That's what I did, too. Look, the cracks are closing.",
+      "No use. It grows back. It needs heat."
+    ],
+    "after": [
+      "I can still hear that bell. It'll come back.",
+      "I owe you. If you need grain one day, ask for {carter}.",
+      "Keep that fire close. The road is long."
+    ],
+    "barks": [
+      "Hello! Over here, by the cart!",
+      "You there! Can you help me?",
+      "Please, a moment!"
+    ],
+    "seeks": [
+      "Wait, please!",
+      "You there! A moment!",
+      "Excuse me!"
+    ]
+  },
   "ice": {
     "met": ["The gate is frozen shut. But it isn't cold out here.", "Ice, as thick as my arm. On this one gate, and nowhere else."],
     "chips": ["It only chips. The cracks are closing again.", "Steel won't do it. The ice grows back.", "That's no use. It needs heat, not force."],
@@ -661,6 +768,19 @@
       "Give me the bow. I'll get it down.",
       "I'll try it.",
       "I'll shoot it down for you."
+    ],
+    "take": [
+      "Thank you. I'll carry it.",
+      "I'll take it.",
+      "If you're sure. Thank you."
+    ],
+    "melt": [
+      "Give it to me. I'll try.",
+      "I'll try it on the ice."
+    ],
+    "melt_own": [
+      "Stand back. I'll melt it.",
+      "I'll try it."
     ],
     "shoot_own": [
       "I'll get it down.",
