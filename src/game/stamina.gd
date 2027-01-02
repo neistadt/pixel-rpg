@@ -1,8 +1,8 @@
 class_name Stamina
 extends RefCounted
-## The hero's stamina: shield blocks and charging attacks spend it, plain attacks don't.
+## The hero's stamina: shield blocks, charging attacks and dashes spend it, plain attacks don't.
 ## It refills after a short pause with nothing spent. Running dry makes the hero tired:
-## slower, no shield and no charging, and a longer pause before it starts refilling.
+## slower, no shield, no charging and no dashing, and a longer pause before it starts refilling.
 ## Tired lasts until stamina is back to TUNE "Tired until" (a share of the bar).
 
 const MAX := 100.0

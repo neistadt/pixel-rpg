@@ -168,7 +168,7 @@ var provisions: Provisions = Provisions.new()
 ## All quests, and the one that is tracked.
 var quests: QuestLog = QuestLog.new([mission.quest, mission.trip, mission.errand])
 var arrows_equipped: bool = true
-## Shield blocks and charging spend it; running dry makes the hero tired (see [Stamina]).
+## Shield blocks, charging and dashes spend it; running dry makes the hero tired (see [Stamina]).
 var stamina: Stamina = Stamina.new()
 ## The hero's level and XP (see [Leveling]).
 var leveling: Leveling = Leveling.new()
@@ -682,11 +682,18 @@ func is_dashing() -> bool:
 	return player.dash_timer > 0.0
 
 
+## Out of breath the hero can't dash until they have recovered.
+func too_tired_to_dash() -> bool:
+	return stamina.tired and _tuning.stamina_enabled and _tuning.stamina_tired_no_dash
+
+
 ## Dashes along [param dir] (world, y up). A [param strike] hits what it passes through
-## and, with auto-aim, bends toward an enemy near that direction. False while on cooldown.
+## and, with auto-aim, bends toward an enemy near that direction. It costs stamina. False while on cooldown or too tired.
 func dash(dir: Vector2, strike: bool) -> bool:
 	var p := player
 	if swim.active or mission.child.is_calling or mission.recovery.in_bed or p.dash_cooldown > 0.0 or dir.length() < 0.01:
+		return false
+	if too_tired_to_dash():
 		return false
 	var d := dir.normalized()
 	if strike and _tuning.auto_aim:
@@ -700,6 +707,7 @@ func dash(dir: Vector2, strike: bool) -> bool:
 	p.dash_cooldown = _tuning.dash_time + _tuning.dash_cooldown
 	p.dash_strike = strike
 	note("attack" if strike else "dash", "dash strike" if strike else "")
+	spend_stamina(_tuning.stamina_dash_cost, "dash")
 	p.stagger = 0.0
 	skills.dashed(self)
 	sound("dash")

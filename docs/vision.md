@@ -667,7 +667,7 @@ truth; propose changes via PR, don't silently diverge.
   holding it charges through the weapon's levels (sword: wide swing, spin, shockwave) and
   releasing fires that move; swiping off ATK dash-attacks that way (auto-aim bends it toward
   a nearby enemy); two quick taps with the steering thumb dash where you steer. Dashes
-  can't be hurt mid-dash and share a cooldown.
+  can't be hurt mid-dash, share a cooldown and cost stamina.
 - Skills (later) are tied to the hero's class and run on cooldowns that progression shortens.
   Auto-aim stays the default so the controls never feel like a barrier.
 - Gear screen (GEAR button, dev-only): lists each slot (head, body, hands, feet: empty for now;
@@ -765,9 +765,10 @@ truth; propose changes via PR, don't silently diverge.
   old rule, only above the aggression speed) and "Touch knockback".
 - Stamina (Dec 18, David): a bar under the health bar (top left, HP shown inside it). Every
   shield block and every charge-up spend it (charging drains per second held, so longer
-  charges cost more; a bow's draw counts); plain swings are free. It refills after a short
+  charges cost more; a bow's draw counts), and so does every dash (David and Levi, Jan 2: stamina didn't hold
+  anybody back; 25 of 100, and it refills at 25 a second instead of 40); plain swings are free. It refills after a short
   pause with nothing spent. Running dry makes the hero tired: sweat drops and panting, slower
-  movement, the shield swung out to the side (blocks nothing), no charging, and a longer
+  movement, the shield swung out to the side (blocks nothing), no charging, no dashing (TUNE toggle), and a longer
   pause before refilling; tired lasts until the bar is back to "Tired until" (full by
   default). All numbers are TUNE "Stamina" sliders (`src/game/stamina.gd`); open question
   toggle: running dry mid-charge releases the move reached (on) or fizzles.
