@@ -2824,10 +2824,14 @@ func _draw_ox(at: Vector2) -> void:
 		_ox_look.draw(self, _world, 0.0)
 		_draw_rings(Vector2(roundf(at.x), roundf(-at.y)), true, _world.map.is_mire(floori(at.x / GridPhysics.TILE), floori(at.y / GridPhysics.TILE)), size.x * 0.4)
 		return
-	var g := _world.map.ground_at(floori(at.x / GridPhysics.TILE), floori((feet + 2.0) / GridPhysics.TILE))
-	var wet := maxf(2.0, roundf(g.hides * size.y * 0.7)) if g != null and (g.wade or g.mire) else 0.0
+	var row := floori((feet + 2.0) / GridPhysics.TILE)
+	var g := _world.map.ground_at(floori(at.x / GridPhysics.TILE), row)
+	var soft := g != null and (g.wade or g.mire)
+	var wet := 0.0
+	if soft:
+		wet = roundf(maxf(2.0, g.hides * size.y * 0.7) * _sunk(_world.map, g, at.x - size.x / 2.0, at.x + size.x / 2.0, row))
 	_ox_look.draw(self, _world, wet)
-	if wet == 0.0:
+	if not soft:
 		_draw_cover(at.x, feet, size.x, size.y)
 	_cover_with_fort(at.x, feet, size.x + 2.0, size.y + 2.0)
 
