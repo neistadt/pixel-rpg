@@ -125,6 +125,9 @@ var _white_textures: Dictionary = {}
 var _outlines: Dictionary = {}
 ## Animal id -> how many pictures it has of each name (see [AnimalLook]).
 var _frames: Dictionary = {}
+## While somebody in the water is drawn: a bridge hides what of them is under it, or they fade away in front of it.
+var _under_bridge: bool = false
+var _bridge_fade: float = 1.0
 ## Sprite key -> its most common bright color, for the droplets of a death pop.
 var _body_colors: Dictionary = {}
 var _status_fx: StatusFx = StatusFx.new(self)
@@ -3082,22 +3085,76 @@ func _draw_swimmer(p: Actors.Player, origin: Vector2, s: float) -> void:
 	# Draw space: y down.
 	var line := -floorf(p.y - 2.0)
 	var x := floorf(p.x)
+	_find_bridge(line)
 	_draw_rings(Vector2(x, line), above > 0.0, swim.in_mud)
 	var rect := Rect2(x - floorf(w / 2.0), line - above, w, above)
 	var under := minf(6.0, h - above)
-	if PaperDoll.faces_left(p.aim):
-		draw_set_transform(Vector2(origin.x + 2.0 * (rect.position.x + w / 2.0) * s, origin.y), 0.0, Vector2(-s, s))
+	var left := PaperDoll.faces_left(p.aim)
 	if not swim.in_mud:
-		draw_texture_rect_region(tex, Rect2(rect.position.x, line, w, under), Rect2(0.0, above, w, under), Color(0.45, 0.7, 1.0, 0.3))
+		_draw_in_water(tex, Rect2(rect.position.x, line, w, under), above, left, Color(0.45, 0.7, 1.0, 0.3))
 	if above > 0.0:
-		draw_texture_rect_region(tex, rect, Rect2(0.0, 0.0, w, above))
-	draw_set_transform(origin, 0.0, Vector2(s, s))
+		_draw_in_water(tex, rect, 0.0, left, Color.WHITE)
 	if swim.drowning >= 0.0:
 		if swim.drowning < 1.0:
 			_draw_waving_arms(Vector2(x, line), swim.drowning)
 		_draw_bubbles(Vector2(x, line), swim.drowning)
 	else:
 		_draw_strokes(p, Vector2(x, line))
+	_under_bridge = false
+	_bridge_fade = 1.0
+
+
+## Before drawing somebody in the water whose waterline is at [param line] (draw space, y down): what of them a bridge hides.
+## The side of it one looks at hangs down in front of the tile below it, so coming from there they are in front of it, and
+## fade away as they go under.
+func _find_bridge(line: float) -> void:
+	const T := float(GridPhysics.TILE)
+	_under_bridge = false
+	_bridge_fade = 1.0
+	if _world.map.decks.is_empty() or _world.swim.in_mud:
+		return
+	var at := Vector2i(floori(_world.player.x / T), floori(_world.player.y / T))
+	var ahead := _world.map.deck_at(at.x, at.y + 1)
+	if _world.map.is_deck(at.x, at.y) or not _world.map.is_deck(at.x, at.y + 1) or ahead & DungeonMap.DECK_EW == 0:
+		_under_bridge = true
+		return
+	var before := line + (at.y + 1) * T - GroundBaker.DECK_HIGH
+	_bridge_fade = clampf(before / 4.0, 0.0, 1.0)
+
+
+## Is the bridge over that spot (draw space, y down)?
+func _bridge_hides(at: Vector2) -> bool:
+	if not _under_bridge:
+		return false
+	var c := Vector2i(floori(at.x / GridPhysics.TILE), floori(-(at.y + 0.5) / GridPhysics.TILE))
+	if _world.map.is_deck(c.x, c.y):
+		return true
+	return _world.map.is_deck(c.x, c.y + 1) and _world.map.deck_at(c.x, c.y + 1) & DungeonMap.DECK_EW > 0 and at.y + (c.y + 1) * GridPhysics.TILE < GroundBaker.DECK_HIGH
+
+
+## A dot or box of somebody in the water, unless a bridge hides it.
+func _draw_wet(r: Rect2, color: Color) -> void:
+	if not _bridge_hides(r.position):
+		draw_rect(r, Color(color, color.a * _bridge_fade))
+
+
+## The rows from [param from] of [param tex] at [param to] (draw space), but for what a bridge hides.
+func _draw_in_water(tex: Texture2D, to: Rect2, from: float, flipped: bool, color: Color) -> void:
+	const T := float(GridPhysics.TILE)
+	var tint := Color(color, color.a * _bridge_fade)
+	var y := to.position.y
+	while y < to.end.y:
+		# A piece for every tile (a dot high where the side of a bridge ends within one).
+		var low := minf(to.end.y, y + 1.0) if _under_bridge else to.end.y
+		var x := to.position.x
+		while x < to.end.x:
+			var right := minf(to.end.x, (floorf(x / T) + 1.0) * T) if _under_bridge else to.end.x
+			if not _bridge_hides(Vector2(x, y)):
+				var size := Vector2(right - x, low - y)
+				var src := Rect2(to.end.x - right if flipped else x - to.position.x, from + y - to.position.y, size.x, size.y)
+				draw_texture_rect_region(tex, Rect2(x, y, -size.x if flipped else size.x, size.y), src, tint)
+			x = right
+		y = low
 
 
 ## Two rings spreading from the waterline at [param at] (draw space), and foam along it.
@@ -3107,13 +3164,13 @@ func _draw_rings(at: Vector2, foam: bool, mud: bool, half: float = 6.0) -> void:
 		_draw_ring(at, half + 2.0 + k * (4.0 if mud else 9.0), 0.55 * (1.0 - k), MudLook.LIGHT if mud else c_white)
 	if mud:
 		# It closes around them in a thick rim.
-		draw_rect(Rect2(at.x - half - 2.0, at.y, half * 2.0 + 4.0, 2.0), MudLook.DARK)
-		draw_rect(Rect2(at.x - half - 1.0, at.y, half * 2.0 + 2.0, 1.0), MudLook.MIDDLE)
+		_draw_wet(Rect2(at.x - half - 2.0, at.y, half * 2.0 + 4.0, 2.0), MudLook.DARK)
+		_draw_wet(Rect2(at.x - half - 1.0, at.y, half * 2.0 + 2.0, 1.0), MudLook.MIDDLE)
 		return
 	if foam:
 		for k: int in int(half * 2.0) + 1:
 			if (k + int(_world.time * 6.0)) % 4 != 0:
-				draw_rect(Rect2(at.x - floorf(half) + k, at.y, 1.0, 1.0), Color(c_white, 0.75))
+				_draw_wet(Rect2(at.x - floorf(half) + k, at.y, 1.0, 1.0), Color(c_white, 0.75))
 
 
 ## A flat pixel ring on the water, [param r] wide to each side.
@@ -3124,7 +3181,7 @@ func _draw_ring(at: Vector2, r: float, alpha: float, color: Color = c_white) -> 
 		var a := TAU * i / steps
 		var pt := (at + Vector2(cos(a) * r, sin(a) * r * 0.45)).floor()
 		if pt != last:
-			draw_rect(Rect2(pt, Vector2.ONE), Color(color, alpha))
+			_draw_wet(Rect2(pt, Vector2.ONE), Color(color, alpha))
 		last = pt
 
 
@@ -3147,13 +3204,13 @@ func _draw_strokes(p: Actors.Player, at: Vector2) -> void:
 			# The hand goes in: a few drops.
 			var hit := (at + out + dir * 9.0).floor()
 			for d: Vector2 in [Vector2(-2, -1), Vector2(2, -1), Vector2(0, -3)]:
-				draw_rect(Rect2(hit + d * (1.0 + (k - Swimming.HAND_IN) * 5.0), Vector2.ONE), MudLook.LIGHT if _world.swim.in_mud else Color(c_white, 0.9))
+				_draw_wet(Rect2(hit + d * (1.0 + (k - Swimming.HAND_IN) * 5.0), Vector2.ONE), MudLook.LIGHT if _world.swim.in_mud else Color(c_white, 0.9))
 
 
 func _draw_hand(at: Vector2, size: float) -> void:
 	var c := at.floor()
-	draw_rect(Rect2(c - Vector2(2.0, 2.0), Vector2(size + 2.0, 4.0)), _hero.outline)
-	draw_rect(Rect2(c - Vector2(1.0, 1.0), Vector2(size, 2.0)), _hero.skin_light)
+	_draw_wet(Rect2(c - Vector2(2.0, 2.0), Vector2(size + 2.0, 4.0)), _hero.outline)
+	_draw_wet(Rect2(c - Vector2(1.0, 1.0), Vector2(size, 2.0)), _hero.skin_light)
 
 
 ## Both arms up out of the water, waving, sinking with the hero.
@@ -3166,9 +3223,9 @@ func _draw_waving_arms(at: Vector2, d: float) -> void:
 			for y: int in int(height):
 				var x := at.x + out * 10.0 - 1.0 + roundf(wave * y / 11.0)
 				if pass_i == 0:
-					draw_rect(Rect2(x - 1.0, at.y - y - 2.0, 4.0, 2.0), _hero.outline)
+					_draw_wet(Rect2(x - 1.0, at.y - y - 2.0, 4.0, 2.0), _hero.outline)
 				else:
-					draw_rect(Rect2(x, at.y - y - 1.0, 2.0, 1.0), _hero.sleeve if y < 4 else _hero.skin_light)
+					_draw_wet(Rect2(x, at.y - y - 1.0, 2.0, 1.0), _hero.sleeve if y < 4 else _hero.skin_light)
 
 
 ## Bubbles rising over where the hero went under, each popping after a moment.
@@ -3182,16 +3239,16 @@ func _draw_bubbles(at: Vector2, d: float) -> void:
 		if age > 0.42:
 			# Popped: four specks.
 			for o: Vector2 in [Vector2(-3, 0), Vector2(3, 0), Vector2(0, -3), Vector2(0, 3)]:
-				draw_rect(Rect2(c + o, Vector2.ONE), Color(c_white, 0.8))
+				_draw_wet(Rect2(c + o, Vector2.ONE), Color(c_white, 0.8))
 			continue
 		var r := 2.0 if big else 1.0
-		draw_rect(Rect2(c + Vector2(-r, -r), Vector2.ONE * (r * 2.0 + 1.0)), Color(c_ice, 0.45))
+		_draw_wet(Rect2(c + Vector2(-r, -r), Vector2.ONE * (r * 2.0 + 1.0)), Color(c_ice, 0.45))
 		for k: int in int(r * 2.0 + 1.0) if big else 0:
-			draw_rect(Rect2(c + Vector2(-r + k, -r - 1.0), Vector2.ONE), c_white)
-			draw_rect(Rect2(c + Vector2(-r + k, r + 1.0), Vector2.ONE), c_white)
-			draw_rect(Rect2(c + Vector2(-r - 1.0, -r + k), Vector2.ONE), c_white)
-			draw_rect(Rect2(c + Vector2(r + 1.0, -r + k), Vector2.ONE), c_white)
-		draw_rect(Rect2(c + Vector2(-r, -r), Vector2.ONE), c_white)
+			_draw_wet(Rect2(c + Vector2(-r + k, -r - 1.0), Vector2.ONE), c_white)
+			_draw_wet(Rect2(c + Vector2(-r + k, r + 1.0), Vector2.ONE), c_white)
+			_draw_wet(Rect2(c + Vector2(-r - 1.0, -r + k), Vector2.ONE), c_white)
+			_draw_wet(Rect2(c + Vector2(r + 1.0, -r + k), Vector2.ONE), c_white)
+		_draw_wet(Rect2(c + Vector2(-r, -r), Vector2.ONE), c_white)
 
 
 ## Hopping into the water or out of it: a ring and drops flying up.
@@ -5544,6 +5601,8 @@ func _stage_land() -> void:
 			return
 		var at := int(what)
 		warp_to(plan.tile_of(plan.cell_at(road[at])) if at < road.size() else plan.site_of(town).get_center())
+	elif pose.begins_with("land_bridge_swim="):
+		_stage_under_bridge(pose.get_slice("=", 1).split_floats(","))
 	elif pose.begins_with("land_bridge") and _smoke_frames == 60:
 		tuning().enemy_count = 0
 		var over := _world.land.store.bridges()
@@ -6588,6 +6647,32 @@ func _near_branches() -> Array[Vector2i]:
 	return out
 
 
+## Screenshots of the hero swimming by a bridge, "land_bridge_swim=0,-6": the first one, 6 px before its side (from the west
+## or from below; 0 = at the side, more = under it). One more number, 1: of those that lead north and south.
+func _stage_under_bridge(at: PackedFloat64Array) -> void:
+	tuning().enemy_count = 0
+	tuning().show_debug_overlay = false
+	if _smoke_frames < 60 or _world.land == null or _world.land.store == null:
+		return
+	shot_ready = _smoke_frames > 400 and not _world.land.loading
+	var whole := _world.land.store.bridges().filter(func(b: LandMaker.Bridge) -> bool: return _world.land.store.road_wear().state_of(b) == RoadWear.WHOLE and b.ew == (at.size() < 3))
+	var bridge: LandMaker.Bridge = whole[int(at[0]) % whole.size()]
+	if _smoke_frames == 60:
+		warp_to(bridge.deck.get_center())
+	elif _smoke_frames > 60 and _world.map.windowed and not _world.land.loading:
+		var t := float(GridPhysics.TILE)
+		var side := Vector2(bridge.deck.position - _world.map.origin) * t
+		var half := Vector2(bridge.deck.size) * t / 2.0
+		var p := _world.player
+		p.x = side.x + (half.x if bridge.ew else at[1])
+		p.y = side.y + (at[1] if bridge.ew else half.y)
+		p.aim = Vector2(0.0, 1.0) if bridge.ew else Vector2(1.0, 0.0)
+		p.invulnerable = 0.0
+		_world.swim.active = true
+		_world.stamina.value = 100.0
+		_world.enemies.clear()
+
+
 ## Screenshots of animals around the hero at the start of the larger world, "land_animals=<who>":
 ## "calm" (the shy ones), "wary" (warning the hero off), "fierce" (attacking), "marks" (yellow "!" on the right, red on the left) or "run" (all the
 ## four-legged ones at a run, each a bit further on in its stride).
@@ -7615,6 +7700,8 @@ func _wet_rows(pet: Rescue) -> float:
 
 ## The neighbor's pet: in the grass and shallow water like any animal, with rings around it where it swims.
 func _cover_pet(pet: Rescue) -> void:
+	if pet.is_under_bridge(_world):
+		return
 	var size := _pet_look.size(_world)
 	if pet.swims(_world):
 		var mud := _world.map.is_mire(floori(pet.x / GridPhysics.TILE), floori(pet.y / GridPhysics.TILE))

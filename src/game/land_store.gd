@@ -170,8 +170,8 @@ func chunk(at: Vector2i) -> LandChunk:
 
 
 ## See [method LandMaker.lay_roads].
-func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> void:
-	_maker.lay_roads(area, ground, solid, trees)
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> PackedByteArray:
+	return _maker.lay_roads(area, ground, solid, trees)
 
 
 ## See [method LandMaker.has_road_by].

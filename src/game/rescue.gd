@@ -76,6 +76,8 @@ var _met_boss: bool = false
 var _fell: Vector2 = Vector2.ZERO
 var _flown: float = POP
 var _swims: bool = false
+## It was in the water before it came to the bridge it is at.
+var _from_water: bool = false
 ## What keeps the gate shut besides its lock, and whether the wand was in the chest.
 var ice := DenIce.new()
 var gave_wand: bool = false
@@ -341,6 +343,10 @@ func _update_pet(w: GameWorld, home: Homestead, dt: float) -> void:
 		_stay_home(w, home, dt)
 	else:
 		_follow(w, home, hero, dt)
+	var c := Vector2i(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+	if not w.map.is_deck(c.x, c.y):
+		var g := w.map.ground_at(c.x, c.y)
+		_from_water = g != null and (g.wade or g.swim) and w.map.deck_at(c.x, c.y) == 0
 	if swims(w) != _swims:
 		_swims = not _swims
 		w.swim.splashes.append(Vector3(x, y, 0.0))
@@ -349,7 +355,12 @@ func _update_pet(w: GameWorld, home: Homestead, dt: float) -> void:
 
 ## In deep water or deep mud, with only head and back above it.
 func swims(w: GameWorld) -> bool:
-	return w.map.is_swim(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+	return is_under_bridge(w) or w.map.is_swim(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
+
+
+## Followed the hero under a bridge, not onto it.
+func is_under_bridge(w: GameWorld) -> bool:
+	return _from_water and w.map.is_deck(floori(x / GridPhysics.TILE), floori(y / GridPhysics.TILE))
 
 
 func _put(at: Vector2) -> void:

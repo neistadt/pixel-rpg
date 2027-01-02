@@ -313,7 +313,8 @@ truth; propose changes via PR, don't silently diverge.
     off from those there are (`PeoplePlanner.join_towns`; worlds from before get the missing ones when they are opened, stored in
     their plan). A road has its own ground, laid over the land in play (`LandMaker.lay_roads`). Over a river goes a bridge, straight
     from bank to bank (`LandMaker.bridges`, ground `bridge_*`), raised over it with a ramp on land at each end and no waves over it (David,
-    Dec 26; only a look, `GroundBaker._raise_bridge`). Where a waypoint is on a road, the road goes around it on all sides. Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
+    Dec 26; `GroundBaker._raise_bridge`). One gets onto it at its ends only (David, Jan 2): its sides stop everybody (`DungeonMap.decks`,
+    `has_rail`), the hero can hop off them, never back up, and swims under it, hidden by it; from where they can stand they duck under it. Where a waypoint is on a road, the road goes around it on all sides. Signposts (`RoadSigns`, `RoadNet`) stand where roads meet, with a line
     for each way: what one comes to first (a town, or a dungeon or fort close to the road) and the direction; also along the way
     and beside those dungeons and forts. The player's map draws the roads the hero has seen.
   - Roads reflect whose land they are in (David, Dec 26). The towns of each people are joined first, on roads that never touch

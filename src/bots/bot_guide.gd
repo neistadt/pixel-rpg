@@ -405,7 +405,7 @@ static func search(map: DungeonMap, from: Vector2i, to: Vector2i, most: int = 60
 			var c := Vector2i(i % w + d.x, i / w + d.y)
 			var j := c.y * w + c.x
 			# Out of a house or fort, but never into one.
-			if not came.has(j) and not map.is_solid(c.x, c.y) and (not _in_fort(map, c) or _in_fort(map, Vector2i(i % w, i / w))):
+			if not came.has(j) and not map.is_solid(c.x, c.y) and not map.has_rail(c - d, c) and (not _in_fort(map, c) or _in_fort(map, Vector2i(i % w, i / w))):
 				came[j] = i
 				queue.append(j)
 	return PackedVector2Array()
@@ -491,7 +491,7 @@ func _known_ground(w: GameWorld, from: Vector2i, most: int) -> Dictionary:
 			var j := c.y * width + c.x
 			if came.has(j) or map.is_solid(c.x, c.y) or w.chart.state_at(c.x, c.y) != WorldChart.SEEN or map.zone_at(c.x, c.y) != DungeonMap.ZONE_OUTDOORS:
 				continue
-			if _in_fort(map, c):
+			if _in_fort(map, c) or map.has_rail(c - d, c):
 				continue
 			came[j] = i
 			queue.append(j)

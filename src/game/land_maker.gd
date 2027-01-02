@@ -1004,8 +1004,8 @@ func _mark_road(d: Draft, pieces: PackedVector2Array, over: Array) -> void:
 
 ## Lays the roads over the finished land of [param area] (tiles; cells row by row): that isn't stored, so
 ## roads look the same in worlds from before. Not through water, over stairs or into a town, but with bridges.
-## No tree of [param trees] is left standing on them.
-func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> void:
+## No tree of [param trees] is left standing on them. Returns [member DungeonMap.decks], empty without bridges.
+func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, trees: PackedByteArray) -> PackedByteArray:
 	var grounds := _terrain.ground_ids()
 	var half := _world.territories.road / 2.0
 	for chunk: Vector2i in _chunks_in(Rect2i(area.position, area.size - Vector2i.ONE)):
@@ -1023,8 +1023,11 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 					if _is_on(Vector2i(x, y), pieces[k], pieces[k + 1], half):
 						ground[i] = grounds.get(wear.ground_at(Vector2i(x, y)), ground[i])
 						trees[i] = 0
+	var decks := PackedByteArray()
 	for b: Bridge in bridges:
 		var deck := b.whole().intersection(area)
+		if deck.has_area() and decks.is_empty():
+			decks.resize(ground.size())
 		for y: int in range(deck.position.y, deck.end.y):
 			for x: int in range(deck.position.x, deck.end.x):
 				var i := (y - area.position.y) * area.size.x + x - area.position.x
@@ -1032,10 +1035,15 @@ func lay_roads(area: Rect2i, ground: PackedByteArray, solid: PackedByteArray, tr
 				if wet and b.deck.has_point(Vector2i(x, y)) or solid[i] == 0 and can_pave(_terrain.grounds[ground[i]]):
 					trees[i] = 0
 					var piece := wear.bridge_at(b, Vector2i(x, y))
+					decks[i] = DungeonMap.DECK_EW if b.ew else DungeonMap.DECK_NS
 					if piece == "":
+						decks[i] |= DungeonMap.DECK_GAP
 						continue
+					if wet:
+						decks[i] |= DungeonMap.DECK_WET
 					ground[i] = grounds[piece]
 					solid[i] = 0
+	return decks
 
 
 ## Does a road lead by closer than [param reach] tiles to [param tile]?
