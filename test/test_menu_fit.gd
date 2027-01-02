@@ -146,3 +146,31 @@ func test_points_can_be_taken_back_until_the_screen_is_closed() -> void:
 	book.page()._choose("take")
 	eq(w.stats.points("health"), 1, "kept")
 	book.free()
+
+
+func test_the_spells_are_between_what_is_worn() -> void:
+	for wide: bool in [false, true]:
+		var cell := InventoryView.PLACE_W_SIDEWAYS if wide else InventoryView.PLACE_W
+		# The columns without places around the hero.
+		var free := Vector2(2.0 * cell, 4.0 * cell) if wide else Vector2(cell, 4.0 * cell)
+		for many: int in [2, 4]:
+			var row := InventoryView.spell_row(many, wide)
+			eq(row.size(), many, "one each")
+			check(row[0].position.x >= free.x and row[-1].end.x <= free.y, "wide %s, %d: %s to %s" % [wide, many, row[0], row[-1]])
+			for i: int in many - 1:
+				check(row[i].end.x <= row[i + 1].position.x, "apart")
+
+
+func test_a_spell_under_the_hero_opens_its_slot() -> void:
+	var w := _world()
+	var bag := InventoryView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
+	bag.begin(w)
+	var wanted: Array[int] = []
+	bag.spells_wanted.connect(func(slot: int) -> void: wanted.append(slot))
+	bag._choose("slot:2")
+	eq(wanted, [2] as Array[int], "the third")
+	var spells := SpellsView.new(PixelAssets.parse_font(asset("ui/font5x7.json")))
+	spells.show_for(w, -1.0, 2)
+	eq(spells._picked, 2, "is the one to fill")
+	bag.free()
+	spells.free()

@@ -18,11 +18,11 @@ var _inward: float = -1.0
 var _picked: int = 0
 
 
-## [param inward]: which way the middle of the screen is from the attack button (-1 left, 1 right).
-func show_for(world: GameWorld, inward: float) -> void:
+## [param inward]: which way the middle of the screen is from the attack button (-1 left, 1 right). [param slot]: the one touched.
+func show_for(world: GameWorld, inward: float, slot: int = 0) -> void:
 	_world = world
 	_inward = inward
-	_picked = 0
+	_picked = slot
 	_open()
 
 

@@ -701,7 +701,8 @@ truth; propose changes via PR, don't silently diverge.
   only (TUNE). Spells aim by themselves and are data (`assets/content/spells.json`, rules in `src/game/magic.gd`): Fire
   Bolt bursts and burns, Lightning jumps between enemies, Frost Ring freezes those around, and a Ward takes a set number
   of hits (TUNE, 3) before it shatters (David). Everybody has Fire Bolt, the others are learned in the magic tree ("Skill trees"); what is in the slots is picked on
-  the Spells screen, behind Spell Wheel in the magic tree, once they have a staff or a wand. Those can't be found yet: TUNE
+  the Spells screen. With a staff or wand on, the slots are under the hero in the inventory, and a tap on one opens that screen (David, Jan 2);
+  it is behind Spell Wheel in the magic tree too. Staffs can't be found yet: TUNE
   "Magic" hands them out. Spells cost mana, which comes back by itself: a blue bar right under the health, only with a
   staff or wand in hand, so that nobody takes it for stamina. It comes back slowly (TUNE, 1.5 of 100 a second); in a fight
   enemies drop blue bottles with 25 of it, 3 times as often as hearts (TUNE) and oftener the less is left (David, Dec 31). TUNE has a cooldown per spell instead.
