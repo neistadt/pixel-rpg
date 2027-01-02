@@ -1,10 +1,18 @@
 class_name HeroStats
 extends RefCounted
 ## The points the hero gets for each level (TUNE Levels says how many) and what they went into:
-## health, stamina, speed, damage, critical hits, blocking. What a point does is data
+## the body (health, stamina, mana, speed) and fighting (melee, ranged, magic, critical hits). What a point does is data
 ## ([StatDef]). How many there are follows from the level, so only the ones placed are kept.
 
-const IDS: Array[String] = ["health", "stamina", "speed", "damage", "crit", "block"]
+const IDS: Array[String] = ["health", "stamina", "mana", "speed", "melee", "ranged", "magic", "crit"]
+## What a hit is made with, each with a stat of its own.
+const MELEE := "melee"
+const RANGED := "ranged"
+const MAGIC := "magic"
+## So many points in Magic and the ward takes one more hit.
+const WARD_POINTS := 10
+## Grows when the stats change so much that every hero gets their points back ([SavedGame]).
+const EDITION := 2
 
 ## What there is to put points into (empty: none, every stat as it starts).
 var defs: Array[StatDef] = []
@@ -54,24 +62,27 @@ func max_stamina(t: Tuning) -> float:
 	return Stamina.MAX + bonus("stamina", t)
 
 
+func max_mana(t: Tuning) -> float:
+	return Magic.MOST_MANA + bonus("mana", t)
+
+
 ## Times the normal running speed.
 func speed(t: Tuning) -> float:
 	return 1.0 + bonus("speed", t) / 100.0
 
 
-## Times the normal damage.
-func power(t: Tuning) -> float:
-	return 1.0 + bonus("damage", t) / 100.0
+## Times the normal damage of what is made with [param kind].
+func power(kind: String, t: Tuning) -> float:
+	return 1.0 + bonus(kind, t) / 100.0
+
+
+func ward_hits(t: Tuning) -> int:
+	return maxi(1, t.ward_hits) + points(MAGIC) / WARD_POINTS
 
 
 ## Chance of a critical hit, 0-1.
 func crit_chance(t: Tuning) -> float:
 	return clampf(bonus("crit", t) / 100.0, 0.0, 1.0)
-
-
-## Share of the usual stamina a shield block costs.
-func block_cost(t: Tuning) -> float:
-	return 1.0 / (1.0 + bonus("block", t) / 100.0)
 
 
 ## The value of [param id] as the screen shows it.
@@ -82,8 +93,8 @@ func text(id: String, t: Tuning) -> String:
 			n = max_hp(t)
 		"stamina":
 			n = max_stamina(t)
-		"block":
-			n = (1.0 - block_cost(t)) * 100.0
+		"mana":
+			n = max_mana(t)
 	var shown := find(id).shows.replace("{n}", str(roundi(n)))
 	# No sign in front of nothing.
 	return shown.trim_prefix("+").trim_prefix("-") if roundi(n) == 0 else shown
@@ -99,7 +110,7 @@ func text_after(id: String, t: Tuning) -> String:
 
 # ------------------------------------------------------------------ placing them
 
-## Puts a point into [param id]. What it adds to health and stamina is there at once. False if
+## Puts a point into [param id]. What it adds to health, stamina and mana is there at once. False if
 ## there is none left, or no room in it.
 func place(w: GameWorld, id: String) -> bool:
 	var d := find(id)
@@ -137,18 +148,22 @@ func _change(w: GameWorld, id: String, by: int) -> void:
 	var hp_before := p.max_hp
 	var stamina_before := w.stamina.most
 	placed[id] = points(id) + by
+	var mana_before := w.magic.most_mana
 	w.note("point", id, by)
 	var hp := p.hp
 	var breath := w.stamina.value
 	apply(w)
 	p.hp = clampi(hp + p.max_hp - hp_before, 1, p.max_hp)
 	w.stamina.value = clampf(breath + w.stamina.most - stamina_before, 0.0, w.stamina.most)
+	w.magic.mana = clampf(w.magic.mana + maxf(0.0, w.magic.most_mana - mana_before), 0.0, w.magic.most_mana)
 	w.save_wanted = true
 
 
-## Sets how much health and stamina the hero can have.
+## Sets how much health, stamina and mana the hero can have.
 func apply(w: GameWorld) -> void:
 	w.player.max_hp = max_hp(w.tuning())
 	w.player.hp = mini(w.player.hp, w.player.max_hp)
 	w.stamina.most = max_stamina(w.tuning())
 	w.stamina.value = minf(w.stamina.value, w.stamina.most)
+	w.magic.most_mana = max_mana(w.tuning())
+	w.magic.mana = minf(w.magic.mana, w.magic.most_mana)
