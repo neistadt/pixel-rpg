@@ -20,12 +20,18 @@ const REFUSE := 0.3
 
 ## What a wave of wind (Gale) is made of: it harms nobody.
 const WIND := "wind"
+## And one of a Vortex, which drags them to its middle this much of the way (David, Jan 2).
+const PULL := "pull"
+const PULLED := 0.85
+const PULL_STUN := 0.6
 ## The wind carries fire from a burning enemy to others so near (world px).
 const FIRE_JUMPS := 44.0
 const BLOWN_STUN := 0.4
 
-## All there is to cast. Fire Bolt everybody can (David, Jan 1); the others have to be learned ([Skills]).
+## All there is to cast. Fire Bolt everybody can (David, Jan 1); the others have to be learned ([Skills], [Scrolls]).
 var book: Array[SpellDef] = []
+## The scrolls found, and what they taught.
+var scrolls := Scrolls.new()
 ## Ids of the spells in the slots, "" = empty.
 var slots: Array[String] = []
 ## What a tap casts.
@@ -59,6 +65,12 @@ func find(id: String) -> SpellDef:
 	return null
 
 
+## Can the hero cast it? A scroll or the trees teach it, or it is free.
+func knows(skills: Skills, id: String) -> bool:
+	var d := find(id)
+	return scrolls.learned.has(id) if d != null and d.from_scroll else skills.knows_spell(id)
+
+
 ## The four slots, "" = empty. At first: all spells there are, of which [method forget] leaves those the hero knows.
 func equipped() -> Array[String]:
 	if book.is_empty() and slots.is_empty():
@@ -89,11 +101,11 @@ func forget(skills: Skills) -> void:
 	if book.is_empty():
 		return
 	for i: int in equipped().size():
-		if slots[i] != "" and not skills.knows_spell(slots[i]):
+		if slots[i] != "" and not knows(skills, slots[i]):
 			slots[i] = ""
 	if slots.all(func(id: String) -> bool: return id == "") and not book.is_empty():
 		slots[0] = book[0].id
-	if last != "" and not skills.knows_spell(last):
+	if last != "" and not knows(skills, last):
 		last = ""
 	if ward > 0 and not skills.knows_spell("ward"):
 		ward = 0
@@ -101,7 +113,7 @@ func forget(skills: Skills) -> void:
 
 ## Puts a spell in slot [param i]; from another slot it changes places with what was here.
 func equip(w: GameWorld, i: int, id: String) -> bool:
-	if i < 0 or i >= equipped().size() or find(id) == null or slots[i] == id or not w.skills.knows_spell(id):
+	if i < 0 or i >= equipped().size() or find(id) == null or slots[i] == id or not knows(w.skills, id):
 		return false
 	var from := slots.find(id)
 	if from >= 0:
@@ -169,7 +181,7 @@ func is_ready(id: String, t: Tuning) -> bool:
 ## Casts a spell for the hero of [param w]. False if they can't now.
 func cast(w: GameWorld, id: String) -> bool:
 	var d := find(id)
-	if d == null or not w.skills.knows_spell(id) or not w.weapon.magic or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0:
+	if d == null or not knows(w.skills, id) or not w.weapon.magic or w.swim.active or w.ledge_hop >= 0.0 or w.player.hp <= 0:
 		return false
 	var t := w.tuning()
 	if not is_ready(id, t):
@@ -200,6 +212,10 @@ func cast(w: GameWorld, id: String) -> bool:
 			_wave(w, d.radius * far, 0, d.knockback * w.stats.power(HeroStats.MAGIC, t), WIND)
 			w.sound("gale")
 			w.shake = maxf(w.shake, t.screen_shake)
+		"pull":
+			if not _vortex(w, d, far):
+				# Nobody to pull: it costs nothing.
+				return true
 		"ward":
 			ward = w.stats.ward_hits(t)
 			glint = GLINT
@@ -239,6 +255,46 @@ func _bolt(w: GameWorld, d: SpellDef, far: float) -> void:
 	a.spell = d.id
 	w.arrows.append(a)
 	w.sound("fireBolt")
+
+
+## Opens a vortex on the enemy within range who has the most others around them. False if there is nobody: it swirls in the air.
+func _vortex(w: GameWorld, d: SpellDef, far: float) -> bool:
+	var p := w.player
+	var at := Vector2(p.x, p.y) + p.aim * 48.0
+	var most := 0
+	for e: Actors.Enemy in w.enemies:
+		var here := Vector2(e.x, e.y)
+		if not w._targetable(e) or here.distance_to(Vector2(p.x, p.y)) > d.reach * far or not _is_clear(w, Vector2(p.x, p.y), here):
+			continue
+		var many := 0
+		for other: Actors.Enemy in w.enemies:
+			many += int(w._targetable(other) and here.distance_to(Vector2(other.x, other.y)) <= d.radius * far)
+		if many > most or many == most and here.distance_to(Vector2(p.x, p.y)) < at.distance_to(Vector2(p.x, p.y)):
+			most = many
+			at = here
+	var wave := Actors.Wave.new(at.x, at.y, d.radius * far, 0, 0.0, PULL)
+	wave.kind = HeroStats.MAGIC
+	w.waves.append(wave)
+	w.sound("gale")
+	if most == 0:
+		return false
+	_face(p, at - Vector2(p.x, p.y))
+	w.note("pull", d.id, most)
+	return true
+
+
+## Drags [param e] toward the middle of a vortex, [param to] away. Heavy ones come less far.
+static func pull(w: GameWorld, e: Actors.Enemy, to: Vector2) -> void:
+	if e.sitting() or e.hopping() or e.attached() or e.def.immovable or e.airborne():
+		return
+	# A stunned enemy glides an eighth of its speed (the friction in GameWorld).
+	var v := to * 8.0 * PULLED * minf(1.0, GameWorld.REFERENCE_MASS / e.def.mass)
+	e.vx = v.x
+	e.vy = v.y
+	e.stun = maxf(e.stun, PULL_STUN)
+	if e.state == Actors.Enemy.State.WINDUP or e.state == Actors.Enemy.State.DASH:
+		e.state = Actors.Enemy.State.REST
+		e.timer = 0.5
 
 
 ## Strikes the nearest enemy and jumps on from there. False if there is nobody: then it crackles into the air.
@@ -405,15 +461,17 @@ func reset() -> void:
 	rest()
 	slots.clear()
 	last = ""
+	scrolls = Scrolls.new()
 
 
 func to_dict() -> Dictionary:
-	return {"slots": equipped().duplicate(), "last": last, "cooling": cooling.duplicate(), "mana": mana, "ward": ward}
+	return {"slots": equipped().duplicate(), "last": last, "cooling": cooling.duplicate(), "mana": mana, "ward": ward, "scrolls": scrolls.to_dict()}
 
 
 ## Unknown spells are left out, so games saved before or after a change keep working.
 func apply_dict(d: Dictionary) -> void:
 	reset()
+	scrolls.apply_dict(d.get("scrolls", {}), self)
 	equipped()
 	var stored: Array = d.get("slots", [])
 	if stored.size() == SLOTS and not book.is_empty():

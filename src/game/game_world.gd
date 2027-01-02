@@ -576,7 +576,7 @@ func _update_arrows(dt: float) -> void:
 				_end_arrow(a)
 				break
 			if _tuning.trees_stop_shots and map.tree_stops(nx, ny):
-				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) and a.spell != "":
+				if map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)) and a.spell != "" and a.element == "fire":
 					woods.burn(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)))
 				elif map.branches_at(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)):
 					woods.shrug_off(self, Vector2i(floori(nx / GridPhysics.TILE), floori(ny / GridPhysics.TILE)), "arrow")
@@ -1906,6 +1906,9 @@ func _update_waves(dt: float) -> void:
 			w.hits.append(e)
 			if w.element == Magic.WIND:
 				Magic.blow(self, e, to / d if d > 0.01 else Vector2.RIGHT, w.knockback)
+				continue
+			if w.element == Magic.PULL:
+				Magic.pull(self, e, -to)
 				continue
 			_hit(e, to / d if d > 0.01 else Vector2.RIGHT, w.damage, w.knockback, w.element, "wave", true, w.kind)
 			if not w.impacted:

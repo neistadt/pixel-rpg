@@ -1,0 +1,31 @@
+{
+ "formatVersion": 1,
+ "name": "spells",
+ "width": 18,
+ "height": 14,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#EAD4AA",
+  "c": "#F4E6C8",
+  "d": "#8B76E8",
+  "e": "#B8794F",
+  "f": "#F4F4F4",
+  "g": "#5B4BB0"
+ },
+ "pixels": [
+  "..................",
+  ".a..............a.",
+  "abaaaaaaaaaaaaaaca",
+  "abbbbbbbddccccccca",
+  "abbbbbbbddccccccca",
+  "abbeeeebddcddddcca",
+  "abbbbbbbddcdfddcca",
+  "abbeebbbddcddddcca",
+  "abbbbeebddcddddcca",
+  "abbbbbbbddccccccca",
+  "abbbbbbbddccccccca",
+  "abbbbbbbddccccccca",
+  "agggaaaaddaaagggga",
+  ".aaaggggaagggaaaa."
+ ]
+}

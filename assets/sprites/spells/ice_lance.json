@@ -1,0 +1,32 @@
+{
+ "formatVersion": 1,
+ "name": "ice_lance",
+ "width": 18,
+ "height": 18,
+ "palette": {
+  "a": "#1A1C2C",
+  "b": "#F4F4F4",
+  "c": "#73EFF7",
+  "d": "#41A6F6"
+ },
+ "pixels": [
+  "................a.",
+  "........a....aaaba",
+  ".......acaaaabbbba",
+  "........aabbbbbba.",
+  "..........abbbbba.",
+  "...a.....addbbbba.",
+  "..aca...addcdbba..",
+  "...a...addcddaba..",
+  "......addcdda.a...",
+  ".....addcdda...a..",
+  "..a.addcdda...aca.",
+  ".adaddcdda.....a..",
+  "..addcdda.........",
+  ".addddda..........",
+  "..addda...........",
+  "...adada..........",
+  "....a.a...........",
+  ".................."
+ ]
+}
